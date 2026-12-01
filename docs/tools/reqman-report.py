@@ -269,6 +269,10 @@ TMPL_LAYOUT_OVERVIEW_DOT = r"""digraph overview {
   splines=true;
   nodesep=0.18;
   ranksep=0.25;
+  // Domains no relationship connects would otherwise all land in one long
+  // row; pack them, and any separate groups, into a grid five wide.
+  pack=true;
+  packmode="array_u5";
   node [shape=box, fixedsize=true, height=(( box_h )), label=""];
   edge [fontname="Helvetica", fontsize=(( label_pt ))];
 
@@ -740,6 +744,17 @@ def _process_macros(text):
                         if close != -1:
                             j = close + 1
                     _, j = _match_args(text, j, _DROP_ARG_MACROS[name])
+                    i = j
+                    continue
+                if name == "hyperref":
+                    # \hyperref[label]{text} -> "text": the label is a PDF
+                    # anchor, meaningless outside the PDF, so keep the words.
+                    if j < n and text[j] == "[":
+                        close = text.find("]", j)
+                        if close != -1:
+                            j = close + 1
+                    args, j = _match_args(text, j, 1)
+                    out.append(_process_macros(args[0]) if args else "")
                     i = j
                     continue
                 if name in ("srcref", "pgsrc"):
