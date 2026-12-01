@@ -1,0 +1,22 @@
+# LaTeX intermediates (latexmk regenerates all of these)
+docs/build/
+docs/*.aux
+docs/*.log
+docs/*.fls
+docs/*.fdb_latexmk
+docs/*.out
+docs/*.toc
+docs/*.lof
+docs/*.lot
+docs/*.synctex.gz
+
+# Generated outputs: the PDF, the HTML reading copy, and the JSON exports
+# reqman-report.py writes beside the PDF (rebuild with `latexmk -pdf <jobname>`)
+docs/*.pdf
+docs/*.html
+docs/*-requirements.json
+docs/*-types.json
+docs/*-pending-coverage.json
+
+# Python
+__pycache__/

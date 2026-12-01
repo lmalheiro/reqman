@@ -1,0 +1,167 @@
+\documentclass[a4paper]{report}
+
+\usepackage{tools/reqman}
+\reqmanoutdir{build}  % must match $build_dir in latexmkrc
+\usepackage{titlesec}
+% Sequence diagrams: pgf-umlsd, from the TeX distribution (texlive-pictures).
+% It has no operand separators for combined fragments, so `sdalt' wraps its
+% sdblock and draws them: \sdpart{[guard]} ends one operand and starts the
+% next, and at the end of the block a dashed line crosses the whole frame
+% at each such point, with the operand's guard beneath it. Each separator
+% belongs to the block it was declared in, so a block that encloses another
+% never redraws the inner block's separators.
+\usepackage[underline=false]{pgf-umlsd}
+\newcounter{sdpart}
+\newenvironment{sdalt}[2]{%
+  \begin{sdblock}{#1}{#2}%
+  \expandafter\xdef\csname sdaltfirst\theblocklevel\endcsname{\the\numexpr\value{sdpart}+1\relax}%
+}{%
+  \xdef\sdaltfirst{\csname sdaltfirst\theblocklevel\endcsname}%
+  \xdef\sdaltlast{\thesdpart}%
+  \xdef\sdaltlevel{\theblocklevel}%
+  \end{sdblock}%
+  \ifnum\sdaltfirst>\sdaltlast\relax\else
+    \foreach \sdi in {\sdaltfirst,...,\sdaltlast}{%
+      \ifnum\csname sdpartlevel\sdi\endcsname=\sdaltlevel\relax
+        \draw[dashed] (nw |- sdpart\sdi) -- (se |- sdpart\sdi);
+        \node[anchor=north west, font=\small, xshift=6pt, fill=white, inner sep=1pt] at (nw |- sdpart\sdi)
+          {\csname sdpartlabel\sdi\endcsname};
+      \fi
+    }%
+  \fi
+}
+\newcommand{\sdpart}[1]{%
+  \stepcounter{sdpart}%
+  \stepcounter{seqlevel}%
+  \coordinate (sdpart\thesdpart) at (0,-\theseqlevel*\unitfactor-0.4*\unitfactor);%
+  \expandafter\gdef\csname sdpartlabel\thesdpart\endcsname{#1}%
+  \expandafter\xdef\csname sdpartlevel\thesdpart\endcsname{\theblocklevel}%
+  \stepcounter{seqlevel}%
+}
+\usepackage{float}
+ % Necessary for subfigures; supports \ContinuedFloat
+\usepackage{subcaption}
+
+\renewcommand{\familydefault}{\sfdefault}
+
+
+\titleformat{\chapter}[hang]{\Large\bfseries}{\thechapter.}{0.5em}{}
+\titlespacing*{\chapter}{0pt}{1.5ex}{1ex}
+
+\title{Human-AI Requirement Manager%
+  \\[0.4em]\large Requirements Specification}
+\author{Luis Malheiro}
+\date{2026\\[1.5em]{\footnotesize\textcopyright{} 2026 Luis Malheiro. Licensed under
+  \href{https://creativecommons.org/licenses/by/4.0/}{CC~BY~4.0}.}}
+
+\begin{document}
+
+% Declare all type prefixes used in this document.
+% Any prefix not listed here will be flagged in the traceability report.
+% The optional [terminal] flag marks a type that ends the refinement chain
+% (test cases, implementations): its artifacts are never listed as
+% unaccounted for lacking coverage obligations. A terminal artifact may still
+% declare some, and they are checked like any other -- every TC here
+% declares \reqcover{satisfy}{IMP} for the code that implements it.
+% Coverage obligations themselves name both the relationship and the type at
+% the demand site, e.g. \reqcover{verify}{TC}.
+%
+%| Subtype                  | Keyword                    | Purpose                                               |
+%|--------------------------|----------------------------|-------------------------------------------------------|
+%| Base requirement         | `requirement`              | Any textual statement of needed capability or constraint |
+%| Functional requirement   | `functionalRequirement`    | Describes a function the system must perform          |
+%| Interface requirement    | `interfaceRequirement`     | Specifies interactions between system entities        |
+%| Performance requirement  | `performanceRequirement`   | Quantified measure of effectiveness or efficiency     |
+%| Physical/Structural req. | `structuralRequirement`    | Physical characteristic or constraint on the system   |
+%| Design constraint        | `designConstraint`         | Limitation on design freedom (e.g. "must use COTS")   |
+%| Use case                 | `useCase`                  | Behavioural scenario expressing a stakeholder goal    |
+%| Stakeholder requirement  | `stakeholderRequirement`   | Need or expectation expressed by a stakeholder        |
+%
+%| Stereotype        | Line Style        | Arrowhead        | Direction                   |
+%|-------------------|-------------------|------------------|-----------------------------|
+%| `«deriveReqt»`    | Dashed            | Open (empty)     | Derived → Source            |
+%| `«satisfy»`       | Solid             | Open (empty)     | Element → Requirement       |
+%| `«verify»`        | Solid             | Open (empty)     | Test case → Requirement     |
+%| `«refine»`        | Dashed            | Open (empty)     | Element → Requirement       |
+%| `«trace»`         | Dashed            | Open (empty)     | Any → Any                   |
+%| `«copy»`          | Dashed            | Open (empty)     | Copy → Master               |
+%
+% The prefixes are ordered by their typical position in the flow of refinement
+% (see "The Refinement Model" section in the Introduction chapter): high-level
+% requirements first, then their refinements, then the architecture/design
+% decisions, then concrete designs, then test cases.
+\reqmantype{HLR}{stakeholderRequirement}{High-Level Requirement: a stakeholder need or expectation, stated without commitment to a solution.}
+\reqmantype{UC}{useCase}{Use Case: a behavioural scenario elaborating a stakeholder goal.}
+\reqmantype{REQ}{requirement}{Base Requirement: a solution-neutral statement of capability or constraint --- here, chiefly the derived constraints a foundational decision generates.}
+\reqmantype{FRE}{functionalRequirement}{Functional Requirement: a solution-neutral statement of a verifiable function the backend must perform --- the explicitly functional counterpart to the unbranded Base Requirement (REQ).}
+\reqmantype{ADR}{designConstraint}{Architecture Decision Record: a choice among alternatives, closing design freedom; argued by context, alternatives, and consequences --- ranging from the foundational, solution-shaping decision for a domain down to a single focused mechanism.}
+\reqmantype{SDS}{structuralRequirement}{Structural Design: the static aspect of a design --- the shape realising the decisions above it (layouts, modules, deployment); it specifies rather than decides.}
+\reqmantype{FDS}{functionalRequirement}{Functional Design: the dynamic aspect of a design --- the behaviour realising the decisions above it (flows, sequence diagrams); it specifies rather than decides.}
+\reqmantype{TC}{verify}{Test Case: verifies that a requirement, decision, or design holds.}[terminal]
+\reqmantype{IMP}{requirement}{Implementation: source code satisfying a requirement or design.}[terminal]
+
+% Show test-case nodes (sysml reqtype "verify") with a readable stereotype.
+\reqmanlabel{verify}{test case}
+
+
+\pagenumbering{roman}
+\maketitle
+\tableofcontents
+\pagenumbering{arabic}
+
+\chapter{Introduction}
+Text\dots
+
+\chapter{System Context}
+Text\dots
+
+\chapter{High-Level Requirements}
+\begin{requirement}{HLR-DOMAIN.SUBJECT-01}[draft][stakeholderRequirement]{Placeholder requirement}
+
+  \localreqdiagram*{hlr01}{\reqid}{\reqdesc}
+
+  Text\dots
+
+  \reqdiaglink{overview}{\textit{View the domain overview.}}
+
+  \reqexpect{satisfy}{ADR-DOMAIN.SUBJECT-01}{A requirement that satisfies the current one}
+
+\end{requirement}
+
+% Use cases elaborating the stakeholder goals (placeholder -- none authored yet).
+\begin{requirement}{UC-DOMAIN.SUBJECT-01}[draft][useCase]{Placeholder use case}
+
+  \localreqdiagram*{uc01}{\reqid}{\reqdesc}
+
+  Text\dots
+
+  \reqdiaglink{overview}{\textit{View the domain overview.}}
+
+  \reqexpect{refine}{FRE-DOMAIN.SUBJECT-01}{A requirement that refines the current one}
+
+\end{requirement}
+
+\chapter{High-Level Refinement}
+Text\dots
+
+\chapter{Detailed Refinement}
+Text\dots
+
+\chapter{Structural and Functional Design}
+Text\dots
+
+\chapter{Test Case Specifications}
+Text\dots
+
+\chapter{Traceability Analysis}
+Text\dots
+
+\includetracingreport
+
+\appendix
+
+\chapter{Place holder appendix name}
+\label{app:place_holder_appendix}
+Text\dots
+
+\end{document}
