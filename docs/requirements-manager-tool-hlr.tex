@@ -1,0 +1,1231 @@
+% High-Level Requirements: the stakeholder needs reqman answers, one section
+% per domain (the part of the SUBID before the first dot). Every requirement
+% starts as draft; see Open Questions in the Introduction.
+
+The high-level requirements state what reqman must do for its users, and the
+constraints its stakeholder sets, without choosing how. Each is refined in
+the chapters that follow; the obligations each declares say how.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Goal, Scope and Releases}
+
+\begin{requirement}{HLR-SCOPE.RAC-01}[draft][stakeholderRequirement]{Agent-scale requirements as code}
+reqman shall keep each specification as requirements as code at the volume
+of change that coding agents produce.
+
+\emph{Rationale:} this is reqman's goal. Software teams increasingly keep
+their specifications as requirements as code, and the predecessor toolchain
+does too (\hyperref[app:rac]{the requirements-as-code appendix}). Coding
+agents now write specification text and source code faster than people can
+read them line by line, and the predecessor's tools were not made for that
+volume. reqman keeps the approach and supplies the tools: checks while an
+artifact is written (\reqref{HLR-EDIT.VALIDATE-01}) and in continuous
+integration (\reqref{HLR-CHECK.CI-01}), review by artifact rather than by
+line (\reqref{HLR-COLLAB.DIGEST-01}), checked citations in code
+(\reqref{HLR-CODE.CITATIONS-01}), and context served to agents in the slices
+they need (\reqref{HLR-AGENT.CONTEXT-01}). The volume to reach, in artifacts
+per specification and in artifacts and lines of source code per change set,
+is left to derived performance requirements.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{REQ}
+\end{requirement}
+
+\begin{requirement}{HLR-SCOPE.BOOTSTRAP-01}[draft][stakeholderRequirement]{Bootstrap release content}
+The bootstrap release of reqman shall meet each high-level requirement
+listed below, by domain:
+\begin{itemize}
+  \item SCOPE: \reqref{HLR-SCOPE.RAC-01};
+  \item MODEL: \reqref{HLR-MODEL.ARTIFACT-01}, \reqref{HLR-MODEL.IDENTIFIER-01},
+    \reqref{HLR-MODEL.TYPES-01}, \reqref{HLR-MODEL.RELATIONS-01},
+    \reqref{HLR-MODEL.COVERAGE-01}, \reqref{HLR-MODEL.VERSION-01},
+    \reqref{HLR-MODEL.HISTORY-01}, \reqref{HLR-MODEL.NARRATIVE-01};
+  \item EDIT: \reqref{HLR-EDIT.STRUCTURED-01}, \reqref{HLR-EDIT.VALIDATE-01},
+    \reqref{HLR-EDIT.RICH-01};
+  \item CHECK: \reqref{HLR-CHECK.COVERAGE-01},
+    \reqref{HLR-CHECK.UNACCOUNTED-01}, \reqref{HLR-CHECK.STRUCTURE-01},
+    \reqref{HLR-CHECK.RULES-01}, \reqref{HLR-CHECK.CI-01};
+  \item IMPACT: \reqref{HLR-IMPACT.ANALYSIS-01},
+    \reqref{HLR-IMPACT.SOURCE-01}, \reqref{HLR-IMPACT.SUSPECT-01},
+    \reqref{HLR-IMPACT.REFERENCES-01};
+  \item CONFLICT: \reqref{HLR-CONFLICT.RECORD-01};
+  \item VIEW: \reqref{HLR-VIEW.GRAPH-01}, \reqref{HLR-VIEW.SEARCH-01},
+    \reqref{HLR-VIEW.FOCUS-01}, \reqref{HLR-VIEW.DOMAIN-01},
+    \reqref{HLR-VIEW.DOCUMENT-01};
+  \item CODE: \reqref{HLR-CODE.TRACE-01}, \reqref{HLR-CODE.CITATIONS-01};
+  \item AGENT: \reqref{HLR-AGENT.ACCESS-01}, \reqref{HLR-AGENT.CONTEXT-01},
+    \reqref{HLR-AGENT.PROVENANCE-01}, \reqref{HLR-AGENT.GUIDANCE-01};
+  \item COLLAB: \reqref{HLR-COLLAB.CHANGESET-01};
+  \item INTEROP: \reqref{HLR-INTEROP.VCS-01}, \reqref{HLR-INTEROP.EXTERNAL-01},
+    \reqref{HLR-INTEROP.IMPORT-01}, \reqref{HLR-INTEROP.LOSSES-01};
+  \item ARCH: \reqref{HLR-ARCH.TIERS-01}, \reqref{HLR-ARCH.DESKTOP-01},
+    \reqref{HLR-ARCH.ONECODE-01}, \reqref{HLR-ARCH.RUST-01}.
+\end{itemize}
+
+\emph{Rationale:} the bootstrap release is the smallest release that can
+take this specification over from the LaTeX toolchain and carry its own
+further development (\reqref{HLR-SCOPE.SELFHOST-01}). It matches what that
+toolchain does today, adds the checks that requirements as code needs in
+continuous integration, and is served by the tiers the stakeholder requires
+and by the primary client, the desktop client, with the history, impact and
+authoring features the next releases' development needs first. It keeps
+each specification in its version-control repository only
+(\reqref{HLR-INTEROP.VCS-01}), where edits made outside reqman enter as
+change sets (\reqref{HLR-INTEROP.EXTERNAL-01}). The requirements not listed
+are met by later releases.
+
+\reqcover{refine}{UC}
+\end{requirement}
+
+\begin{requirement}{HLR-SCOPE.SELFHOST-01}[draft][stakeholderRequirement]{Self-hosted specification}
+The reqman development project shall keep the specification of each reqman
+release after the bootstrap release in the reqman release that precedes it.
+
+\emph{Rationale:} each release is then used in earnest, by its own
+developers, before anyone else depends on it: a defect that hinders
+specification work hinders the next release first. This document is the
+first such specification. The requirement binds the development project,
+not reqman; what it asks of reqman is \reqref{HLR-SCOPE.MIGRATE-01}.
+
+\reqterminal[verified by inspection: each release's specification is held in the release before it]
+\end{requirement}
+
+\begin{requirement}{HLR-SCOPE.MIGRATE-01}[draft][stakeholderRequirement]{Specifications carried forward}
+WHEN a user moves a project to a later reqman release, reqman shall carry the
+project's specification, with its history, into that release without loss.
+
+\emph{Rationale:} without it, no release could hold the specification of
+the next (\reqref{HLR-SCOPE.SELFHOST-01}), and no project could take up a
+new release of reqman without rewriting its specification. Every release
+after the bootstrap release meets it.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Specification Model}
+
+\begin{requirement}{HLR-MODEL.ARTIFACT-01}[draft][stakeholderRequirement]{Identified, typed artifacts}
+reqman shall hold each artifact of a specification with an identifier unique
+within its project, an artifact type, an optional stereotype that overrides
+its type's, a title, a body, and a status that is one of draft, proposed,
+accepted, implemented and deprecated.
+
+\emph{Rationale:} these are the attributes the predecessor toolchain gives
+an artifact; keeping them lets a specification move to reqman unchanged
+(\reqref{HLR-INTEROP.IMPORT-01}).
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODEL.IDENTIFIER-01}[draft][stakeholderRequirement]{Structured identifiers}
+reqman shall give each artifact an identifier that names the artifact's
+type, its domain and its version.
+
+\emph{Rationale:} the predecessor's identifiers have the form
+\texttt{TYPE-SUBID-VERSION}: the type's prefix, a SUBID whose part before
+the first dot names the domain, and a two-digit version. Read alone, such an
+identifier says what an artifact is, which concern it belongs to
+(\reqref{HLR-VIEW.DOMAIN-01}), and whether a citation of it is current
+(\reqref{HLR-MODEL.VERSION-01}).
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODEL.TYPES-01}[draft][stakeholderRequirement]{Project-defined artifact types}
+reqman shall let a user declare, for each project, the artifact types its
+specification uses, each with an identifier prefix, a stereotype, a
+description, and whether the type is terminal.
+
+\emph{Rationale:} projects need different levels of refinement; the types of
+this document are one choice among many.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODEL.RELATIONS-01}[draft][stakeholderRequirement]{Typed relationships}
+reqman shall record each relationship between two artifacts as one of the
+kinds deriveReqt, refine, satisfy, verify, trace, copy and conflict, directed
+from a source to a target, except a conflict, which relates both artifacts
+alike.
+
+The meaning of each kind is that of the Refinement Model in the
+Introduction.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODEL.COVERAGE-01}[draft][stakeholderRequirement]{Declared coverage obligations}
+reqman shall let a user declare, on each artifact, the downstream coverage it
+requires, in one of three forms: a relationship kind with an artifact type; a
+relationship kind with the identifier of one artifact, existing or not yet
+written, and a note of what that artifact must specify; or a terminal marker
+with its reason.
+
+\emph{Rationale:} declared obligations let reqman compute coverage gaps
+instead of leaving readers to guess them (\reqref{HLR-CHECK.COVERAGE-01}).
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODEL.VERSION-01}[draft][stakeholderRequirement]{Versions on changed text}
+WHEN a user adds to a change set the first alteration of an existing
+artifact, reqman shall give that artifact, within the change set, its next
+version.
+
+Alterations are those of the Definitions: a change of status is not one, nor
+is the update of a reference to another artifact's new version
+(\reqref{HLR-IMPACT.REFERENCES-01}).
+
+\emph{Rationale:} the version tells every reader, and every artifact or line
+of code that cites the artifact, that what they rely on has changed. Given
+within the change set, the new identifier is the one that the change set's
+other edits, and its reviewers, see.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODEL.HISTORY-01}[draft][stakeholderRequirement]{Retained artifact history}
+reqman shall retain every version of every artifact, and every earlier state
+of every narrative section, each with the change set that produced it, the
+author of that change set, and the time it was accepted.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODEL.NARRATIVE-01}[draft][stakeholderRequirement]{Narrative document structure}
+reqman shall hold, with each project's artifacts, the narrative sections of
+its specification and the place of each artifact among them.
+
+\emph{Rationale:} a specification is read as a document. Its introduction,
+context and chapter prose explain why its artifacts exist and how they are
+grouped; publishing (\reqref{HLR-VIEW.DOCUMENT-01}) and import
+(\reqref{HLR-INTEROP.IMPORT-01}) would lose them otherwise.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODEL.PARAMETER-01}[draft][stakeholderRequirement]{Quantified parameters}
+reqman shall let a user state each quantity an artifact constrains as a
+parameter of the project, identified by its name, with a unit and the range
+of values the artifact allows.
+
+\emph{Rationale:} a quantity written only in prose can be compared only by
+a reader. Stated as a parameter, it can be checked against the same
+parameter in other artifacts (\reqref{HLR-CONFLICT.PARAMETER-01},
+\reqref{HLR-CONFLICT.DERIVED-01}), and handed to formal-verification tools.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Authoring}
+
+\begin{requirement}{HLR-EDIT.STRUCTURED-01}[draft][stakeholderRequirement]{Editing without markup}
+reqman shall let a human user set every attribute of an artifact other than
+its body, and every relationship and coverage obligation of the artifact,
+without writing markup.
+
+Markup here is the syntax of a text representation, such as the macros of
+\texttt{reqman.sty}. How bodies are written is left to the requirements
+derived from \reqref{HLR-EDIT.RICH-01}.
+
+\emph{Rationale:} today an author writes LaTeX macros, and finds a mistake
+in them only when the document is built. A body is prose, which authors and
+agents write in the text format of the specification, a format that a
+decision will choose.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-EDIT.VALIDATE-01}[draft][stakeholderRequirement]{Validation while editing}
+WHILE a human user edits an artifact, reqman shall display each breach of the
+model rules in the edited content, before the user submits the edit.
+
+The model rules are the identifier grammar (\reqref{HLR-MODEL.IDENTIFIER-01}),
+the declared artifact types, the existence of every artifact referenced, and
+the relationship rules of \reqref{HLR-CHECK.STRUCTURE-01}. The delay between
+an edit and the display of its breaches is left to a derived performance
+requirement.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\reqcover{deriveReqt}{REQ}
+\end{requirement}
+
+\begin{requirement}{HLR-EDIT.RICH-01}[draft][stakeholderRequirement]{Rich artifact bodies}
+reqman shall let the body of an artifact contain formatted text, lists,
+tables, mathematical notation, source-code excerpts and diagrams.
+
+\emph{Rationale:} design artifacts in particular carry tables and sequence
+diagrams, which the predecessor toolchain already renders. The kinds of
+formatting and of diagram are left to derived requirements.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-EDIT.REFERENCE-01}[draft][stakeholderRequirement]{Assisted references}
+WHEN a human user starts a reference to another artifact, reqman shall offer
+the artifacts of the project, and of the public interfaces of the releases it
+depends on, whose identifier or title contains the text typed so far.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Consistency Checks}
+
+\begin{requirement}{HLR-CHECK.COVERAGE-01}[draft][stakeholderRequirement]{Unmet coverage report}
+WHEN a user requests the checks of a project's specification, reqman shall
+report every coverage obligation that no artifact meets, with the artifact
+that declares it.
+
+This includes obligations that name an artifact not yet written: together,
+they are the plan of the artifacts still to write.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CHECK.UNACCOUNTED-01}[draft][stakeholderRequirement]{Unaccounted artifacts report}
+WHEN a user requests the checks of a project's specification, reqman shall
+report every artifact that is not deprecated, is of a non-terminal type, and
+declares neither a coverage obligation nor a terminal marker.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CHECK.STRUCTURE-01}[draft][stakeholderRequirement]{Relationship rule violations}
+WHEN a user requests the checks of a project's specification, reqman shall
+report every breach of the relationship rules the project adopts.
+
+The default rules restrict the source and target roles of each relationship
+kind as the Refinement Model describes, and forbid a cycle of deriveReqt and
+refine relationships, a copy whose title or body differs from its master's,
+and an artifact with neither a relationship nor a coverage obligation.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CHECK.QUALITY-01}[draft][stakeholderRequirement]{Mechanical writing checks}
+WHEN a user requests the checks of a project's specification, reqman shall
+report each breach of the project's writing rules that can be checked
+mechanically, naming the rule breached.
+
+The default writing rules are those of the \texttt{req-checking} skill: the
+EARS patterns and the INCOSE rules for well-formed requirements. A breach
+that only judgement can find is recorded as a finding instead
+(\reqref{HLR-CHECK.FINDINGS-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CHECK.FINDINGS-01}[draft][stakeholderRequirement]{Findings that need judgement}
+reqman shall keep each finding that a user attaches to an artifact, naming
+the writing rule the artifact's statement breaches, open until a user
+resolves it.
+
+\emph{Rationale:} many writing rules need judgement, which no mechanical
+check supplies. Agents can supply it at volume, through
+\reqref{HLR-AGENT.ACCESS-01}, and human reviewers too; their findings stay
+with the artifact until someone acts on them.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CHECK.RULES-01}[draft][stakeholderRequirement]{Project-adopted rules}
+reqman shall let a user adopt, for each project, the relationship rules and
+the writing rules against which reqman checks the project's specification,
+each marked as blocking a change or not, starting from the default rules.
+
+\emph{Rationale:} projects need different discipline; the rules of this
+document are one choice among many. A breach of a blocking rule fails the
+change's check in continuous integration (\reqref{HLR-CHECK.CI-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CHECK.CI-01}[draft][stakeholderRequirement]{Checks in continuous integration}
+IF a change to a project's repository brings into the specification, or into
+its traceability to source code, a breach of a rule that the project marks
+as blocking, THEN reqman shall fail the change's check in the project's
+continuous integration.
+
+\emph{Rationale:} in requirements as code, continuous integration is where
+traceability is enforced: a pull request that breaks it does not merge
+(\hyperref[app:rac]{the requirements-as-code appendix}). Which rules block
+is the project's choice (\reqref{HLR-CHECK.RULES-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Impact Analysis and Change Propagation}
+
+\begin{requirement}{HLR-IMPACT.ANALYSIS-01}[draft][stakeholderRequirement]{Impact of a change set}
+WHEN a user requests the impact of a change set, reqman shall list every
+artifact that depends on an artifact the change set alters, directly or
+through other dependents up to the depth the user requests, each with a
+shortest chain of relationships through which the change reaches it.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-IMPACT.SOURCE-01}[draft][stakeholderRequirement]{Impact on source code}
+WHEN a user requests the impact of a change set, reqman shall list the
+location of every citation, in the governed system's source code, of an
+artifact the change set alters, under any of the artifact's versions.
+
+\emph{Rationale:} comments, implementation markers and test names cite
+artifacts. Code that cites a changed artifact, or an old version of it, may
+no longer do what the artifact now says.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-IMPACT.SUSPECT-01}[draft][stakeholderRequirement]{Suspect dependents}
+WHEN a change set that alters an artifact is accepted, reqman shall mark
+every direct dependent of that artifact as suspect until a user records a
+review of the dependent.
+
+A review records either that the dependent still holds, or the change set
+that revises it. A revision alters the dependent in turn, so its own
+dependents become suspect: a change travels down the refinement chain one
+reviewed step at a time. An agent's review of an accepted or implemented
+dependent waits for a human user's approval (\reqref{HLR-AGENT.REVIEW-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-IMPACT.REFERENCES-01}[draft][stakeholderRequirement]{Reference propagation}
+WHEN an artifact takes a new version, reqman shall update every reference to
+it within its project's specification to the new identifier, within the
+change set that gives it the new version.
+
+References include relationships, mentions in the titles and bodies of
+other artifacts and in the narrative sections, and coverage obligations that
+name the artifact. A project that depends on another learns which of its
+artifacts to review when it moves to a release that holds the new
+identifiers (\reqref{HLR-MODULE.UPGRADE-01}).
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-IMPACT.COPIES-01}[draft][stakeholderRequirement]{Propagation to copies}
+WHEN a change set alters an artifact that other artifacts copy, reqman shall
+apply the same alteration to every copy, within that change set.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-IMPACT.PROPOSAL-01}[draft][stakeholderRequirement]{Proposed revisions of dependents}
+WHILE an artifact is suspect, reqman shall let an agent attach to it a change
+set that revises the artifact in response to the change that made it
+suspect.
+
+\emph{Rationale:} this is where agents carry a change beyond what can be
+done mechanically: they draft the revision each dependent needs. The change
+set is then accepted or rejected as any other
+(\reqref{HLR-COLLAB.CHANGESET-01}, \reqref{HLR-AGENT.APPROVAL-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Conflict Analysis}
+
+\begin{requirement}{HLR-CONFLICT.CANDIDATE-01}[draft][stakeholderRequirement]{Candidate conflicts}
+reqman shall keep each candidate conflict between artifacts, whether a user
+reported it or reqman detected it, unconfirmed until a human user confirms
+or dismisses it.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CONFLICT.RECORD-01}[draft][stakeholderRequirement]{Open conflicts until resolved}
+reqman shall keep each confirmed conflict between artifacts open until a
+human user records its resolution.
+
+A conflict is confirmed when a human user declares it, or confirms a
+candidate (\reqref{HLR-CONFLICT.CANDIDATE-01}); a conflict that an agent
+reports is a candidate. A resolution names the change set that removes the
+conflict, or the decision that accepts it and why.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CONFLICT.PARAMETER-01}[draft][stakeholderRequirement]{Conflicting parameter ranges}
+IF two artifacts of a specification allow ranges of the same parameter that
+do not overlap, THEN reqman shall report the pair as a candidate conflict.
+
+Parameters are those of \reqref{HLR-MODEL.PARAMETER-01}.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CONFLICT.DERIVED-01}[draft][stakeholderRequirement]{Derived ranges beyond the parent}
+IF an artifact allows values of a parameter outside the range that an
+artifact it derives from allows, THEN reqman shall report the pair as a
+candidate conflict.
+
+\emph{Rationale:} a derived artifact adds detail or constraint to its
+parent. Allowing what the parent forbids breaks the derivation, even where
+the two ranges overlap and \reqref{HLR-CONFLICT.PARAMETER-01} finds nothing.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Visualisation and Publishing}
+
+\begin{requirement}{HLR-VIEW.GRAPH-01}[draft][stakeholderRequirement]{Zoomable relationship graph}
+reqman shall display a project's artifacts and their relationships as a
+graph that a human user can zoom and pan.
+
+The size of graph that must stay responsive is left to a derived
+performance requirement.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\reqcover{deriveReqt}{REQ}
+\end{requirement}
+
+\begin{requirement}{HLR-VIEW.SEARCH-01}[draft][stakeholderRequirement]{Search on the graph}
+WHEN a human user searches the graph for a text, reqman shall bring into
+view, highlighted, the artifacts whose identifier, title or body contains
+that text.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-VIEW.FOCUS-01}[draft][stakeholderRequirement]{Neighbourhood focus}
+WHEN a human user focuses the graph on an artifact, reqman shall restrict the
+graph to that artifact and the artifacts related to it, up to the depth the
+user chooses.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-VIEW.DOMAIN-01}[draft][stakeholderRequirement]{Domain overview}
+reqman shall display a project's domains as a graph that a human user can
+zoom and pan, showing, for each domain, its number of artifacts of each type
+and, between two domains, the number of relationships of each kind.
+
+\emph{Rationale:} the overview is the map a reader starts from before they
+know where a concern lives. The domain overview in the Introduction is its
+static counterpart today.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-VIEW.STATUS-01}[draft][stakeholderRequirement]{Status and coverage on the graph}
+reqman shall show, on each artifact a graph displays, the artifact's status,
+whether it is suspect or in an open conflict, and whether each of its
+coverage obligations is met.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-VIEW.DOCUMENT-01}[draft][stakeholderRequirement]{Published specification}
+WHEN a user requests the publication of a project's specification, reqman
+shall publish it as a document, in PDF and in HTML, with its narrative
+sections and artifacts in the order the project gives them, followed by the
+reports of \reqref{HLR-CHECK.COVERAGE-01}, \reqref{HLR-CHECK.UNACCOUNTED-01}
+and \reqref{HLR-CHECK.STRUCTURE-01}.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Source Code}
+
+\begin{requirement}{HLR-CODE.TRACE-01}[draft][stakeholderRequirement]{Traceability to source code}
+reqman shall link each artifact to every location in the governed system's
+source code at which the code declares that it implements or verifies the
+artifact.
+
+Today these declarations are the implementation markers in Rust comments,
+which the predecessor toolchain reads.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CODE.CITATIONS-01}[draft][stakeholderRequirement]{Unknown and stale citations}
+IF a citation in the governed system's source code names no artifact, or
+names a version of an artifact that a later version supersedes, THEN reqman
+shall report the citation with its location.
+
+\emph{Rationale:} coding agents cite requirements in the code they write,
+and they write much of it. A citation of an identifier that does not exist,
+or of a superseded version, misleads every later reader, human or agent, and
+hides code that may no longer do what its artifact says. The predecessor
+checks neither.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CODE.PACKAGES-01}[draft][stakeholderRequirement]{Package and dependency view}
+reqman shall display the governed system's source code as its packages and
+modules, with the dependencies between them.
+
+The programming languages it reads are those of \reqref{HLR-CODE.RUST-01}
+and \reqref{HLR-CODE.LANGUAGES-01}.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CODE.UML-01}[draft][stakeholderRequirement]{UML class diagrams}
+WHEN a human user selects elements of the governed system's source code,
+reqman shall display those elements, with the relationships between them, as
+a UML class diagram.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CODE.SEQUENCE-01}[draft][stakeholderRequirement]{UML sequence diagrams}
+WHEN a human user selects a function of the governed system's source code,
+reqman shall display, as a UML sequence diagram, the calls that function
+makes and, up to the depth the user chooses, the calls made in turn by the
+functions it calls.
+
+How a call that is resolved only when the code runs, through a trait object
+for instance, appears in the diagram is for the derived requirements to
+settle.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CODE.STATE-01}[draft][stakeholderRequirement]{UML state machine diagrams}
+WHEN a human user selects a type of the governed system's source code whose
+values are the states of a state machine, reqman shall display those states,
+with the transitions between them that the source code makes, as a UML state
+machine diagram.
+
+How reqman recognises a transition, from the code alone or from markers the
+code carries like those of \reqref{HLR-CODE.TRACE-01}, is for the derived
+requirements to settle.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CODE.DEPLOYMENT-01}[draft][stakeholderRequirement]{UML deployment diagrams}
+reqman shall display, as a UML deployment diagram, the deployment of the
+governed system that the deployment descriptors in its repository define.
+
+\emph{Rationale:} source code does not say where its programs run; the
+container image definitions, orchestration manifests and similar files
+beside it do. The descriptor formats reqman reads are left to derived
+requirements.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CODE.OVERLAY-01}[draft][stakeholderRequirement]{Artifacts on code views}
+reqman shall show, on each element of a source-code view, the artifacts that
+the element implements or verifies.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CODE.RUST-01}[draft][stakeholderRequirement]{Views of Rust source code}
+reqman shall draw its source-code views from source code written in Rust.
+
+\emph{Rationale:} Rust is the first language the stakeholder requires, and
+the language of reqman itself (\reqref{HLR-ARCH.RUST-01}), so reqman's own
+code is the first governed system these views show. Further languages come
+as extensions (\reqref{HLR-CODE.LANGUAGES-01}).
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-CODE.LANGUAGES-01}[draft][stakeholderRequirement]{Languages added by extension}
+reqman shall let an operator add a programming language to those its
+source-code views read, without a new release of reqman.
+
+\emph{Rationale:} the stakeholder asks for an architecture of plugins, so
+that languages beyond Rust (\reqref{HLR-CODE.RUST-01}) can be added as
+projects need them, by reqman's developers or by others.
+
+\reqcover{deriveReqt}{REQ}
+\reqexpect{satisfy}{ADR-CODE.PLUGINS-01}{Choose how a programming language is added to the source-code views: for instance WebAssembly components that the service or the desktop client runs, separate processes that speak a code-intelligence protocol such as the Language Server Protocol, code indexes in a format such as SCIP, or grammars for a general parser such as tree-sitter. Define the model of code, independent of its language, that every extension delivers to the views.}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Modular Specifications}
+
+\begin{requirement}{HLR-MODULE.RELEASE-01}[draft][stakeholderRequirement]{Specification releases}
+reqman shall let a user create a release of a project's specification: a
+labelled state of the specification that no later change alters.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODULE.DEPEND-01}[draft][stakeholderRequirement]{Dependencies between specs}
+reqman shall let a user declare that a project's specification depends on a
+release of another project's specification.
+
+\emph{Rationale:} a system built from components has a specification built
+on theirs. A component's specification is written once and depended upon,
+not copied into each system that uses it. The release depended on may be
+another account's, where that account shares it
+(\reqref{HLR-TENANT.SHARE-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODULE.INTERFACE-01}[draft][stakeholderRequirement]{Public interface of a spec}
+reqman shall let a user mark which artifacts of a project's specification
+form its public interface.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODULE.ENCAPSULATE-01}[draft][stakeholderRequirement]{References only via interfaces}
+IF a change set adds a reference to an artifact of another project that is
+not in the public interface of a release on which the referencing project
+depends, THEN reqman shall reject the change set.
+
+\emph{Rationale:} the public interface is a contract. Outside it, a project
+may change its specification without breaking the projects that depend on
+it.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODULE.UPGRADE-01}[draft][stakeholderRequirement]{Impact of a dependency upgrade}
+WHEN a user moves a project's dependency to another release, reqman shall
+list every artifact of the project that depends on an interface artifact of
+the earlier release that the later release alters, deprecates or removes
+from its public interface.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODULE.ACYCLIC-01}[draft][stakeholderRequirement]{No cyclic dependencies}
+IF a declared dependency would make a project's specification depend on
+itself through other specifications, THEN reqman shall reject the
+dependency.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{AI Agents}
+
+\begin{requirement}{HLR-AGENT.ACCESS-01}[draft][stakeholderRequirement]{Programmatic access for agents}
+reqman shall give agents a programmatic interface to every operation that a
+client offers a human user, with the content of each view in place of its
+graphical display.
+
+\emph{Rationale:} agents are users of reqman in their own right, not
+readers of an export; whatever a human user can do to a specification, an
+agent acting for one can do too, under the same rules.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\reqexpect{satisfy}{ADR-AGENT.PROTOCOL-01}{Choose the protocols through which agents reach reqman. Candidates include the Model Context Protocol and a command-line interface like the reqman-context script of the predecessor toolchain.}
+\end{requirement}
+
+\begin{requirement}{HLR-AGENT.CONTEXT-01}[draft][stakeholderRequirement]{Scoped context for agents}
+WHEN an agent requests an artifact, reqman shall return it, with the
+artifacts related to it up to the depth requested, as Markdown text free of
+the markup of the specification's source format.
+
+\emph{Rationale:} an agent's context is limited. It needs the artifact it
+works on and that artifact's neighbourhood, not whole chapters; the
+\texttt{reqman-context} skill does this today. How diagrams travel is left
+to derived requirements.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-AGENT.PROVENANCE-01}[draft][stakeholderRequirement]{Human or agent authorship}
+reqman shall record, with each change set, whether its author is a human
+user or an agent, and, for an agent, the agent's identity and the human user
+on whose behalf it acted.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-AGENT.APPROVAL-01}[draft][stakeholderRequirement]{Human approval of agent changes}
+WHEN an agent submits a change set that alters an artifact whose status is
+accepted or implemented, or that sets an artifact's status to accepted,
+reqman shall keep the change set unaccepted until a human user approves it.
+
+\emph{Rationale:} agents may draft and revise freely, but what the project
+has agreed on changes only with a human's consent, and only a human agrees
+to it in the first place.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-AGENT.REVIEW-01}[draft][stakeholderRequirement]{Human consent to agent reviews}
+WHEN an agent records the review of a suspect artifact whose status is
+accepted or implemented, reqman shall keep the artifact suspect until a
+human user approves the review.
+
+\emph{Rationale:} agents can review suspect artifacts at the volume a change
+produces, which is what makes propagation workable
+(\reqref{HLR-IMPACT.SUSPECT-01}). Where the project has agreed on an
+artifact, an agent's verdict on it still waits for a human, as the agent's
+change sets do (\reqref{HLR-AGENT.APPROVAL-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-AGENT.GUIDANCE-01}[draft][stakeholderRequirement]{Authoring rules for agents}
+WHEN an agent requests the authoring rules of a project, reqman shall return
+the artifact types, the relationship rules and the writing rules the project
+has adopted.
+
+\emph{Rationale:} the \texttt{req-writing} and \texttt{req-checking} skills
+carry these rules today, outside the tool and the same for every project.
+Served by reqman, they are the rules of the project the agent works on.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Collaboration}
+
+\begin{requirement}{HLR-COLLAB.CHANGESET-01}[draft][stakeholderRequirement]{Changes as change sets}
+reqman shall apply edits to a specification only through change sets, each
+accepted or rejected as a whole.
+
+A project may accept change sets as soon as they are submitted;
+\reqref{HLR-COLLAB.REVIEW-01} and \reqref{HLR-AGENT.APPROVAL-01} say when one
+waits.
+
+\emph{Rationale:} the change set is the unit of versioning
+(\reqref{HLR-MODEL.VERSION-01}), of impact analysis
+(\reqref{HLR-IMPACT.ANALYSIS-01}) and of review, as a pull request is for
+code.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-COLLAB.REVIEW-01}[draft][stakeholderRequirement]{Review before acceptance}
+WHERE a project requires review, reqman shall accept a change set only after
+as many human users as the project sets have approved it, excluding its
+author and, for a change set an agent wrote, the human user on whose behalf
+the agent acted.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-COLLAB.DIGEST-01}[draft][stakeholderRequirement]{Change sets reviewed by artifact}
+WHEN a user opens a change set for review, reqman shall present it artifact
+by artifact: each artifact it adds, alters or removes, with the artifact's
+differences, the rule breaches the change set brings into it, and the
+dependents it would make suspect.
+
+\emph{Rationale:} a change set that an agent writes may alter many
+artifacts. Read as line differences of text, it costs a reviewer in
+proportion to its length; read by artifact, with its consequences, in
+proportion to what it changes in meaning. In requirements as code, the same
+account can accompany the pull request that carries the change
+(\reqref{HLR-INTEROP.EXTERNAL-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-COLLAB.CONCURRENT-01}[draft][stakeholderRequirement]{No lost concurrent edits}
+IF a change set alters an artifact that another change set, accepted since
+the first was started, also altered, THEN reqman shall accept the first only
+after a user reconciles the two.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-COLLAB.STALE-01}[draft][stakeholderRequirement]{Stale references at acceptance}
+IF a change set references an artifact under a version that a change set
+accepted since it was started has superseded, THEN reqman shall update the
+reference to the current version before accepting the change set.
+
+\emph{Rationale:} reference propagation (\reqref{HLR-IMPACT.REFERENCES-01})
+reaches only what the specification held when the new version was accepted;
+a change set prepared at the same time would otherwise bring the old
+identifier back.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-COLLAB.DISCUSS-01}[draft][stakeholderRequirement]{Discussion threads}
+reqman shall let users post messages, and replies to them, in threads
+attached to an artifact or a change set, recording the author and the time
+of each message.
+
+\emph{Rationale:} the stakeholder wants threads of reqman's own rather than
+the review comments of a version-control host, which attach to lines of a
+file rather than to artifacts. The first release that meets this requirement
+can offer plain threads; notifications, mentions and the resolution of a
+thread can follow as derived requirements. Whether a thread follows its
+artifact from one version to the next is for those requirements to settle
+too.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Interoperability}
+
+\begin{requirement}{HLR-INTEROP.VCS-01}[draft][stakeholderRequirement]{Specification in version control}
+reqman shall keep a project's specification in a version-control
+repository, as text files in which a change to one artifact alters only the
+lines that hold that artifact.
+
+\emph{Rationale:} the governed system's code lives in a repository. A
+specification kept beside it is reviewed in the same pull requests, tagged
+with the same releases, and read by coding agents with the tools they
+already use. In the bootstrap release the repository holds the only copy of
+a specification; from a later release the service holds one too
+(\reqref{HLR-INTEROP.SYNC-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\reqexpect{satisfy}{ADR-INTEROP.FORMAT-01}{Choose the text format of a specification in a repository. Candidates include the reqman.sty LaTeX format, Markdown with structured front matter, and a purpose-built language; the requirements-as-code appendix surveys the formats in use.}
+\reqexpect{satisfy}{ADR-ARCH.STORAGE-01}{Decide how reqman reads and writes a specification in its repository while the repository holds the only copy, including what is not text of the specification: suspect marks, conflicts, reviews, findings, threads and provenance.}
+\end{requirement}
+
+\begin{requirement}{HLR-INTEROP.EXTERNAL-01}[draft][stakeholderRequirement]{Repository edits as change sets}
+WHEN a project's specification changes in its repository outside reqman,
+reqman shall take the change as one change set.
+
+\emph{Rationale:} in requirements as code, a specification changes through
+the repository's own workflow: a developer's commit, a pull request that an
+agent opens. Taken as change sets, those changes get versions
+(\reqref{HLR-MODEL.VERSION-01}), provenance
+(\reqref{HLR-AGENT.PROVENANCE-01}) and review like any other
+(\reqref{HLR-COLLAB.CHANGESET-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\reqexpect{satisfy}{ADR-ARCH.STORAGE-01}{Decide the unit in which a change made in the repository becomes a change set: a merged pull request, or a commit.}
+\end{requirement}
+
+\begin{requirement}{HLR-INTEROP.SYNC-01}[draft][stakeholderRequirement]{Service and repository in step}
+WHILE the service holds a copy of a project's specification, reqman shall
+carry each change accepted in that copy, or in the project's version-control
+repository, to the other.
+
+\emph{Rationale:} the stakeholder wants a specification held in both places:
+in the service, which serves clients, agents and users at once, and in the
+repository, where it is reviewed beside the code
+(\reqref{HLR-INTEROP.VCS-01}). The time a change may take to reach the
+other copy is left to a derived performance requirement.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\reqcover{deriveReqt}{REQ}
+\reqexpect{satisfy}{ADR-ARCH.STORAGE-01}{Decide how the service stores its copy of a specification and keeps it in step with the repository: the unit of change the two exchange, and what happens when both copies change at once (compare HLR-COLLAB.CONCURRENT-01).}
+\end{requirement}
+
+\begin{requirement}{HLR-INTEROP.IMPORT-01}[draft][stakeholderRequirement]{Import of reqman.sty specs}
+reqman shall import a specification written with \texttt{reqman.sty},
+keeping its artifact-type declarations and narrative sections, and each
+artifact's identifier, type, stereotype, status, title, relationships and
+coverage obligations, and its body where reqman's body format can express
+the body's constructs.
+
+\emph{Rationale:} this is how the bootstrap release takes over this
+document, and how other projects that use the predecessor toolchain move to
+reqman. What the import cannot keep, it reports
+(\reqref{HLR-INTEROP.LOSSES-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-INTEROP.LOSSES-01}[draft][stakeholderRequirement]{Import losses reported}
+IF a body that reqman imports holds a construct that reqman's body format
+cannot express, THEN reqman shall report the construct with its artifact.
+
+\emph{Rationale:} a body may hold any LaTeX, TikZ figures and
+\texttt{pgf-umlsd} sequence diagrams included, as this document's preamble
+shows. What cannot be kept must at least be known; the predecessor's log of
+unknown macros is the start of such a report.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-INTEROP.EXCHANGE-01}[draft][stakeholderRequirement]{Exchange with other tools}
+reqman shall exchange a project's specification with other
+requirement-management tools, in both directions, keeping each artifact's
+identifier, type, status, title and relationships, and the text of its body.
+
+\emph{Rationale:} a project's partners and customers may hold their
+requirements in tools of their own. A body's formatting may arrive in a
+lesser form where a standard cannot express it, as formulas and diagrams
+show in \hyperref[app:reqif]{the ReqIF appendix}. The standards to exchange
+through are for a decision to choose; the ReqIF appendix and
+\hyperref[app:oslc]{the OSLC appendix} describe the two the stakeholder
+named. The tools reqman exchanges with are left to a derived requirement.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\reqexpect{satisfy}{ADR-INTEROP.EXCHANGE-01}{Choose the standards through which reqman exchanges specifications with other tools (ReqIF, OSLC, or another), what each exchange keeps and loses of reqman's model, and how reqman's versioned identifiers map to the lasting identities those standards expect (see the ReqIF and OSLC appendices).}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Architecture and Deployment}
+
+\begin{requirement}{HLR-ARCH.TIERS-01}[draft][designConstraint]{Client and service tiers}
+reqman shall separate its clients from a service that serves the
+specifications to them, the two communicating only through a network
+interface.
+
+\emph{Rationale:} a constraint the stakeholder sets. One service lets
+several clients, agents and users share each specification, and can grow by
+instances (\reqref{HLR-ARCH.SCALE-01}). Further tiers within the service,
+such as a database tier, are a design decision.
+
+\reqcover{deriveReqt}{REQ}
+\reqexpect{satisfy}{ADR-ARCH.TIERS-01}{Decide the tiers of the service beyond the split between clients and service (a database tier, for instance) and the interfaces between them.}
+\reqexpect{satisfy}{ADR-ARCH.STORAGE-01}{Decide where the service finds the specifications: in the bootstrap release, in their repositories (HLR-INTEROP.VCS-01); from a later release, in a copy of its own, kept in step with the repository (HLR-INTEROP.SYNC-01).}
+\end{requirement}
+
+\begin{requirement}{HLR-ARCH.DESKTOP-01}[draft][stakeholderRequirement]{Desktop client}
+reqman shall provide a desktop client through which a human user can
+perform every operation that the high-level requirements give human users.
+
+The desktop client is the primary client: the bootstrap release provides it
+(\reqref{HLR-SCOPE.BOOTSTRAP-01}). The operating systems it runs on are left
+to a derived requirement (see Open Questions in the Introduction).
+
+\reqcover{deriveReqt}{REQ}
+\reqcover{satisfy}{ADR}
+\end{requirement}
+
+\begin{requirement}{HLR-ARCH.WEB-01}[draft][stakeholderRequirement]{Web client}
+reqman shall provide a web client through which a human user can perform,
+from a web browser with no software to install, every operation that the
+high-level requirements give human users.
+
+The web client is the secondary client: it follows the desktop client, and
+shares its views (\reqref{HLR-ARCH.ONECODE-01}).
+
+\reqcover{deriveReqt}{REQ}
+\reqcover{satisfy}{ADR}
+\end{requirement}
+
+\begin{requirement}{HLR-ARCH.ONECODE-01}[draft][designConstraint]{One code base for both clients}
+The Rust code of each view of the desktop client shall also compile,
+unchanged, for a web browser.
+
+\emph{Rationale:} a constraint the stakeholder sets, with the desktop client
+first and the web client second. The views are the largest part of a
+client, the graphs of the VIEW and CODE domains above all; written once,
+they serve both clients, and the web client can follow the desktop client
+without a second implementation. In a web browser, Rust code runs as
+WebAssembly. \hyperref[app:clients]{The appendix on client technology}
+checks that established Rust toolkits allow this, and what each way of
+doing it costs the graph and source-code views.
+
+\reqcover{deriveReqt}{REQ}
+\reqexpect{satisfy}{ADR-ARCH.CLIENTS-01}{Choose the client technology through which both clients share their views: a WebAssembly front end that a desktop shell hosts in a web view, one code base built natively for the desktop and to WebAssembly for the web, or a toolkit that draws its own widgets on both. Weigh the largest graph each keeps fluid, rich-text editing and accessibility (see the appendix on client technology).}
+\end{requirement}
+
+\begin{requirement}{HLR-ARCH.SCALE-01}[draft][performanceRequirement]{Horizontal scaling}
+The reqman service shall sustain a request rate that rises by at least
+\emph{N} per cent of one instance's rate with each service instance its
+operator adds, up to \emph{M} instances.
+
+\emph{N} and \emph{M} are for the stakeholder to set before this requirement
+moves to \texttt{proposed}. The mix of requests they apply to is left to a
+derived performance requirement.
+
+\reqcover{deriveReqt}{REQ}
+\reqcover{satisfy}{ADR}
+\end{requirement}
+
+\begin{requirement}{HLR-ARCH.GROW-01}[draft][stakeholderRequirement]{Scaling without interruption}
+WHEN the operator adds an instance to the reqman service, the service shall
+keep serving every connected client without interruption.
+
+\reqcover{deriveReqt}{REQ}
+\reqcover{satisfy}{ADR}
+\end{requirement}
+
+\begin{requirement}{HLR-ARCH.FAULT-01}[draft][stakeholderRequirement]{Tolerance of instance failure}
+WHILE the reqman service runs as several instances, IF one of them fails,
+THEN the service shall serve every request sent after the failure from its
+remaining instances.
+
+\reqcover{deriveReqt}{REQ}
+\reqcover{satisfy}{ADR}
+\end{requirement}
+
+\begin{requirement}{HLR-ARCH.DURABLE-01}[draft][stakeholderRequirement]{No change set lost on failure}
+IF a service instance fails, THEN the reqman service shall keep every change
+set accepted before the failure.
+
+\reqcover{deriveReqt}{REQ}
+\reqcover{satisfy}{ADR}
+\end{requirement}
+
+\begin{requirement}{HLR-ARCH.DEPLOY-01}[draft][stakeholderRequirement]{Workstation and cloud deployment}
+The reqman service shall run, from the same release, both on a single
+workstation and as several instances on a cloud platform.
+
+The cloud platforms are left to a derived requirement.
+
+\emph{Rationale:} a developer can run reqman alone, while a team or
+organisation runs it as a shared, scalable service
+(\reqref{HLR-ARCH.SCALE-01}, \reqref{HLR-ARCH.FAULT-01}).
+
+\reqcover{deriveReqt}{REQ}
+\reqcover{satisfy}{ADR}
+\end{requirement}
+
+\begin{requirement}{HLR-ARCH.RUST-01}[draft][designConstraint]{Rust as implementation language}
+The reqman development project shall write reqman's source code in Rust,
+except formal-verification models, behaviour-driven development scenarios,
+the markup, style sheets and glue code that a client platform needs around
+Rust code, database schemas and queries, and build and deployment scripts.
+
+\emph{Rationale:} a constraint the stakeholder sets. The exceptions leave
+room for the domain-specific languages of formal-verification and
+behaviour-driven development tools, with which the stakeholder expects
+reqman to be verified, and for what a platform or a tier cannot take in
+Rust. Extensions that others write for reqman, such as support for a
+language (\reqref{HLR-CODE.LANGUAGES-01}), are not reqman's source code.
+
+\reqcover{deriveReqt}{REQ}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Accounts, Groups, Roles and Users}
+
+\begin{requirement}{HLR-TENANT.ACCOUNT-01}[draft][stakeholderRequirement]{Independent accounts}
+The reqman service shall host several accounts, each with its own projects,
+members, groups and roles.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-TENANT.ISOLATION-01}[draft][stakeholderRequirement]{Isolation between accounts}
+IF a user requests to read or change a project of an account the user is
+not a member of, THEN reqman shall refuse the request, unless it reads the
+public interface of a release that the account shares with one of the
+user's accounts.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-TENANT.SHARE-01}[draft][stakeholderRequirement]{Releases shared between accounts}
+reqman shall let an account's administrators share the public interface of a
+release of one of the account's projects with other accounts.
+
+\emph{Rationale:} a component's specification is written once and depended
+upon (\reqref{HLR-MODULE.DEPEND-01}), also by the projects of other
+organisations. Sharing the public interface of a release gives them what
+they may reference (\reqref{HLR-MODULE.ENCAPSULATE-01}), and nothing more.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-TENANT.MEMBERSHIP-01}[draft][stakeholderRequirement]{Users in several accounts}
+reqman shall let one user be a member of several accounts, with a role in
+each account that does not depend on the user's roles in the others.
+
+\emph{Rationale:} a person may work for several organisations, or on
+several teams that keep separate accounts, and hold a different
+responsibility in each.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-TENANT.GROUP-01}[draft][stakeholderRequirement]{Groups of users}
+reqman shall let an account's administrators create groups of the account's
+members, each member able to belong to several of them.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-TENANT.ROLE-01}[draft][stakeholderRequirement]{Roles in projects}
+reqman shall let an account's administrators give each member and each
+group of the account a role in each project of the account.
+
+\emph{Rationale:} one user may write the specification of one project and
+only read another's. The roles, and the operations each allows, are left to
+derived requirements; among them are the roles of the human users who
+approve change sets (\reqref{HLR-COLLAB.REVIEW-01},
+\reqref{HLR-AGENT.APPROVAL-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-TENANT.ACCESS-01}[draft][stakeholderRequirement]{Access by project role}
+IF a user requests an operation on a project that no role the user holds in
+the project allows, THEN reqman shall refuse the operation.
+
+A user holds a role in a project directly, or through a group the user
+belongs to (\reqref{HLR-TENANT.ROLE-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-TENANT.DELEGATE-01}[draft][stakeholderRequirement]{Agents within their human's roles}
+IF an agent requests an operation that no role of the human user on whose
+behalf it acts allows, THEN reqman shall refuse the operation.
+
+\emph{Rationale:} an agent acts for a human user and never beyond them, so
+what the agent may do follows from that user's roles
+(\reqref{HLR-TENANT.ROLE-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-TENANT.AUTH-01}[draft][stakeholderRequirement]{Authenticated users and agents}
+The reqman service shall authenticate the sender of every request, human
+user or agent, before serving the request.
+
+\reqcover{deriveReqt}{FRE}
+\reqcover{satisfy}{ADR}
+\end{requirement}

@@ -1,0 +1,62 @@
+% Stakeholder Brief: each item of the brief the high-level requirements
+% answer, with the requirements that answer it -- a check that none was
+% dropped. Requirements added beyond the brief are listed last. A second
+% table records the stakeholder's answers to the open questions of the first
+% draft, with the requirements and appendices that reflect each.
+
+The high-level requirements answer a brief from the stakeholder, and the
+stakeholder's answers to the open questions of the first draft. The tables
+below list each item with the requirements that answer it, so that a
+reviewer can check that none was dropped.
+
+\section{Items of the Brief}
+
+The goal in the last but one row was added to the brief on 1 December 2026.
+The last row lists the requirements this document adds beyond the brief.
+
+\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}X}
+\hline
+Item of the brief & Answered by \\
+\hline
+\endhead
+A tool for AI agents and humans at the same time, a bridge between agents and developers & \reqref{HLR-AGENT.ACCESS-01}, \reqref{HLR-AGENT.CONTEXT-01}, \reqref{HLR-AGENT.PROVENANCE-01}, \reqref{HLR-AGENT.APPROVAL-01}, \reqref{HLR-AGENT.REVIEW-01}, \reqref{HLR-AGENT.GUIDANCE-01} \\
+Evolve the methods of the existing skills into the tool & \reqref{HLR-MODEL.ARTIFACT-01}, \reqref{HLR-MODEL.IDENTIFIER-01}, \reqref{HLR-MODEL.TYPES-01}, \reqref{HLR-MODEL.RELATIONS-01}, \reqref{HLR-MODEL.COVERAGE-01}, \reqref{HLR-CHECK.COVERAGE-01}, \reqref{HLR-CHECK.UNACCOUNTED-01}, \reqref{HLR-CHECK.STRUCTURE-01}, \reqref{HLR-CHECK.QUALITY-01}, \reqref{HLR-CHECK.FINDINGS-01}, \reqref{HLR-CHECK.RULES-01}, \reqref{HLR-INTEROP.IMPORT-01}, \reqref{HLR-INTEROP.LOSSES-01} \\
+Better editing & \reqref{HLR-EDIT.STRUCTURED-01}, \reqref{HLR-EDIT.VALIDATE-01}, \reqref{HLR-EDIT.RICH-01}, \reqref{HLR-EDIT.REFERENCE-01} \\
+Impact analysis & \reqref{HLR-IMPACT.ANALYSIS-01}, \reqref{HLR-IMPACT.SOURCE-01}, \reqref{HLR-MODULE.UPGRADE-01} \\
+Conflict analysis & \reqref{HLR-CONFLICT.CANDIDATE-01}, \reqref{HLR-CONFLICT.RECORD-01}, \reqref{HLR-CONFLICT.PARAMETER-01}, \reqref{HLR-CONFLICT.DERIVED-01}, \reqref{HLR-MODEL.PARAMETER-01}, \reqref{HLR-COLLAB.CONCURRENT-01} \\
+Automatic propagation of changes from a requirement to its dependents & \reqref{HLR-IMPACT.SUSPECT-01}, \reqref{HLR-IMPACT.REFERENCES-01}, \reqref{HLR-IMPACT.COPIES-01}, \reqref{HLR-IMPACT.PROPOSAL-01}, \reqref{HLR-COLLAB.STALE-01} \\
+Visual representation of the requirements, their dependents and their domains, with zoom, panning and search & \reqref{HLR-VIEW.GRAPH-01}, \reqref{HLR-VIEW.SEARCH-01}, \reqref{HLR-VIEW.FOCUS-01}, \reqref{HLR-VIEW.DOMAIN-01}, \reqref{HLR-VIEW.STATUS-01} \\
+Source code shown as packages, dependencies and UML diagrams & \reqref{HLR-CODE.PACKAGES-01}, \reqref{HLR-CODE.UML-01}, \reqref{HLR-CODE.OVERLAY-01}, \reqref{HLR-CODE.TRACE-01} \\
+Specifications that depend on other specifications through a public interface & \reqref{HLR-MODULE.RELEASE-01}, \reqref{HLR-MODULE.DEPEND-01}, \reqref{HLR-MODULE.INTERFACE-01}, \reqref{HLR-MODULE.ENCAPSULATE-01}, \reqref{HLR-MODULE.UPGRADE-01}, \reqref{HLR-MODULE.ACYCLIC-01} \\
+A bootstrap version, then each version developed with the one before it & \reqref{HLR-SCOPE.BOOTSTRAP-01}, \reqref{HLR-SCOPE.SELFHOST-01}, \reqref{HLR-SCOPE.MIGRATE-01}, \reqref{HLR-INTEROP.IMPORT-01} \\
+At least client and server tiers, possibly more & \reqref{HLR-ARCH.TIERS-01} \\
+Cloud compatible: horizontally scalable and fault-tolerant & \reqref{HLR-ARCH.SCALE-01}, \reqref{HLR-ARCH.GROW-01}, \reqref{HLR-ARCH.FAULT-01}, \reqref{HLR-ARCH.DURABLE-01}, \reqref{HLR-ARCH.DEPLOY-01} \\
+A desktop client and a web client, perhaps in WebAssembly & \reqref{HLR-ARCH.DESKTOP-01}, \reqref{HLR-ARCH.WEB-01} \\
+One service with independent accounts, groups and users, users in several groups; deferrable & \reqref{HLR-TENANT.ACCOUNT-01}, \reqref{HLR-TENANT.ISOLATION-01}, \reqref{HLR-TENANT.SHARE-01}, \reqref{HLR-TENANT.GROUP-01}, \reqref{HLR-TENANT.ACCESS-01}, \reqref{HLR-TENANT.DELEGATE-01}, \reqref{HLR-TENANT.AUTH-01} \\
+Written mainly in Rust; domain-specific languages allowed for formal verification and behaviour-driven development & \reqref{HLR-ARCH.RUST-01} \\
+Goal: improve the manageability and workflow of requirements as code, which the LaTeX approach borrows from, at the volume of text and code that coding agents produce & \reqref{HLR-SCOPE.RAC-01}, \reqref{HLR-CHECK.CI-01}, \reqref{HLR-COLLAB.DIGEST-01}, \reqref{HLR-CODE.CITATIONS-01}, \reqref{HLR-INTEROP.EXTERNAL-01}; \hyperref[app:rac]{the requirements-as-code appendix} \\
+Added beyond the brief & \reqref{HLR-MODEL.VERSION-01}, \reqref{HLR-MODEL.HISTORY-01}, \reqref{HLR-MODEL.NARRATIVE-01}, \reqref{HLR-COLLAB.CHANGESET-01}, \reqref{HLR-COLLAB.REVIEW-01}, \reqref{HLR-INTEROP.VCS-01}, \reqref{HLR-VIEW.DOCUMENT-01} \\
+\hline
+\end{xltabular}
+
+\section{Answers to Open Questions}
+
+On 1 December 2026 the stakeholder answered the open questions of the first
+draft. The first question, on the content of the bootstrap release, is still
+under consideration; the others are listed below with the requirements and
+appendices that now reflect them. The questions still open are in the
+Introduction (\hyperref[sec:open-questions]{Open Questions}).
+
+\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}X}
+\hline
+Answer & Reflected in \\
+\hline
+\endhead
+The desktop client is primary and the web client secondary; check whether one Rust crate, with WebAssembly, can give both & \reqref{HLR-ARCH.DESKTOP-01}, \reqref{HLR-ARCH.WEB-01}, \reqref{HLR-ARCH.ONECODE-01}, \reqref{HLR-SCOPE.BOOTSTRAP-01}; \hyperref[app:clients]{the appendix on client technology} \\
+A specification is held both in the service and in its version-control repository; the bootstrap release holds it in the repository only, and later releases keep the two in step & \reqref{HLR-INTEROP.VCS-01}, \reqref{HLR-INTEROP.SYNC-01}, \reqref{HLR-ARCH.TIERS-01} \\
+The source-code views cover UML sequence, state machine and deployment diagrams besides class diagrams; Rust first, further languages through plugins & \reqref{HLR-CODE.UML-01}, \reqref{HLR-CODE.SEQUENCE-01}, \reqref{HLR-CODE.STATE-01}, \reqref{HLR-CODE.DEPLOYMENT-01}, \reqref{HLR-CODE.RUST-01}, \reqref{HLR-CODE.LANGUAGES-01} \\
+One user may belong to several accounts, with a different role in each, and holds a role in each project & \reqref{HLR-TENANT.MEMBERSHIP-01}, \reqref{HLR-TENANT.ROLE-01}, \reqref{HLR-TENANT.ACCESS-01} \\
+reqman has discussion threads of its own, plain at first & \reqref{HLR-COLLAB.DISCUSS-01} \\
+Exchange through ReqIF, OSLC or other standards is for later decisions & \reqref{HLR-INTEROP.EXCHANGE-01}; \hyperref[app:reqif]{the ReqIF appendix}, \hyperref[app:oslc]{the OSLC appendix} \\
+\hline
+\end{xltabular}

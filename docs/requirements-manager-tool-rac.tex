@@ -1,0 +1,136 @@
+% Appendix: requirements as code, as background for reqman's goal
+% (HLR-SCOPE.RAC-01) and for the decision on the text format
+% (ADR-INTEROP.FORMAT-01). It informs; it decides nothing. Tool facts
+% checked against each tool's documentation, December 2026.
+
+Requirements as code treats a specification as source code treats a
+program: as plain-text files in the version-control repository of the
+system they govern, changed through pull requests, checked by continuous
+integration, and published from the text. Software-centric teams
+increasingly work this way, in Markdown, YAML or TOML files, or in the
+formats of tools such as Sphinx-Needs and OpenFastTrace. Pull requests and
+continuous integration take the place of requirement databases whose
+contents travel as XML exports (\hyperref[app:reqif]{the ReqIF appendix}).
+This appendix describes the practice and its tools, where the predecessor
+toolchain stands, and what reqman adds. It is background for reqman's goal
+(\reqref{HLR-SCOPE.RAC-01}) and decides nothing.
+
+\section{The Practice}
+
+\begin{itemize}
+  \item \textbf{Text beside the code.} Each requirement is a block of text
+    with an identifier, in a file of the governed system's repository. The
+    specification and the code share one history, one set of branches and
+    one set of release tags.
+  \item \textbf{Pull requests as change control.} A change to a requirement
+    is reviewed, discussed and merged like a change to code, often in the
+    same pull request as the code it concerns.
+  \item \textbf{Traceability in continuous integration.} Each pull request
+    runs tools that check the links between requirements, and from
+    requirements to code and tests, and fail the request when a link breaks
+    or coverage falls short.
+  \item \textbf{Documents built from the text.} The readable specification,
+    with its tables and traceability reports, is generated from the files,
+    as this document is.
+\end{itemize}
+
+What the practice gives up is what a requirement database offers:
+structured editing, an index of the links that is always current, views
+beyond the document, and change management that understands requirements
+rather than lines of text.
+
+\section{Tools}
+
+\hyperref[tab:rac-tools]{The table of tools} lists five open-source tools
+that represent the practice. Each keeps its specifications as text in a
+repository, and traces them in its own way.
+
+\begin{table}[!htb]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{4.1cm} >{\raggedright\arraybackslash}X}
+\hline
+Tool & Text format & Traceability \\
+\hline
+Sphinx-Needs & Directives in the reStructuredText or Markdown pages of a Sphinx documentation project, one for each requirement, specification, test or other ``need''. & Links between needs, with filtered tables and diagrams. A needs.json file exports every need, and other projects import it to link to them. \\
+OpenFastTrace & Specification items in Markdown, with identifiers of three parts: artifact type, name and revision. & Each item names the artifact types that must cover it (Needs) and the items it covers (Covers). Tags in source code and tests cover items; a trace reports missing links, and links outdated by a newer revision. \\
+Doorstop & One YAML file per item; a directory of items forms a document. & Links from an item to its parents, each recorded with a fingerprint of the parent. When the parent changes, the link becomes suspect until someone clears it. \\
+StrictDoc & SDoc, a text format of its own. & Links between requirements and to source code; documents in HTML and a web editor; ReqIF import and export, still experimental. \\
+TRLC and LOBSTER & TRLC, a typed language for requirements and their metadata, developed at BMW. & LOBSTER gathers traceability and coverage evidence, for standards such as ISO~26262, from TRLC, C and C++, Python, Simulink and codebeamer, and from Rust through a third-party tool. \\
+\hline
+\end{tabularx}
+\caption{Tools for requirements as code.}
+\label{tab:rac-tools}
+\end{table}
+
+Several of reqman's ideas appear among them. OpenFastTrace's Needs are
+coverage obligations, declared by the item to be covered, and its revisions
+are versions carried in the identifier. Doorstop's suspect links are
+reqman's suspect dependents (\reqref{HLR-IMPACT.SUSPECT-01}). Sphinx-Needs'
+import of another project's needs is a step toward modular specifications
+(\reqref{HLR-MODULE.DEPEND-01}).
+
+\section{Where the Predecessor Stands}
+
+The predecessor toolchain (\hyperref[sec:predecessor]{Predecessor
+Toolchain}) is requirements as code in LaTeX. Each artifact is a
+\texttt{requirement} environment in a file of the repository. Its
+relationships and coverage obligations are macros inside it, and
+implementation markers in Rust comments tie code to artifacts. Each build
+checks coverage, draws the diagrams, and exports a JSON file that agents
+query. Its model goes further than most of the tools above, with the
+relationship kinds of SysML requirement diagrams, coverage obligations and
+versioned identifiers together.
+
+Its tools, though, were made for people writing at a person's pace. With
+coding agents writing much of the specification text and source code, five
+limits show:
+\begin{itemize}
+  \item Feedback comes only when the whole document is built.
+  \item Review reads line differences of LaTeX source, macros included,
+    rather than changes to artifacts.
+  \item No check in continuous integration fails a change that breaks a
+    rule: coverage gaps are reported, never enforced.
+  \item Nothing checks the identifiers that code cites. The scan of
+    implementation markers warns of a duplicate marker, but not of a marker
+    that names a missing or superseded artifact; comments and test names
+    are not read at all.
+  \item Agents read the specification through an export that is only as
+    current as the last build.
+\end{itemize}
+
+\section{What reqman Adds}
+
+\hyperref[tab:rac-gaps]{The table of limits} pairs each limit with the
+requirements that remove it. Together they are what
+\reqref{HLR-SCOPE.RAC-01} asks for: requirements as code that stay
+manageable at the volume of change coding agents produce.
+
+\begin{table}[!hb]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{5.2cm} >{\raggedright\arraybackslash}X}
+\hline
+Limit of the predecessor & Requirements that remove it \\
+\hline
+Feedback only when the document is built & \reqref{HLR-EDIT.VALIDATE-01}, \reqref{HLR-EDIT.STRUCTURED-01} \\
+Review by line differences of source & \reqref{HLR-COLLAB.DIGEST-01}, \reqref{HLR-IMPACT.ANALYSIS-01} \\
+No check that fails a change & \reqref{HLR-CHECK.CI-01}, \reqref{HLR-CHECK.RULES-01} \\
+Citations in code unchecked & \reqref{HLR-CODE.CITATIONS-01}, \reqref{HLR-IMPACT.SOURCE-01} \\
+Agents read a build's export & \reqref{HLR-AGENT.ACCESS-01}, \reqref{HLR-AGENT.CONTEXT-01} \\
+Edits made in the repository are invisible to the tool & \reqref{HLR-INTEROP.EXTERNAL-01} \\
+\hline
+\end{tabularx}
+\caption{Limits of the predecessor at agent volume.}
+\label{tab:rac-gaps}
+\end{table}
+
+\section{For the Text Format}
+
+The formats above are the candidates for the decision on reqman's own text
+format (ADR-INTEROP.FORMAT-01). Markdown with structured front matter is
+what agents and reviewers read most fluently. YAML and TOML hold structured
+attributes well and long prose less so. reStructuredText and LaTeX carry
+rich documents, at the cost of heavier markup. Whatever the choice,
+\reqref{HLR-INTEROP.VCS-01} asks that a change to one artifact alter only
+that artifact's lines, which favours one block, or one file, per artifact.

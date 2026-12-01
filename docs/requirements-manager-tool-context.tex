@@ -1,0 +1,119 @@
+% System Context: who uses reqman, what it exchanges with, and the toolchain
+% it replaces.
+
+\hyperref[fig:context]{The context diagram} shows reqman among its users and
+the systems it exchanges information with.
+
+\begin{figure}[tb]
+\centering
+\adjustbox{max width=\linewidth}{%
+\begin{tikzpicture}[
+    font=\small,
+    sys/.style={draw, thick, rounded corners, fill=blue!8, align=center,
+                minimum width=3.6cm, minimum height=2.4cm},
+    actor/.style={draw, rounded corners, fill=yellow!15, align=center,
+                  minimum width=3.4cm, minimum height=1.1cm},
+    ext/.style={draw, rounded corners, fill=black!4, align=center,
+                minimum width=3.4cm, minimum height=1.1cm},
+    flow/.style={{Stealth}-{Stealth}, thin},
+    lbl/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center}]
+  \node[sys]   (rm)    at (0, 0)      {\textbf{reqman}\\[3pt] clients\\service};
+  \node[actor] (human) at (-5.4, 1.6) {Human users\\(authors, reviewers,\\developers)};
+  \node[actor] (agent) at (-5.4, -1.6) {AI agents};
+  \node[actor] (op)    at (0, -3.4)   {Operator};
+  \node[ext]   (ci)    at (-5.4, -3.8) {Continuous\\integration};
+  \node[ext]   (other) at (0, 3.4)    {Specifications of\\other projects};
+  \node[ext]   (tools) at (5.4, 3.4)  {Other requirement\\tools};
+  \node[ext]   (vcs)   at (5.4, 1.4)  {Version-control\\repository};
+  \node[ext]   (code)  at (5.4, -0.6) {Source code of the\\governed system};
+  \node[ext]   (doc)   at (5.4, -2.6) {Published document\\(PDF, HTML)};
+  \draw[flow] (human) -- node[lbl] {desktop or\\web client} (rm);
+  \draw[flow] (agent) -- node[lbl] {agent\\interface} (rm);
+  \draw[flow] (op)    -- node[lbl] {deploy, run} (rm);
+  \draw[flow] (ci)    -- node[lbl] {checks} (rm);
+  \draw[flow] (other) -- node[lbl] {public interfaces} (rm);
+  \draw[flow] (tools) -- node[lbl] {exchange} (rm);
+  \draw[flow] (vcs)   -- node[lbl] {specification\\as text} (rm);
+  \draw[-{Stealth}, thin] (code) -- node[lbl] {structure,\\markers} (rm);
+  \draw[-{Stealth}, thin] (rm)   -- node[lbl] {publish} (doc);
+\end{tikzpicture}%
+}
+\caption{System context of reqman.}
+\label{fig:context}
+\end{figure}
+
+\section{Users}
+
+reqman has two kinds of user, and treats both as first-class.
+
+\begin{itemize}
+  \item \textbf{Human users} write and review specifications, decide on the
+    changes agents propose, and develop the governed systems. Among them, an
+    \emph{operator} deploys and runs the reqman service, and, once accounts
+    exist, an account's administrators manage its groups and the roles its
+    users hold in its projects. One person may belong to several accounts,
+    with a different role in each.
+  \item \textbf{AI agents} act on behalf of a human user. A coding agent
+    reads the requirements that bear on the code it writes and cites them in
+    that code; a specification agent drafts, checks and revises artifacts.
+    Agents reach reqman through a programmatic interface rather than a
+    graphical client, and receive text sized for a model's context rather
+    than whole documents.
+\end{itemize}
+
+\section{External Systems}
+
+\begin{itemize}
+  \item \textbf{Version-control repository.} The governed system's code
+    lives in a repository, and its specification is kept there too, as
+    text, so that both are reviewed and versioned together. In the bootstrap
+    release the repository holds the only copy of the specification; later,
+    the service holds one as well, kept in step with the repository.
+  \item \textbf{Continuous integration.} The repository's continuous
+    integration runs reqman's checks on each change, and fails a change
+    that breaks a rule the project marks as blocking
+    (\reqref{HLR-CHECK.CI-01}).
+  \item \textbf{Source code of the governed system.} reqman reads it for
+    three purposes: the markers by which code declares the artifacts it
+    implements or verifies; the structure (packages, modules, types, calls
+    and their dependencies) that its source-code views display, Rust first
+    and further languages through extensions; and the deployment
+    descriptors from which it draws the system's deployment.
+  \item \textbf{Specifications of other projects.} A specification may
+    depend on the public interface of a release of another project's
+    specification, held by the same reqman service.
+  \item \textbf{Other requirement tools.} Partners and customers may hold
+    their requirements in tools of other vendors, with which reqman
+    exchanges specifications. \hyperref[app:reqif]{The ReqIF appendix} and
+    \hyperref[app:oslc]{the OSLC appendix} describe two standards for doing
+    so.
+  \item \textbf{Published document.} reqman publishes a specification as a
+    document, in PDF and HTML, for readers who do not use a client.
+\end{itemize}
+
+\section{Predecessor Toolchain}
+\label{sec:predecessor}
+
+reqman replaces a toolchain that already supports the method this document
+follows, and is the toolchain this document is built with:
+\begin{itemize}
+  \item \texttt{reqman.sty}, a LaTeX package: the \texttt{requirement}
+    environment, the relationship and coverage macros, and the identifier
+    grammar.
+  \item \texttt{reqman-report.py}, a post-processor run by each build: the
+    traceability report, the coverage tables, the requirement diagrams and
+    domain overview, the implementation markers read from source code, and
+    a JSON export of the whole specification.
+  \item \texttt{reqman-html.py}, which renders a reading copy of the
+    specification in HTML.
+  \item Three agent skills: \texttt{req-writing} (writing artifacts with
+    EARS and INCOSE rules), \texttt{req-checking} (auditing them), and
+    \texttt{reqman-context} (querying an artifact's neighbourhood, and the
+    artifacts a change reaches, from the JSON export).
+\end{itemize}
+Its limits are those of a document build: errors surface only when the
+document is built, there is no history beyond the version-control
+repository's, one person edits one copy at a time, diagrams are static, and
+there is no service for clients or agents to share. The bootstrap release
+must take over this specification from it without loss
+(\reqref{HLR-INTEROP.IMPORT-01}).

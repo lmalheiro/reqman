@@ -1,0 +1,127 @@
+% Appendix: the Requirements Interchange Format, as background for the
+% decision on exchange with other tools (ADR-INTEROP.EXCHANGE-01). It
+% informs; it decides nothing. Facts checked against omg.org/spec/ReqIF and
+% the ProSTEP iViP Implementation Guide, December 2026.
+
+The Requirements Interchange Format, ReqIF\texttrademark{}, is the standard
+through which requirement tools of different vendors exchange requirements
+with their attributes and relationships. It was born in the German
+automotive industry, where manufacturers and their suppliers pass
+specifications back and forth without sharing a tool, and has been a
+standard of the Object Management Group (OMG) since 2011. This appendix
+describes it as background for the decision on exchange with other tools
+(\reqref{HLR-INTEROP.EXCHANGE-01}); it decides nothing.
+
+\section{The Standard}
+
+ReqIF~1.0.1 was adopted in April 2011, ReqIF~1.1 in October 2013, and
+ReqIF~1.2, the current version, in July 2016 (OMG document
+formal/16-07-01). The versions after the first changed only the text of the
+standard: the XML schema and the model beneath it are still those of
+1.0.1. The OMG states that almost all requirement-management and SysML
+modelling tools import and export ReqIF.
+
+The standard fixes structure, not meaning: it defines no attribute of its
+own, and every exchange declares the attributes it carries. What the
+standard leaves open, the \emph{ReqIF Implementation Guide} of the ProSTEP
+iViP association settles by convention (version~1.10, January 2024). Among
+other things, it names the attributes most exchanges carry, such as
+\texttt{ReqIF.ForeignID} for a tool's own identifier, \texttt{ReqIF.Name}
+for a title, \texttt{ReqIF.Text} for the text, and
+\texttt{ReqIF.ChapterName} for a heading.
+
+\section{The Model}
+
+An exchange is an XML document, a \texttt{.reqif} file; a
+\texttt{.reqifz} file is a ZIP archive that holds one or more such
+documents with the files their text embeds, such as images. A document has
+a header, which names it, the tools involved and the time it was written,
+and a content made of the elements in
+\hyperref[tab:reqif-model]{the table of ReqIF elements}. Tool extensions
+carry anything else, for the tools that understand them.
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.2cm} X}
+\hline
+Element & Role \\
+\hline
+Datatype definition & The type of an attribute's values: Boolean, integer, real, date, string, enumeration, or XHTML for formatted text. \\
+Spec type & The type of a spec object, spec relation, specification or relation group, with the attributes its instances carry. \\
+Spec object & An item of the exchange, a requirement for instance, with a value for each attribute of its type. \\
+Spec relation & A typed, directed link from a source spec object to a target spec object. \\
+Specification & A tree of nodes that places spec objects in the order of a document. One spec object can appear in several specifications. \\
+Relation group & The spec relations between two specifications. \\
+\hline
+\end{tabularx}
+\caption{ReqIF elements.}
+\label{tab:reqif-model}
+\end{table}
+
+Every element that can be identified carries an identifier meant to last
+for the element's whole life, so that a tool receiving a later exchange
+updates the elements it already holds instead of duplicating them, and the
+time of the element's last change, from which the receiver learns what
+changed. An attribute, or a node of a specification, can be marked as
+editable or not: the sender tells the receiver what it may change before
+the exchange comes back. This is how partners make round trips, each
+editing its own attributes.
+
+\section{reqman's Model in ReqIF}
+
+\hyperref[tab:reqif-mapping]{The mapping table} shows how the model of
+\hyperref[sec:refinement-model]{the Refinement Model} would travel in
+ReqIF. Most of it maps directly. What does not is what sets reqman apart:
+coverage obligations, history, and the state of a specification's review.
+
+\begin{table}[!hb]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}p{3.5cm} X}
+\hline
+reqman & ReqIF & Remarks \\
+\hline
+Artifact type & Spec object type, one per artifact type & The prefix, stereotype and description become the type's name and description. \\
+Artifact & Spec object & \\
+Identifier & \texttt{ReqIF.ForeignID} & The ReqIF identifier cannot be reqman's, which changes with each version. It must last across versions: the identifier without its version, for instance. \\
+Title & \texttt{ReqIF.Name} & \\
+Body & \texttt{ReqIF.Text}, as XHTML & Formatting, lists and tables convert. Formulas and diagrams travel as embedded images, or as text. \\
+Status, stereotype, version & Enumeration and string attributes & \\
+Relationship & Spec relation, one spec relation type per kind & Source and target keep their direction. \\
+Coverage obligation & None & Only as an attribute or a tool extension, which other tools ignore. \\
+Narrative sections and their order & Specification & Headings as spec objects with \texttt{ReqIF.ChapterName}; prose as spec objects of a type of its own. \\
+Parameter & Numeric attributes & A range takes two attributes, and its unit a third. \\
+History, change sets, provenance, suspect marks, conflicts, threads & None & An exchange is a snapshot. The time of each element's last change is all it carries of history. \\
+Release and public interface & One exchange document & A natural fit: the public interface of a release, sent to a partner that does not use reqman. \\
+\hline
+\end{tabularx}
+\caption{reqman's model in ReqIF.}
+\label{tab:reqif-mapping}
+\end{table}
+
+\section{Assessment for reqman}
+
+\paragraph{For.} ReqIF is the one standard that nearly every requirement
+tool reads and writes, which makes it the way to reach partners and
+customers whose tools are not reqman. An exchange is a file, so the tools
+need no connection to each other, and the editable flags allow controlled
+round trips. ReqIF also suits modular specifications
+(\reqref{HLR-MODULE.INTERFACE-01}): the public interface of a release is a
+natural exchange document. Being XML with a published schema, it is a
+contained piece of work for a Rust implementation.
+
+\paragraph{Against.} Each exchange must agree on its attribute names,
+relation types and text conventions, and tools differ in the parts of the
+standard they honour. A file is a snapshot, without history, review or live
+link, so what an exchange brings back must enter as a change set
+(\reqref{HLR-COLLAB.CHANGESET-01}). reqman's versioned identifiers need a
+lasting mapping, and its coverage obligations and change history do not
+travel unless both sides agree on extensions.
+
+\paragraph{For the decision.} ReqIF answers the exchange of whole
+specifications with organisations that use other tools. It does not link
+reqman's artifacts to resources that stay in other tools; that is the field
+of OSLC (\hyperref[app:oslc]{the OSLC appendix}).
+
+ReqIF is a trademark of Object Management Group, Inc.

@@ -1,0 +1,254 @@
+% Introduction: purpose, scope and releases, the refinement model, the
+% conventions the requirements follow, the domains, and the terms used.
+
+\section{Purpose}
+
+This document specifies the Human-AI Requirement Manager, \emph{reqman}
+for short: a tool to write, connect, analyse and publish the requirements of
+software systems, used by human developers and by AI agents alike. reqman is
+meant as the bridge between the two. The requirements it holds orient the
+development of other systems, components and tools; humans and agents read
+them, change them, and trace the code they write back to them, through the
+same model and under the same rules.
+
+reqman grows out of a working method that already exists: requirements
+written as LaTeX environments with the \texttt{reqman.sty} package, a
+post-processor that checks their coverage and draws their diagrams, and
+agent skills that write, check and query them (see
+\hyperref[sec:predecessor]{Predecessor Toolchain}, in the System Context). reqman keeps the method's model and rules,
+and adds what a document build cannot offer: editing with immediate
+feedback, analysis of the impact of a change and of conflicts between
+requirements, propagation of a change to the artifacts built on it,
+navigable views of the requirements and of the source code, specifications
+that depend on other specifications, and service to many users at once.
+
+Its goal is to make requirements as code manageable at the volume of text
+and code that coding agents produce (\reqref{HLR-SCOPE.RAC-01}).
+Software-centric teams increasingly keep their specifications as plain-text
+files in the repository of the code they govern, where pull requests and
+continuous integration take the place of requirement databases and their XML
+exports (\hyperref[app:rac]{the requirements-as-code appendix}). The
+predecessor toolchain borrows from that approach, but its tools were made
+for people writing at a person's pace: its feedback comes when the document
+is built, its reviews read line differences of LaTeX source, and nothing
+checks the requirement identifiers that code cites. Coding agents now write
+specification text and source code faster than anyone can read it line by
+line. reqman keeps the approach, and supplies the tools that make its volume
+manageable: checks while writing and in continuous integration, review by
+artifact rather than by line, checked citations in code, and context served
+to agents in the slices they need.
+
+This version of the document holds the high-level requirements (HLR) only.
+The chapters after them are placeholders, filled as the requirements are
+refined. Its appendices map the stakeholder's brief to the requirements, and
+gather the background that the first decisions will draw on: requirements
+as code, the Requirements Interchange Format, Open Services for Lifecycle
+Collaboration, and the technology that can give both clients one code base.
+
+\section{Scope and Releases}
+\label{sec:scope}
+
+reqman is built in releases. The first, the \emph{bootstrap release}, is the
+smallest one able to hold this specification and carry its own further
+development: \reqref{HLR-SCOPE.BOOTSTRAP-01} lists the high-level
+requirements it meets. From then on, every release is specified with the
+release before it (\reqref{HLR-SCOPE.SELFHOST-01}), so that each version of
+the tool is used in earnest to build the next one.
+
+Until the bootstrap release exists, this specification is kept with the
+LaTeX toolchain it will replace. The bootstrap release provides the desktop
+client, the primary one; the web client, the secondary one, follows from the
+same code (\reqref{HLR-ARCH.ONECODE-01}). It keeps each specification in its
+version-control repository only; from a later release, the service holds a
+copy of its own, kept in step with the repository
+(\reqref{HLR-INTEROP.SYNC-01}).
+
+The requirements left out of the bootstrap release are not optional: they
+are met by later releases, in an order to be planned. The stakeholder named
+one of them as deferrable to an advanced release: the hosting of several
+accounts, groups, roles and users (the TENANT domain).
+
+\section{The Refinement Model}
+\label{sec:refinement-model}
+
+Every element of a specification is an \emph{artifact}: an identified,
+typed, statused unit with a title and a body. Artifacts are related by
+typed, directed relationships, and each declares what it expects further
+down the chain. The model takes its inspiration from SysML\textsuperscript{\textregistered}
+requirement diagrams without following them strictly.
+
+\paragraph{Artifact types.}
+\hyperref[tab:sysml-requirement-stereotypes]{The table of requirement stereotypes}
+lists the types this document uses, in the order a need is refined. A high-level requirement (HLR) states a stakeholder need without
+committing to a solution. Use cases (UC) refine it into behaviour; base and
+functional requirements (REQ, FRE) derive from it, still solution-neutral.
+Architecture decisions (ADR) choose among alternatives to satisfy them;
+structural and functional designs (SDS, FDS) realise the decisions. Test
+cases (TC) verify that requirements, decisions and designs hold, and
+implementations (IMP) are the markers in the source code that satisfy them.
+TC and IMP end the chain: they are \emph{terminal}.
+
+\includereqstereotypes
+
+\paragraph{Relationships.} A relationship is written in its source artifact
+and points at its target. \hyperref[tab:relationships]{The table of
+relationship kinds} gives each kind.
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{4.2cm} X}
+\hline
+Relationship & From source to target & Meaning \\
+\hline
+deriveReqt & requirement to the more abstract requirement or decision it derives from & The source adds detail or constraint to the target. \\
+refine & use case or other element to a requirement & The source elaborates the target without adding obligations. \\
+satisfy & decision, design or implementation to a requirement & The source fulfils the target. \\
+verify & test case to an artifact & The source shows that the target holds. \\
+trace & any artifact to any artifact & A dependency no other kind describes. \\
+copy & copy to master & The source repeats the target's text verbatim. \\
+conflict & between two artifacts & The two impose incompatible obligations, pending a resolution. \\
+\hline
+\end{tabularx}
+\caption{Relationship kinds.}
+\label{tab:relationships}
+\end{table}
+
+\paragraph{Coverage obligations.} Each artifact that is not terminal
+declares the downstream coverage it needs: a kind of relationship from a
+type of artifact (``a use case must refine me''), a relationship from one
+specific artifact, named before it exists, with a note of what it must
+specify, or a terminal marker, with the reason no further coverage is
+needed. The Traceability Analysis chapter lists the obligations still unmet.
+
+\paragraph{Versions.} An identifier has the form
+\texttt{TYPE-SUBID-VERSION}: \reqref{HLR-MODEL.VERSION-01} is version 01 of
+a high-level requirement in the MODEL domain. When a change alters an
+artifact's title or body, the artifact takes its next version, once per
+change, and every reference follows. A change of status alone does not
+count.
+
+\section{Conventions}
+
+Each requirement's normative statement comes first in its body, in one of
+the sentence patterns of the Easy Approach to Requirements Syntax (EARS):
+\begin{itemize}
+  \item \textbf{Ubiquitous:} The \emph{system} shall \emph{response}.
+  \item \textbf{Event-driven:} WHEN \emph{trigger}, the \emph{system} shall \emph{response}.
+  \item \textbf{State-driven:} WHILE \emph{state}, the \emph{system} shall \emph{response}.
+  \item \textbf{Unwanted behaviour:} IF \emph{condition}, THEN the \emph{system} shall \emph{response}.
+  \item \textbf{Optional feature:} WHERE \emph{feature}, the \emph{system} shall \emph{response}.
+\end{itemize}
+``Shall'' is the only binding word. Rationale and notes follow the
+statement. Rationale binds nothing. The Definitions bind wherever their
+terms appear in a statement, and so does a note that defines a term of its
+own statement; any other note binds nothing. Every artifact here starts as
+\texttt{draft}; the other statuses are \texttt{proposed},
+\texttt{accepted}, \texttt{implemented} and \texttt{deprecated}.
+
+\section{Domains}
+
+The part of an identifier's SUBID before the first dot names the artifact's
+\emph{domain}, the concern it belongs to. The high-level requirements fall
+into these domains:
+\begin{itemize}
+  \item \textbf{SCOPE:} the goal of reqman, what each release contains, and how reqman is used to build itself.
+  \item \textbf{MODEL:} the artifacts, types, relationships, obligations, versions and history a specification is made of.
+  \item \textbf{EDIT:} writing artifacts.
+  \item \textbf{CHECK:} reports of gaps and rule breaches in a specification, on request and in continuous integration.
+  \item \textbf{IMPACT:} what a change reaches, and how it is carried to what it reaches.
+  \item \textbf{CONFLICT:} finding, recording and resolving incompatible artifacts.
+  \item \textbf{VIEW:} graphs of the specification, and the published document.
+  \item \textbf{CODE:} the source code of the governed system, its views and languages, and its links to the artifacts.
+  \item \textbf{MODULE:} specifications that depend on the public interfaces of other specifications.
+  \item \textbf{AGENT:} AI agents as users.
+  \item \textbf{COLLAB:} change sets, review, concurrent work and discussion.
+  \item \textbf{INTEROP:} exchange with version control, with the LaTeX toolchain and with other requirement tools.
+  \item \textbf{ARCH:} tiers, clients, deployment, scaling and implementation language.
+  \item \textbf{TENANT:} accounts, groups, roles and users.
+\end{itemize}
+\hyperref[fig:overview]{The domain overview} shows the domains with their
+artifact counts and the relationships between them.
+
+\begin{figure}[tb]
+\centering
+\adjustbox{max width=\linewidth}{\reqoverviewdiagram}
+\caption{Domain overview.}
+\label{fig:overview}
+\end{figure}
+
+\section{Definitions}
+
+\begin{itemize}
+  \item \textbf{Account:} an independent tenancy of the reqman service, with its own projects, members, groups and roles.
+  \item \textbf{Agent:} an AI program that works with reqman on behalf of a human user.
+  \item \textbf{Alteration (of an artifact):} a change to its title or its body, other than one that only updates a reference to another artifact's new version. To alter an artifact is to make an alteration of it.
+  \item \textbf{Artifact:} an identified, typed element of a specification: a requirement, use case, decision, design, test case or implementation marker.
+  \item \textbf{Change set:} a group of edits to a specification, accepted or rejected as a whole.
+  \item \textbf{Citation:} an identifier in the form of an artifact's, written in the governed system's source code: in a comment, an implementation marker or a test name.
+  \item \textbf{Client:} a program through which a human user works with reqman: the desktop client or the web client.
+  \item \textbf{Dependent:} an artifact that holds a relationship, other than a conflict, whose target is a given artifact.
+  \item \textbf{Deployment descriptor:} a file in the governed system's repository that defines how the system is deployed, such as a container image definition or an orchestration manifest.
+  \item \textbf{Governed system:} the system, component or tool whose development a project's specification orients.
+  \item \textbf{Group:} a set of an account's members, through which they receive roles together.
+  \item \textbf{Operator:} the person who deploys and runs the reqman service.
+  \item \textbf{Project:} the unit that holds one specification, its history and its releases.
+  \item \textbf{Public interface:} the artifacts of a specification that other specifications may reference.
+  \item \textbf{Release (of a specification):} a labelled state of a specification that no later change alters.
+  \item \textbf{Release (of reqman):} a version of reqman itself, as its development project delivers it.
+  \item \textbf{Requirements as code:} the practice of keeping a specification as text in the version-control repository of the system it governs, changed through the repository's pull requests and checked by its continuous integration, like source code.
+  \item \textbf{Role:} a set of operations that a user may perform, in an account or in one of its projects. An account's administrators hold the role that manages its users, groups and roles.
+  \item \textbf{Service:} the server side of reqman, which serves the specifications to the clients and agents.
+  \item \textbf{Source-code view:} a view drawn from the governed system's source code: its packages and modules, or a UML class, sequence or state machine diagram.
+  \item \textbf{Specification:} the artifacts and narrative sections of one project.
+  \item \textbf{Suspect:} the state of a dependent whose target has changed since the dependent was last reviewed.
+  \item \textbf{Thread:} a sequence of messages that users post about an artifact or a change set.
+  \item \textbf{User:} a human user or an agent.
+  \item \textbf{View:} what a client displays of a specification or of source code: a graph, a diagram, an editor or a document.
+\end{itemize}
+
+\section{Open Questions}
+\label{sec:open-questions}
+
+The questions below are for the stakeholder to settle before the
+high-level requirements move to \texttt{proposed}. The answers given to the
+questions of the first draft are recorded in
+\hyperref[app:brief]{the Stakeholder Brief appendix}.
+\begin{enumerate}
+  \item Does the list in \reqref{HLR-SCOPE.BOOTSTRAP-01} match the intended
+    bootstrap release? Should the plain discussion threads of
+    \reqref{HLR-COLLAB.DISCUSS-01}, or the review of change sets by artifact
+    of \reqref{HLR-COLLAB.DIGEST-01}, be part of it?
+  \item Which operating systems must the desktop client run on?
+  \item May the web client, being secondary, leave out operations that the
+    desktop client offers, such as work on a repository cloned on the
+    user's workstation? \reqref{HLR-ARCH.WEB-01} requires every operation.
+  \item Beyond exchanging specifications (\reqref{HLR-INTEROP.EXCHANGE-01}),
+    must reqman link its artifacts to resources that other lifecycle tools
+    hold, such as change requests in an issue tracker or test results in a
+    test manager? That is the strength of OSLC
+    (\hyperref[app:oslc]{the OSLC appendix}).
+  \item What rise in request rate must each added service instance bring,
+    and up to how many instances (\emph{N} and \emph{M} in
+    \reqref{HLR-ARCH.SCALE-01})?
+\end{enumerate}
+
+To apply the findings of an audit of the first draft, the requirements
+assume the answers below. Each can be reversed.
+\begin{itemize}
+  \item Artifact bodies are written in the text format of the specification,
+    not without markup (\reqref{HLR-EDIT.STRUCTURED-01}).
+  \item An agent acts within the roles of the human user on whose behalf it
+    acts (\reqref{HLR-TENANT.DELEGATE-01}).
+  \item An agent's acts wait for a human user where they concern what the
+    project has agreed on: changing an accepted or implemented artifact,
+    setting a status to accepted, and reviewing such an artifact when it is
+    suspect (\reqref{HLR-AGENT.APPROVAL-01}, \reqref{HLR-AGENT.REVIEW-01}).
+    Only a human user confirms, dismisses or resolves a conflict
+    (\reqref{HLR-CONFLICT.CANDIDATE-01}, \reqref{HLR-CONFLICT.RECORD-01}).
+  \item An account may share the public interface of its projects' releases
+    with other accounts, whose projects may then depend on them
+    (\reqref{HLR-TENANT.SHARE-01}).
+  \item The five statuses are the same for every project
+    (\reqref{HLR-MODEL.ARTIFACT-01}).
+\end{itemize}

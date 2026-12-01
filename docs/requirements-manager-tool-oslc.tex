@@ -1,0 +1,102 @@
+% Appendix: Open Services for Lifecycle Collaboration, as background for the
+% decision on exchange with other tools (ADR-INTEROP.EXCHANGE-01) and for
+% the open question on links to other lifecycle tools. It informs; it
+% decides nothing. Status facts checked against oasis-open.org, December 2026.
+
+Open Services for Lifecycle Collaboration (OSLC) is a family of open
+specifications through which the tools of a development lifecycle work
+together: tools for requirements, change requests, tests, architecture
+models and configurations. They link each other's data rather than copy it.
+OSLC began in 2008 as an industry initiative led by IBM, moved to OASIS in
+2013, and is developed there by the OSLC Open Project. OSLC Core~3.0 and
+OSLC Query~3.0 became OASIS Standards in August 2021, and the domain
+specifications for requirements management (version~2.1) and change
+management (version~3.0) are OASIS Standards as well. This appendix
+describes OSLC as background for the decision on exchange with other tools
+(\reqref{HLR-INTEROP.EXCHANGE-01}); it decides nothing.
+
+\section{Principles}
+
+OSLC applies the principles of Linked Data to lifecycle tools:
+\begin{itemize}
+  \item Each resource, a requirement or a test case for instance, has an
+    HTTP address and stays in the tool that owns it. Another tool links to
+    it by that address instead of holding a copy.
+  \item Resources are described in RDF, as Turtle, JSON-LD or RDF/XML, and
+    read and changed over HTTP. Core~3.0 builds on the Linked Data Platform
+    of the W3C.
+  \item A tool publishes service providers, typically one per project, and
+    the services each offers: creation factories that create resources,
+    query capabilities that search them, and dialogs.
+  \item Delegated dialogs let one tool show another tool's dialog for
+    selecting or creating a resource, so that a user picks the target of a
+    link in the tool that owns it. Previews show a compact view of a linked
+    resource where the link appears.
+  \item Resource shapes describe the properties of each kind of resource,
+    for the tools that read or create it.
+\end{itemize}
+
+\section{Domains and Link Types}
+
+Domain specifications define the resources of each lifecycle concern and
+the properties that link them. They cover requirements management
+(requirements and collections of them), change management (change
+requests), quality management (test plans, test cases, test scripts,
+execution records and results) and architecture management. Two further
+specifications serve every domain. Configuration management versions
+resources and gathers their versions into baselines and streams, across
+tools as well. Tracked resource sets let a tool publish its resources and a
+log of their changes, for others to index.
+
+\hyperref[tab:oslc-links]{The table of link types} sets reqman's
+relationship kinds against the link properties of OSLC requirements
+management. Three kinds have a close match. The others would need
+properties of reqman's own, which OSLC allows but other tools would not
+understand.
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{4.2cm} X}
+\hline
+reqman & OSLC & Remarks \\
+\hline
+refine & elaborates, elaboratedBy & Close: a use case elaborates a requirement. \\
+satisfy & satisfies, satisfiedBy & Close. \\
+verify & validatedBy; validatesRequirement in quality management & Close: the test case lives in a test tool. \\
+deriveReqt & decomposes, decomposedBy & Nearest only: decomposition splits a requirement into parts, while derivation adds detail or constraint. \\
+trace, copy, conflict & None & Properties of reqman's own. \\
+Implementation marker & implementedBy & Nearest only: its target is usually a change request, not a place in the code. \\
+\hline
+\end{tabularx}
+\caption{reqman's relationships as OSLC links.}
+\label{tab:oslc-links}
+\end{table}
+
+\section{Assessment for reqman}
+
+\paragraph{For.} OSLC links instead of copying, so a requirement held by
+reqman and a test result held by a test tool each stay where they belong,
+and stay current. It fits the service tier (\reqref{HLR-ARCH.TIERS-01}):
+reqman can serve each artifact as a resource for other tools to link to,
+and link its own artifacts to change requests and test results held
+elsewhere. Delegated dialogs let the users of other tools pick reqman's
+artifacts in reqman's own interface. Configuration management maps onto
+reqman's versions and releases (\reqref{HLR-MODULE.RELEASE-01}).
+
+\paragraph{Against.} OSLC asks much of an implementation: RDF, the Linked
+Data Platform, discovery, delegated dialogs and authentication. Its
+adoption is concentrated in enterprise lifecycle suites, such as IBM's
+Engineering Lifecycle Management and Siemens Polarion; the version-control
+hosts and issue trackers most developers use do not speak it without an
+adapter. Its reference toolkit, Eclipse Lyo, is written in Java; Rust has
+RDF libraries, but OSLC itself would be reqman's to build. It also needs a
+service that other tools reach at stable addresses: a shared deployment of
+reqman, not one running on a single workstation.
+
+\paragraph{For the decision.} OSLC answers the linking of reqman's
+artifacts to resources that stay in other tools, and ReqIF
+(\hyperref[app:reqif]{the ReqIF appendix}) the exchange of whole
+specifications: the two complement each other. Whether reqman must link to
+resources in other tools at all is an open question
+(\hyperref[sec:open-questions]{Open Questions}).

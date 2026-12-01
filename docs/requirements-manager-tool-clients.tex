@@ -1,0 +1,96 @@
+% Appendix: whether one Rust code base, with WebAssembly, can give both the
+% desktop client (primary) and the web client (secondary), and what each way
+% of doing so costs the views of the VIEW and CODE domains. Background for
+% ADR-ARCH.CLIENTS-01; it informs, it decides nothing. Toolkit facts as of
+% December 2026.
+
+The stakeholder asked whether one Rust crate, with WebAssembly, can give
+both the desktop client, which is primary, and the web client, which is
+secondary (\reqref{HLR-ARCH.ONECODE-01}). It can: three established ways of
+building user interfaces in Rust do so. They differ in how they draw the
+views, which matters most to the views of the VIEW and CODE domains: large
+graphs that a user zooms, pans and searches, and diagrams drawn from source
+code. This appendix describes the three as background for the decision on
+client technology (ADR-ARCH.CLIENTS-01); it decides nothing. What it says
+of particular toolkits holds at the time of writing, late 2026.
+
+\section{Three Ways}
+
+\paragraph{A WebAssembly front end in a desktop shell.} The client is a web
+front end written in Rust, with a framework such as Leptos or the web
+renderer of Dioxus, and compiled once to WebAssembly. On the desktop, a
+shell such as Tauri hosts it in the operating system's web view (WebView2 on
+Windows, WKWebView on macOS, WebKitGTK on Linux), and gives it, through
+commands written in Rust, what a browser withholds: local files and
+repositories, menus, notifications. In a browser, the service delivers the
+same WebAssembly. This is the stakeholder's wording taken literally: one
+crate, one WebAssembly build, two hosts. The views are drawn with HTML and
+SVG, or on a canvas with WebGL.
+
+\paragraph{One code base, two builds, drawn as a web page.} Dioxus compiles
+the same components to WebAssembly for the browser, and to a native program
+for the desktop that drives a web view there. The desktop then runs native
+Rust, with direct access to files, threads and native libraries, and no
+WebAssembly. A further renderer of Dioxus, built on its Blitz engine, draws
+the same components on the GPU without a web view; it was still maturing
+through 2026.
+
+\paragraph{One code base, two builds, drawn on the GPU.} Toolkits that draw
+their own widgets, such as egui, Iced, Slint and Makepad, run natively on the
+desktop and, compiled to WebAssembly, on a browser canvas through WebGL or
+WebGPU. The viewer of Rerun, a visualisation tool built on egui, ships to
+both in this way.
+
+\section{What Decides for the Views}
+
+\begin{itemize}
+  \item \textbf{Graph size.} A graph drawn as HTML or SVG elements slows
+    down as its elements run into the thousands; one drawn on a canvas with
+    WebGL, or by a GPU toolkit, keeps zoom and pan fluid well beyond. The
+    first two ways can draw their graphs on a canvas inside the page while
+    the rest stays HTML. The size that must stay fluid is for the
+    performance requirement derived from \reqref{HLR-VIEW.GRAPH-01}.
+  \item \textbf{Text.} Artifact bodies hold formatted text, tables,
+    formulas, code and diagrams (\reqref{HLR-EDIT.RICH-01}), and
+    specifications are read as documents (\reqref{HLR-VIEW.DOCUMENT-01}). A
+    web page brings text layout, selection, search, links, accessibility and
+    mature editors; a GPU toolkit has to provide them itself, and its text
+    editing and accessibility are less complete, most of all in a browser.
+  \item \textbf{Layout.} The predecessor lays graphs out with the dot program
+    of Graphviz, which a browser cannot run. Layout must run as WebAssembly,
+    written in Rust or compiled from Graphviz, or on the service, which then
+    sends the views the positions to draw.
+  \item \textbf{Threads.} In a browser, WebAssembly gets threads only on
+    pages isolated from other origins. Elsewhere, long work, such as laying
+    out or searching a large specification, runs in web workers or on the
+    service, so that the view stays responsive.
+  \item \textbf{Source code.} Reading a Rust project's packages, types and
+    calls takes the project's files and tools such as Cargo and
+    rust-analyzer, which run natively: in the desktop client's native part,
+    or on the service, never in a browser. The views then draw a model of
+    the code that no longer depends on its language. That model is also
+    where the extensions of \reqref{HLR-CODE.LANGUAGES-01} plug in.
+  \item \textbf{Web views.} In the first two ways, the desktop client draws
+    with the web engine of each operating system. The engines differ,
+    in graphics features above all, so each needs testing of its own.
+\end{itemize}
+
+\section{Preliminary Assessment}
+
+All three ways can meet \reqref{HLR-ARCH.ONECODE-01}. For a tool whose views
+are documents as much as graphs:
+\begin{itemize}
+  \item The first matches the stakeholder's wording most closely, and keeps
+    the strengths of a web page for text, with canvas drawing for large
+    graphs. It pays with the differences between web views, and with a
+    boundary between the front end and the shell for all local work.
+  \item The second keeps the same strengths, with native Rust on the desktop
+    and no such boundary, but runs different builds on the two clients, and
+    its GPU renderer is younger.
+  \item The third gives the most fluid large graphs and the same drawing
+    everywhere, but has to make up for rich text, documents and
+    accessibility, which reqman needs as much as graphs.
+\end{itemize}
+A prototype of the first and the third ways, each showing the largest graph
+the derived performance requirement names and editing a rich artifact body,
+would give the decision its evidence.

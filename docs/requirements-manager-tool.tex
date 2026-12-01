@@ -44,7 +44,6 @@
 
 \renewcommand{\familydefault}{\sfdefault}
 
-
 \titleformat{\chapter}[hang]{\Large\bfseries}{\thechapter.}{0.5em}{}
 \titlespacing*{\chapter}{0pt}{1.5ex}{1ex}
 
@@ -109,59 +108,62 @@
 \tableofcontents
 \pagenumbering{arabic}
 
+% Each chapter with content lives in its own file, \input right after its
+% \chapter line: reqman-html.py renders the chapters it finds that way, and
+% reqman-context.py --changed compares the requirement files it names.
 \chapter{Introduction}
-Text\dots
+\input{requirements-manager-tool-intro}
 
 \chapter{System Context}
-Text\dots
+\input{requirements-manager-tool-context}
 
 \chapter{High-Level Requirements}
-\begin{requirement}{HLR-DOMAIN.SUBJECT-01}[draft][stakeholderRequirement]{Placeholder requirement}
-
-  \localreqdiagram*{hlr01}{\reqid}{\reqdesc}
-
-  Text\dots
-
-  \reqdiaglink{overview}{\textit{View the domain overview.}}
-
-  \reqexpect{satisfy}{ADR-DOMAIN.SUBJECT-01}{A requirement that satisfies the current one}
-
-\end{requirement}
-
-% Use cases elaborating the stakeholder goals (placeholder -- none authored yet).
-\begin{requirement}{UC-DOMAIN.SUBJECT-01}[draft][useCase]{Placeholder use case}
-
-  \localreqdiagram*{uc01}{\reqid}{\reqdesc}
-
-  Text\dots
-
-  \reqdiaglink{overview}{\textit{View the domain overview.}}
-
-  \reqexpect{refine}{FRE-DOMAIN.SUBJECT-01}{A requirement that refines the current one}
-
-\end{requirement}
+\input{requirements-manager-tool-hlr}
 
 \chapter{High-Level Refinement}
-Text\dots
+To be written: the use cases (UC) that refine the high-level requirements,
+and the requirements (REQ, FRE) derived from them.
 
 \chapter{Detailed Refinement}
-Text\dots
+To be written: the architecture decisions (ADR) that satisfy the
+requirements above, starting with those the high-level requirements already
+expect by identifier (see Planned Requirements in the Traceability Analysis).
 
 \chapter{Structural and Functional Design}
-Text\dots
+To be written: the structural (SDS) and functional (FDS) designs that
+realise the decisions.
 
 \chapter{Test Case Specifications}
-Text\dots
+To be written: the test cases (TC) that verify the requirements, decisions
+and designs.
 
 \chapter{Traceability Analysis}
-Text\dots
+This chapter is generated from the artifacts above: their coverage, the
+obligations still unmet, and the planned artifacts that other artifacts
+already expect by identifier.
 
 \includetracingreport
 
 \appendix
 
-\chapter{Place holder appendix name}
-\label{app:place_holder_appendix}
-Text\dots
+\chapter{Stakeholder Brief}
+\label{app:brief}
+\input{requirements-manager-tool-brief}
+
+\chapter{Requirements as Code}
+\label{app:rac}
+\input{requirements-manager-tool-rac}
+
+\chapter{Requirements Interchange Format (ReqIF)}
+\label{app:reqif}
+\input{requirements-manager-tool-reqif}
+
+\chapter{Open Services for Lifecycle Collaboration (OSLC)}
+\label{app:oslc}
+\input{requirements-manager-tool-oslc}
+
+\chapter{One Code Base for Both Clients}
+\label{app:clients}
+\input{requirements-manager-tool-clients}
 
 \end{document}
