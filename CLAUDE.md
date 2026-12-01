@@ -11,9 +11,16 @@ The repository has three parts:
 - `docs/tools/`: the toolchain. `reqman.sty` is the LaTeX package. `reqman-report.py` is the
   post-processor. `reqman-html.py` renders an HTML reading copy.
   `sysml-requirement-diagram-reference.md` is a summary of the SysML standard.
-- `docs/requirements-manager-tool.tex`: this project's own specification, built with the toolchain.
-  Its chapters are still placeholders, and so are its two artifacts (`HLR-DOMAIN.SUBJECT-01` and
-  `UC-DOMAIN.SUBJECT-01`).
+- `docs/requirements-manager-tool.tex`: this project's own specification (of reqman itself), built
+  with the toolchain. The main file holds the preamble, the `\reqmantype` declarations and the chapter
+  list. Each written chapter is a separate `requirements-manager-tool-<part>.tex` file: `intro`,
+  `context` and `hlr` (the high-level requirements, one `\section` per domain), then the
+  appendices. `brief` maps each item of the stakeholder brief, and each answer to an open question,
+  to the HLRs answering it. `rac` (requirements as code: the practice reqman's goal,
+  HLR-SCOPE.RAC-01, builds on), `reqif`, `oslc` and `clients` are background studies for the goal
+  and for planned ADRs: they inform and decide nothing. The refinement, design and test-case chapters are still
+  placeholders. `PROMPT.md` is the stakeholder brief the spec answers; the Introduction's Open
+  Questions hold what the stakeholder has not settled yet.
 - `skills/`: three Claude skills (`req-writing`, `req-checking`, `reqman-context`). They are meant to
   be installed into a consuming project's `.claude/skills/`. Their text therefore uses paths like
   `./.claude/skills/reqman-context/...`, and its examples come from `durable-cache`. In this repository
@@ -51,7 +58,10 @@ python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-too
 ```
 
 To check a change to the toolchain, rebuild the PDF. Then read the `reqman-report:` lines in the
-output (warnings, unknown macros, and counts) and query the JSON export.
+output (warnings, unknown macros, and counts) and query the JSON export. latexmk does not track
+`reqman-report.py` itself. After editing that script, run
+`rm docs/build/<job>-report.done && latexmk -g -pdf <job>` from `docs/`; otherwise the old output
+stays. To check layout, render pages with `pdftoppm -f N -l N -png`.
 
 ## Build pipeline (spans reqman.sty, latexmkrc and reqman-report.py)
 
@@ -89,6 +99,11 @@ These rules are easy to break:
   `StrictUndefined`.
 - `strip_latex`/`_process_macros` convert only a known set of macros. Unknown macros are unwrapped
   and logged. Requirement bodies must not contain `\verb` or verbatim content.
+- `reqman-html.py` renders only chapters whose content comes from an `\input` that follows their
+  `\chapter{...}` line (a `\label` between the two is fine). Text written directly under a
+  `\chapter` is skipped. It drops figures and keeps only `tabular`, `tabularx` and `xltabular`
+  tables. For cross-references in prose, write `\hyperref[label]{words}`, not `Table~\ref{label}`:
+  the HTML copy and the JSON export would print a raw `\ref` label.
 - The post-processor scans for implementation (IMP) markers. It walks `.rs` files under the
   repository root (two levels above `docs/tools/`) and matches whole-line comments of the form
   `// IMP-<SLUG>-NN: <relation> <TARGET-ID> [note]`. It adds those links to the rows from the
@@ -105,7 +120,8 @@ These rules are easy to break:
 ## Requirement model (enforced or checked by the tooling)
 
 - Syntax: `\begin{requirement}{ID}[status][stereotype]{Title} ... \end{requirement}`. Inside the
-  body, `\reqid` and `\reqdesc` expand to the ID and the title.
+  body, `\reqid` and `\reqdesc` expand to the ID and the title. Always give the stereotype: without
+  one, the artifact is recorded as a plain `requirement`, not as its type's stereotype.
 - IDs take the form `TYPE-SUBID-VERSION` and must contain exactly two hyphens; `reqman.sty` stops
   with an error otherwise. SUBID may contain dots. The domain is the part of SUBID before the first
   dot.
