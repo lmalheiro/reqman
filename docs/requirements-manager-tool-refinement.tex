@@ -2308,11 +2308,12 @@ reqman shall give with it the artifact's current version.
 \end{requirement}
 
 \begin{requirement}{FRE-CODE.CITEFILES-01}[draft][functionalRequirement]{Files read for citations}
-reqman shall read for citations every file of the governed system's
+reqman shall read for citations every text file of the governed system's
 repository except those that the project excludes.
 
 \emph{Rationale:} build scripts, configuration files and documentation cite
-artifacts too. The predecessor reads only Rust sources.
+artifacts too. The predecessor reads only Rust sources. A binary file, such
+as an image or a compiled program, holds no citation that a person wrote.
 
 \deriveReqt{HLR-CODE.CITATIONS-01}
 \reqcover{satisfy}{ADR}

@@ -40,14 +40,14 @@ to agents in the slices they need.
 
 This version of the document holds the high-level requirements (HLR), their
 refinement into use cases and functional requirements, the architecture
-decisions and base requirements that follow, and the structural and
-functional designs that realise them. The test case specifications are
-still to be written. Its appendices map the stakeholder's brief to the requirements, and
-gather the background that the first decisions will draw on: requirements
-as code, the Requirements Interchange Format, Open Services for Lifecycle
-Collaboration, the technology that can give both clients one code base,
-formal verification with TLA+, and proofs about Rust code with Charon and
-Aeneas.
+decisions and base requirements that follow, the structural and functional
+designs that realise them, and the test cases that verify the use cases,
+requirements and designs. Its appendices map the stakeholder's brief to
+the requirements, and gather the background that the first decisions will
+draw on: requirements as code, the Requirements Interchange Format, Open
+Services for Lifecycle Collaboration, the technology that can give both
+clients one code base, formal verification with TLA+, and proofs about
+Rust code with Charon and Aeneas.
 
 \section{Scope and Releases}
 \label{sec:scope}
@@ -314,4 +314,7 @@ Each can be reversed.
     \reqref{REQ-ARCH.BROWSERS-01}. The service runs on Kubernetes with
     PostgreSQL, rather than on cloud platforms named one by one
     (\reqref{REQ-ARCH.CLOUDS-01}).
+  \item A performance requirement is verified by ten timed runs on the
+    machine that it names, each of which must meet its bound, as
+    \reqref{TC-SCOPE.VOLUME-01} does.
 \end{itemize}
