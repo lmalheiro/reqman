@@ -11,9 +11,10 @@ reviewer can check that none was dropped.
 
 \section{Items of the Brief}
 
-The two rows before the last were added to the brief later: the goal on
-1 December 2026, and the specification as a module of its source project on
-4 December 2026. The last row lists the requirements this document adds
+The four rows before the last were added to the brief later: the goal on
+1 December 2026; on 4 December 2026, the specification as a module of its
+source project, automated tests of reqman from its bootstrap release on, and
+test results for every project. The last row lists the requirements this document adds
 beyond the brief.
 
 \begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}X}
@@ -35,9 +36,11 @@ At least client and server tiers, possibly more & \reqref{HLR-ARCH.TIERS-01} \\
 Cloud compatible: horizontally scalable and fault-tolerant & \reqref{HLR-ARCH.SCALE-01}, \reqref{HLR-ARCH.GROW-01}, \reqref{HLR-ARCH.FAULT-01}, \reqref{HLR-ARCH.DURABLE-01}, \reqref{HLR-ARCH.DEPLOY-01} \\
 A desktop client and a web client, perhaps in WebAssembly & \reqref{HLR-ARCH.DESKTOP-01}, \reqref{HLR-ARCH.WEB-01} \\
 One service with independent accounts, groups and users, users in several groups; deferrable & \reqref{HLR-TENANT.ACCOUNT-01}, \reqref{HLR-TENANT.ISOLATION-01}, \reqref{HLR-TENANT.SHARE-01}, \reqref{HLR-TENANT.GROUP-01}, \reqref{HLR-TENANT.ACCESS-01}, \reqref{HLR-TENANT.DELEGATE-01}, \reqref{HLR-TENANT.AUTH-01} \\
-Written mainly in Rust; domain-specific languages allowed for formal verification and behaviour-driven development & \reqref{HLR-ARCH.RUST-01}; \hyperref[app:tla]{the TLA+ appendix}, \hyperref[app:aeneas]{the Charon and Aeneas appendix} \\
+Written mainly in Rust; domain-specific languages allowed for formal verification and behaviour-driven development & \reqref{HLR-ARCH.RUST-01}, \reqref{HLR-TEST.ACCEPT-01}; \hyperref[app:tla]{the TLA+ appendix}, \hyperref[app:aeneas]{the Charon and Aeneas appendix} \\
 Goal: improve the manageability and workflow of requirements as code, which the LaTeX approach borrows from, at the volume of text and code that coding agents produce & \reqref{HLR-SCOPE.RAC-01}, \reqref{HLR-CHECK.CI-01}, \reqref{HLR-COLLAB.DIGEST-01}, \reqref{HLR-CODE.CITATIONS-01}, \reqref{HLR-INTEROP.EXTERNAL-01}; \hyperref[app:rac]{the requirements-as-code appendix} \\
 The specification is itself a module of the governed system's source project & \reqref{HLR-MODULE.PACKAGE-01} \\
+reqman's programmatic interfaces, clients and use cases verified by automated tests, from the bootstrap release on & \reqref{HLR-TEST.API-01}, \reqref{HLR-TEST.GUI-01}, \reqref{HLR-TEST.ACCEPT-01}, \reqref{HLR-SCOPE.BOOTSTRAP-01} \\
+Test results shown against test cases, for every project & \reqref{HLR-TEST.RESULTS-01}, \reqref{HLR-TEST.STATUS-01} \\
 Added beyond the brief & \reqref{HLR-MODEL.VERSION-01}, \reqref{HLR-MODEL.HISTORY-01}, \reqref{HLR-MODEL.NARRATIVE-01}, \reqref{HLR-COLLAB.CHANGESET-01}, \reqref{HLR-COLLAB.REVIEW-01}, \reqref{HLR-INTEROP.VCS-01}, \reqref{HLR-VIEW.DOCUMENT-01} \\
 \hline
 \end{xltabular}

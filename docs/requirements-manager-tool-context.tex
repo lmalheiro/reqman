@@ -31,7 +31,7 @@ the systems it exchanges information with.
   \draw[flow] (human) -- node[lbl] {desktop or\\web client} (rm);
   \draw[flow] (agent) -- node[lbl] {agent\\interface} (rm);
   \draw[flow] (op)    -- node[lbl] {deploy, run} (rm);
-  \draw[flow] (ci)    -- node[lbl] {checks} (rm);
+  \draw[flow] (ci)    -- node[lbl] {checks,\\test results} (rm);
   \draw[flow] (other) -- node[lbl] {public interfaces} (rm);
   \draw[flow] (tools) -- node[lbl] {exchange} (rm);
   \draw[flow] (vcs)   -- node[lbl] {specification\\as text} (rm);
@@ -74,7 +74,9 @@ reqman has two kinds of user, and treats both as first-class.
   \item \textbf{Continuous integration.} The repository's continuous
     integration runs reqman's checks on each change, and fails a change
     that breaks a rule the project marks as blocking
-    (\reqref{HLR-CHECK.CI-01}).
+    (\reqref{HLR-CHECK.CI-01}). It also sends reqman the results of the
+    governed system's tests, which reqman shows against the test cases
+    (\reqref{HLR-TEST.RESULTS-01}).
   \item \textbf{Source code of the governed system.} reqman reads it for
     three purposes: the markers by which code declares the artifacts it
     implements or verifies; the structure (packages, modules, types, calls

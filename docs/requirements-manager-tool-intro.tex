@@ -165,6 +165,7 @@ into these domains:
   \item \textbf{CONFLICT:} finding, recording and resolving incompatible artifacts.
   \item \textbf{VIEW:} graphs of the specification, and the published document.
   \item \textbf{CODE:} the source code of the governed system, its views and languages, and its links to the artifacts.
+  \item \textbf{TEST:} the results of a governed system's tests against its test cases, and the automated tests that verify reqman itself.
   \item \textbf{FORMAL:} formal models and proofs in a specification: their links to the requirements they formalise, their checks, the axioms they rest on, and the diagrams drawn from them.
   \item \textbf{MODULE:} specifications as packages of their source projects, the releases of code that track their releases, and their dependencies on the public interfaces of other specifications.
   \item \textbf{AGENT:} AI agents as users.
@@ -215,6 +216,7 @@ artifact counts and the relationships between them.
   \item \textbf{Source-code view:} a view drawn from the governed system's source code: its packages and modules, or a UML class, sequence or state machine diagram.
   \item \textbf{Specification:} the artifacts and narrative sections of one project.
   \item \textbf{Suspect:} the state of a dependent whose target has changed since the dependent was last reviewed.
+  \item \textbf{Test:} a procedure in the governed system's source code that a test runner executes, and that passes or fails, such as a Rust function marked as a test. A test case, by contrast, is an artifact of the specification, which tests carry out.
   \item \textbf{Thread:} a sequence of messages that users post about an artifact or a change set.
   \item \textbf{User:} a human user or an agent.
   \item \textbf{View:} what a client displays of a specification or of source code: a graph, a diagram, an editor or a document.
@@ -290,4 +292,7 @@ Each can be reversed.
     (\reqref{FRE-TENANT.ROLES-01}). The human user on whose behalf an agent
     acted may approve the agent's change (\reqref{FRE-AGENT.APPROVER-01}),
     but does not count among its reviewers (\reqref{HLR-COLLAB.REVIEW-01}).
+  \item Showing test results (\reqref{HLR-TEST.RESULTS-01},
+    \reqref{HLR-TEST.STATUS-01}) is not part of the bootstrap release, whose
+    own automated tests run in continuous integration without it.
 \end{itemize}

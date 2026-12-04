@@ -53,6 +53,8 @@ listed below, by domain:
     \reqref{HLR-VIEW.FOCUS-01}, \reqref{HLR-VIEW.DOMAIN-01},
     \reqref{HLR-VIEW.DOCUMENT-01};
   \item CODE: \reqref{HLR-CODE.TRACE-01}, \reqref{HLR-CODE.CITATIONS-01};
+  \item TEST: \reqref{HLR-TEST.API-01}, \reqref{HLR-TEST.GUI-01},
+    \reqref{HLR-TEST.ACCEPT-01};
   \item AGENT: \reqref{HLR-AGENT.ACCESS-01}, \reqref{HLR-AGENT.CONTEXT-01},
     \reqref{HLR-AGENT.PROVENANCE-01}, \reqref{HLR-AGENT.GUIDANCE-01};
   \item COLLAB: \reqref{HLR-COLLAB.CHANGESET-01};
@@ -70,7 +72,9 @@ toolchain does today, adds the checks that requirements as code needs in
 continuous integration, and is served by the tiers the stakeholder requires
 and by the primary client, the desktop client, on Debian GNU/Linux 13
 only, with the history, impact and
-authoring features the next releases' development needs first. It keeps
+authoring features the next releases' development needs first. Automated
+tests verify its interfaces, its client and its use cases from the start, as
+the stakeholder decided. It keeps
 each specification in its version-control repository only
 (\reqref{HLR-INTEROP.VCS-01}), where edits made outside reqman enter as
 change sets (\reqref{HLR-INTEROP.EXTERNAL-01}). The requirements not listed
@@ -731,6 +735,106 @@ projects need them, by reqman's developers or by others.
 
 \reqcover{deriveReqt}{REQ}
 \reqexpect{satisfy}{ADR-CODE.PLUGINS-01}{Choose how a programming language is added to the source-code views: for instance WebAssembly components that the service or the desktop client runs, separate processes that speak a code-intelligence protocol such as the Language Server Protocol, code indexes in a format such as SCIP, or grammars for a general parser such as tree-sitter. Define the model of code, independent of its language, that every extension delivers to the views.}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Tests and Test Results}
+
+\begin{requirement}{HLR-TEST.RESULTS-01}[draft][stakeholderRequirement]{Test results recorded}
+WHEN a user, or a project's continuous integration, submits the results of a
+run of the governed system's tests, reqman shall record each test's result
+against every test case to which the source code links that test.
+
+The source code links a test to a test case as it links code to the
+artifacts that the code implements or verifies (\reqref{HLR-CODE.TRACE-01}).
+
+\emph{Rationale:} the stakeholder's decision, for every project. A test case
+says how a requirement is to be verified; the results of its tests say
+whether the requirement holds in the code as it is. Projects already run
+their tests in continuous integration, where only those who read a run see
+its results.
+
+\reqexpect{refine}{UC-TEST.RESULTS-01}{Show continuous integration submitting the results of a run, and a developer finding the test cases that failed, and the requirements they verify.}
+\reqexpect{deriveReqt}{FRE-TEST.RUNREC-01}{Specify what reqman records of a run: the revision tested, its branch, the time, who submitted the run, and each test's result, with the failure message of a failed test.}
+\reqexpect{deriveReqt}{FRE-TEST.CASERESULT-01}{Settle the result of a test case in a run, from those of the tests that cite its current version: failed, passed or not run.}
+\reqexpect{deriveReqt}{FRE-TEST.OUTDATED-01}{Settle the case of a test that cites a superseded version of its test case: its result shows as obtained for the earlier version, and does not count.}
+\reqexpect{deriveReqt}{FRE-TEST.MANUAL-01}{Let a user record the result of a test case carried out by hand, so that projects whose tests are not all automated see all their results.}
+\reqexpect{deriveReqt}{FRE-TEST.HISTORY-01}{Keep the results of earlier runs, so that a user sees when a test case began to fail.}
+\reqexpect{satisfy}{ADR-TEST.REPORTS-01}{Decide how the results of a run reach reqman, from continuous integration and from a workstation, and which formats of test report reqman reads, such as the JUnit XML format that many test runners write.}
+\end{requirement}
+
+\begin{requirement}{HLR-TEST.STATUS-01}[draft][stakeholderRequirement]{Test results shown}
+reqman shall show, with each test case, the result of the latest run of the
+tests linked to it.
+
+\emph{Rationale:} the stakeholder's decision. Shown where the test case is
+read, the result tells whether the requirements that the test case verifies
+hold today, without leaving reqman.
+
+\reqexpect{refine}{UC-TEST.RESULTS-01}{Show a developer reading the results on the graph and in the checks, and opening a failed test case to see its tests.}
+\reqexpect{deriveReqt}{FRE-TEST.MARK-01}{Mark each test case on the graph with its latest result: passed, failed or not run.}
+\reqexpect{deriveReqt}{FRE-TEST.ROLLUP-01}{Show also, with each artifact that test cases verify or that tests are linked to directly, a result combined from theirs.}
+\reqexpect{deriveReqt}{FRE-TEST.DETAIL-01}{Specify what an opened test case shows: each of its tests with its latest result, the failure message of a failed test, and the revision and time of the run.}
+\reqexpect{deriveReqt}{FRE-TEST.LINE-01}{Settle which run is the latest: by default the latest on the branch that the project designates as its main line, or on another branch that a user chooses.}
+\reqexpect{deriveReqt}{FRE-TEST.FAILLIST-01}{List among the checks the test cases whose latest result is failed or not run.}
+\reqexpect{deriveReqt}{FRE-TEST.DOCRESULTS-01}{Publish with each test case its latest result, naming the run.}
+\reqexpect{deriveReqt}{FRE-TEST.AGENTRESULTS-01}{Return to an agent, with a test case or an artifact with a combined result, the results that a client shows for it.}
+\end{requirement}
+
+\begin{requirement}{HLR-TEST.API-01}[draft][stakeholderRequirement]{Automated interface tests}
+The reqman development project shall verify each operation that a release of
+reqman offers through its programmatic interfaces with automated tests that
+continuous integration runs on every change to reqman's repository.
+
+reqman's programmatic interfaces are the interface for agents
+(\reqref{HLR-AGENT.ACCESS-01}) and the interface through which the clients
+reach the service (\reqref{HLR-ARCH.TIERS-01}).
+
+\emph{Rationale:} the stakeholder's decision, from the bootstrap release on.
+The interface for agents offers every operation that a client offers, so
+tests through it verify most of reqman's behaviour without a graphical
+interface. Agents depend on that interface alone, and cannot work around a
+defect in it as a person at a screen might.
+
+\reqcover{deriveReqt}{REQ}
+\reqexpect{satisfy}{ADR-TEST.TOOLS-01}{Choose the tools with which reqman's tests drive its programmatic interfaces, and how continuous integration shows that every operation the interfaces describe has tests.}
+\end{requirement}
+
+\begin{requirement}{HLR-TEST.GUI-01}[draft][stakeholderRequirement]{Automated client tests}
+The reqman development project shall verify each client of a release of
+reqman with automated tests that drive the client's graphical interface as a
+human user does, and that continuous integration runs on every change to
+reqman's repository.
+
+\emph{Rationale:} the stakeholder's decision, from the bootstrap release on.
+Tests through the programmatic interfaces (\reqref{HLR-TEST.API-01}) do not
+see what a client displays, nor how it answers the keyboard and the pointer.
+Since those tests verify most of reqman's behaviour, the client tests can
+aim at what only a client does: display and interaction.
+
+\reqcover{deriveReqt}{REQ}
+\reqexpect{satisfy}{ADR-TEST.TOOLS-01}{Choose the tools with which reqman's tests drive the graphical interface of each client, on each operating system the client runs on.}
+\reqexpect{satisfy}{ADR-ARCH.CLIENTS-01}{Weigh how far each client technology lets automated tests drive its graphical interface and read what it displays.}
+\end{requirement}
+
+\begin{requirement}{HLR-TEST.ACCEPT-01}[draft][stakeholderRequirement]{Use cases as acceptance tests}
+The reqman development project shall verify, by an automated
+behaviour-driven scenario that continuous integration runs on every change
+to reqman's repository, each use case flow that a release of reqman can
+carry out.
+
+A use case flow is the main flow of a use case of reqman's specification,
+or one of its alternative flows.
+
+\emph{Rationale:} the stakeholder expects reqman to be verified with
+behaviour-driven development tools (\reqref{HLR-ARCH.RUST-01}), and decided
+that reqman's automated tests start with the bootstrap release. The use
+cases already state their flows step by step, as such scenarios do. Each
+scenario carries out a test case that verifies its use case, and cites it,
+so that reqman traces it (\reqref{HLR-CODE.TRACE-01}).
+
+\reqcover{deriveReqt}{REQ}
+\reqexpect{satisfy}{ADR-TEST.TOOLS-01}{Choose the behaviour-driven development tool in which the scenarios are written, and the interface through which each scenario drives reqman.}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────

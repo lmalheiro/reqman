@@ -579,6 +579,58 @@ deployed, and which artifacts each part of it meets.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{UC-TEST.RESULTS-01}[draft][useCase]{Follow a project's test results}
+A project's continuous integration sends reqman the results of each run of
+the governed system's tests, and a developer follows them against the test
+cases and the requirements they verify.
+
+\textbf{Actors:} the project's continuous integration; a developer, a human
+user.
+
+\textbf{Preconditions:} the project's tests cite the test cases they carry
+out, by their names or by markers (\reqref{HLR-CODE.TRACE-01}).
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item A change reaches the project's main line, and continuous integration
+    runs the governed system's tests.
+  \item Continuous integration submits the results of the run to reqman.
+  \item reqman records each test's result against the test cases that the
+    test cites, with the revision tested.
+  \item The developer opens the project's graph. Each test case is marked
+    passed, failed or not run, and each requirement that test cases verify
+    shows a result combined from theirs.
+  \item The developer requests the checks, which list the test cases whose
+    latest result is failed or not run.
+  \item The developer opens a failed test case. reqman shows each of its
+    tests with its result and failure message, and the revision and time of
+    the run.
+  \item The developer fixes the code. In the next run the tests pass, and
+    the test case and the requirements it verifies show as passed.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 3, a test cites a superseded version of its test case.
+    reqman shows the test's result as obtained for the earlier version, and
+    the checks report the citation.
+  \item At step 4, a test case is carried out by hand. A tester records its
+    result in reqman, with the revision tested.
+  \item At step 6, the developer asks when the test case began to fail.
+    reqman lists its result in each earlier run, the latest first.
+  \item At step 7, a coding agent fixes the code instead. It requests the
+    failed test case through the programmatic interface, and receives its
+    results with it.
+\end{itemize}
+
+\textbf{Outcome:} the project's users and agents see which requirements the
+tests verify in the code as it is, and which they no longer do.
+
+\refine{HLR-TEST.RESULTS-01}
+\refine{HLR-TEST.STATUS-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{UC-FORMAL.FORMALISE-01}[draft][useCase]{Formalise requirements}
 A user, helped by an agent, states requirements formally, and has a tool
 check them.
@@ -2422,6 +2474,166 @@ out.
 that reqman does not read, should not leave the reader without any view.
 
 \deriveReqt{HLR-CODE.RUST-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Tests and Test Results}
+
+\begin{requirement}{FRE-TEST.RUNREC-01}[draft][functionalRequirement]{What a test run records}
+reqman shall record with each run of the governed system's tests the
+revision of the source code tested, its branch, the time of the run, the
+user or the continuous integration that submitted it, and each test's result
+(passed, failed or skipped), with the failure message of each failed test.
+
+\deriveReqt{HLR-TEST.RESULTS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TEST.CASERESULT-01}[draft][functionalRequirement]{Result of a test case}
+reqman shall take as the result of a test case in a run: failed if a test
+that cites the test case's current version failed; passed if at least one
+such test passed and none failed; and not run otherwise.
+
+\emph{Rationale:} a test case holds only if each of its tests does, so one
+failure fails it. A test case whose tests were all skipped, or that no test
+cites, verified nothing in the run.
+
+\deriveReqt{HLR-TEST.RESULTS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TEST.OUTDATED-01}[draft][functionalRequirement]{Results for earlier versions}
+IF a test cites a version of a test case that a later version supersedes,
+THEN reqman shall show the test's result with the test case, marked as
+obtained for the earlier version.
+
+\emph{Rationale:} the test may no longer carry out what the test case now
+says, so its result does not count towards the test case's
+(\reqref{FRE-TEST.CASERESULT-01}). Updating the citation, which the checks
+report (\reqref{HLR-CODE.CITATIONS-01}), clears the mark.
+
+\deriveReqt{HLR-TEST.RESULTS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TEST.MANUAL-01}[draft][functionalRequirement]{Results recorded by hand}
+reqman shall let a user record, as a run, the result of a test case that the
+user carried out by hand, with the revision of the source code tested.
+
+\emph{Rationale:} some test cases cannot be automated, such as those that
+need hardware or a person's judgement. Their results then show beside those
+of the automated tests.
+
+\deriveReqt{HLR-TEST.RESULTS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TEST.HISTORY-01}[draft][functionalRequirement]{Earlier runs kept}
+WHEN a user requests the history of a test case's results, reqman shall list
+the test case's result in each run, the latest first, with each run's
+revision and time.
+
+\emph{Rationale:} the run in which a result changed points to the change
+that caused it.
+
+\deriveReqt{HLR-TEST.RESULTS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TEST.MARK-01}[draft][functionalRequirement]{Results marked on the graph}
+reqman shall mark each test case on the graph with its latest result:
+passed, failed or not run.
+
+\emph{Rationale:} as every mark is, this one is readable without colour
+(\reqref{FRE-VIEW.NOCOLOUR-01}).
+
+\deriveReqt{HLR-TEST.STATUS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TEST.ROLLUP-01}[draft][functionalRequirement]{Results of verified artifacts}
+reqman shall show, with each artifact that test cases verify or to which
+tests are linked directly, a result combined from their latest results:
+failed if any of them failed, passed if all of them passed, and incomplete
+otherwise.
+
+\emph{Rationale:} a reader of a requirement sees at once whether it holds in
+the code, without opening each of its test cases. Tests may cite a
+requirement directly, as in \reqref{UC-CODE.CITE-01}.
+
+\deriveReqt{HLR-TEST.STATUS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TEST.DETAIL-01}[draft][functionalRequirement]{Tests of a test case shown}
+WHEN a user opens a test case, reqman shall show each test that cites it
+with its latest result, the failure message of a failed test, and the
+revision and time of the run.
+
+\deriveReqt{HLR-TEST.STATUS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TEST.LINE-01}[draft][functionalRequirement]{Results of the main line}
+reqman shall take as the latest run the latest on the branch that the
+project designates as its main line, or on another branch that a user
+chooses.
+
+\emph{Rationale:} a run on a branch under review tests a change not yet
+accepted. Its failures should not mark the specification as failing, but
+the change's reviewers may want to see them.
+
+\deriveReqt{HLR-TEST.STATUS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TEST.FAILLIST-01}[draft][functionalRequirement]{Failed test cases listed}
+WHEN a user requests the checks of a project's specification, reqman shall
+list each test case that is not deprecated and whose latest result is failed
+or not run, with that result.
+
+\emph{Rationale:} beside the open items (\reqref{FRE-CHECK.OPEN-01}), the
+checks then show in one place what is left to do.
+
+\deriveReqt{HLR-TEST.STATUS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TEST.DOCRESULTS-01}[draft][functionalRequirement]{Results in published documents}
+WHEN reqman publishes a specification, reqman shall publish with each test
+case its latest result at the time of publication, naming the revision and
+time of the run.
+
+\emph{Rationale:} a published document can then serve as a report of
+verification, for an audit for instance.
+
+\deriveReqt{HLR-TEST.STATUS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TEST.AGENTRESULTS-01}[draft][functionalRequirement]{Results returned to agents}
+WHEN an agent requests a test case, or an artifact with a combined result
+(\reqref{FRE-TEST.ROLLUP-01}), reqman shall return with it the results that
+a client shows for it.
+
+\emph{Rationale:} an agent asked to fix a failure then learns from reqman
+which requirements the failure concerns, and the failure messages of the
+tests.
+
+\deriveReqt{HLR-TEST.STATUS-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
