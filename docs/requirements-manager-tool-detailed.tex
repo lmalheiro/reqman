@@ -2,7 +2,7 @@
 % functional requirements, and the high-level requirements that expect a
 % decision, then the base requirements (REQ) that derive from the high-level
 % requirements and from the decisions that shape them. The designs that
-% realise the decisions are for the Design chapter.
+% realise the decisions are in the Structural and Functional Design chapter.
 
 This chapter decides how reqman is to meet the requirements above, and
 states the constraints that those decisions bring. Architecture decisions
@@ -11,8 +11,8 @@ it answers, and the high-level requirements that expect it. A decision opens
 with the decision itself, which binds; its context, the alternatives weighed
 and its consequences follow, and explain it without binding. A decision that
 builds on another traces to it, so that a change to the other reaches it.
-The structural and functional designs of the Design chapter are to realise
-each decision, and so satisfy it.
+The structural and functional designs of the next chapter realise each
+decision, and so satisfy it.
 
 The base requirements (REQ) close the chapter. Each derives from the
 high-level requirements that expect it and, where a decision shapes it, from
@@ -971,8 +971,10 @@ the log (\reqref{ADR-MODEL.LOG-01}) and the reviews
   \item A review is a record that names the dependent, the alteration it
     answers, the reviewer and the time, and either the verdict that the
     dependent still holds or the change set that revises it
-    (\reqref{FRE-IMPACT.REVIEWREC-01}). A mark lasts until a review answers
-    its alteration, or a later alteration of the same artifact.
+    (\reqref{FRE-IMPACT.REVIEWREC-01}). A review clears the mark of the
+    alteration it answers and every earlier mark on the dependent, so that
+    a mark lasts until the dependent's next review
+    (\reqref{FRE-IMPACT.MARK-01}).
   \item A change set may name the marks that it answers. reqman shows it
     with each suspect artifact it answers, naming the alteration
     (\reqref{FRE-IMPACT.PROPOSE-01}). When the change set is accepted, the

@@ -16,14 +16,16 @@ The repository has three parts:
   list. Each written chapter is a separate `requirements-manager-tool-<part>.tex` file: `intro`,
   `context`, `hlr` (the high-level requirements, one `\section` per domain), `refinement` (the
   High-Level Refinement: the use cases, then the functional requirements, one `\section` per
-  domain) and `detailed` (the Detailed Refinement: the foundational architecture decisions, then
-  the other ADRs by domain, then the base requirements, REQ), then the appendices. `brief` maps
-  each item of the stakeholder brief, and each answer to an open question, to the HLRs answering
-  it. `rac` (requirements as code: the practice reqman's goal, HLR-SCOPE.RAC-01, builds on),
-  `reqif`, `oslc`, `clients`, `tla` (TLA+ and tla-diagram) and `aeneas` (Charon and Aeneas) are
-  background studies for the goal and for the ADRs: they inform and decide nothing. The design and
-  test-case chapters are still placeholders. `PROMPT.md` is the stakeholder brief the spec answers;
-  the Introduction's Open Questions hold what the stakeholder has not settled yet.
+  domain), `detailed` (the Detailed Refinement: the foundational architecture decisions, then the
+  other ADRs by domain, then the base requirements, REQ) and `design` (the Structural and
+  Functional Design: the SDS and FDS that satisfy the ADRs and REQs, by area), then the
+  appendices. `brief` maps each item of the stakeholder brief, and each answer to an open
+  question, to the HLRs answering it. `rac` (requirements as code: the practice reqman's goal,
+  HLR-SCOPE.RAC-01, builds on), `reqif`, `oslc`, `clients`, `tla` (TLA+ and tla-diagram) and
+  `aeneas` (Charon and Aeneas) are background studies for the goal and for the ADRs: they inform
+  and decide nothing. The test-case chapter is still a placeholder. `PROMPT.md` is the stakeholder
+  brief the spec answers; the Introduction's Open Questions hold what the stakeholder has not
+  settled yet.
 - `skills/`: three Claude skills (`req-writing`, `req-checking`, `reqman-context`). They are meant to
   be installed into a consuming project's `.claude/skills/`. Their text therefore uses paths like
   `./.claude/skills/reqman-context/...`, and its examples come from `durable-cache`. In this repository
