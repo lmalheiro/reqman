@@ -27,7 +27,7 @@ they need (\reqref{HLR-AGENT.CONTEXT-01}). The volume to reach, in artifacts
 per specification and in artifacts and lines of source code per change set,
 is left to derived performance requirements.
 
-\reqcover{refine}{UC}
+\reqexpect{refine}{UC-AGENT.CODE-01}{Show requirements as code at agent scale: a coding agent alters artifacts and code in one pull request, which continuous integration checks and a developer reviews artifact by artifact before it merges.}
 \reqcover{deriveReqt}{REQ}
 \end{requirement}
 
@@ -76,7 +76,7 @@ each specification in its version-control repository only
 change sets (\reqref{HLR-INTEROP.EXTERNAL-01}). The requirements not listed
 are met by later releases.
 
-\reqcover{refine}{UC}
+\reqexpect{refine}{UC-SCOPE.BOOTSTRAP-01}{Show the reqman development team taking this specification over from the LaTeX toolchain into the bootstrap release, then writing, checking and tracing the next release's specification with it.}
 \end{requirement}
 
 \begin{requirement}{HLR-SCOPE.SELFHOST-01}[draft][stakeholderRequirement]{Self-hosted specification}
@@ -101,8 +101,9 @@ the next (\reqref{HLR-SCOPE.SELFHOST-01}), and no project could take up a
 new release of reqman without rewriting its specification. Every release
 after the bootstrap release meets it.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-SCOPE.MIGRATE-01}{Show a project's maintainer moving the project to a later reqman release: what they check before and after the move, and what they do when it fails.}
+\reqexpect{deriveReqt}{FRE-SCOPE.CARRY-01}{List what a move carries over: every version of every artifact, every earlier state of every narrative section, the change sets with their authors, provenance and times, the releases, and what is not text of the specification, such as suspect marks, conflicts, findings, reviews and threads.}
+\reqexpect{deriveReqt}{FRE-SCOPE.ROLLBACK-01}{Settle what a move does when it cannot carry an element over: the project stays in the earlier release, unchanged, and the user learns which element failed.}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -118,7 +119,8 @@ accepted, implemented and deprecated.
 an artifact; keeping them lets a specification move to reqman unchanged
 (\reqref{HLR-INTEROP.IMPORT-01}).
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-MODEL.UNIQUE-01}{Settle what unique means once identifiers carry versions: no two artifacts of a project share a type prefix and SUBID, under any version.}
+\reqexpect{deriveReqt}{FRE-MODEL.STEREOTYPE-01}{Settle the override: an artifact that states no stereotype takes its type's.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODEL.IDENTIFIER-01}[draft][stakeholderRequirement]{Structured identifiers}
@@ -132,7 +134,7 @@ identifier says what an artifact is, which concern it belongs to
 (\reqref{HLR-VIEW.DOMAIN-01}), and whether a citation of it is current
 (\reqref{HLR-MODEL.VERSION-01}).
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-MODEL.GRAMMAR-01}{State the grammar of an identifier, compatible with the TYPE-SUBID-VERSION form of the predecessor toolchain so that imported identifiers stay valid: what each part may hold, how the domain is read from the SUBID, and how many digits a version has.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODEL.TYPES-01}[draft][stakeholderRequirement]{Project-defined artifact types}
@@ -143,7 +145,9 @@ description, and whether the type is terminal.
 \emph{Rationale:} projects need different levels of refinement; the types of
 this document are one choice among many.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-MODEL.TYPEROLE-01}{Give each type the role its artifacts play in the Refinement Model (requirement, use case, decision, design, test case or implementation), which the relationship rules check. A stereotype cannot tell the roles apart: a functional requirement and a functional design share one.}
+\reqexpect{deriveReqt}{FRE-MODEL.UNDECLARED-01}{Report every artifact whose prefix names no declared type, as the predecessor's tracing report does, since edits made outside reqman can bring one in.}
+\reqexpect{deriveReqt}{FRE-MODEL.TYPEINUSE-01}{Protect the types in use: a change that removes a type, or changes its prefix, while artifacts of that type exist is refused.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODEL.RELATIONS-01}[draft][stakeholderRequirement]{Typed relationships}
@@ -155,7 +159,8 @@ alike.
 The meaning of each kind is that of the Refinement Model in the
 Introduction.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-MODEL.DANGLING-01}{Settle what a relationship may point at: an artifact of the project, or one in the public interface of a release the project depends on; a relationship to anything else is refused.}
+\reqexpect{deriveReqt}{FRE-MODEL.MUTUAL-01}{Settle what relating both artifacts alike means for a conflict: it appears among the relationships of each artifact, whichever of them records it.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODEL.COVERAGE-01}[draft][stakeholderRequirement]{Declared coverage obligations}
@@ -168,7 +173,8 @@ with its reason.
 \emph{Rationale:} declared obligations let reqman compute coverage gaps
 instead of leaving readers to guess them (\reqref{HLR-CHECK.COVERAGE-01}).
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-MODEL.MET-01}{Define when each form of obligation is met: by a relationship of its kind from any artifact of its type, or only from the artifact it names; and settle that a deprecated source meets none.}
+\reqexpect{deriveReqt}{FRE-MODEL.MEETABLE-01}{Refuse an obligation that no relationship could ever meet: one whose kind is not a relationship kind, or whose type the project does not declare.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODEL.VERSION-01}[draft][stakeholderRequirement]{Versions on changed text}
@@ -185,7 +191,8 @@ of code that cites the artifact, that what they rely on has changed. Given
 within the change set, the new identifier is the one that the change set's
 other edits, and its reviewers, see.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-MODEL.NEXTVERSION-01}{Define the next version: the version number plus one, written with at least two digits.}
+\reqexpect{deriveReqt}{FRE-MODEL.UNDONE-01}{Settle the case of a change set whose alterations of an artifact cancel out: the artifact keeps its version.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODEL.HISTORY-01}[draft][stakeholderRequirement]{Retained artifact history}
@@ -193,8 +200,9 @@ reqman shall retain every version of every artifact, and every earlier state
 of every narrative section, each with the change set that produced it, the
 author of that change set, and the time it was accepted.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-MODEL.HISTORY-01}{Show a user finding out how an artifact came to say what it says: its versions, the differences between them, and the change sets, authors and times behind them.}
+\reqexpect{deriveReqt}{FRE-MODEL.PAST-01}{Specify how a user reads an earlier version of an artifact, or an earlier state of a narrative section, with the change set, author and time recorded with it.}
+\reqexpect{deriveReqt}{FRE-MODEL.DIFF-01}{Specify the differences shown between two versions of an artifact, which the review of change sets shows too (HLR-COLLAB.DIGEST-01).}
 \end{requirement}
 
 \begin{requirement}{HLR-MODEL.NARRATIVE-01}[draft][stakeholderRequirement]{Narrative document structure}
@@ -206,7 +214,8 @@ context and chapter prose explain why its artifacts exist and how they are
 grouped; publishing (\reqref{HLR-VIEW.DOCUMENT-01}) and import
 (\reqref{HLR-INTEROP.IMPORT-01}) would lose them otherwise.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-MODEL.SECTIONS-01}{Specify the structure of the narrative: nested, titled sections in an order the project sets, each holding prose and artifacts in an order of its own.}
+\reqexpect{deriveReqt}{FRE-MODEL.PLACE-01}{Settle where an artifact lives: in exactly one narrative section, at one place in its order.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODEL.PARAMETER-01}[draft][stakeholderRequirement]{Quantified parameters}
@@ -219,8 +228,9 @@ a reader. Stated as a parameter, it can be checked against the same
 parameter in other artifacts (\reqref{HLR-CONFLICT.PARAMETER-01},
 \reqref{HLR-CONFLICT.DERIVED-01}), and handed to formal-verification tools.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-EDIT.ARTIFACT-01}{Show the author stating a quantity the artifact constrains as a parameter: choosing or declaring the parameter, with its unit, and the range the artifact allows.}
+\reqexpect{deriveReqt}{FRE-MODEL.PARAMDECL-01}{Specify how a parameter is declared once per project, by name and unit, and how an artifact states its range in that unit: a lower bound, an upper bound or both, each inclusive or exclusive.}
+\reqexpect{deriveReqt}{FRE-MODEL.PARAMTEXT-01}{Keep prose and parameters from drifting apart: where an artifact's body refers to a parameter, reqman displays the range the artifact allows, taken from the parameter.}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -240,8 +250,9 @@ in them only when the document is built. A body is prose, which authors and
 agents write in the text format of the specification, a format that a
 decision will choose.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-EDIT.ARTIFACT-01}{Show an author adding an artifact, and altering another, in a client: setting their attributes, writing their bodies, relating them to other artifacts and declaring their coverage, without writing markup.}
+\reqexpect{deriveReqt}{FRE-EDIT.ATTRIBUTES-01}{Specify how a human user sets identifier, type, stereotype, status and title, choosing type, stereotype and status among the values the project allows.}
+\reqexpect{deriveReqt}{FRE-EDIT.LINKS-01}{Specify how a human user adds and removes relationships and coverage obligations by choosing their kind and their target or type, and writing their note or reason.}
 \end{requirement}
 
 \begin{requirement}{HLR-EDIT.VALIDATE-01}[draft][stakeholderRequirement]{Validation while editing}
@@ -254,8 +265,9 @@ the relationship rules of \reqref{HLR-CHECK.STRUCTURE-01}. The delay between
 an edit and the display of its breaches is left to a derived performance
 requirement.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-EDIT.ARTIFACT-01}{Show the author seeing breaches of the model rules as they write, and removing them before they submit.}
+\reqexpect{deriveReqt}{FRE-EDIT.BREACHAT-01}{Specify where and how a breach is shown: at the part of the edited content that holds it, naming the rule breached.}
+\reqexpect{deriveReqt}{FRE-EDIT.BREACHWIDE-01}{Settle the reach of validation: breaches that the edit brings in through other artifacts, such as a cycle of relationships or a reference to an artifact removed meanwhile, are shown too.}
 \reqcover{deriveReqt}{REQ}
 \end{requirement}
 
@@ -267,7 +279,9 @@ tables, mathematical notation, source-code excerpts and diagrams.
 diagrams, which the predecessor toolchain already renders. The kinds of
 formatting and of diagram are left to derived requirements.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-EDIT.FORMAT-01}{Settle the kinds of formatting a body holds: emphasis, monospaced text, links, ordered and unordered lists that nest, tables, and source-code excerpts that keep their layout.}
+\reqexpect{deriveReqt}{FRE-EDIT.MATH-01}{Settle the mathematical notation a body holds: enough to carry, on import, the formulas of the bodies of reqman.sty specifications.}
+\reqexpect{deriveReqt}{FRE-EDIT.DIAGRAM-01}{Settle the kinds of diagram a body holds, sequence and state machine diagrams among them, and that each is written as text, so that a change to it alters only its own lines (HLR-INTEROP.VCS-01).}
 \end{requirement}
 
 \begin{requirement}{HLR-EDIT.REFERENCE-01}[draft][stakeholderRequirement]{Assisted references}
@@ -275,8 +289,9 @@ WHEN a human user starts a reference to another artifact, reqman shall offer
 the artifacts of the project, and of the public interfaces of the releases it
 depends on, whose identifier or title contains the text typed so far.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-EDIT.ARTIFACT-01}{Show the author referring to other artifacts, helped by the artifacts reqman offers as they type.}
+\reqexpect{deriveReqt}{FRE-EDIT.OFFER-01}{Specify what each offered artifact shows (identifier, title, type and status), and settle that matching ignores letter case.}
+\reqexpect{deriveReqt}{FRE-EDIT.PICK-01}{Settle what picking an offered artifact inserts: a reference to its current version.}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -290,8 +305,9 @@ that declares it.
 This includes obligations that name an artifact not yet written: together,
 they are the plan of the artifacts still to write.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CHECK.AUDIT-01}{Show a user, human or agent, requesting the checks of a specification and working through the unmet obligations and the plan of artifacts still to write.}
+\reqexpect{deriveReqt}{FRE-CHECK.UNMET-01}{Specify each entry of the report (the declaring artifact, the relationship kind, and the type or named artifact required), and settle that the obligations of deprecated artifacts are left out.}
+\reqexpect{deriveReqt}{FRE-CHECK.PLAN-01}{Specify the plan: each artifact that obligations name but the specification does not yet hold, with every obligation that names it and the note of each.}
 \end{requirement}
 
 \begin{requirement}{HLR-CHECK.UNACCOUNTED-01}[draft][stakeholderRequirement]{Unaccounted artifacts report}
@@ -299,7 +315,7 @@ WHEN a user requests the checks of a project's specification, reqman shall
 report every artifact that is not deprecated, is of a non-terminal type, and
 declares neither a coverage obligation nor a terminal marker.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-CHECK.ACCOUNT-01}{Specify the entry for each unaccounted artifact, and settle the case of an artifact whose prefix names no declared type: it counts as of a non-terminal type.}
 \end{requirement}
 
 \begin{requirement}{HLR-CHECK.STRUCTURE-01}[draft][stakeholderRequirement]{Relationship rule violations}
@@ -311,7 +327,10 @@ kind as the Refinement Model describes, and forbid a cycle of deriveReqt and
 refine relationships, a copy whose title or body differs from its master's,
 and an artifact with neither a relationship nor a coverage obligation.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-CHECK.ROLES-01}{Report each relationship whose source or target plays a role that the rules do not allow for its kind, the role of an artifact being that of its type (FRE-MODEL.TYPEROLE-01).}
+\reqexpect{deriveReqt}{FRE-CHECK.CYCLE-01}{Specify how a cycle of deriveReqt and refine relationships is reported: with the artifacts and relationships along it.}
+\reqexpect{deriveReqt}{FRE-CHECK.COPYDIFF-01}{Specify how a copy that differs from its master is reported: with the differences.}
+\reqexpect{deriveReqt}{FRE-CHECK.ORPHAN-01}{Settle what an artifact with neither a relationship nor a coverage obligation is: the source of no relationship, the target of none, and without an obligation or a terminal marker.}
 \end{requirement}
 
 \begin{requirement}{HLR-CHECK.QUALITY-01}[draft][stakeholderRequirement]{Mechanical writing checks}
@@ -324,8 +343,9 @@ EARS patterns and the INCOSE rules for well-formed requirements. A breach
 that only judgement can find is recorded as a finding instead
 (\reqref{HLR-CHECK.FINDINGS-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CHECK.AUDIT-01}{Show the user reading the breaches of the writing rules that reqman finds mechanically, before the review that needs judgement.}
+\reqexpect{deriveReqt}{FRE-CHECK.MECHANICAL-01}{List the default writing rules that reqman checks mechanically, for instance how many times shall appears in a statement, vague terms and escape clauses from lists, the EARS pattern of a statement, and the length of a title.}
+\reqexpect{deriveReqt}{FRE-CHECK.WORDS-01}{Quote with each breach the words that breach the rule, as the req-checking skill asks of every finding.}
 \end{requirement}
 
 \begin{requirement}{HLR-CHECK.FINDINGS-01}[draft][stakeholderRequirement]{Findings that need judgement}
@@ -338,8 +358,11 @@ check supplies. Agents can supply it at volume, through
 \reqref{HLR-AGENT.ACCESS-01}, and human reviewers too; their findings stay
 with the artifact until someone acts on them.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CHECK.AUDIT-01}{Show a reviewer, human or agent, attaching findings that need judgement to artifacts, and an author resolving them.}
+\reqexpect{deriveReqt}{FRE-CHECK.FINDING-01}{Specify what a finding records: the artifact and its version, the rule, the words concerned, an optional proposed fix, its author and the time.}
+\reqexpect{deriveReqt}{FRE-CHECK.RESOLVE-01}{Specify what a resolution records: the change set that removes the breach, or the reason the statement stands, with who resolved it and when.}
+\reqexpect{deriveReqt}{FRE-CHECK.OUTDATED-01}{Settle what becomes of an open finding when its artifact takes a new version: it stays open, shown as made on the earlier version.}
+\reqexpect{deriveReqt}{FRE-CHECK.OPEN-01}{List the open findings among the open items that the checks report.}
 \end{requirement}
 
 \begin{requirement}{HLR-CHECK.RULES-01}[draft][stakeholderRequirement]{Project-adopted rules}
@@ -351,8 +374,10 @@ each marked as blocking a change or not, starting from the default rules.
 document are one choice among many. A breach of a blocking rule fails the
 change's check in continuous integration (\reqref{HLR-CHECK.CI-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CHECK.RULES-01}{Show a project's maintainer adopting the rules of a new project from the defaults, and later making a rule blocking.}
+\reqexpect{deriveReqt}{FRE-CHECK.ADOPT-01}{Specify how a user turns each default rule on or off for a project, and marks each rule that is on as blocking or not.}
+\reqexpect{deriveReqt}{FRE-CHECK.SETTINGS-01}{Specify the settings of the default rules that a project may change: the lists of vague terms and escape clauses, the longest title, and the roles each relationship kind allows at its ends.}
+\reqexpect{deriveReqt}{FRE-CHECK.RULECHANGE-01}{Settle that the rules a project adopts change only through change sets, reviewed and kept in the history as artifacts are.}
 \end{requirement}
 
 \begin{requirement}{HLR-CHECK.CI-01}[draft][stakeholderRequirement]{Checks in continuous integration}
@@ -366,8 +391,10 @@ traceability is enforced: a pull request that breaks it does not merge
 (\hyperref[app:rac]{the requirements-as-code appendix}). Which rules block
 is the project's choice (\reqref{HLR-CHECK.RULES-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CHECK.CI-01}{Show a pull request that changes a specification, its code or both going through continuous integration: the check, its report, the failure on a blocking breach, and the fix.}
+\reqexpect{deriveReqt}{FRE-CHECK.BASELINE-01}{Settle what a change brings in: the breaches present after the change and absent before it, so that breaches already in the specification do not fail an unrelated change.}
+\reqexpect{deriveReqt}{FRE-CHECK.CIREPORT-01}{Specify the report that the check leaves in continuous integration: every breach the change brings in, blocking or not, with the artifact or the source location of each.}
+\reqexpect{deriveReqt}{FRE-CHECK.LOCAL-01}{Let a developer or an agent run on a workstation the check that continuous integration runs, with the same result for the same change.}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -379,8 +406,9 @@ artifact that depends on an artifact the change set alters, directly or
 through other dependents up to the depth the user requests, each with a
 shortest chain of relationships through which the change reaches it.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-IMPACT.ASSESS-01}{Show a user assessing what a change set reaches, in the specification and in the code, before submitting or approving it.}
+\reqexpect{deriveReqt}{FRE-IMPACT.PENDING-01}{Settle that the impact can be requested of a change set still being written or reviewed, not only of an accepted one.}
+\reqexpect{deriveReqt}{FRE-IMPACT.REMOVAL-01}{Settle that removing or deprecating an artifact reaches its dependents as an alteration does.}
 \end{requirement}
 
 \begin{requirement}{HLR-IMPACT.SOURCE-01}[draft][stakeholderRequirement]{Impact on source code}
@@ -392,8 +420,9 @@ artifact the change set alters, under any of the artifact's versions.
 artifacts. Code that cites a changed artifact, or an old version of it, may
 no longer do what the artifact now says.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-IMPACT.ASSESS-01}{Show the user finding the code that a change reaches, through the citations of the artifacts it alters and of their dependents.}
+\reqexpect{deriveReqt}{FRE-IMPACT.CITEDETAIL-01}{Specify each citation listed: its file and line, its kind (comment, implementation marker or test name), and the version it cites.}
+\reqexpect{deriveReqt}{FRE-IMPACT.CODEREACH-01}{List also the citations of the dependents the change reaches, up to the requested depth, since code usually cites the artifacts at the end of the refinement chain.}
 \end{requirement}
 
 \begin{requirement}{HLR-IMPACT.SUSPECT-01}[draft][stakeholderRequirement]{Suspect dependents}
@@ -407,8 +436,10 @@ dependents become suspect: a change travels down the refinement chain one
 reviewed step at a time. An agent's review of an accepted or implemented
 dependent waits for a human user's approval (\reqref{HLR-AGENT.REVIEW-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-IMPACT.REVIEW-01}{Show a user, human or agent, working through the dependents that a change made suspect: reading what changed, then recording that each still holds or revising it.}
+\reqexpect{deriveReqt}{FRE-IMPACT.MARK-01}{Specify what a suspect mark records (the altered artifact, its versions before and after, and the change set that altered it), and settle that a dependent suspect for several alterations needs a review of each.}
+\reqexpect{deriveReqt}{FRE-IMPACT.REVIEWREC-01}{Specify what a review records: the reviewer, the time, and the verdict that the dependent holds or the change set that revises it.}
+\reqexpect{deriveReqt}{FRE-CHECK.OPEN-01}{List the suspect artifacts among the open items that the checks report.}
 \end{requirement}
 
 \begin{requirement}{HLR-IMPACT.REFERENCES-01}[draft][stakeholderRequirement]{Reference propagation}
@@ -422,14 +453,16 @@ name the artifact. A project that depends on another learns which of its
 artifacts to review when it moves to a release that holds the new
 identifiers (\reqref{HLR-MODULE.UPGRADE-01}).
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-IMPACT.REFSHOWN-01}{Show the reference updates that reqman makes in a change set apart from the edits of its author, so that a reviewer can tell the two apart.}
+\reqexpect{deriveReqt}{FRE-IMPACT.REFPAST-01}{Settle that earlier versions and releases keep the references they held: only the current state of the specification is updated.}
 \end{requirement}
 
 \begin{requirement}{HLR-IMPACT.COPIES-01}[draft][stakeholderRequirement]{Propagation to copies}
 WHEN a change set alters an artifact that other artifacts copy, reqman shall
 apply the same alteration to every copy, within that change set.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-IMPACT.COPYVER-01}{Settle that a copy that reqman alters takes its next version in the same change set, as its master does.}
+\reqexpect{deriveReqt}{FRE-IMPACT.COPYLOCK-01}{Keep copies verbatim: an alteration of a copy without its master is refused.}
 \end{requirement}
 
 \begin{requirement}{HLR-IMPACT.PROPOSAL-01}[draft][stakeholderRequirement]{Proposed revisions of dependents}
@@ -442,8 +475,9 @@ done mechanically: they draft the revision each dependent needs. The change
 set is then accepted or rejected as any other
 (\reqref{HLR-COLLAB.CHANGESET-01}, \reqref{HLR-AGENT.APPROVAL-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-IMPACT.REVIEW-01}{Show an agent proposing revisions of the suspect dependents, and a human user accepting or rejecting each.}
+\reqexpect{deriveReqt}{FRE-IMPACT.PROPOSE-01}{Specify how a proposed revision is attached to a suspect artifact and shown with it, with the alteration it answers.}
+\reqexpect{deriveReqt}{FRE-IMPACT.PROPOSED-01}{Settle that accepting an attached revision records the review of the suspect artifact (HLR-IMPACT.SUSPECT-01).}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -454,8 +488,10 @@ reqman shall keep each candidate conflict between artifacts, whether a user
 reported it or reqman detected it, unconfirmed until a human user confirms
 or dismisses it.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CONFLICT.SETTLE-01}{Show a candidate conflict, reported by a user or found by reqman, being confirmed or dismissed by a human user.}
+\reqexpect{deriveReqt}{FRE-CONFLICT.REPORTED-01}{Specify what a candidate records: the two artifacts and their versions, the user or the check that reported it, and the reason given.}
+\reqexpect{deriveReqt}{FRE-CONFLICT.DISMISS-01}{Settle that a dismissed candidate is not reported again while neither of its artifacts takes a new version.}
+\reqexpect{deriveReqt}{FRE-CHECK.OPEN-01}{List the unconfirmed candidate conflicts among the open items that the checks report.}
 \end{requirement}
 
 \begin{requirement}{HLR-CONFLICT.RECORD-01}[draft][stakeholderRequirement]{Open conflicts until resolved}
@@ -467,8 +503,10 @@ candidate (\reqref{HLR-CONFLICT.CANDIDATE-01}); a conflict that an agent
 reports is a candidate. A resolution names the change set that removes the
 conflict, or the decision that accepts it and why.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CONFLICT.SETTLE-01}{Show a human user resolving a confirmed conflict, by a change set that removes it or by a decision that accepts it.}
+\reqexpect{deriveReqt}{FRE-CONFLICT.RESOLVE-01}{Specify what a resolution records: the human user, the time, and the change set that removes the conflict, or the decision that accepts it with its reasons.}
+\reqexpect{deriveReqt}{FRE-CONFLICT.CLOSE-01}{Settle when a resolution that names a change set closes the conflict: when that change set is accepted, not before.}
+\reqexpect{deriveReqt}{FRE-CHECK.OPEN-01}{List the open conflicts among the open items that the checks report.}
 \end{requirement}
 
 \begin{requirement}{HLR-CONFLICT.PARAMETER-01}[draft][stakeholderRequirement]{Conflicting parameter ranges}
@@ -477,7 +515,7 @@ do not overlap, THEN reqman shall report the pair as a candidate conflict.
 
 Parameters are those of \reqref{HLR-MODEL.PARAMETER-01}.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-CONFLICT.RANGES-01}{Settle when ranges are compared (when the checks run, and when a change set that states a range is submitted), what the candidate shows (the parameter and both ranges), and that deprecated artifacts are left out.}
 \end{requirement}
 
 \begin{requirement}{HLR-CONFLICT.DERIVED-01}[draft][stakeholderRequirement]{Derived ranges beyond the parent}
@@ -489,7 +527,7 @@ candidate conflict.
 parent. Allowing what the parent forbids breaks the derivation, even where
 the two ranges overlap and \reqref{HLR-CONFLICT.PARAMETER-01} finds nothing.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-CONFLICT.NARROWER-01}{Settle which ancestor a range is compared with: the nearest artifact up the chain of deriveReqt relationships that states a range of the same parameter.}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -502,8 +540,10 @@ graph that a human user can zoom and pan.
 The size of graph that must stay responsive is left to a derived
 performance requirement.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-VIEW.EXPLORE-01}{Show a human user finding their way around a specification on its graph: zooming, panning, filtering and opening artifacts.}
+\reqexpect{deriveReqt}{FRE-VIEW.NOTATION-01}{Specify what the graph shows of each artifact (identifier, title, type) and of each relationship (kind, direction).}
+\reqexpect{deriveReqt}{FRE-VIEW.FILTER-01}{Let a human user hide and show the artifacts of chosen types and the relationships of chosen kinds.}
+\reqexpect{deriveReqt}{FRE-VIEW.DETAIL-01}{Show the full content of an artifact that the user selects on the graph, without leaving the graph.}
 \reqcover{deriveReqt}{REQ}
 \end{requirement}
 
@@ -512,8 +552,8 @@ WHEN a human user searches the graph for a text, reqman shall bring into
 view, highlighted, the artifacts whose identifier, title or body contains
 that text.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-VIEW.EXPLORE-01}{Show the user searching the graph for a term and stepping through the artifacts that match.}
+\reqexpect{deriveReqt}{FRE-VIEW.MATCHES-01}{Specify how the user steps from one match to the next when a search matches several artifacts, and settle that matching ignores letter case.}
 \end{requirement}
 
 \begin{requirement}{HLR-VIEW.FOCUS-01}[draft][stakeholderRequirement]{Neighbourhood focus}
@@ -521,8 +561,8 @@ WHEN a human user focuses the graph on an artifact, reqman shall restrict the
 graph to that artifact and the artifacts related to it, up to the depth the
 user chooses.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-VIEW.EXPLORE-01}{Show the user focusing the graph on an artifact to see its neighbourhood, and widening or narrowing the depth.}
+\reqexpect{deriveReqt}{FRE-VIEW.DIRECTION-01}{Let the user choose the direction of a focus: toward what the artifact derives from, toward its dependents, or both, as the reqman-context skill does.}
 \end{requirement}
 
 \begin{requirement}{HLR-VIEW.DOMAIN-01}[draft][stakeholderRequirement]{Domain overview}
@@ -534,8 +574,9 @@ and, between two domains, the number of relationships of each kind.
 know where a concern lives. The domain overview in the Introduction is its
 static counterpart today.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-VIEW.EXPLORE-01}{Show a reader starting from the domain overview to find where a concern lives, then opening that domain.}
+\reqexpect{deriveReqt}{FRE-VIEW.DRILLDOWN-01}{Specify how a user moves from the overview into a domain: selecting a domain shows the graph of its artifacts.}
+\reqexpect{deriveReqt}{FRE-VIEW.CROSSLINKS-01}{Specify that selecting the link between two domains lists the relationships it counts.}
 \end{requirement}
 
 \begin{requirement}{HLR-VIEW.STATUS-01}[draft][stakeholderRequirement]{Status and coverage on the graph}
@@ -543,7 +584,8 @@ reqman shall show, on each artifact a graph displays, the artifact's status,
 whether it is suspect or in an open conflict, and whether each of its
 coverage obligations is met.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-VIEW.NOCOLOUR-01}{Make each mark readable without colour, by a shape or a word as well.}
+\reqexpect{deriveReqt}{FRE-VIEW.MARKFILTER-01}{Let the user restrict the graph to the artifacts that carry a chosen mark: a status, suspect, in an open conflict, or with an unmet obligation.}
 \end{requirement}
 
 \begin{requirement}{HLR-VIEW.DOCUMENT-01}[draft][stakeholderRequirement]{Published specification}
@@ -553,8 +595,11 @@ sections and artifacts in the order the project gives them, followed by the
 reports of \reqref{HLR-CHECK.COVERAGE-01}, \reqref{HLR-CHECK.UNACCOUNTED-01}
 and \reqref{HLR-CHECK.STRUCTURE-01}.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-VIEW.PUBLISH-01}{Show a user publishing a release of a specification for readers without a client, in PDF and in HTML.}
+\reqexpect{deriveReqt}{FRE-VIEW.DOCSTATE-01}{Settle which state is published: the current state of the specification or one of its releases, which the document names.}
+\reqexpect{deriveReqt}{FRE-VIEW.DOCLINKS-01}{Make every reference to an artifact in the document lead to that artifact, in both formats.}
+\reqexpect{deriveReqt}{FRE-VIEW.DOCDIAGRAM-01}{Carry over what the predecessor publishes with each artifact: its coverage obligations, met or not, and a diagram of its relationships.}
+\reqexpect{deriveReqt}{FRE-VIEW.DOCSAME-01}{Settle that the PDF and the HTML document hold the same content, figures and tables included.}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -568,8 +613,10 @@ artifact.
 Today these declarations are the implementation markers in Rust comments,
 which the predecessor toolchain reads.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CODE.CITE-01}{Show a developer or a coding agent declaring in code the artifacts it implements or verifies, and the links appearing on those artifacts.}
+\reqexpect{deriveReqt}{FRE-CODE.MARKERS-01}{Read the implementation markers that the predecessor toolchain reads, so that existing code keeps its links, each with the relationship it declares.}
+\reqexpect{deriveReqt}{FRE-CODE.TESTNAMES-01}{Settle how a test declares the artifacts it verifies, for instance by its name, as the test cases of the predecessor's projects do.}
+\reqexpect{deriveReqt}{FRE-CODE.SOURCELINK-01}{Specify where a link to code leads: the file and line, at a stated revision, in the repository's web view where the project sets one.}
 \end{requirement}
 
 \begin{requirement}{HLR-CODE.CITATIONS-01}[draft][stakeholderRequirement]{Unknown and stale citations}
@@ -583,8 +630,10 @@ or of a superseded version, misleads every later reader, human or agent, and
 hides code that may no longer do what its artifact says. The predecessor
 checks neither.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CODE.CITE-01}{Show a developer finding and fixing citations that name no artifact, or an earlier version of one.}
+\reqexpect{deriveReqt}{FRE-CODE.CITEFIX-01}{Give with each citation of a superseded version the artifact's current version, so that the fix is known.}
+\reqexpect{deriveReqt}{FRE-CODE.CITEFILES-01}{Settle which files are read for citations: every file of the repository except those the project excludes, not only Rust sources.}
+\reqexpect{deriveReqt}{FRE-CODE.CITEDEPRECATED-01}{Report also each citation of a deprecated artifact.}
 \end{requirement}
 
 \begin{requirement}{HLR-CODE.PACKAGES-01}[draft][stakeholderRequirement]{Package and dependency view}
@@ -594,8 +643,9 @@ modules, with the dependencies between them.
 The programming languages it reads are those of \reqref{HLR-CODE.RUST-01}
 and \reqref{HLR-CODE.LANGUAGES-01}.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CODE.EXPLORE-01}{Show a human user exploring the governed system's code from its packages and modules, with the artifacts each element implements.}
+\reqexpect{deriveReqt}{FRE-CODE.PKGOPEN-01}{Specify the two levels of the view: the packages with the dependencies between them, and inside a package its modules with theirs.}
+\reqexpect{deriveReqt}{FRE-CODE.EXTERNAL-01}{Tell the source project's own packages from the packages it depends on from outside, and let the user hide the latter.}
 \end{requirement}
 
 \begin{requirement}{HLR-CODE.UML-01}[draft][stakeholderRequirement]{UML class diagrams}
@@ -603,8 +653,9 @@ WHEN a human user selects elements of the governed system's source code,
 reqman shall display those elements, with the relationships between them, as
 a UML class diagram.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CODE.EXPLORE-01}{Show the user selecting elements of the code and reading them as a class diagram.}
+\reqexpect{deriveReqt}{FRE-CODE.CLASSMAP-01}{Settle how Rust items appear in a class diagram: structs and enums as classes, traits as interfaces, trait implementations as realizations, and fields of another type as associations.}
+\reqexpect{deriveReqt}{FRE-CODE.MEMBERS-01}{Specify which members a class shows (its fields and methods, with their visibility), and let the user hide them.}
 \end{requirement}
 
 \begin{requirement}{HLR-CODE.SEQUENCE-01}[draft][stakeholderRequirement]{UML sequence diagrams}
@@ -617,8 +668,9 @@ How a call that is resolved only when the code runs, through a trait object
 for instance, appears in the diagram is for the derived requirements to
 settle.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CODE.EXPLORE-01}{Show the user selecting a function and following its calls in a sequence diagram, one level deeper at a time.}
+\reqexpect{deriveReqt}{FRE-CODE.DYNCALL-01}{Settle the question the high-level requirement leaves open: a call resolved only at run time appears as a call to the trait, with the implementations it may reach listed.}
+\reqexpect{deriveReqt}{FRE-CODE.FRAGMENTS-01}{Specify how the calls made in a branch or a loop appear: inside a frame that names its condition.}
 \end{requirement}
 
 \begin{requirement}{HLR-CODE.STATE-01}[draft][stakeholderRequirement]{UML state machine diagrams}
@@ -631,8 +683,9 @@ How reqman recognises a transition, from the code alone or from markers the
 code carries like those of \reqref{HLR-CODE.TRACE-01}, is for the derived
 requirements to settle.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CODE.EXPLORE-01}{Show the user selecting a state type and reading the state machine that the code makes.}
+\reqexpect{deriveReqt}{FRE-CODE.TRANSMARK-01}{Settle the first way a transition is recognised: from markers in the code, like those of HLR-CODE.TRACE-01, that name the state before, the state after and the function that makes the change.}
+\reqexpect{deriveReqt}{FRE-CODE.TRANSFOUND-01}{Settle the second way: transitions that a language extension finds in the code itself, where it can, shown apart from those that markers declare.}
 \end{requirement}
 
 \begin{requirement}{HLR-CODE.DEPLOYMENT-01}[draft][stakeholderRequirement]{UML deployment diagrams}
@@ -644,15 +697,16 @@ container image definitions, orchestration manifests and similar files
 beside it do. The descriptor formats reqman reads are left to derived
 requirements.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CODE.EXPLORE-01}{Show the user reading from the deployment diagram where the system's programs run and how they connect.}
+\reqexpect{deriveReqt}{FRE-CODE.DESCRIPTORS-01}{Settle the descriptor formats read first, for instance container image definitions, Compose files and Kubernetes manifests, and how more are added (compare HLR-CODE.LANGUAGES-01).}
+\reqexpect{deriveReqt}{FRE-CODE.DEPLOYMAP-01}{Settle how the content of the descriptors appears in UML: as nodes, deployed artifacts and communication paths.}
 \end{requirement}
 
 \begin{requirement}{HLR-CODE.OVERLAY-01}[draft][stakeholderRequirement]{Artifacts on code views}
 reqman shall show, on each element of a source-code view, the artifacts that
 the element implements or verifies.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-CODE.ROLLUP-01}{Settle what a package or a module shows: the artifacts that the elements inside it implement or verify.}
 \end{requirement}
 
 \begin{requirement}{HLR-CODE.RUST-01}[draft][stakeholderRequirement]{Views of Rust source code}
@@ -663,7 +717,8 @@ the language of reqman itself (\reqref{HLR-ARCH.RUST-01}), so reqman's own
 code is the first governed system these views show. Further languages come
 as extensions (\reqref{HLR-CODE.LANGUAGES-01}).
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-CODE.CARGO-01}{Settle what packages and modules are for Rust: the crates of a Cargo workspace and the modules of each, in every edition of Rust that the stable compiler accepts.}
+\reqexpect{deriveReqt}{FRE-CODE.PARTIAL-01}{Settle what happens when part of the code cannot be read: the views are drawn from the rest, and the part left out is reported.}
 \end{requirement}
 
 \begin{requirement}{HLR-CODE.LANGUAGES-01}[draft][stakeholderRequirement]{Languages added by extension}
@@ -697,8 +752,9 @@ needs against agents that weaken a goal until its proof goes through. The
 axioms that proofs rest on are checked as well
 (\reqref{HLR-FORMAL.AXIOMS-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-FORMAL.FORMALISE-01}{Show a user, helped by an agent, stating requirements formally: adding a model or a proof, linking its properties or theorems to the requirements, and running its check.}
+\reqexpect{deriveReqt}{FRE-FORMAL.VERSIONED-01}{Settle that the formal text of a model or a proof belongs to its artifact: a change to the text alters the artifact, which takes its next version.}
+\reqexpect{deriveReqt}{FRE-FORMAL.STATEMENTS-01}{List, for each model, the properties it states and, for each proof, the theorems it proves, by the names they bear in the formal text.}
 \reqexpect{satisfy}{ADR-FORMAL.LANGUAGES-01}{Choose the first formal languages and the tools that check them: for instance TLA+ with a model checker such as TLC or everystate, and Lean with Aeneas for proofs about Rust code (see the TLA+ appendix and the Charon and Aeneas appendix). Decide how a model or a proof is held as an artifact, and how further formal languages are added (compare ADR-CODE.PLUGINS-01).}
 \end{requirement}
 
@@ -715,8 +771,9 @@ unverified (\reqref{HLR-FORMAL.CHECK-01}), and a change to a requirement
 reaches the models and proofs that formalise it
 (\reqref{HLR-IMPACT.SUSPECT-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-FORMAL.FORMALISE-01}{Show the user linking each property or theorem to the requirements it states formally.}
+\reqexpect{deriveReqt}{FRE-FORMAL.LINK-01}{Specify how a property or a theorem declares the artifacts it formalises, for instance by a marker beside it in the formal text, as code does (HLR-CODE.TRACE-01).}
+\reqexpect{deriveReqt}{FRE-FORMAL.UNLINKED-01}{Report each property or theorem that formalises no artifact.}
 \end{requirement}
 
 \begin{requirement}{HLR-FORMAL.CHECK-01}[draft][stakeholderRequirement]{Formal checks in CI}
@@ -730,8 +787,10 @@ or to a proof can break a proof or a model check. The failure names the
 requirements that lost their formal verification, and the change fails as
 one that breaks a blocking rule does (\reqref{HLR-CHECK.CI-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-CHECK.CI-01}{Show a change that breaks a model check or a proof failing in continuous integration, with the requirements that lost their formal verification.}
+\reqexpect{deriveReqt}{FRE-FORMAL.AFFECTED-01}{Settle which checks a change runs: those of every model and proof whose formal text, or whose code under proof, the change alters.}
+\reqexpect{deriveReqt}{FRE-FORMAL.TIMEOUT-01}{Settle what becomes of a check that does not end: past the time the project sets, it fails as a time-out.}
+\reqexpect{deriveReqt}{FRE-FORMAL.FAILURE-01}{Specify the report of a failed check: the property or theorem that failed, the artifacts it formalises, and the output of the checking tool.}
 \end{requirement}
 
 \begin{requirement}{HLR-FORMAL.AXIOMS-01}[draft][stakeholderRequirement]{Proofs on unaccepted axioms}
@@ -754,7 +813,9 @@ any other. Whether such a proof also fails the change's check in continuous
 integration, as a breach of a blocking rule does (\reqref{HLR-CHECK.CI-01}),
 is for the derived requirements to settle.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-FORMAL.AXIOMUSE-01}{Specify how reqman learns which axioms a proof rests on: from its check, through the theorems it uses, without the axioms of the proof assistant's own logic.}
+\reqexpect{deriveReqt}{FRE-FORMAL.AXIOMDECL-01}{Specify how an artifact states an axiom, for instance by naming the axiom as the formal text names it.}
+\reqexpect{deriveReqt}{FRE-FORMAL.AXIOMRULE-01}{Settle the question the high-level requirement leaves open: a proof that rests on an unaccepted axiom breaches a rule that blocks a change by default, which a project may make non-blocking.}
 \end{requirement}
 
 \begin{requirement}{HLR-FORMAL.DIAGRAM-01}[draft][stakeholderRequirement]{State diagrams of formal models}
@@ -774,8 +835,10 @@ allows (\hyperref[app:tla]{the TLA+ appendix}). Beside the diagram that
 \reqref{HLR-CODE.STATE-01} draws from the code, it lets a reader compare the
 machine the design specifies with the machine the code makes.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-FORMAL.EXPLORE-01}{Show a reader projecting a model's states onto a status variable to see the lifecycle the model allows, and setting it beside the one the code makes.}
+\reqexpect{deriveReqt}{FRE-FORMAL.INITIAL-01}{Mark on the diagram the values that the selected variables take in the model's initial states.}
+\reqexpect{deriveReqt}{FRE-FORMAL.BOUND-01}{Settle what happens when a model has more reachable states than the project's limit: the diagram is drawn from the states reached within it, and says so.}
+\reqexpect{deriveReqt}{FRE-FORMAL.COMPARE-01}{Let a reader set the model's diagram beside the state machine diagram that the code makes (HLR-CODE.STATE-01).}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -800,8 +863,9 @@ A specification written before any code, or one that governs a system
 assembled from several source projects, is a package of a source project of
 its own.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-MODULE.TRACK-01}{Show a developer adding the specification to its source project as a package, on which the code then depends.}
+\reqexpect{deriveReqt}{FRE-MODULE.MEMBER-01}{Specify what makes the specification a package of its source project: the build system lists it among the project's packages, with a name and a version.}
+\reqexpect{deriveReqt}{FRE-MODULE.PKGCITE-01}{Let code that depends on the specification's package cite its artifacts in a form the build checks, so that a citation of an artifact the specification does not hold fails the build.}
 \reqexpect{satisfy}{ADR-MODULE.PACKAGING-01}{Choose how a specification becomes a package of its source project in each build system, starting with Cargo for Rust (HLR-CODE.RUST-01): for instance a member of the workspace whose build runs reqman's checks, and whose items let code cite the specification's artifacts. Decide how further build systems are added (compare ADR-CODE.PLUGINS-01).}
 \end{requirement}
 
@@ -809,8 +873,10 @@ its own.
 reqman shall let a user create a release of a project's specification: a
 labelled state of the specification that no later change alters.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-MODULE.RELEASE-01}{Show a project's maintainer releasing a specification: checking it, choosing its public interface and its label, and creating the release.}
+\reqexpect{deriveReqt}{FRE-MODULE.LABEL-01}{Settle that a label names one release of a project: a label already used is refused.}
+\reqexpect{deriveReqt}{FRE-MODULE.CLEAN-01}{Settle that a release holds no breach of a blocking rule: no release is created while the specification has one.}
+\reqexpect{deriveReqt}{FRE-MODULE.REPOTAG-01}{Make each release identifiable in the project's version-control repository, as the code's releases are, for instance by a tag.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODULE.TRACK-01}[draft][stakeholderRequirement]{Code releases track spec releases}
@@ -829,8 +895,9 @@ specification may be revised and released several times while its code
 catches up. The record says which requirements a release of the code was
 built to meet.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-MODULE.TRACK-01}{Show a developer releasing the code against a release of the specification, then reading what the next release of the code must catch up with.}
+\reqexpect{deriveReqt}{FRE-MODULE.TRACKLIST-01}{List the releases of the source project, each with the release of the specification that its code tracks.}
+\reqexpect{deriveReqt}{FRE-MODULE.CATCHUP-01}{List what the code has yet to catch up with: the artifacts that later releases of the specification add, alter or remove since the release that a code release tracks.}
 \reqexpect{satisfy}{ADR-MODULE.PACKAGING-01}{Decide how a release of the source project declares the release of the specification its code tracks: for instance through the version of the specification's package on which the code depends.}
 \end{requirement}
 
@@ -847,7 +914,7 @@ Whether such a release fails the project's continuous integration, as a
 breach of a blocking rule does (\reqref{HLR-CHECK.CI-01}), is for the
 derived requirements to settle.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-MODULE.UNTRACKEDRULE-01}{Settle the question the high-level requirement leaves open: an untracked release of the code breaches a rule that blocks a change by default, which a project may make non-blocking.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODULE.DEPEND-01}[draft][stakeholderRequirement]{Dependencies between specs}
@@ -860,16 +927,17 @@ not copied into each system that uses it. The release depended on may be
 another account's, where that account shares it
 (\reqref{HLR-TENANT.SHARE-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-MODULE.DEPEND-01}{Show an author making a system's specification depend on a component's released specification, and deriving the system's requirements from the component's interface.}
+\reqexpect{deriveReqt}{FRE-MODULE.CROSSREL-01}{Settle which relationships may cross to another specification: relationships of any kind, from an artifact of the project to an interface artifact of a release the project depends on.}
+\reqexpect{deriveReqt}{FRE-MODULE.CROSSSHOW-01}{Show on the project's views the interface artifacts that its artifacts relate to, marked with the project and release they belong to.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODULE.INTERFACE-01}[draft][stakeholderRequirement]{Public interface of a spec}
 reqman shall let a user mark which artifacts of a project's specification
 form its public interface.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-MODULE.RELEASE-01}{Show the maintainer choosing which artifacts form the specification's public interface before releasing it.}
+\reqexpect{deriveReqt}{FRE-MODULE.CLOSED-01}{Report each reference from an interface artifact to an artifact outside the interface, which depending projects could not follow.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODULE.ENCAPSULATE-01}[draft][stakeholderRequirement]{References only via interfaces}
@@ -881,7 +949,8 @@ depends, THEN reqman shall reject the change set.
 may change its specification without breaking the projects that depend on
 it.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-MODULE.WHY-01}{Specify what the rejection says: the reference, the release it names, and whether the artifact lies outside that release's interface or is absent from the release.}
+\reqexpect{deriveReqt}{FRE-MODULE.REPOREF-01}{Settle the case of a change made in the repository, which reqman cannot reject: such a reference breaches a blocking rule in continuous integration.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODULE.UPGRADE-01}[draft][stakeholderRequirement]{Impact of a dependency upgrade}
@@ -890,8 +959,10 @@ list every artifact of the project that depends on an interface artifact of
 the earlier release that the later release alters, deprecates or removes
 from its public interface.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-MODULE.UPGRADE-01}{Show an author moving a dependency to a later release, reviewing the artifacts listed, and revising those that no longer hold.}
+\reqexpect{deriveReqt}{FRE-MODULE.UPSUSPECT-01}{Settle that the artifacts listed become suspect when the move is accepted, to be reviewed as after any change (HLR-IMPACT.SUSPECT-01).}
+\reqexpect{deriveReqt}{FRE-MODULE.UPREFS-01}{Update, in the change set that moves the dependency, each reference to an interface artifact that the later release gives a new version.}
+\reqexpect{deriveReqt}{FRE-MODULE.UPREMOVED-01}{Settle the case of an interface artifact that the later release removes while the project references it: the move waits until the reference goes.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODULE.ACYCLIC-01}[draft][stakeholderRequirement]{No cyclic dependencies}
@@ -899,7 +970,7 @@ IF a declared dependency would make a project's specification depend on
 itself through other specifications, THEN reqman shall reject the
 dependency.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-MODULE.CYCLE-01}{Settle that a dependency on any release of the project's own specification closes a cycle, and specify what the rejection shows: the chain of specifications and releases that closes it.}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -914,8 +985,11 @@ graphical display.
 readers of an export; whatever a human user can do to a specification, an
 agent acting for one can do too, under the same rules.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-AGENT.CODE-01}{Show a coding agent reading, through the programmatic interface, the requirements its task needs.}
+\reqexpect{refine}{UC-AGENT.DRAFT-01}{Show a specification agent writing and checking artifacts through the programmatic interface.}
+\reqexpect{deriveReqt}{FRE-AGENT.DESCRIBE-01}{Let an agent discover the operations of the interface, with their inputs and outputs, from the interface itself.}
+\reqexpect{deriveReqt}{FRE-AGENT.VIEWDATA-01}{Settle what an agent receives in place of a graph or a diagram: its elements and their relationships, as structured text.}
+\reqexpect{deriveReqt}{FRE-AGENT.REFUSAL-01}{Specify what a refused request returns: the reason, and the rule or role that refused it, so that the agent can correct its request.}
 \reqexpect{satisfy}{ADR-AGENT.PROTOCOL-01}{Choose the protocols through which agents reach reqman. Candidates include the Model Context Protocol and a command-line interface like the reqman-context script of the predecessor toolchain.}
 \end{requirement}
 
@@ -929,8 +1003,11 @@ works on and that artifact's neighbourhood, not whole chapters; the
 \texttt{reqman-context} skill does this today. How diagrams travel is left
 to derived requirements.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-AGENT.CODE-01}{Show a coding agent fetching the artifact it implements, with its neighbourhood, sized for its context.}
+\reqexpect{deriveReqt}{FRE-AGENT.DIAGRAMS-01}{Settle the question the high-level requirement leaves open: a diagram travels as the text it is written in (FRE-EDIT.DIAGRAM-01).}
+\reqexpect{deriveReqt}{FRE-AGENT.EXPECTED-01}{Return with an artifact the obligations that name it, with their notes, as the reqman-context skill does, even before the artifact is written.}
+\reqexpect{deriveReqt}{FRE-AGENT.DIRECTION-01}{Let the agent restrict the related artifacts to those up the refinement chain, down it, or both.}
+\reqexpect{deriveReqt}{FRE-AGENT.PAGED-01}{Let an agent bound the size of a response, and fetch the rest in further responses.}
 \end{requirement}
 
 \begin{requirement}{HLR-AGENT.PROVENANCE-01}[draft][stakeholderRequirement]{Human or agent authorship}
@@ -938,7 +1015,8 @@ reqman shall record, with each change set, whether its author is a human
 user or an agent, and, for an agent, the agent's identity and the human user
 on whose behalf it acted.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-AGENT.IDENTITY-01}{Settle what identifies an agent: the credential it authenticates with, and the name and version it declares.}
+\reqexpect{deriveReqt}{FRE-AGENT.REPOPROV-01}{Settle the provenance of a change made in the repository: taken from its commits, including the agents they name as co-authors.}
 \end{requirement}
 
 \begin{requirement}{HLR-AGENT.APPROVAL-01}[draft][stakeholderRequirement]{Human approval of agent changes}
@@ -950,8 +1028,10 @@ reqman shall keep the change set unaccepted until a human user approves it.
 has agreed on changes only with a human's consent, and only a human agrees
 to it in the first place.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-AGENT.DRAFT-01}{Show a specification agent's change set to accepted artifacts waiting for a human user's approval, and receiving it.}
+\reqexpect{deriveReqt}{FRE-AGENT.APPROVER-01}{Settle who may approve: a human user whose role in the project allows approving change sets, the human user on whose behalf the agent acted included.}
+\reqexpect{deriveReqt}{FRE-AGENT.APPROVALFOCUS-01}{Show the approver which artifacts of the change set need the approval, and why.}
+\reqexpect{deriveReqt}{FRE-AGENT.APPROVALREPO-01}{Settle how approval works when the change comes through the repository, as in the bootstrap release: the pull request that carries it fails its check until a human user approves the pull request.}
 \end{requirement}
 
 \begin{requirement}{HLR-AGENT.REVIEW-01}[draft][stakeholderRequirement]{Human consent to agent reviews}
@@ -965,8 +1045,9 @@ produces, which is what makes propagation workable
 artifact, an agent's verdict on it still waits for a human, as the agent's
 change sets do (\reqref{HLR-AGENT.APPROVAL-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-IMPACT.REVIEW-01}{Show an agent reviewing suspect dependents at volume, and a human user approving its verdicts on accepted artifacts.}
+\reqexpect{deriveReqt}{FRE-AGENT.REVIEWQUEUE-01}{List the reviews by agents that wait for a human user, each with the suspect artifact, the alteration that made it suspect, and the agent's verdict.}
+\reqexpect{deriveReqt}{FRE-AGENT.REVIEWBATCH-01}{Let a human user approve or reject several waiting reviews at once, at the volume at which agents produce them.}
 \end{requirement}
 
 \begin{requirement}{HLR-AGENT.GUIDANCE-01}[draft][stakeholderRequirement]{Authoring rules for agents}
@@ -978,7 +1059,8 @@ has adopted.
 carry these rules today, outside the tool and the same for every project.
 Served by reqman, they are the rules of the project the agent works on.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-AGENT.RULEDOC-01}{Return each rule with its explanation, and an example of a breach and of its fix, as the req-writing and req-checking skills give them.}
+\reqexpect{deriveReqt}{FRE-AGENT.RULEBLOCK-01}{Return with each rule whether it blocks a change, so that an agent knows what fails continuous integration.}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -997,8 +1079,9 @@ waits.
 (\reqref{HLR-IMPACT.ANALYSIS-01}) and of review, as a pull request is for
 code.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-COLLAB.SUBMIT-01}{Show an author grouping edits into a change set, describing it and submitting it, and the change set accepted or rejected as a whole.}
+\reqexpect{deriveReqt}{FRE-COLLAB.ATOMIC-01}{Settle what accepting as a whole means when one edit cannot be applied: none is.}
+\reqexpect{deriveReqt}{FRE-COLLAB.RECORD-01}{Specify what a change set records: its author, a description, and the times of its submission and of its acceptance or rejection.}
 \end{requirement}
 
 \begin{requirement}{HLR-COLLAB.REVIEW-01}[draft][stakeholderRequirement]{Review before acceptance}
@@ -1007,8 +1090,9 @@ as many human users as the project sets have approved it, excluding its
 author and, for a change set an agent wrote, the human user on whose behalf
 the agent acted.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-COLLAB.REVIEW-01}{Show reviewers approving a change set, or asking for changes to it, until it has the approvals the project requires.}
+\reqexpect{deriveReqt}{FRE-COLLAB.VERDICT-01}{Specify the verdicts a reviewer can give: approval, a request for changes with its reasons, or rejection.}
+\reqexpect{deriveReqt}{FRE-COLLAB.REAPPROVE-01}{Settle that an approval lapses when the change set changes after it.}
 \end{requirement}
 
 \begin{requirement}{HLR-COLLAB.DIGEST-01}[draft][stakeholderRequirement]{Change sets reviewed by artifact}
@@ -1024,8 +1108,10 @@ proportion to what it changes in meaning. In requirements as code, the same
 account can accompany the pull request that carries the change
 (\reqref{HLR-INTEROP.EXTERNAL-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-COLLAB.REVIEW-01}{Show a reviewer reading a large change set artifact by artifact, with the breaches it brings in and the dependents it would make suspect.}
+\reqexpect{deriveReqt}{FRE-COLLAB.DIGESTPR-01}{Attach the same account, artifact by artifact, to the pull request that carries a change of the specification in its repository.}
+\reqexpect{deriveReqt}{FRE-COLLAB.DIGESTORDER-01}{Settle the order of the account: along the refinement chain, the most abstract artifact first.}
+\reqexpect{deriveReqt}{FRE-COLLAB.DIGESTPARTS-01}{Show apart, for each artifact, the changes of its status, relationships and obligations, and those of its text.}
 \end{requirement}
 
 \begin{requirement}{HLR-COLLAB.CONCURRENT-01}[draft][stakeholderRequirement]{No lost concurrent edits}
@@ -1033,8 +1119,9 @@ IF a change set alters an artifact that another change set, accepted since
 the first was started, also altered, THEN reqman shall accept the first only
 after a user reconciles the two.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-COLLAB.SUBMIT-01}{Show the author reconciling their change set with one accepted meanwhile that altered the same artifact.}
+\reqexpect{deriveReqt}{FRE-COLLAB.THREEWAY-01}{Specify what the user reconciles from: the artifact as each change set left it, and as it was before both.}
+\reqexpect{deriveReqt}{FRE-COLLAB.PERARTIFACT-01}{Settle the unit of concurrency: change sets that alter different artifacts, or different narrative sections, are accepted without reconciliation.}
 \end{requirement}
 
 \begin{requirement}{HLR-COLLAB.STALE-01}[draft][stakeholderRequirement]{Stale references at acceptance}
@@ -1047,7 +1134,8 @@ reaches only what the specification held when the new version was accepted;
 a change set prepared at the same time would otherwise bring the old
 identifier back.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-IMPACT.REFSHOWN-01}{Show the references updated at acceptance apart from the edits of the change set's author.}
+\reqexpect{deriveReqt}{FRE-COLLAB.STALEGONE-01}{Settle the case of a reference to an artifact that a change set accepted meanwhile removed: acceptance waits until the reference goes.}
 \end{requirement}
 
 \begin{requirement}{HLR-COLLAB.DISCUSS-01}[draft][stakeholderRequirement]{Discussion threads}
@@ -1063,8 +1151,10 @@ thread can follow as derived requirements. Whether a thread follows its
 artifact from one version to the next is for those requirements to settle
 too.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-COLLAB.DISCUSS-01}{Show users, human and agent, discussing an artifact or a change set in a thread until the question is settled.}
+\reqexpect{deriveReqt}{FRE-COLLAB.THREADVERSIONS-01}{Settle that a thread follows its artifact through its later versions, each message marked with the version it was posted on.}
+\reqexpect{deriveReqt}{FRE-COLLAB.THREADRESOLVE-01}{Let a user mark a thread resolved, and reopen it.}
+\reqexpect{deriveReqt}{FRE-COLLAB.MENTION-01}{Notify the users that a message mentions, and those who take part in its thread.}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -1082,8 +1172,9 @@ already use. In the bootstrap release the repository holds the only copy of
 a specification; from a later release the service holds one too
 (\reqref{HLR-INTEROP.SYNC-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-INTEROP.REPO-01}{Show a developer reading and changing a specification's text files in the repository beside the code, and reviewing the change in a pull request.}
+\reqexpect{deriveReqt}{FRE-INTEROP.STABLE-01}{Settle what writing a change does to the files: every artifact that the change does not alter keeps its lines, in place.}
+\reqexpect{deriveReqt}{FRE-INTEROP.EDITABLE-01}{Keep the files readable and editable in a text editor, so that developers and agents can change the specification outside reqman (HLR-INTEROP.EXTERNAL-01).}
 \reqexpect{satisfy}{ADR-INTEROP.FORMAT-01}{Choose the text format of a specification in a repository. Candidates include the reqman.sty LaTeX format, Markdown with structured front matter, and a purpose-built language; the requirements-as-code appendix surveys the formats in use.}
 \reqexpect{satisfy}{ADR-ARCH.STORAGE-01}{Decide how reqman reads and writes a specification in its repository while the repository holds the only copy, including what is not text of the specification: suspect marks, conflicts, reviews, findings, threads and provenance.}
 \end{requirement}
@@ -1099,8 +1190,9 @@ agent opens. Taken as change sets, those changes get versions
 (\reqref{HLR-AGENT.PROVENANCE-01}) and review like any other
 (\reqref{HLR-COLLAB.CHANGESET-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-INTEROP.REPO-01}{Show a change merged in the repository outside reqman becoming one change set, with its versions, provenance and history.}
+\reqexpect{deriveReqt}{FRE-INTEROP.EXTVERSION-01}{Settle the case of a change made outside reqman that alters an artifact without giving it its next version: a breach, reported in continuous integration and blocking by default.}
+\reqexpect{deriveReqt}{FRE-INTEROP.FIXUP-01}{Let a developer or an agent apply, in a working copy of the repository, the new versions and reference updates that their change needs, as reqman does within a change set.}
 \reqexpect{satisfy}{ADR-ARCH.STORAGE-01}{Decide the unit in which a change made in the repository becomes a change set: a merged pull request, or a commit.}
 \end{requirement}
 
@@ -1115,8 +1207,10 @@ repository, where it is reviewed beside the code
 (\reqref{HLR-INTEROP.VCS-01}). The time a change may take to reach the
 other copy is left to a derived performance requirement.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-INTEROP.REPO-01}{Show, once the service holds a copy, a change made in a client reaching the repository, and one merged in the repository reaching the clients.}
+\reqexpect{deriveReqt}{FRE-INTEROP.SYNCORDER-01}{Carry changes across in the order in which they were accepted.}
+\reqexpect{deriveReqt}{FRE-INTEROP.SYNCCLASH-01}{Settle what happens when both copies change the same artifact before either change crosses: a user reconciles them, as for concurrent change sets (HLR-COLLAB.CONCURRENT-01).}
+\reqexpect{deriveReqt}{FRE-INTEROP.SYNCSTATE-01}{Show whether the two copies are in step, and the changes still to cross.}
 \reqcover{deriveReqt}{REQ}
 \reqexpect{satisfy}{ADR-ARCH.STORAGE-01}{Decide how the service stores its copy of a specification and keeps it in step with the repository: the unit of change the two exchange, and what happens when both copies change at once (compare HLR-COLLAB.CONCURRENT-01).}
 \end{requirement}
@@ -1133,8 +1227,9 @@ document, and how other projects that use the predecessor toolchain move to
 reqman. What the import cannot keep, it reports
 (\reqref{HLR-INTEROP.LOSSES-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-INTEROP.IMPORT-01}{Show a project's maintainer importing a specification written with reqman.sty, reading the losses reported, and comparing the result with the predecessor's tracing report.}
+\reqexpect{deriveReqt}{FRE-INTEROP.IMPORTLINKS-01}{Import also the links kept outside the document: the hand-written file of external links, and the implementation markers in the source code.}
+\reqexpect{deriveReqt}{FRE-INTEROP.IMPORTSAME-01}{Settle how an import is known to be faithful: reqman's checks of the imported specification report what the predecessor's tracing report reports.}
 \end{requirement}
 
 \begin{requirement}{HLR-INTEROP.LOSSES-01}[draft][stakeholderRequirement]{Import losses reported}
@@ -1146,7 +1241,8 @@ cannot express, THEN reqman shall report the construct with its artifact.
 shows. What cannot be kept must at least be known; the predecessor's log of
 unknown macros is the start of such a report.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-INTEROP.LOSSLOCATE-01}{Specify each entry: the artifact, the place of the construct in its body, and what reqman kept in its stead.}
+\reqexpect{deriveReqt}{FRE-INTEROP.LOSSORIGINAL-01}{Keep the original text of each construct that could not be expressed, with its artifact, so that nothing is lost for good.}
 \end{requirement}
 
 \begin{requirement}{HLR-INTEROP.EXCHANGE-01}[draft][stakeholderRequirement]{Exchange with other tools}
@@ -1162,8 +1258,10 @@ through are for a decision to choose; the ReqIF appendix and
 \hyperref[app:oslc]{the OSLC appendix} describe the two the stakeholder
 named. The tools reqman exchanges with are left to a derived requirement.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-INTEROP.EXCHANGE-01}{Show a project exchanging its specification with a partner who keeps requirements in another tool, out and back again.}
+\reqexpect{deriveReqt}{FRE-INTEROP.TOOLS-01}{Name the requirement-management tools that reqman exchanges with, which the stakeholder is to choose.}
+\reqexpect{deriveReqt}{FRE-INTEROP.ROUNDTRIP-01}{Settle what a round trip keeps: an artifact that comes back from another tool is matched to the artifact it left as.}
+\reqexpect{deriveReqt}{FRE-INTEROP.EXCHLOSS-01}{Report what of each artifact an exchange could not carry, in either direction.}
 \reqexpect{satisfy}{ADR-INTEROP.EXCHANGE-01}{Choose the standards through which reqman exchanges specifications with other tools (ReqIF, OSLC, or another), what each exchange keeps and loses of reqman's model, and how reqman's versioned identifiers map to the lasting identities those standards expect (see the ReqIF and OSLC appendices).}
 \end{requirement}
 
@@ -1333,8 +1431,9 @@ code.
 The reqman service shall host several accounts, each with its own projects,
 members, groups and roles.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-TENANT.ADMIN-01}{Show an account's administrator setting up the account: its projects, members and groups, and their roles.}
+\reqexpect{deriveReqt}{FRE-TENANT.NEWACCOUNT-01}{Settle who creates an account: the operator, who names its first administrator.}
+\reqexpect{deriveReqt}{FRE-TENANT.NEWPROJECT-01}{Let an account's administrators create the account's projects.}
 \end{requirement}
 
 \begin{requirement}{HLR-TENANT.ISOLATION-01}[draft][stakeholderRequirement]{Isolation between accounts}
@@ -1343,8 +1442,9 @@ not a member of, THEN reqman shall refuse the request, unless it reads the
 public interface of a release that the account shares with one of the
 user's accounts.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-TENANT.ACCESS-01}{Show a user who belongs to several accounts working in the projects of each, and seeing nothing of the accounts they do not belong to.}
+\reqexpect{deriveReqt}{FRE-TENANT.NOTFOUND-01}{Settle what a refusal says: the same as for a project that does not exist, so that it reveals nothing of another account.}
+\reqexpect{deriveReqt}{FRE-TENANT.SCOPED-01}{Leave out of every search, list and report what the user may not read.}
 \end{requirement}
 
 \begin{requirement}{HLR-TENANT.SHARE-01}[draft][stakeholderRequirement]{Releases shared between accounts}
@@ -1356,8 +1456,8 @@ upon (\reqref{HLR-MODULE.DEPEND-01}), also by the projects of other
 organisations. Sharing the public interface of a release gives them what
 they may reference (\reqref{HLR-MODULE.ENCAPSULATE-01}), and nothing more.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-TENANT.SHARE-01}{Show an administrator sharing the interface of a component's release with a customer's account, whose projects then depend on it.}
+\reqexpect{deriveReqt}{FRE-TENANT.UNSHARE-01}{Settle what withdrawing a share does: projects that already depend on the release keep it, and no new dependency on it is allowed.}
 \end{requirement}
 
 \begin{requirement}{HLR-TENANT.MEMBERSHIP-01}[draft][stakeholderRequirement]{Users in several accounts}
@@ -1368,16 +1468,16 @@ each account that does not depend on the user's roles in the others.
 several teams that keep separate accounts, and hold a different
 responsibility in each.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-TENANT.ADMIN-01}{Show an administrator adding to the account a user who already belongs to another account, with a role of this account's own.}
+\reqexpect{deriveReqt}{FRE-TENANT.ONESIGNIN-01}{Let a user reach every account they belong to with one identity and one sign-in.}
 \end{requirement}
 
 \begin{requirement}{HLR-TENANT.GROUP-01}[draft][stakeholderRequirement]{Groups of users}
 reqman shall let an account's administrators create groups of the account's
 members, each member able to belong to several of them.
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-TENANT.ADMIN-01}{Show the administrator organising members into groups.}
+\reqexpect{deriveReqt}{FRE-TENANT.IMMEDIATE-01}{Settle when a change of group membership takes effect: from the member's next request.}
 \end{requirement}
 
 \begin{requirement}{HLR-TENANT.ROLE-01}[draft][stakeholderRequirement]{Roles in projects}
@@ -1390,8 +1490,9 @@ derived requirements; among them are the roles of the human users who
 approve change sets (\reqref{HLR-COLLAB.REVIEW-01},
 \reqref{HLR-AGENT.APPROVAL-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-TENANT.ADMIN-01}{Show the administrator giving members and groups their roles in each project.}
+\reqexpect{deriveReqt}{FRE-TENANT.ROLES-01}{Settle the roles and the operations each allows, among them the roles whose holders approve change sets (HLR-COLLAB.REVIEW-01, HLR-AGENT.APPROVAL-01).}
+\reqexpect{deriveReqt}{FRE-TENANT.ROLEUNION-01}{Settle how roles combine when a user holds several in a project, directly and through groups: the operations of any of them are allowed.}
 \end{requirement}
 
 \begin{requirement}{HLR-TENANT.ACCESS-01}[draft][stakeholderRequirement]{Access by project role}
@@ -1401,8 +1502,9 @@ the project allows, THEN reqman shall refuse the operation.
 A user holds a role in a project directly, or through a group the user
 belongs to (\reqref{HLR-TENANT.ROLE-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-TENANT.ACCESS-01}{Show a member working within the role they hold in a project, and refused an operation that the role does not allow.}
+\reqexpect{deriveReqt}{FRE-TENANT.OFFERED-01}{Offer a human user, in a client, only the operations their roles allow.}
+\reqexpect{deriveReqt}{FRE-TENANT.IMMEDIATE-01}{Settle when a change of role takes effect: from the user's next request.}
 \end{requirement}
 
 \begin{requirement}{HLR-TENANT.DELEGATE-01}[draft][stakeholderRequirement]{Agents within their human's roles}
@@ -1413,14 +1515,16 @@ behalf it acts allows, THEN reqman shall refuse the operation.
 what the agent may do follows from that user's roles
 (\reqref{HLR-TENANT.ROLE-01}).
 
-\reqcover{refine}{UC}
-\reqcover{deriveReqt}{FRE}
+\reqexpect{refine}{UC-TENANT.ACCESS-01}{Show an agent acting for a human user within that user's roles, and refused an operation beyond them.}
+\reqexpect{deriveReqt}{FRE-TENANT.AGENTSCOPE-01}{Let a human user restrict an agent acting for them to fewer operations than their own roles allow.}
+\reqexpect{deriveReqt}{FRE-TENANT.AGENTREVOKE-01}{Let a human user revoke an agent's right to act for them, from the agent's next request.}
 \end{requirement}
 
 \begin{requirement}{HLR-TENANT.AUTH-01}[draft][stakeholderRequirement]{Authenticated users and agents}
 The reqman service shall authenticate the sender of every request, human
 user or agent, before serving the request.
 
-\reqcover{deriveReqt}{FRE}
+\reqexpect{deriveReqt}{FRE-TENANT.AGENTCRED-01}{Settle that an agent authenticates with a credential of its own, issued for the human user it acts for, never with that user's.}
+\reqexpect{deriveReqt}{FRE-TENANT.EXPIRY-01}{End a session after a period without requests that the operator sets.}
 \reqcover{satisfy}{ADR}
 \end{requirement}
