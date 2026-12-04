@@ -133,6 +133,7 @@ change, and every reference follows. A change of status alone does not
 count.
 
 \section{Conventions}
+\label{sec:conventions}
 
 Each requirement's normative statement comes first in its body, in one of
 the sentence patterns of the Easy Approach to Requirements Syntax (EARS):
@@ -203,6 +204,7 @@ artifact counts and the relationships between them.
   \item \textbf{Project:} the unit that holds one specification, its history and its releases.
   \item \textbf{Proof:} an argument that a theorem holds, which a proof assistant checks, such as a Lean proof about the model that Aeneas makes of Rust code.
   \item \textbf{Public interface:} the artifacts of a specification that other specifications may reference.
+  \item \textbf{Reject (a change set):} refuse to accept it. A change made in the repository becomes a change set only once it merges (\reqref{HLR-INTEROP.EXTERNAL-01}); reqman rejects it by failing its check in continuous integration, so that the pull request that carries it does not merge.
   \item \textbf{Release (of a source project):} a version of the governed system that its source project delivers, such as a tag of its repository or a published version of its packages.
   \item \textbf{Release (of a specification):} a labelled state of a specification that no later change alters.
   \item \textbf{Release (of reqman):} a version of reqman itself, as its development project delivers it.
@@ -222,7 +224,7 @@ artifact counts and the relationships between them.
 \label{sec:open-questions}
 
 The questions below are for the stakeholder to settle before the
-high-level requirements move to \texttt{proposed}. The answers given to
+requirements they concern move to \texttt{proposed}. The answers given to
 earlier questions are recorded in
 \hyperref[app:brief]{the Stakeholder Brief appendix}.
 \begin{enumerate}
@@ -239,6 +241,18 @@ earlier questions are recorded in
     specification depend on that source project's specification?
     \reqref{HLR-MODULE.PACKAGE-01} makes this possible and does not require
     it.
+  \item With which requirement-management tools must reqman exchange
+    specifications: the list \emph{T} of \reqref{FRE-INTEROP.TOOLS-01}? The
+    ReqIF and OSLC appendices describe the standards through which such
+    tools exchange.
+  \item What figures must the performance requirements derived from the
+    high-level requirements state: the delay before a breach shows while a
+    user edits (\reqref{HLR-EDIT.VALIDATE-01}), the size of graph that stays
+    responsive to zoom and pan (\reqref{HLR-VIEW.GRAPH-01}), the time a
+    change takes to cross to the other copy of a specification
+    (\reqref{HLR-INTEROP.SYNC-01}), and the number of artifacts per
+    specification and per change set that reqman must handle
+    (\reqref{HLR-SCOPE.RAC-01})?
 \end{enumerate}
 
 To apply the findings of an audit of the first draft, and to word the
@@ -265,4 +279,15 @@ Each can be reversed.
     such as a Rust crate, not a module inside one, the sense in which
     \reqref{HLR-CODE.PACKAGES-01} uses the word
     (\reqref{HLR-MODULE.PACKAGE-01}).
+  \item Three default rules block a change unless a project makes them
+    non-blocking: a proof that rests on an axiom no accepted artifact states
+    (\reqref{FRE-FORMAL.AXIOMRULE-01}), a release of the code that tracks no
+    release of the specification (\reqref{FRE-MODULE.UNTRACKEDRULE-01}), and
+    a change made outside reqman that alters an artifact without giving it
+    its next version (\reqref{FRE-INTEROP.EXTVERSION-01}).
+  \item The default roles are reader, author, reviewer and maintainer, each
+    allowing what the one before it allows and more
+    (\reqref{FRE-TENANT.ROLES-01}). The human user on whose behalf an agent
+    acted may approve the agent's change (\reqref{FRE-AGENT.APPROVER-01}),
+    but does not count among its reviewers (\reqref{HLR-COLLAB.REVIEW-01}).
 \end{itemize}

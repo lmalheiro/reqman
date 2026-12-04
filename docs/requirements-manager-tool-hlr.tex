@@ -437,7 +437,7 @@ reviewed step at a time. An agent's review of an accepted or implemented
 dependent waits for a human user's approval (\reqref{HLR-AGENT.REVIEW-01}).
 
 \reqexpect{refine}{UC-IMPACT.REVIEW-01}{Show a user, human or agent, working through the dependents that a change made suspect: reading what changed, then recording that each still holds or revising it.}
-\reqexpect{deriveReqt}{FRE-IMPACT.MARK-01}{Specify what a suspect mark records (the altered artifact, its versions before and after, and the change set that altered it), and settle that a dependent suspect for several alterations needs a review of each.}
+\reqexpect{deriveReqt}{FRE-IMPACT.MARK-01}{Specify what a suspect mark records (the altered artifact, its versions before and after, and the change set that altered it), and settle that a dependent suspect for several alterations stays suspect until a review follows each.}
 \reqexpect{deriveReqt}{FRE-IMPACT.REVIEWREC-01}{Specify what a review records: the reviewer, the time, and the verdict that the dependent holds or the change set that revises it.}
 \reqexpect{deriveReqt}{FRE-CHECK.OPEN-01}{List the suspect artifacts among the open items that the checks report.}
 \end{requirement}
@@ -950,7 +950,6 @@ may change its specification without breaking the projects that depend on
 it.
 
 \reqexpect{deriveReqt}{FRE-MODULE.WHY-01}{Specify what the rejection says: the reference, the release it names, and whether the artifact lies outside that release's interface or is absent from the release.}
-\reqexpect{deriveReqt}{FRE-MODULE.REPOREF-01}{Settle the case of a change made in the repository, which reqman cannot reject: such a reference breaches a blocking rule in continuous integration.}
 \end{requirement}
 
 \begin{requirement}{HLR-MODULE.UPGRADE-01}[draft][stakeholderRequirement]{Impact of a dependency upgrade}
