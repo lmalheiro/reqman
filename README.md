@@ -119,7 +119,7 @@ from the project from which the toolchain was extracted.
 
 ## License
 
-The specification is licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as its title
-page states. The Python scripts are licensed under Apache-2.0, as their
-SPDX headers state.
+The specification, `docs/requirements-manager-tool*.tex`, is licensed
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as its
+title page states. Everything else, the toolchain and the skills included,
+is licensed under the Apache License 2.0: see [LICENSE](LICENSE).
