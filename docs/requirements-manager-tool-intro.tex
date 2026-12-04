@@ -107,7 +107,7 @@ Relationship & From source to target & Meaning \\
 \hline
 deriveReqt & requirement to the more abstract requirement or decision it derives from & The source adds detail or constraint to the target. \\
 refine & use case or other element to a requirement & The source elaborates the target without adding obligations. \\
-satisfy & decision, design or implementation to a requirement & The source fulfils the target. \\
+satisfy & decision, design or implementation to a requirement; design or implementation to a decision & The source fulfils the target. \\
 verify & test case to an artifact & The source shows that the target holds. \\
 trace & any artifact to any artifact & A dependency no other kind describes. \\
 copy & copy to master & The source repeats the target's text verbatim. \\
@@ -236,8 +236,9 @@ earlier questions are recorded in
     test manager? That is the strength of OSLC
     (\hyperref[app:oslc]{the OSLC appendix}).
   \item What rise in request rate must each added service instance bring,
-    and up to how many instances (\emph{N} and \emph{M} in
-    \reqref{HLR-ARCH.SCALE-01})?
+    up to how many instances, and for what mix of requests (\emph{N} and
+    \emph{M} in \reqref{HLR-ARCH.SCALE-01}, \emph{R} in
+    \reqref{REQ-ARCH.MIX-01})?
   \item Must a specification's dependencies follow its source project's:
     when the code depends on a package of another source project, must the
     specification depend on that source project's specification?
@@ -247,14 +248,25 @@ earlier questions are recorded in
     specifications: the list \emph{T} of \reqref{FRE-INTEROP.TOOLS-01}? The
     ReqIF and OSLC appendices describe the standards through which such
     tools exchange.
-  \item What figures must the performance requirements derived from the
-    high-level requirements state: the delay before a breach shows while a
-    user edits (\reqref{HLR-EDIT.VALIDATE-01}), the size of graph that stays
-    responsive to zoom and pan (\reqref{HLR-VIEW.GRAPH-01}), the time a
-    change takes to cross to the other copy of a specification
-    (\reqref{HLR-INTEROP.SYNC-01}), and the number of artifacts per
-    specification and per change set that reqman must handle
-    (\reqref{HLR-SCOPE.RAC-01})?
+  \item What figures must the performance requirements state, and on which
+    machines are they measured: the time of a check in continuous
+    integration, for a specification and a change of given sizes
+    (\emph{K}, \emph{A}, \emph{C} and \emph{L} in
+    \reqref{REQ-SCOPE.VOLUME-01}); the delay before a breach shows while a
+    user edits (\emph{V} in \reqref{REQ-EDIT.DELAY-01}); the size of graph
+    that stays fluid, and how often it is redrawn (\emph{G} and \emph{F} in
+    \reqref{REQ-VIEW.FLUID-01}); and the time a change takes to cross to the
+    other copy of a specification (\emph{S} in
+    \reqref{REQ-INTEROP.SYNCDELAY-01})?
+  \item Does the stakeholder confirm the architecture decisions that shape
+    reqman most: Markdown files with YAML front matter as the text format
+    (\reqref{ADR-INTEROP.FORMAT-01}); stateless service instances that share
+    a PostgreSQL store, or one process with SQLite on a workstation
+    (\reqref{ADR-ARCH.TIERS-01}); one Leptos front end in a Tauri shell for
+    both clients, subject to a prototype (\reqref{ADR-ARCH.CLIENTS-01}); and
+    an HTTP API, an MCP server and a command-line program for agents
+    (\reqref{ADR-AGENT.PROTOCOL-01})? Each decision of the Detailed
+    Refinement is a draft that the stakeholder can reverse.
 \end{enumerate}
 
 To apply the findings of an audit of the first draft, and to word the
@@ -295,4 +307,9 @@ Each can be reversed.
   \item Showing test results (\reqref{HLR-TEST.RESULTS-01},
     \reqref{HLR-TEST.STATUS-01}) is not part of the bootstrap release, whose
     own automated tests run in continuous integration without it.
+  \item The desktop client runs on the operating systems of
+    \reqref{REQ-ARCH.OSLIST-01}, and the web client in the browsers of
+    \reqref{REQ-ARCH.BROWSERS-01}. The service runs on Kubernetes with
+    PostgreSQL, rather than on cloud platforms named one by one
+    (\reqref{REQ-ARCH.CLOUDS-01}).
 \end{itemize}
