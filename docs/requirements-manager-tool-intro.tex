@@ -43,22 +43,26 @@ The chapters after them are placeholders, filled as the requirements are
 refined. Its appendices map the stakeholder's brief to the requirements, and
 gather the background that the first decisions will draw on: requirements
 as code, the Requirements Interchange Format, Open Services for Lifecycle
-Collaboration, and the technology that can give both clients one code base.
+Collaboration, the technology that can give both clients one code base,
+formal verification with TLA+, and proofs about Rust code with Charon and
+Aeneas.
 
 \section{Scope and Releases}
 \label{sec:scope}
 
-reqman is built in releases. The first, the \emph{bootstrap release}, is the
-smallest one able to hold this specification and carry its own further
-development: \reqref{HLR-SCOPE.BOOTSTRAP-01} lists the high-level
-requirements it meets. From then on, every release is specified with the
+reqman is built in releases. The first, the \emph{bootstrap release}, is
+version 1 of reqman: the smallest release able to hold this specification
+and carry its own further development. \reqref{HLR-SCOPE.BOOTSTRAP-01} lists
+the high-level requirements it meets, a list the stakeholder has confirmed. From then on, every release is specified with the
 release before it (\reqref{HLR-SCOPE.SELFHOST-01}), so that each version of
 the tool is used in earnest to build the next one.
 
 Until the bootstrap release exists, this specification is kept with the
 LaTeX toolchain it will replace. The bootstrap release provides the desktop
-client, the primary one; the web client, the secondary one, follows from the
-same code (\reqref{HLR-ARCH.ONECODE-01}). It keeps each specification in its
+client, the primary one, on Debian GNU/Linux 13 only
+(\reqref{HLR-ARCH.DEBIAN-01}); the web client, the secondary one, follows
+from the same code (\reqref{HLR-ARCH.ONECODE-01}), possibly with fewer
+operations (\reqref{HLR-ARCH.WEB-01}). It keeps each specification in its
 version-control repository only; from a later release, the service holds a
 copy of its own, kept in step with the repository
 (\reqref{HLR-INTEROP.SYNC-01}).
@@ -160,7 +164,8 @@ into these domains:
   \item \textbf{CONFLICT:} finding, recording and resolving incompatible artifacts.
   \item \textbf{VIEW:} graphs of the specification, and the published document.
   \item \textbf{CODE:} the source code of the governed system, its views and languages, and its links to the artifacts.
-  \item \textbf{MODULE:} specifications that depend on the public interfaces of other specifications.
+  \item \textbf{FORMAL:} formal models and proofs in a specification: their links to the requirements they formalise, their checks, the axioms they rest on, and the diagrams drawn from them.
+  \item \textbf{MODULE:} specifications as packages of their source projects, the releases of code that track their releases, and their dependencies on the public interfaces of other specifications.
   \item \textbf{AGENT:} AI agents as users.
   \item \textbf{COLLAB:} change sets, review, concurrent work and discussion.
   \item \textbf{INTEROP:} exchange with version control, with the LaTeX toolchain and with other requirement tools.
@@ -184,21 +189,27 @@ artifact counts and the relationships between them.
   \item \textbf{Agent:} an AI program that works with reqman on behalf of a human user.
   \item \textbf{Alteration (of an artifact):} a change to its title or its body, other than one that only updates a reference to another artifact's new version. To alter an artifact is to make an alteration of it.
   \item \textbf{Artifact:} an identified, typed element of a specification: a requirement, use case, decision, design, test case or implementation marker.
+  \item \textbf{Axiom:} a statement that a proof assistant accepts without proof, such as the behaviour stated by hand for a function that cannot be translated into the proof assistant.
   \item \textbf{Change set:} a group of edits to a specification, accepted or rejected as a whole.
   \item \textbf{Citation:} an identifier in the form of an artifact's, written in the governed system's source code: in a comment, an implementation marker or a test name.
   \item \textbf{Client:} a program through which a human user works with reqman: the desktop client or the web client.
   \item \textbf{Dependent:} an artifact that holds a relationship, other than a conflict, whose target is a given artifact.
   \item \textbf{Deployment descriptor:} a file in the governed system's repository that defines how the system is deployed, such as a container image definition or an orchestration manifest.
+  \item \textbf{Formal model:} a description of a system's behaviour in a formal language, with properties that a tool checks against every behaviour the model allows, such as a TLA+ specification and its invariants.
   \item \textbf{Governed system:} the system, component or tool whose development a project's specification orients.
   \item \textbf{Group:} a set of an account's members, through which they receive roles together.
   \item \textbf{Operator:} the person who deploys and runs the reqman service.
+  \item \textbf{Package (of a source project):} a part of a source project that its build system builds, versions and releases as a unit, such as a Rust crate or a Maven module.
   \item \textbf{Project:} the unit that holds one specification, its history and its releases.
+  \item \textbf{Proof:} an argument that a theorem holds, which a proof assistant checks, such as a Lean proof about the model that Aeneas makes of Rust code.
   \item \textbf{Public interface:} the artifacts of a specification that other specifications may reference.
+  \item \textbf{Release (of a source project):} a version of the governed system that its source project delivers, such as a tag of its repository or a published version of its packages.
   \item \textbf{Release (of a specification):} a labelled state of a specification that no later change alters.
   \item \textbf{Release (of reqman):} a version of reqman itself, as its development project delivers it.
   \item \textbf{Requirements as code:} the practice of keeping a specification as text in the version-control repository of the system it governs, changed through the repository's pull requests and checked by its continuous integration, like source code.
   \item \textbf{Role:} a set of operations that a user may perform, in an account or in one of its projects. An account's administrators hold the role that manages its users, groups and roles.
   \item \textbf{Service:} the server side of reqman, which serves the specifications to the clients and agents.
+  \item \textbf{Source project:} the files from which the governed system is built, which its build system divides into packages, such as a Cargo workspace.
   \item \textbf{Source-code view:} a view drawn from the governed system's source code: its packages and modules, or a UML class, sequence or state machine diagram.
   \item \textbf{Specification:} the artifacts and narrative sections of one project.
   \item \textbf{Suspect:} the state of a dependent whose target has changed since the dependent was last reviewed.
@@ -211,18 +222,10 @@ artifact counts and the relationships between them.
 \label{sec:open-questions}
 
 The questions below are for the stakeholder to settle before the
-high-level requirements move to \texttt{proposed}. The answers given to the
-questions of the first draft are recorded in
+high-level requirements move to \texttt{proposed}. The answers given to
+earlier questions are recorded in
 \hyperref[app:brief]{the Stakeholder Brief appendix}.
 \begin{enumerate}
-  \item Does the list in \reqref{HLR-SCOPE.BOOTSTRAP-01} match the intended
-    bootstrap release? Should the plain discussion threads of
-    \reqref{HLR-COLLAB.DISCUSS-01}, or the review of change sets by artifact
-    of \reqref{HLR-COLLAB.DIGEST-01}, be part of it?
-  \item Which operating systems must the desktop client run on?
-  \item May the web client, being secondary, leave out operations that the
-    desktop client offers, such as work on a repository cloned on the
-    user's workstation? \reqref{HLR-ARCH.WEB-01} requires every operation.
   \item Beyond exchanging specifications (\reqref{HLR-INTEROP.EXCHANGE-01}),
     must reqman link its artifacts to resources that other lifecycle tools
     hold, such as change requests in an issue tracker or test results in a
@@ -231,10 +234,16 @@ questions of the first draft are recorded in
   \item What rise in request rate must each added service instance bring,
     and up to how many instances (\emph{N} and \emph{M} in
     \reqref{HLR-ARCH.SCALE-01})?
+  \item Must a specification's dependencies follow its source project's:
+    when the code depends on a package of another source project, must the
+    specification depend on that source project's specification?
+    \reqref{HLR-MODULE.PACKAGE-01} makes this possible and does not require
+    it.
 \end{enumerate}
 
-To apply the findings of an audit of the first draft, the requirements
-assume the answers below. Each can be reversed.
+To apply the findings of an audit of the first draft, and to word the
+stakeholder's later decisions, the requirements assume the answers below.
+Each can be reversed.
 \begin{itemize}
   \item Artifact bodies are written in the text format of the specification,
     not without markup (\reqref{HLR-EDIT.STRUCTURED-01}).
@@ -251,4 +260,9 @@ assume the answers below. Each can be reversed.
     (\reqref{HLR-TENANT.SHARE-01}).
   \item The five statuses are the same for every project
     (\reqref{HLR-MODEL.ARTIFACT-01}).
+  \item What the stakeholder calls a module of the source project is a
+    package: the unit that the build system builds, versions and releases,
+    such as a Rust crate, not a module inside one, the sense in which
+    \reqref{HLR-CODE.PACKAGES-01} uses the word
+    (\reqref{HLR-MODULE.PACKAGE-01}).
 \end{itemize}

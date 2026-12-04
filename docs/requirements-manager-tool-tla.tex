@@ -1,0 +1,133 @@
+% Appendix: TLA+ and tla-diagram, as background for how reqman itself may be
+% verified (the formal-verification models HLR-ARCH.RUST-01 allows) and for
+% the formal models that reqman holds in specifications (the FORMAL domain).
+% It informs; it decides nothing. Facts checked in December 2026 against the
+% tools' repositories and the TLA+ Foundation's launch announcement.
+
+TLA+ is a language for specifying systems, concurrent and distributed ones
+above all, with tools that check a specification against the properties it
+claims. The stakeholder allows domain-specific languages for formal
+verification beside reqman's Rust (\reqref{HLR-ARCH.RUST-01}). This appendix
+describes TLA+, and tla-diagram, a young tool that draws state diagrams from
+TLA+ specifications. It is background for how reqman itself may be
+verified, and for how reqman may hold formal models among the artifacts of
+a specification (\reqref{HLR-FORMAL.ARTIFACT-01}); it decides nothing.
+
+\section{The Language}
+
+Leslie Lamport created TLA+, the Temporal Logic of Actions, to describe a
+system as a state machine. A specification states the system's initial
+states, the actions that may take it from one state to the next, and the
+properties that every behaviour of the system must have: invariants, which
+hold in every reachable state, and temporal properties, such as every
+request being answered in the end. PlusCal, an algorithm language that
+translates to TLA+, offers a notation closer to code. Industry uses TLA+ to
+find design errors in distributed systems before they are built. Since April
+2023 the TLA+ Foundation, launched by the Linux Foundation with Amazon Web
+Services, Oracle and Microsoft as founding members, stewards the language
+and its tools.
+
+\section{The Tools}
+
+\hyperref[tab:tla-tools]{The table of TLA+ tools} lists the three classic
+tools, and the two newer ones this appendix was asked about.
+
+\begin{table}[!htb]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}X}
+\hline
+Tool & What it does \\
+\hline
+TLC & The reference model checker, written in Java. It explores every reachable state of a finite instance of a specification, whose constants a configuration file sets, and reports a behaviour that breaks a property as a trace from an initial state. \\
+Apalache & A symbolic model checker, which hands the checking to an SMT solver. It is strongest on inductive invariants, which take a single step to check. \\
+TLAPS & The TLA+ Proof System: machine-checked proofs of properties beyond any finite instance, at the price of writing the proofs. \\
+everystate & A model checker written in Rust, with a WebAssembly build for JavaScript runtimes. It reads TLA+ specifications and TLC configuration files, needs no Java, and reports in TLC's format. It takes TLC as its reference, is tested against the TLA+ example specifications and TLC's own tests, and does not check proofs. MIT licence. \\
+tla-diagram & A command-line tool, written in TypeScript for the Bun runtime, that draws state diagrams from a model-checked state graph (described below). Apache 2.0 licence. \\
+\hline
+\end{tabularx}
+\caption{TLA+ tools.}
+\label{tab:tla-tools}
+\end{table}
+
+Research has also begun to hold implementations to their specifications.
+Trace validation checks a recorded run of the implementation against the
+specification, with the model checker, so that the code answers to the model
+that was verified.
+
+\section{tla-diagram}
+
+A full state graph is unreadable once a model counts retries or carries
+flags: it has hundreds of states. tla-diagram runs everystate on a
+specification, or reads the state graph that TLC or everystate wrote out. It
+projects the reachable states onto the one or two variables the user names,
+typically a lifecycle status, and merges the edges that carry the same
+action. It writes the result as a Mermaid state diagram, which GitHub
+renders where it stands, or as a self-contained HTML and SVG explorer. In
+its README's example, a payment lifecycle with 21 reachable states projects
+onto 9 states of its status variable, from created and authorizing to
+captured, refunded and reversed, each edge named after the action that
+takes it, such as Authorize or DisputeWon. Its authors use it as a
+design-first gate for stateful and concurrent features.
+
+Two cautions apply. Projection merges the states that agree on the chosen
+variables, so an edge between two projected states means that some
+underlying state takes that action, not that every one does: the diagram
+summarises the checked graph faithfully, and does not replace the model.
+And the tool is young, at version 0.1.0 with no release yet; its approach
+matters more here than the tool itself.
+
+\section{For reqman}
+
+\paragraph{Verifying reqman.} A TLA+ model pays first where reqman is most
+exposed to concurrency and failure:
+\begin{itemize}
+  \item change sets accepted while others are under way
+    (\reqref{HLR-COLLAB.CONCURRENT-01}, \reqref{HLR-COLLAB.STALE-01});
+  \item suspect marks, and the reviews that clear them
+    (\reqref{HLR-IMPACT.SUSPECT-01}, \reqref{HLR-AGENT.REVIEW-01});
+  \item the two copies of a specification, kept in step
+    (\reqref{HLR-INTEROP.SYNC-01});
+  \item service instances that fail without losing an accepted change set
+    (\reqref{HLR-ARCH.FAULT-01}, \reqref{HLR-ARCH.DURABLE-01}).
+\end{itemize}
+Such models are the formal-verification models that
+\reqref{HLR-ARCH.RUST-01} exempts from Rust. Checked before the Rust is
+written, they find design errors while those are still cheap to fix, and
+trace validation could later hold the implementation to them. A model
+checker written in Rust, such as everystate, could run them in reqman's own
+continuous integration.
+
+\paragraph{TLA+ in the specifications reqman holds.} A functional design
+(FDS) could carry a TLA+ model whose invariants and temporal properties
+state formally what requirements state in prose, and whose model check
+verifies them by analysis. A parameter (\reqref{HLR-MODEL.PARAMETER-01})
+would then be a constant that the model check sets. The state diagram
+tla-diagram draws comes from the checked model, where the one of
+\reqref{HLR-CODE.STATE-01} comes from the code: side by side, they let a
+reader compare the machine the design specifies with the machine the code
+makes. And a Mermaid diagram is text that lives in the repository and
+renders on its host, as requirements as code wants
+(\hyperref[app:rac]{the requirements-as-code appendix}).
+
+\paragraph{What this asks of reqman.} The stakeholder has decided that
+reqman holds formal models among the artifacts of a specification, in a
+release after the bootstrap one (\reqref{HLR-FORMAL.ARTIFACT-01}). It links
+their properties to the requirements they formalise
+(\reqref{HLR-FORMAL.TRACE-01}), checks them in continuous integration
+(\reqref{HLR-FORMAL.CHECK-01}), and draws state diagrams from them
+(\reqref{HLR-FORMAL.DIAGRAM-01}). Which formal languages come first is for
+a decision to settle (ADR-FORMAL.LANGUAGES-01). TLA+ could come as an
+extension of the kind \reqref{HLR-CODE.LANGUAGES-01} allows,
+which reads the modules in the repository as it reads source code, and a
+model checker with a WebAssembly build could run in the service, in
+continuous integration, or in a browser.
+
+\paragraph{Limits.} A model check covers a finite instance, three change
+sets and two service instances say, not every size; beyond it lies proof,
+at a much greater cost. And a model is a second description of the system,
+which drifts from the code unless something, such as trace validation,
+holds the two together. Proofs about the Rust code itself
+(\hyperref[app:aeneas]{the Charon and Aeneas appendix}) do not drift, since
+their model is generated from the code and a change that breaks a proof
+fails its check; but they reach only sequential code.

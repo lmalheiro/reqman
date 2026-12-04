@@ -11,8 +11,10 @@ reviewer can check that none was dropped.
 
 \section{Items of the Brief}
 
-The goal in the last but one row was added to the brief on 1 December 2026.
-The last row lists the requirements this document adds beyond the brief.
+The two rows before the last were added to the brief later: the goal on
+1 December 2026, and the specification as a module of its source project on
+4 December 2026. The last row lists the requirements this document adds
+beyond the brief.
 
 \begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}X}
 \hline
@@ -33,8 +35,9 @@ At least client and server tiers, possibly more & \reqref{HLR-ARCH.TIERS-01} \\
 Cloud compatible: horizontally scalable and fault-tolerant & \reqref{HLR-ARCH.SCALE-01}, \reqref{HLR-ARCH.GROW-01}, \reqref{HLR-ARCH.FAULT-01}, \reqref{HLR-ARCH.DURABLE-01}, \reqref{HLR-ARCH.DEPLOY-01} \\
 A desktop client and a web client, perhaps in WebAssembly & \reqref{HLR-ARCH.DESKTOP-01}, \reqref{HLR-ARCH.WEB-01} \\
 One service with independent accounts, groups and users, users in several groups; deferrable & \reqref{HLR-TENANT.ACCOUNT-01}, \reqref{HLR-TENANT.ISOLATION-01}, \reqref{HLR-TENANT.SHARE-01}, \reqref{HLR-TENANT.GROUP-01}, \reqref{HLR-TENANT.ACCESS-01}, \reqref{HLR-TENANT.DELEGATE-01}, \reqref{HLR-TENANT.AUTH-01} \\
-Written mainly in Rust; domain-specific languages allowed for formal verification and behaviour-driven development & \reqref{HLR-ARCH.RUST-01} \\
+Written mainly in Rust; domain-specific languages allowed for formal verification and behaviour-driven development & \reqref{HLR-ARCH.RUST-01}; \hyperref[app:tla]{the TLA+ appendix}, \hyperref[app:aeneas]{the Charon and Aeneas appendix} \\
 Goal: improve the manageability and workflow of requirements as code, which the LaTeX approach borrows from, at the volume of text and code that coding agents produce & \reqref{HLR-SCOPE.RAC-01}, \reqref{HLR-CHECK.CI-01}, \reqref{HLR-COLLAB.DIGEST-01}, \reqref{HLR-CODE.CITATIONS-01}, \reqref{HLR-INTEROP.EXTERNAL-01}; \hyperref[app:rac]{the requirements-as-code appendix} \\
+The specification is itself a module of the governed system's source project & \reqref{HLR-MODULE.PACKAGE-01} \\
 Added beyond the brief & \reqref{HLR-MODEL.VERSION-01}, \reqref{HLR-MODEL.HISTORY-01}, \reqref{HLR-MODEL.NARRATIVE-01}, \reqref{HLR-COLLAB.CHANGESET-01}, \reqref{HLR-COLLAB.REVIEW-01}, \reqref{HLR-INTEROP.VCS-01}, \reqref{HLR-VIEW.DOCUMENT-01} \\
 \hline
 \end{xltabular}
@@ -42,10 +45,15 @@ Added beyond the brief & \reqref{HLR-MODEL.VERSION-01}, \reqref{HLR-MODEL.HISTOR
 \section{Answers to Open Questions}
 
 On 1 December 2026 the stakeholder answered the open questions of the first
-draft. The first question, on the content of the bootstrap release, is still
-under consideration; the others are listed below with the requirements and
-appendices that now reflect them. The questions still open are in the
-Introduction (\hyperref[sec:open-questions]{Open Questions}).
+draft, all but the one on the content of the bootstrap release. On
+4 December 2026 the stakeholder answered that one, and questions of the
+second draft: on the operating systems of the desktop client, in the
+bootstrap release and after it; on the releases of a specification and of
+its source project; on a web client with fewer operations than the desktop
+client; and on formal models and proofs in a specification. The answers are
+listed below with the requirements and appendices that now reflect them.
+The questions still open are in the Introduction
+(\hyperref[sec:open-questions]{Open Questions}).
 
 \begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}X}
 \hline
@@ -58,5 +66,11 @@ The source-code views cover UML sequence, state machine and deployment diagrams 
 One user may belong to several accounts, with a different role in each, and holds a role in each project & \reqref{HLR-TENANT.MEMBERSHIP-01}, \reqref{HLR-TENANT.ROLE-01}, \reqref{HLR-TENANT.ACCESS-01} \\
 reqman has discussion threads of its own, plain at first & \reqref{HLR-COLLAB.DISCUSS-01} \\
 Exchange through ReqIF, OSLC or other standards is for later decisions & \reqref{HLR-INTEROP.EXCHANGE-01}; \hyperref[app:reqif]{the ReqIF appendix}, \hyperref[app:oslc]{the OSLC appendix} \\
+The content of the bootstrap release, version 1 of reqman, is confirmed as listed; keeping the specification as a package of its source project is not part of it & \reqref{HLR-SCOPE.BOOTSTRAP-01}, \reqref{HLR-MODULE.PACKAGE-01} \\
+The desktop client runs on Linux, macOS and Windows in general, and must run on Debian GNU/Linux 13 & \reqref{HLR-ARCH.PLATFORMS-01}, \reqref{HLR-ARCH.DEBIAN-01}, \reqref{HLR-ARCH.DESKTOP-01} \\
+A release of the specification comes before the release of the code that tracks it; several releases of the specification may come before one of the code, and their version numbers may differ & \reqref{HLR-MODULE.TRACK-01}, \reqref{HLR-MODULE.UNTRACKED-01}, \reqref{HLR-MODULE.PACKAGE-01} \\
+The desktop client of the bootstrap release runs on Debian GNU/Linux 13 only & \reqref{HLR-SCOPE.BOOTSTRAP-01}, \reqref{HLR-ARCH.DEBIAN-01} \\
+The web client may offer fewer operations than the desktop client & \reqref{HLR-ARCH.WEB-01} \\
+reqman holds formal models and proofs among the artifacts of a specification, links their properties and theorems to the requirements they formalise, checks them in continuous integration, and draws state diagrams from the models; not in the bootstrap release. On the stakeholder's approval, reqman also reports the proofs that rest on axioms nobody accepted & \reqref{HLR-FORMAL.ARTIFACT-01}, \reqref{HLR-FORMAL.TRACE-01}, \reqref{HLR-FORMAL.CHECK-01}, \reqref{HLR-FORMAL.DIAGRAM-01}, \reqref{HLR-FORMAL.AXIOMS-01}; \hyperref[app:tla]{the TLA+ appendix}, \hyperref[app:aeneas]{the Charon and Aeneas appendix} \\
 \hline
 \end{xltabular}

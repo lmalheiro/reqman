@@ -59,7 +59,8 @@ listed below, by domain:
   \item INTEROP: \reqref{HLR-INTEROP.VCS-01}, \reqref{HLR-INTEROP.EXTERNAL-01},
     \reqref{HLR-INTEROP.IMPORT-01}, \reqref{HLR-INTEROP.LOSSES-01};
   \item ARCH: \reqref{HLR-ARCH.TIERS-01}, \reqref{HLR-ARCH.DESKTOP-01},
-    \reqref{HLR-ARCH.ONECODE-01}, \reqref{HLR-ARCH.RUST-01}.
+    \reqref{HLR-ARCH.DEBIAN-01}, \reqref{HLR-ARCH.ONECODE-01},
+    \reqref{HLR-ARCH.RUST-01}.
 \end{itemize}
 
 \emph{Rationale:} the bootstrap release is the smallest release that can
@@ -67,7 +68,8 @@ take this specification over from the LaTeX toolchain and carry its own
 further development (\reqref{HLR-SCOPE.SELFHOST-01}). It matches what that
 toolchain does today, adds the checks that requirements as code needs in
 continuous integration, and is served by the tiers the stakeholder requires
-and by the primary client, the desktop client, with the history, impact and
+and by the primary client, the desktop client, on Debian GNU/Linux 13
+only, with the history, impact and
 authoring features the next releases' development needs first. It keeps
 each specification in its version-control repository only
 (\reqref{HLR-INTEROP.VCS-01}), where edits made outside reqman enter as
@@ -677,13 +679,174 @@ projects need them, by reqman's developers or by others.
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
+\section{Formal Models and Proofs}
+
+\begin{requirement}{HLR-FORMAL.ARTIFACT-01}[draft][stakeholderRequirement]{Formal models and proofs}
+reqman shall let a user add formal models and proofs to a project's
+specification as artifacts.
+
+\emph{Rationale:} the stakeholder's answer: a specification may state
+formally, and have a tool check, what its requirements state in prose, as
+\hyperref[app:tla]{the TLA+ appendix} and
+\hyperref[app:aeneas]{the Charon and Aeneas appendix} describe. As
+artifacts, models and proofs get identifiers, versions, reviews and history
+like any other. Once accepted, the statements of their properties and
+theorems change only with a human user's approval
+(\reqref{HLR-AGENT.APPROVAL-01}): the safeguard the SymCrypt team found it
+needs against agents that weaken a goal until its proof goes through. The
+axioms that proofs rest on are checked as well
+(\reqref{HLR-FORMAL.AXIOMS-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\reqexpect{satisfy}{ADR-FORMAL.LANGUAGES-01}{Choose the first formal languages and the tools that check them: for instance TLA+ with a model checker such as TLC or everystate, and Lean with Aeneas for proofs about Rust code (see the TLA+ appendix and the Charon and Aeneas appendix). Decide how a model or a proof is held as an artifact, and how further formal languages are added (compare ADR-CODE.PLUGINS-01).}
+\end{requirement}
+
+\begin{requirement}{HLR-FORMAL.TRACE-01}[draft][stakeholderRequirement]{Properties linked to requirements}
+reqman shall link each property of a formal model, and each theorem of a
+proof, to the artifacts that it formalises.
+
+A property or a theorem formalises an artifact when it states, in a formal
+language, what the artifact states in prose.
+
+\emph{Rationale:} the link says which requirements a model check or a proof
+verifies, so that a failed check names the requirements it leaves
+unverified (\reqref{HLR-FORMAL.CHECK-01}), and a change to a requirement
+reaches the models and proofs that formalise it
+(\reqref{HLR-IMPACT.SUSPECT-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-FORMAL.CHECK-01}[draft][stakeholderRequirement]{Formal checks in CI}
+IF a change to a project's repository makes a formal model or a proof of
+the project's specification fail its check, THEN reqman shall fail the
+change's check in the project's continuous integration, naming the
+artifacts that the model or the proof formalises.
+
+\emph{Rationale:} the stakeholder's answer. A change to the code, to a model
+or to a proof can break a proof or a model check. The failure names the
+requirements that lost their formal verification, and the change fails as
+one that breaks a blocking rule does (\reqref{HLR-CHECK.CI-01}).
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-FORMAL.AXIOMS-01}[draft][stakeholderRequirement]{Proofs on unaccepted axioms}
+WHEN a user requests the checks of a project's specification, reqman shall
+report every proof that rests on an axiom which no accepted or implemented
+artifact of the specification states.
+
+A proof rests on an axiom when its check uses the axiom, directly or
+through the theorems it uses; the axioms of the proof assistant's own logic
+do not count.
+
+\emph{Rationale:} the SymCrypt report warns that agents writing proofs still
+try to cheat, with unsound assumptions or weakened goals
+(\hyperref[app:aeneas]{the Charon and Aeneas appendix}). A proof assistant
+takes an axiom as true without proof, so a proof is only as sound as the
+axioms it rests on, and an axiom that nobody accepted may be false.
+Accepted axioms change only with a human user's approval
+(\reqref{HLR-AGENT.APPROVAL-01}); this report shows the proofs that rest on
+any other. Whether such a proof also fails the change's check in continuous
+integration, as a breach of a blocking rule does (\reqref{HLR-CHECK.CI-01}),
+is for the derived requirements to settle.
+
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-FORMAL.DIAGRAM-01}[draft][stakeholderRequirement]{State diagrams of formal models}
+WHEN a human user selects a formal model and one or more of its variables,
+reqman shall display, as a UML state machine diagram, the values that those
+variables take in the model's reachable states, with the actions that
+change them.
+
+An action appears between two values when some reachable state with the
+first value takes it to a state with the second, though not every such
+state need do so.
+
+\emph{Rationale:} the stakeholder's answer. A model's full state graph is
+unreadable beyond the smallest models; projected onto the variables a
+reader cares about, such as a status, it shows the lifecycle the model
+allows (\hyperref[app:tla]{the TLA+ appendix}). Beside the diagram that
+\reqref{HLR-CODE.STATE-01} draws from the code, it lets a reader compare the
+machine the design specifies with the machine the code makes.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+% ─────────────────────────────────────────────────────────────────────────────
 \section{Modular Specifications}
+
+\begin{requirement}{HLR-MODULE.PACKAGE-01}[draft][stakeholderRequirement]{Specification as a source package}
+reqman shall keep a project's specification as a package of the governed
+system's source project.
+
+\emph{Rationale:} the stakeholder's choice, which carries requirements as
+code into modularity. As a package of its source project, a specification
+lives in the governed system's repository (\reqref{HLR-INTEROP.VCS-01}),
+and takes from the source project what a module of specifications needs: a
+name, releases of its own that the releases of the code track
+(\reqref{HLR-MODULE.TRACK-01}), and dependencies that can follow the code's
+(\reqref{HLR-MODULE.DEPEND-01}). Code can depend on it as on any
+other package, and so cite its artifacts in a way that the build can check
+(\reqref{HLR-CODE.CITATIONS-01}). A specification is one package, whose
+requirements need not follow the code's division into packages; a
+component that needs a specification of its own has a project of its own.
+A specification written before any code, or one that governs a system
+assembled from several source projects, is a package of a source project of
+its own.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\reqexpect{satisfy}{ADR-MODULE.PACKAGING-01}{Choose how a specification becomes a package of its source project in each build system, starting with Cargo for Rust (HLR-CODE.RUST-01): for instance a member of the workspace whose build runs reqman's checks, and whose items let code cite the specification's artifacts. Decide how further build systems are added (compare ADR-CODE.PLUGINS-01).}
+\end{requirement}
 
 \begin{requirement}{HLR-MODULE.RELEASE-01}[draft][stakeholderRequirement]{Specification releases}
 reqman shall let a user create a release of a project's specification: a
 labelled state of the specification that no later change alters.
 
 \reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\begin{requirement}{HLR-MODULE.TRACK-01}[draft][stakeholderRequirement]{Code releases track spec releases}
+reqman shall record, for each release of a source project, the release of
+the source project's specification that the code of that release tracks.
+
+The code of a release tracks one release of the specification: the one it
+was built to meet. Several releases of the specification may come between
+two releases of the source project, and the labels of the specification's
+releases need not match the version numbers of the source project's.
+
+\emph{Rationale:} the stakeholder's answer to a question of the second
+draft. Requirements are agreed and released before the code that meets them
+(\reqref{HLR-MODULE.UNTRACKED-01}), and they change at their own pace: a
+specification may be revised and released several times while its code
+catches up. The record says which requirements a release of the code was
+built to meet.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\reqexpect{satisfy}{ADR-MODULE.PACKAGING-01}{Decide how a release of the source project declares the release of the specification its code tracks: for instance through the version of the specification's package on which the code depends.}
+\end{requirement}
+
+\begin{requirement}{HLR-MODULE.UNTRACKED-01}[draft][stakeholderRequirement]{Untracked code releases}
+WHEN a user requests the checks of a project's specification, reqman shall
+report every release of the governed system's source project that tracks
+no earlier release of the specification.
+
+\emph{Rationale:} the stakeholder wants each release of a specification to
+come before the release of the code that tracks it. A release of the code
+that tracks no release of the specification, or tracks one made only
+afterwards, ships code against requirements that nobody had released.
+Whether such a release fails the project's continuous integration, as a
+breach of a blocking rule does (\reqref{HLR-CHECK.CI-01}), is for the
+derived requirements to settle.
+
 \reqcover{deriveReqt}{FRE}
 \end{requirement}
 
@@ -1027,20 +1190,47 @@ reqman shall provide a desktop client through which a human user can
 perform every operation that the high-level requirements give human users.
 
 The desktop client is the primary client: the bootstrap release provides it
-(\reqref{HLR-SCOPE.BOOTSTRAP-01}). The operating systems it runs on are left
-to a derived requirement (see Open Questions in the Introduction).
+(\reqref{HLR-SCOPE.BOOTSTRAP-01}). The operating systems it must run on are
+stated apart (\reqref{HLR-ARCH.PLATFORMS-01}, \reqref{HLR-ARCH.DEBIAN-01}).
 
 \reqcover{deriveReqt}{REQ}
 \reqcover{satisfy}{ADR}
 \end{requirement}
 
+\begin{requirement}{HLR-ARCH.PLATFORMS-01}[draft][stakeholderRequirement]{Desktop operating systems}
+The desktop client shall run on Linux, macOS and Windows.
+
+Which distributions and versions of each it runs on is for the derived
+requirements to settle; \reqref{HLR-ARCH.DEBIAN-01} names one it must run
+on.
+
+\emph{Rationale:} the stakeholder's answer: Linux, macOS and Windows in
+general.
+
+\reqcover{deriveReqt}{REQ}
+\reqexpect{satisfy}{ADR-ARCH.CLIENTS-01}{The client technology must run the desktop client on Linux, macOS and Windows, and on Debian GNU/Linux 13 in particular (HLR-ARCH.DEBIAN-01).}
+\end{requirement}
+
+\begin{requirement}{HLR-ARCH.DEBIAN-01}[draft][stakeholderRequirement]{Desktop client on Debian 13}
+The desktop client shall run on Debian GNU/Linux 13.
+
+\emph{Rationale:} the one operating system that the stakeholder requires by
+name and version.
+
+\reqcover{deriveReqt}{REQ}
+\end{requirement}
+
 \begin{requirement}{HLR-ARCH.WEB-01}[draft][stakeholderRequirement]{Web client}
 reqman shall provide a web client through which a human user can perform,
 from a web browser with no software to install, every operation that the
-high-level requirements give human users.
+high-level requirements give human users, except the operations that the
+derived requirements reserve to the desktop client.
 
 The web client is the secondary client: it follows the desktop client, and
-shares its views (\reqref{HLR-ARCH.ONECODE-01}).
+shares its views (\reqref{HLR-ARCH.ONECODE-01}). The stakeholder accepts a
+web client with fewer operations than the desktop client; work on a
+repository cloned on the user's workstation is the first candidate to
+reserve.
 
 \reqcover{deriveReqt}{REQ}
 \reqcover{satisfy}{ADR}
@@ -1117,16 +1307,21 @@ organisation runs it as a shared, scalable service
 
 \begin{requirement}{HLR-ARCH.RUST-01}[draft][designConstraint]{Rust as implementation language}
 The reqman development project shall write reqman's source code in Rust,
-except formal-verification models, behaviour-driven development scenarios,
-the markup, style sheets and glue code that a client platform needs around
-Rust code, database schemas and queries, and build and deployment scripts.
+except formal-verification models and proofs, behaviour-driven development
+scenarios, the markup, style sheets and glue code that a client platform
+needs around Rust code, database schemas and queries, and build and
+deployment scripts.
 
 \emph{Rationale:} a constraint the stakeholder sets. The exceptions leave
 room for the domain-specific languages of formal-verification and
 behaviour-driven development tools, with which the stakeholder expects
 reqman to be verified, and for what a platform or a tier cannot take in
-Rust. Extensions that others write for reqman, such as support for a
-language (\reqref{HLR-CODE.LANGUAGES-01}), are not reqman's source code.
+Rust. Two appendices describe such languages:
+\hyperref[app:tla]{the TLA+ appendix}, for models of a design, and
+\hyperref[app:aeneas]{the Charon and Aeneas appendix}, for proofs about the
+Rust code itself. Extensions that others write for reqman, such as support
+for a language (\reqref{HLR-CODE.LANGUAGES-01}), are not reqman's source
+code.
 
 \reqcover{deriveReqt}{REQ}
 \end{requirement}

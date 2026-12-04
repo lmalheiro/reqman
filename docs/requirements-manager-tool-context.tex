@@ -27,6 +27,7 @@ the systems it exchanges information with.
   \node[ext]   (vcs)   at (5.4, 1.4)  {Version-control\\repository};
   \node[ext]   (code)  at (5.4, -0.6) {Source code of the\\governed system};
   \node[ext]   (doc)   at (5.4, -2.6) {Published document\\(PDF, HTML)};
+  \node[ext]   (formal) at (5.4, -4.6) {Formal-verification\\tools};
   \draw[flow] (human) -- node[lbl] {desktop or\\web client} (rm);
   \draw[flow] (agent) -- node[lbl] {agent\\interface} (rm);
   \draw[flow] (op)    -- node[lbl] {deploy, run} (rm);
@@ -36,6 +37,7 @@ the systems it exchanges information with.
   \draw[flow] (vcs)   -- node[lbl] {specification\\as text} (rm);
   \draw[-{Stealth}, thin] (code) -- node[lbl] {structure,\\markers} (rm);
   \draw[-{Stealth}, thin] (rm)   -- node[lbl] {publish} (doc);
+  \draw[flow] (formal) -- node[lbl] {check models\\and proofs} (rm);
 \end{tikzpicture}%
 }
 \caption{System context of reqman.}
@@ -79,6 +81,12 @@ reqman has two kinds of user, and treats both as first-class.
     and their dependencies) that its source-code views display, Rust first
     and further languages through extensions; and the deployment
     descriptors from which it draws the system's deployment.
+  \item \textbf{Formal-verification tools.} After the bootstrap release,
+    reqman has model checkers, such as TLC for TLA+, and proof assistants,
+    such as Lean, check the formal models and proofs that a specification
+    holds (\reqref{HLR-FORMAL.ARTIFACT-01}, \reqref{HLR-FORMAL.CHECK-01}).
+    \hyperref[app:tla]{The TLA+ appendix} and
+    \hyperref[app:aeneas]{the Charon and Aeneas appendix} describe them.
   \item \textbf{Specifications of other projects.} A specification may
     depend on the public interface of a release of another project's
     specification, held by the same reqman service.

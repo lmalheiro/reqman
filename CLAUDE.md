@@ -17,8 +17,8 @@ The repository has three parts:
   `context` and `hlr` (the high-level requirements, one `\section` per domain), then the
   appendices. `brief` maps each item of the stakeholder brief, and each answer to an open question,
   to the HLRs answering it. `rac` (requirements as code: the practice reqman's goal,
-  HLR-SCOPE.RAC-01, builds on), `reqif`, `oslc` and `clients` are background studies for the goal
-  and for planned ADRs: they inform and decide nothing. The refinement, design and test-case chapters are still
+  HLR-SCOPE.RAC-01, builds on), `reqif`, `oslc`, `clients`, `tla` (TLA+ and tla-diagram) and `aeneas` (Charon and Aeneas) are
+  background studies for the goal and for planned ADRs: they inform and decide nothing. The refinement, design and test-case chapters are still
   placeholders. `PROMPT.md` is the stakeholder brief the spec answers; the Introduction's Open
   Questions hold what the stakeholder has not settled yet.
 - `skills/`: three Claude skills (`req-writing`, `req-checking`, `reqman-context`). They are meant to

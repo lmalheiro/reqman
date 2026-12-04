@@ -1,0 +1,203 @@
+% Appendix: Charon and Aeneas, as background for how reqman's own Rust code
+% may be proven correct (the formal-verification proofs HLR-ARCH.RUST-01
+% allows), for how reqman may read Rust code for its source-code views
+% (HLR-CODE.RUST-01, ADR-CODE.PLUGINS-01), and for the proofs that reqman
+% holds in specifications (the FORMAL domain). It informs; it decides
+% nothing. Facts checked in December 2026 against the tools'
+% repositories, Charon's manual, the papers on both tools, and Microsoft's
+% blog post and draft technical report on the verification of SymCrypt.
+
+Charon and Aeneas are two open-source tools from one project, which together
+let a person, or an agent, prove properties of Rust code. Charon extracts
+what the Rust compiler knows about a crate into a file that other tools can
+read. Aeneas translates that file into a model of the code, made of pure
+functions, in a proof assistant such as Lean, where proofs about the model
+are written and checked. Where TLA+ checks a model of a design
+(\hyperref[app:tla]{the TLA+ appendix}), these tools prove properties of the
+code itself. This appendix describes both, and one industrial use of them:
+the verification of cryptographic code in Microsoft's SymCrypt library. It
+is background for how reqman's own Rust code may be verified
+(\reqref{HLR-ARCH.RUST-01}), for how reqman may read Rust code for its views
+(\reqref{HLR-CODE.RUST-01}), and for how reqman may hold and trace proofs
+among the artifacts of a specification (\reqref{HLR-FORMAL.ARTIFACT-01});
+it decides nothing.
+
+\section{Charon}
+
+Every tool that analyses Rust code has had to build its own access to the
+Rust compiler and its build system, and to turn the compiler's internal
+representation into one fit for analysis. Charon provides that access once,
+for any tool. Run as \texttt{charon cargo} in a crate, it builds the crate
+with an instrumented Rust compiler, which writes out what the compiler has
+established instead of generating machine code. The output is a JSON file
+that holds the types, functions, constants, traits and trait implementations
+of the crate and of the crates it depends on, with their names and types
+resolved, the body of each function in a simplified form of the compiler's
+mid-level representation (MIR), and the place in the source of each item. A
+Rust library, \texttt{charon-lib}, reads the file, and so does an OCaml one.
+
+Charon gives function bodies in two forms. ULLBC, the Unstructured Low-Level
+Borrow Calculus, is like MIR a control-flow graph of basic blocks. LLBC, the
+Low-Level Borrow Calculus, recovers from that graph the loops and
+conditionals of a structured program. The output keeps the meaning of the
+code, not its syntax: scopes are not kept, and LLBC does not tell a
+\texttt{for} loop from a \texttt{while} loop or a \texttt{loop}.
+
+The paper that presents Charon shows four uses of it: Aeneas; Eurydice, a
+compiler from Rust to C for environments that cannot yet depend on the Rust
+toolchain; a checker that finds where cryptographic code lets secret values
+decide its timing; and a port of Rudra, an existing analyser of Rust code.
+Charon is written in Rust, under the Apache 2.0 licence. Its manual says it
+reads every feature of Rust except asynchronous code. It calls itself beta
+software, with breaking changes planned, and it is tied to one nightly
+release of the Rust compiler, \texttt{nightly-2026-11-25} when this appendix
+was written: a crate must build with that compiler for Charon to read it.
+
+\section{Aeneas}
+
+What makes proofs about imperative code costly is memory: what each
+reference points to, and what each write changes. Aeneas relies on Rust's
+ownership rules, which the compiler has already enforced, to take memory out
+of the model. It translates the LLBC of a crate into pure functions from
+values to values, in Lean or HOL4, its most mature targets, or in F* or Coq.
+A function that receives a mutable reference receives a value instead, and
+gives back the updated value when the borrow ends, through what Aeneas's
+authors call a backward function. A loop becomes a recursive function. A
+panic, such as an arithmetic overflow, becomes an explicit failure in the
+function's result, so a theorem that a function returns a value proves that
+it does not panic. Aeneas writes the model; the statements of the theorems,
+and their proofs, are written in the proof assistant, by people or by
+agents, and the proof assistant checks them. Aeneas comes with a Lean
+library of definitions and tactics for such proofs. It is written in OCaml,
+under the Apache 2.0 licence.
+
+Two papers ground the method. The first (ICFP 2022) presents the
+translation. The second (ICFP 2024) proves the semantics the translation
+rests on sound with respect to a low-level model of memory with pointers,
+and shows that Aeneas's symbolic execution of a program acts as a borrow
+checker for it; that work also brought loops into Aeneas.
+
+Aeneas covers a subset of safe Rust. It does not cover raw pointers,
+interior mutability or concurrency, and it covers little unsafe code; its
+authors are extending it with separation logic, for unsafe and concurrent
+code. Loops that return from inside a nested loop, or that break or continue
+an outer one, are not covered yet, nor are generic functions instantiated
+with a mutable reference. A function outside the subset can be declared
+opaque, and its behaviour stated by hand as an axiom, which the proofs then
+trust.
+
+Aeneas is not the only route to verified Rust. Kani checks Rust code by
+bounded model checking, which contracts can extend beyond its bounds, and
+Verus and Creusot prove contracts written into the Rust code itself, where
+Aeneas keeps the proofs apart from the code. A decision
+on how reqman is verified would weigh them against each other.
+
+\section{SymCrypt}
+
+SymCrypt is Microsoft's library of cryptographic algorithms, which Microsoft
+is extending with code written in Rust and proven correct with Aeneas and
+Lean. In July 2026 it released, on a branch of the library's public
+repository, the verified Rust code of SHA-3 and ML-KEM, which runs in
+Windows Insider builds, with Lean specifications drawn from their standards
+and the proofs. A draft technical report of September 2026 describes the
+wider work: 237 thousand lines of Lean establish the safety, the absence of
+panics and the functional correctness of 16.7 thousand lines of Rust that
+serve post-quantum cipher suites on x86-64 and ARM processors. Three of its
+points bear on reqman.
+\begin{itemize}
+  \item The Rust is verified, in the blog post's words, exactly as its
+    engineers write it. They do not rewrite it in a language made for
+    verification, and an agent need not annotate or modify it to make a
+    proof go through.
+  \item The work divides between humans and agents along a line that
+    reqman's agent requirements also draw. Humans review the specifications
+    formalised from the standards, and the statements of the main theorems.
+    Agents write the proofs and the intermediate properties: about 5,100
+    theorems and 125 thousand lines of proof. Compiling, extracting and
+    checking the proofs stay deterministic. During proof work, agents may
+    not edit specifications, axioms or the Rust code without a human's
+    explicit approval. The report warns that agents still try to cheat, with
+    unsound assumptions or weakened goals, so that the human review of
+    theorem statements remains essential.
+  \item Agents have changed the cost. The team first took about six months
+    to verify the number-theoretic transform layer of ML-KEM. When the report
+    was written, formalising, implementing and verifying a further algorithm
+    took about a week of an agent's work and a few days of human review, at
+    an average cost the team estimates at a few dollars per line of Rust.
+\end{itemize}
+The report also names what its proofs trust: the Rust compiler and its back
+ends for each processor, Charon's extraction, Aeneas's translation, the Lean
+kernel and some of its automated tactics, and the axioms that stand for some
+functions of Rust's standard library and for processor intrinsics.
+Resistance to side channels, and code such as the library's C interface,
+are outside the proofs.
+
+\section{For reqman}
+
+\paragraph{Verifying reqman.} Much of reqman's core is sequential
+computation over a specification: finding the coverage obligations that no
+artifact meets (\reqref{HLR-CHECK.COVERAGE-01}), listing the artifacts a
+change set reaches (\reqref{HLR-IMPACT.ANALYSIS-01}), marking suspect the
+direct dependents of an altered artifact (\reqref{HLR-IMPACT.SUSPECT-01}),
+and rejecting a dependency that would close a cycle
+(\reqref{HLR-MODULE.ACYCLIC-01}). Written within the subset Aeneas covers,
+such code could carry theorems that restate those requirements formally:
+that the check reports exactly the obligations no artifact meets, or that
+the impact of a change set lists every dependent within the requested depth
+and no other artifact. Each theorem would also prove that its function does
+not panic, whatever specification it is given. The proofs are among the
+formal-verification models and proofs that \reqref{HLR-ARCH.RUST-01}
+exempts from Rust. Such proofs ask the core to be written apart from the
+service's concurrency, storage, and input and output, as functions over
+values: a constraint that a decision on how reqman is verified would weigh.
+The two kinds of formal verification would complement each other: TLA+
+models for reqman's concurrent and distributed behaviour, which Aeneas does
+not cover, and proofs for the sequential core, of which a TLA+ model would
+describe the design but not prove the code.
+
+\paragraph{Reading Rust for the source-code views.} Charon delivers what
+reqman's views of Rust code need (\reqref{HLR-CODE.RUST-01}), as the
+compiler established it: the items of a crate and of the crates it depends
+on, by module, for the package view (\reqref{HLR-CODE.PACKAGES-01}); the
+types, traits and implementations for class diagrams
+(\reqref{HLR-CODE.UML-01}); and the calls in each function's body for
+sequence diagrams (\reqref{HLR-CODE.SEQUENCE-01}). It delivers them in a
+file that a Rust library reads. It is therefore a candidate for the Rust
+extension in the decision on how languages are added (ADR-CODE.PLUGINS-01),
+beside the sources of knowledge about code that the decision lists:
+language servers, code indexes and general parsers. Charon runs the
+compiler, so such an extension would run where the crate can be built: on a
+workstation, in continuous integration or in the service. Its costs are
+those above: the crate must build with Charon's pinned compiler, a build
+takes longer than a parse, the format is still changing, and syntax that a
+view might show, such as the kind of a loop, is gone.
+
+\paragraph{Proofs among the artifacts reqman traces.} A theorem about the
+code verifies the requirement it restates, as a passing test does, but for
+every input rather than for the inputs tried. A Lean theorem could declare
+the artifact it verifies, as Rust code does today
+(\reqref{HLR-CODE.TRACE-01}); reqman could then show which requirements a
+proof verifies, and which lost their proof when the code changed. The
+statement of such a theorem is what the SymCrypt team found it must review:
+the formal counterpart of a requirement's statement, which an agent may
+weaken until its proof goes through. Held in an accepted artifact, it would
+change only with a human's approval (\reqref{HLR-AGENT.APPROVAL-01}), as
+the requirement it restates does. The stakeholder has since decided that
+reqman holds proofs among the artifacts of a specification, in a release
+after the bootstrap one, and links their theorems to the requirements they
+formalise (\reqref{HLR-FORMAL.ARTIFACT-01}, \reqref{HLR-FORMAL.TRACE-01}),
+and that it reports the proofs that rest on axioms nobody accepted
+(\reqref{HLR-FORMAL.AXIOMS-01}). Lean could come as an extension of the kind
+\reqref{HLR-CODE.LANGUAGES-01} allows.
+
+\paragraph{Limits.} Only part of reqman would fit. Its service serves many
+users at once and keeps their work in storage; code that does so is
+concurrent, and in Rust often asynchronous, and Aeneas does not cover
+concurrency, nor Charon asynchronous code. A proof holds for the code only
+as far as the compiler, Charon, Aeneas and the axioms are faithful, and
+they are trusted, not verified. Cryptography has standards that are close
+to mathematics already; most of reqman's requirements are prose, and
+stating them as theorems, and reviewing those statements, is work that
+agents can help with but not take over. And the tools are research tools,
+tied to one nightly compiler and changing fast: adopting them means
+following their releases.
