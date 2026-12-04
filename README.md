@@ -1,0 +1,125 @@
+# reqman
+
+reqman is a requirements-management toolchain built on LaTeX, and the
+specification of the tool that is to succeed it.
+
+- **The toolchain.** Requirements are written as `requirement` environments
+  in `.tex` files, with a model inspired by SysML requirement diagrams:
+  typed artifacts, relationships between them, and coverage obligations
+  that say which relationships each artifact still needs. A post-processor
+  checks the traceability, draws relationship diagrams into the PDF, and
+  exports the requirements as JSON, from which an HTML reading copy is
+  rendered and which AI agents query.
+- **The specification.**
+  [`docs/requirements-manager-tool.tex`](docs/requirements-manager-tool.tex)
+  specifies Requirement Manager, *reqman* for short: a tool to write,
+  connect, analyse and publish the requirements of software systems, used
+  by human developers and AI agents alike. It is written with the
+  toolchain, and it is a first draft: every artifact in it has the status
+  `draft`.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `docs/tools/reqman.sty` | The LaTeX package: the `requirement` environment, artifact types, relationships and coverage obligations. |
+| `docs/tools/reqman-report.py` | The post-processor: the tracing report, coverage tables, relationship diagrams (through Graphviz) and the JSON exports. |
+| `docs/tools/reqman-html.py` | Renders an HTML reading copy of a built specification. |
+| `docs/tools/sysml-requirement-diagram-reference.md` | A summary of the SysML requirement diagrams on which the model draws. |
+| `docs/latexmkrc` | Build rules, which run the post-processor after each `pdflatex` pass until the output is stable. |
+| `docs/requirements-manager-tool*.tex` | The specification of reqman: the main file and one file per chapter. |
+| `docs/hlr-audit-2026-12-01.md` | An audit of the first draft's high-level requirements, since applied. |
+| `skills/` | Three agent skills for requirements: `req-writing`, `req-checking` and `reqman-context`. |
+| `CLAUDE.md` | Guidance for coding agents: the build pipeline and the rules that the tooling enforces. |
+
+## Prerequisites
+
+- TeX Live, with `latexmk`, `pdflatex` and `pgf-umlsd` (in `texlive-pictures`)
+- Graphviz (`dot`)
+- Python 3, with `jinja2`
+
+## Building the specification
+
+```bash
+cd docs
+latexmk -pdf requirements-manager-tool   # build the PDF and the JSON exports
+latexmk -c requirements-manager-tool     # clean, keeping the PDF and the JSON export
+latexmk -C requirements-manager-tool     # clean everything
+```
+
+The build writes its intermediate files to `docs/build/`, and the PDF and
+the JSON exports beside the sources. None of them is committed, so build
+before reading or querying the specification.
+
+To render an HTML reading copy after a build, run from the repository root:
+
+```bash
+python3 docs/tools/reqman-html.py -o docs/requirements-manager-tool.html
+```
+
+## Writing requirements
+
+Each artifact type is declared once, in the main `.tex` file, and each
+artifact is a `requirement` environment:
+
+```latex
+\reqmantype{FRE}{functionalRequirement}{Functional Requirement: ...}
+
+\begin{requirement}{FRE-MODEL.GRAMMAR-01}[draft][functionalRequirement]{Identifier grammar}
+reqman shall accept as an artifact's identifier only three parts joined by
+hyphens: ...
+
+\deriveReqt{HLR-MODEL.IDENTIFIER-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+```
+
+- An identifier has the form `TYPE-SUBID-VERSION`, with exactly two
+  hyphens. The SUBID may hold dots; its first part names the artifact's
+  domain.
+- A relationship is written in its source artifact and points at its
+  target: `\deriveReqt`, `\refine`, `\satisfy`, `\verify`, `\trace`,
+  `\copies` or `\conflictsWith`.
+- A coverage obligation names a relationship that the artifact needs:
+  `\reqcover{verify}{TC}` asks for a test case that verifies it, and
+  `\reqexpect{rel}{ID}{note}` for one named artifact. An artifact that
+  needs none declares `\reqterminal[reason]`, and a type can be declared
+  terminal.
+- The tracing report lists the unmet obligations, the artifacts that
+  declare no obligation, and the orphans.
+
+The `req-writing` skill holds the full writing rules: the EARS sentence
+patterns, the INCOSE quality rules, and the direction of each relationship.
+
+## Querying requirements
+
+After a build, `reqman-context.py` reads the JSON export, so that agents
+and people can query requirements without parsing the LaTeX. Run it from
+the repository root:
+
+```bash
+python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-tool FRE-MODEL.GRAMMAR-01 --depth 1
+python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-tool --search citation
+python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-tool --overview
+```
+
+## Using the toolchain in another project
+
+The toolchain names no particular project. Copy `docs/tools/` and
+`docs/latexmkrc` into your project's `docs/` directory, start your main
+`.tex` file as [`requirements-manager-tool.tex`](docs/requirements-manager-tool.tex)
+does (load the package, set the output directory, declare the artifact
+types and include the tracing report), and build it with
+`latexmk -pdf <jobname>` from `docs/`.
+
+To give coding agents the skills, copy the three directories under
+`skills/` into your project's `.claude/skills/`. Their worked examples come
+from the project from which the toolchain was extracted.
+
+## License
+
+The specification is licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as its title
+page states. The Python scripts are licensed under Apache-2.0, as their
+SPDX headers state.

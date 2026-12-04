@@ -24,8 +24,8 @@ The repository has three parts:
   and each answer to an open question, to the HLRs answering it. `rac` (requirements as code:
   the practice reqman's goal, HLR-SCOPE.RAC-01, builds on), `reqif`, `oslc`, `clients`, `tla`
   (TLA+ and tla-diagram) and `aeneas` (Charon and Aeneas) are background studies for the goal
-  and for the ADRs: they inform and decide nothing. `PROMPT.md` is the stakeholder brief the
-  spec answers; the Introduction's Open Questions hold what the stakeholder has not settled yet.
+  and for the ADRs: they inform and decide nothing. The Introduction's Open Questions hold what
+  the stakeholder has not settled yet.
 - `skills/`: three Claude skills (`req-writing`, `req-checking`, `reqman-context`). They are meant to
   be installed into a consuming project's `.claude/skills/`. Their text therefore uses paths like
   `./.claude/skills/reqman-context/...`, and its examples come from `durable-cache`. In this repository
