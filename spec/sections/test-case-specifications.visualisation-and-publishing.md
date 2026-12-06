@@ -1,0 +1,21 @@
+---
+title: Visualisation and Publishing
+---
+
+These test cases verify the graph views, from the graph of domains down to one artifact, their drawing and its pace, and the documents that reqman publishes. The client tests read a graph from the description that the view keeps for accessibility ([SDS-VIEW.SCENE-01](../artifacts/SDS/VIEW.SCENE.md)).
+
+[TC-VIEW.EXPLORE-01](../artifacts/TC/VIEW.EXPLORE.md)
+
+[TC-VIEW.PUBLISH-02](../artifacts/TC/VIEW.PUBLISH.md)
+
+[TC-VIEW.GRAPH-01](../artifacts/TC/VIEW.GRAPH.md)
+
+[TC-VIEW.FILTER-01](../artifacts/TC/VIEW.FILTER.md)
+
+[TC-VIEW.DOMAINS-01](../artifacts/TC/VIEW.DOMAINS.md)
+
+[TC-VIEW.LAYOUT-01](../artifacts/TC/VIEW.LAYOUT.md)
+
+[TC-VIEW.FLUID-01](../artifacts/TC/VIEW.FLUID.md)
+
+[TC-VIEW.DOCUMENT-01](../artifacts/TC/VIEW.DOCUMENT.md)

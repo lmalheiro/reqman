@@ -1,0 +1,11 @@
+---
+title: External Systems
+---
+
+- **Version-control repository.** The governed system's code lives in a repository, and its specification is kept there too, as text, so that both are reviewed and versioned together. In the bootstrap release the repository holds the only copy of the specification; later, the service holds one as well, kept in step with the repository.
+- **Continuous integration.** The repository's continuous integration runs reqman's checks on each change, and fails a change that breaks a rule the project marks as blocking ([HLR-CHECK.CI-01](../artifacts/HLR/CHECK.CI.md)). It also sends reqman the results of the governed system's tests, which reqman shows against the test cases ([HLR-TEST.RESULTS-01](../artifacts/HLR/TEST.RESULTS.md)).
+- **Source code of the governed system.** reqman reads it for three purposes: the markers by which code declares the artifacts it implements or verifies; the structure (packages, modules, types, calls and their dependencies) that its source-code views display, Rust first and further languages through extensions; and the deployment descriptors from which it draws the system's deployment.
+- **Formal-verification tools.** After the bootstrap release, reqman has model checkers, such as TLC for TLA+, and proof assistants, such as Lean, check the formal models and proofs that a specification holds ([HLR-FORMAL.ARTIFACT-01](../artifacts/HLR/FORMAL.ARTIFACT.md), [HLR-FORMAL.CHECK-01](../artifacts/HLR/FORMAL.CHECK.md)). [The TLA+ appendix](formal-verification-with-tla.md) and [the Charon and Aeneas appendix](rust-verification-with-charon-and-aeneas.md) describe them.
+- **Specifications of other projects.** A specification may depend on the public interface of a release of another project's specification, held by the same reqman service.
+- **Other requirement tools.** Partners and customers may hold their requirements in tools of other vendors, with which reqman exchanges specifications. [The ReqIF appendix](requirements-interchange-format-reqif.md) and [the OSLC appendix](open-services-for-lifecycle-collaboration-oslc.md) describe two standards for doing so.
+- **Published document.** reqman publishes a specification as a document, in PDF and HTML, for readers who do not use a client.

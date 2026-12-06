@@ -1,0 +1,15 @@
+---
+title: Impact Analysis and Change Propagation
+---
+
+[HLR-IMPACT.ANALYSIS-01](../artifacts/HLR/IMPACT.ANALYSIS.md)
+
+[HLR-IMPACT.SOURCE-01](../artifacts/HLR/IMPACT.SOURCE.md)
+
+[HLR-IMPACT.SUSPECT-01](../artifacts/HLR/IMPACT.SUSPECT.md)
+
+[HLR-IMPACT.REFERENCES-01](../artifacts/HLR/IMPACT.REFERENCES.md)
+
+[HLR-IMPACT.COPIES-01](../artifacts/HLR/IMPACT.COPIES.md)
+
+[HLR-IMPACT.PROPOSAL-01](../artifacts/HLR/IMPACT.PROPOSAL.md)

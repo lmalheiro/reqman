@@ -1,0 +1,11 @@
+[package]
+name = "reqman-mcp"
+description = "reqman's Model Context Protocol server, on the standard input and output."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+reqman-ops = { workspace = true }
+serde_json = { workspace = true }

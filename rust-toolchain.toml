@@ -1,0 +1,3 @@
+# A stable release of the compiler, as SDS-ARCH.CRATES-01 and REQ-ARCH.STABLE-01 ask.
+[toolchain]
+channel = "1.98.1"

@@ -1,0 +1,11 @@
+---
+title: Aeneas
+---
+
+What makes proofs about imperative code costly is memory: what each reference points to, and what each write changes. Aeneas relies on Rust's ownership rules, which the compiler has already enforced, to take memory out of the model. It translates the LLBC of a crate into pure functions from values to values, in Lean or HOL4, its most mature targets, or in F\* or Coq. A function that receives a mutable reference receives a value instead, and gives back the updated value when the borrow ends, through what Aeneas's authors call a backward function. A loop becomes a recursive function. A panic, such as an arithmetic overflow, becomes an explicit failure in the function's result, so a theorem that a function returns a value proves that it does not panic. Aeneas writes the model; the statements of the theorems, and their proofs, are written in the proof assistant, by people or by agents, and the proof assistant checks them. Aeneas comes with a Lean library of definitions and tactics for such proofs. It is written in OCaml, under the Apache 2.0 licence.
+
+Two papers ground the method. The first (ICFP 2022) presents the translation. The second (ICFP 2024) proves the semantics the translation rests on sound with respect to a low-level model of memory with pointers, and shows that Aeneas's symbolic execution of a program acts as a borrow checker for it; that work also brought loops into Aeneas.
+
+Aeneas covers a subset of safe Rust. It does not cover raw pointers, interior mutability or concurrency, and it covers little unsafe code; its authors are extending it with separation logic, for unsafe and concurrent code. Loops that return from inside a nested loop, or that break or continue an outer one, are not covered yet, nor are generic functions instantiated with a mutable reference. A function outside the subset can be declared opaque, and its behaviour stated by hand as an axiom, which the proofs then trust.
+
+Aeneas is not the only route to verified Rust. Kani checks Rust code by bounded model checking, which contracts can extend beyond its bounds, and Verus and Creusot prove contracts written into the Rust code itself, where Aeneas keeps the proofs apart from the code. A decision on how reqman is verified would weigh them against each other.

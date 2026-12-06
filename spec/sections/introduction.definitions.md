@@ -1,0 +1,37 @@
+---
+title: Definitions
+---
+
+- **Account:** an independent tenancy of the reqman service, with its own projects, members, groups and roles.
+- **Agent:** an AI program that works with reqman on behalf of a human user.
+- **Alteration (of an artifact):** a change to its title or its body, other than one that only updates a reference to another artifact's new version. To alter an artifact is to make an alteration of it.
+- **Artifact:** an identified, typed element of a specification: a requirement, use case, decision, design, test case or implementation marker.
+- **Axiom:** a statement that a proof assistant accepts without proof, such as the behaviour stated by hand for a function that cannot be translated into the proof assistant.
+- **Change set:** a group of edits to a specification, accepted or rejected as a whole.
+- **Citation:** an identifier in the form of an artifact's, written in the governed system's source code: in a comment, an implementation marker or a test name.
+- **Client:** a program through which a human user works with reqman: the desktop client or the web client.
+- **Dependent:** an artifact that holds a relationship, other than a conflict, whose target is a given artifact.
+- **Deployment descriptor:** a file in the governed system's repository that defines how the system is deployed, such as a container image definition or an orchestration manifest.
+- **Formal model:** a description of a system's behaviour in a formal language, with properties that a tool checks against every behaviour the model allows, such as a TLA+ specification and its invariants.
+- **Governed system:** the system, component or tool whose development a project's specification orients.
+- **Group:** a set of an account's members, through which they receive roles together.
+- **Operator:** the person who deploys and runs the reqman service.
+- **Package (of a source project):** a part of a source project that its build system builds, versions and releases as a unit, such as a Rust crate or a Maven module.
+- **Project:** the unit that holds one specification, its history and its releases.
+- **Proof:** an argument that a theorem holds, which a proof assistant checks, such as a Lean proof about the model that Aeneas makes of Rust code.
+- **Public interface:** the artifacts of a specification that other specifications may reference.
+- **Reject (a change set):** refuse to accept it. A change made in the repository becomes a change set only once it merges ([HLR-INTEROP.EXTERNAL-01](../artifacts/HLR/INTEROP.EXTERNAL.md)); reqman rejects it by failing its check in continuous integration, so that the pull request that carries it does not merge.
+- **Release (of a source project):** a version of the governed system that its source project delivers, such as a tag of its repository or a published version of its packages.
+- **Release (of a specification):** a labelled state of a specification that no later change alters.
+- **Release (of reqman):** a version of reqman itself, as its development project delivers it.
+- **Requirements as code:** the practice of keeping a specification as text in the version-control repository of the system it governs, changed through the repository's pull requests and checked by its continuous integration, like source code.
+- **Role:** a set of operations that a user may perform, in an account or in one of its projects. An account's administrators hold the role that manages its users, groups and roles.
+- **Service:** the server side of reqman, which serves the specifications to the clients and agents.
+- **Source project:** the files from which the governed system is built, which its build system divides into packages, such as a Cargo workspace.
+- **Source-code view:** a view drawn from the governed system's source code: its packages and modules, or a UML class, sequence or state machine diagram.
+- **Specification:** the artifacts and narrative sections of one project.
+- **Suspect:** the state of a dependent whose target has changed since the dependent was last reviewed.
+- **Test:** a procedure in the governed system's source code that a test runner executes, and that passes or fails, such as a Rust function marked as a test. A test case, by contrast, is an artifact of the specification, which tests carry out.
+- **Thread:** a sequence of messages that users post about an artifact or a change set.
+- **User:** a human user or an agent.
+- **View:** what a client displays of a specification or of source code: a graph, a diagram, an editor or a document.

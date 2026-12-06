@@ -1,0 +1,646 @@
+//! Import of a specification written with `reqman.sty`, from its LaTeX
+//! sources, without running TeX (ADR-INTEROP.IMPORT-02,
+//! FDS-INTEROP.IMPORT-02).
+//!
+//! The import follows the inputs of the main file to the chapters and their
+//! sections, takes each type declaration as a type of the project, and each
+//! requirement environment as an artifact. Bodies and prose are converted to
+//! Markdown; what the conversion cannot express is kept as LaTeX and
+//! reported.
+
+// IMP-IMPORT.LATEX-01: satisfy FDS-INTEROP.IMPORT-02 partial: steps 1 to 3 and 6; the external links of step 4 are left for later (this specification has none), and step 5 is `reqman import --compare`
+
+pub mod convert;
+pub mod latex;
+
+use convert::{Converter, Loss, MODEL_MACROS};
+use reqman_core::format;
+use reqman_core::ident::{Ident, Key};
+use reqman_core::model::{
+    AgentsConfig, Artifact, ArtifactType, ObTarget, Obligation, Project, ProjectInfo, RelKind,
+    Relationship, Role, RulesConfig, Section, SourceConfig, Status,
+};
+use reqman_core::State;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+/// What an import produced.
+pub struct Imported {
+    pub state: State,
+    pub losses: Vec<Loss>,
+    /// Macros and environments that the mapping does not know, unwrapped to
+    /// their text.
+    pub unknown: BTreeSet<String>,
+    pub warnings: Vec<String>,
+}
+
+/// Options of an import.
+#[derive(Clone, Debug, Default)]
+pub struct Options {
+    /// The project's lasting identifier.
+    pub project_id: String,
+    /// Paths, relative to the repository's root, that the citation scan
+    /// leaves out.
+    pub exclude: Vec<String>,
+    /// The addresses by which commits name agents.
+    pub agents: Vec<String>,
+}
+
+struct RawArtifact {
+    id: Ident,
+    status: Status,
+    stereotype: Option<String>,
+    title: String,
+    body: String,
+    relationships: Vec<Relationship>,
+    obligations: Vec<(String, ObTarget, Option<String>)>,
+    terminal: Option<String>,
+    file: String,
+    line: u32,
+}
+
+enum Part {
+    Prose { text: String, file: String, line: u32 },
+    Artifact(Key),
+    Section(String),
+}
+
+struct SectionBuilder {
+    name: String,
+    title: String,
+    parts: Vec<Part>,
+}
+
+struct Importer<'r> {
+    read: &'r dyn Fn(&str) -> Result<String, String>,
+    base_dir: String,
+    types: Vec<ArtifactType>,
+    title: String,
+    sections: Vec<SectionBuilder>,
+    /// Open sections, by depth: index, chapter, section, subsection...
+    stack: Vec<usize>,
+    names: BTreeSet<String>,
+    labels: HashMap<String, usize>,
+    artifacts: BTreeMap<Key, RawArtifact>,
+    order: Vec<Key>,
+    warnings: Vec<String>,
+}
+
+fn slug(title: &str) -> String {
+    let mut out = String::new();
+    let mut dash = false;
+    for c in title.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+            dash = false;
+        } else if !dash && !out.is_empty() {
+            out.push('-');
+            dash = true;
+        }
+    }
+    while out.ends_with('-') {
+        out.pop();
+    }
+    if out.is_empty() { "section".to_string() } else { out }
+}
+
+/// The role of a type, from the words that open its description, then from
+/// its stereotype.
+fn infer_role(prefix: &str, stereotype: &str, description: &str) -> Role {
+    let head = description.split(':').next().unwrap_or("").to_lowercase();
+    if head.contains("use case") || stereotype == "useCase" {
+        Role::UseCase
+    } else if head.contains("test") || stereotype == "verify" || stereotype == "testCase" {
+        Role::TestCase
+    } else if head.contains("implementation") || prefix == "IMP" {
+        Role::Implementation
+    } else if head.contains("decision") {
+        Role::Decision
+    } else if head.contains("design") {
+        Role::Design
+    } else {
+        Role::Requirement
+    }
+}
+
+const STRUCTURAL: &[&str] = &[
+    "chapter", "section", "subsection", "subsubsection", "input", "include", "appendix",
+    "maketitle", "tableofcontents", "listoffigures", "listoftables", "clearpage", "newpage",
+    "cleardoublepage", "frontmatter", "mainmatter", "backmatter",
+];
+
+impl<'r> Importer<'r> {
+    fn new_section(&mut self, title: &str, depth: usize) -> usize {
+        while self.stack.len() > depth {
+            self.stack.pop();
+        }
+        let parent = *self.stack.last().expect("the root is open");
+        let base = slug(title);
+        let stem = if depth <= 1 {
+            base
+        } else {
+            format!("{}.{base}", self.sections[parent].name)
+        };
+        let mut name = stem.clone();
+        let mut n = 2;
+        while self.names.contains(&name) || name == "index" {
+            name = format!("{stem}-{n}");
+            n += 1;
+        }
+        self.names.insert(name.clone());
+        self.sections.push(SectionBuilder {
+            name: name.clone(),
+            title: title.to_string(),
+            parts: Vec::new(),
+        });
+        let index = self.sections.len() - 1;
+        self.sections[parent].parts.push(Part::Section(name));
+        self.stack.push(index);
+        index
+    }
+
+    fn current(&mut self) -> &mut SectionBuilder {
+        let i = *self.stack.last().expect("the root is open");
+        &mut self.sections[i]
+    }
+
+    fn add_prose(&mut self, text: &str, file: &str, line: u32) {
+        if text.trim_matches(|c: char| c.is_whitespace() || c == latex::JOIN).is_empty() {
+            return;
+        }
+        // Labels in prose name the section that holds them.
+        let current = *self.stack.last().expect("open");
+        let mut from = 0;
+        while let Some(p) = text[from..].find("\\label") {
+            let at = from + p + "\\label".len();
+            if let Some((label, end)) = latex::arg(text, at) {
+                self.labels.insert(label.trim().to_string(), current);
+                from = end;
+            } else {
+                from = at;
+            }
+        }
+        self.current().parts.push(Part::Prose {
+            text: text.to_string(),
+            file: file.to_string(),
+            line,
+        });
+    }
+
+    fn resolve(&self, name: &str) -> String {
+        let name = if name.ends_with(".tex") { name.to_string() } else { format!("{name}.tex") };
+        if name.starts_with('/') || self.base_dir.is_empty() {
+            name
+        } else {
+            format!("{}/{name}", self.base_dir)
+        }
+    }
+
+    fn parse_file(&mut self, path: &str) -> Result<(), String> {
+        let raw = (self.read)(path)?;
+        let text = latex::strip_comments(&raw);
+        self.parse_text(&text, path, 1)
+    }
+
+    fn parse_text(&mut self, text: &str, file: &str, base_line: u32) -> Result<(), String> {
+        let bytes = text.as_bytes();
+        let mut i = 0;
+        let mut prose_start = 0;
+        while i < bytes.len() {
+            if bytes[i] != b'\\' {
+                i += 1;
+                continue;
+            }
+            let Some((name, after)) = latex::macro_at(text, i) else {
+                i += 1;
+                continue;
+            };
+            let is_requirement = name == "begin"
+                && latex::arg(text, after).is_some_and(|(env, _)| env == "requirement");
+            if !STRUCTURAL.contains(&name) && !is_requirement {
+                i = after.max(i + 1);
+                continue;
+            }
+            self.add_prose(&text[prose_start..i], file, latex::line_at(text, prose_start, base_line));
+            let line = latex::line_at(text, i, base_line);
+            let mut end = after;
+            match name {
+                "chapter" | "section" | "subsection" | "subsubsection" => {
+                    let depth = match name {
+                        "chapter" => 1,
+                        "section" => 2,
+                        "subsection" => 3,
+                        _ => 4,
+                    };
+                    if text[end..].starts_with('*') {
+                        end += 1;
+                    }
+                    if let Some((_, e)) = latex::opt_arg(text, end) {
+                        end = e;
+                    }
+                    let (title, e) = latex::arg(text, end).ok_or_else(|| format!("{file}:{line}: \\{name} without a title"))?;
+                    end = e;
+                    let title = convert::normalize(&plain_title(title));
+                    let index = self.new_section(&title, depth);
+                    // A label right after the heading names the section.
+                    let rest = &text[end..];
+                    let skipped = rest.len() - rest.trim_start_matches(|c: char| c.is_whitespace() || c == latex::JOIN).len();
+                    if text[end + skipped..].starts_with("\\label") {
+                        if let Some((label, e)) = latex::arg(text, end + skipped + "\\label".len()) {
+                            self.labels.insert(label.trim().to_string(), index);
+                            end = e;
+                        }
+                    }
+                }
+                "input" | "include" => {
+                    let (target, e) = latex::arg(text, end).ok_or_else(|| format!("{file}:{line}: \\{name} without a file"))?;
+                    end = e;
+                    let path = self.resolve(target.trim());
+                    self.parse_file(&path)?;
+                }
+                "begin" => {
+                    end = self.requirement(text, i, file, line)?;
+                }
+                _ => {}
+            }
+            i = end;
+            prose_start = end;
+        }
+        self.add_prose(&text[prose_start..], file, latex::line_at(text, prose_start, base_line));
+        Ok(())
+    }
+
+    fn requirement(&mut self, text: &str, begin: usize, file: &str, line: u32) -> Result<usize, String> {
+        let (content, content_end, after) = latex::environment(text, begin, "requirement")
+            .ok_or_else(|| format!("{file}:{line}: a requirement that does not end"))?;
+        let (id_text, mut pos) = latex::arg(text, content).ok_or_else(|| format!("{file}:{line}: a requirement without an identifier"))?;
+        let mut optional = Vec::new();
+        while let Some((o, e)) = latex::opt_arg(text, pos) {
+            optional.push(o.trim().to_string());
+            pos = e;
+        }
+        let (title, body_start) = latex::arg(text, pos).ok_or_else(|| format!("{file}:{line}: {id_text} has no title"))?;
+        let id = Ident::parse(id_text.trim()).map_err(|e| format!("{file}:{line}: {}: {e}", id_text.trim()))?;
+        let status_text = optional.first().cloned().unwrap_or_else(|| "draft".to_string());
+        let status = Status::parse(&status_text).ok_or_else(|| format!("{file}:{line}: {id}: unknown status {status_text}"))?;
+        let stereotype = optional.get(1).cloned().filter(|s| !s.is_empty());
+        let raw_body = &text[body_start..content_end];
+        let body_line = latex::line_at(text, body_start, 1) + line - latex::line_at(text, begin, 1);
+        let (body, relationships, obligations, terminal) = extract_model(raw_body, &id, file, line)?;
+        if self.artifacts.contains_key(&id.key) {
+            return Err(format!("{file}:{line}: a second artifact {} (FRE-MODEL.UNIQUE-01)", id.key));
+        }
+        let key = id.key.clone();
+        self.artifacts.insert(
+            key.clone(),
+            RawArtifact {
+                id,
+                status,
+                stereotype,
+                title: title.to_string(),
+                body,
+                relationships,
+                obligations,
+                terminal,
+                file: file.to_string(),
+                line: body_line,
+            },
+        );
+        self.order.push(key.clone());
+        self.current().parts.push(Part::Artifact(key));
+        Ok(after)
+    }
+}
+
+/// Titles hold few macros: they are converted to plain text.
+fn plain_title(latex_text: &str) -> String {
+    let paths = |_: &str| None;
+    let labels = |_: &str| None;
+    let mut c = Converter {
+        from: String::new(),
+        artifact_path: &paths,
+        label_section: &labels,
+        reqid: None,
+        place: String::new(),
+        file: String::new(),
+        base_line: 1,
+        losses: Vec::new(),
+        unknown: BTreeSet::new(),
+    };
+    c.inline(latex_text, true)
+}
+
+type Model = (
+    String,
+    Vec<Relationship>,
+    Vec<(String, ObTarget, Option<String>)>,
+    Option<String>,
+);
+
+/// Takes the relationships, obligations and terminal marker out of a body.
+fn extract_model(body: &str, id: &Ident, file: &str, line: u32) -> Result<Model, String> {
+    let mut out = String::with_capacity(body.len());
+    let mut relationships = Vec::new();
+    let mut obligations = Vec::new();
+    let mut terminal = None;
+    let bytes = body.as_bytes();
+    let mut i = 0;
+    let mut last = 0;
+    while i < bytes.len() {
+        if bytes[i] != b'\\' {
+            i += 1;
+            continue;
+        }
+        let Some((name, after)) = latex::macro_at(body, i) else {
+            i += 1;
+            continue;
+        };
+        if name == "reqterminal" {
+            out.push_str(&body[last..i]);
+            let (reason, end) = match latex::opt_arg(body, after) {
+                Some((r, e)) => (convert::normalize(&plain_title(r)), e),
+                None => (String::new(), after),
+            };
+            terminal = Some(reason);
+            i = end;
+            last = end;
+            continue;
+        }
+        let Some(&(_, n)) = MODEL_MACROS.iter().find(|(m, _)| *m == name) else {
+            i = after.max(i + 1);
+            continue;
+        };
+        out.push_str(&body[last..i]);
+        let mut args = Vec::new();
+        let mut end = after;
+        for _ in 0..n {
+            let (a, e) = latex::arg(body, end).ok_or_else(|| format!("{file}:{line}: {id}: \\{name} lacks an argument"))?;
+            args.push(a.to_string());
+            end = e;
+        }
+        match name {
+            "reqcover" => {
+                let target = args[1].trim().to_string();
+                obligations.push((args[0].trim().to_string(), ObTarget::Type(target), None));
+            }
+            "reqexpect" => {
+                let target = Ident::parse(args[1].trim()).map_err(|e| format!("{file}:{line}: {id}: {}: {e}", args[1].trim()))?;
+                let note = convert::normalize(&plain_title(&args[2]));
+                obligations.push((
+                    args[0].trim().to_string(),
+                    ObTarget::Artifact(target),
+                    Some(note).filter(|n| !n.is_empty()),
+                ));
+            }
+            rel => {
+                let kind = RelKind::parse(rel).expect("a relationship macro");
+                let target = Ident::parse(args[0].trim()).map_err(|e| format!("{file}:{line}: {id}: {}: {e}", args[0].trim()))?;
+                relationships.push(Relationship {
+                    kind,
+                    target,
+                    note: None,
+                });
+            }
+        }
+        i = end;
+        last = end;
+    }
+    out.push_str(&body[last..]);
+    Ok((out, relationships, obligations, terminal))
+}
+
+/// Imports the specification whose main file is at `main`. `read` reads a
+/// file by its path.
+pub fn import(
+    main: &str,
+    read: &dyn Fn(&str) -> Result<String, String>,
+    options: &Options,
+) -> Result<Imported, String> {
+    let raw = read(main)?;
+    let text = latex::strip_comments(&raw);
+    let base_dir = match main.rfind('/') {
+        Some(i) => main[..i].to_string(),
+        None => String::new(),
+    };
+    let mut imp = Importer {
+        read,
+        base_dir,
+        types: Vec::new(),
+        title: String::new(),
+        sections: vec![SectionBuilder {
+            name: "index".to_string(),
+            title: String::new(),
+            parts: Vec::new(),
+        }],
+        stack: vec![0],
+        names: BTreeSet::from(["index".to_string()]),
+        labels: HashMap::new(),
+        artifacts: BTreeMap::new(),
+        order: Vec::new(),
+        warnings: Vec::new(),
+    };
+
+    // The preamble: the type declarations and the title.
+    let doc_start = text.find("\\begin{document}").ok_or("the main file has no \\begin{document}")?;
+    let doc_end = text.find("\\end{document}").unwrap_or(text.len());
+    let mut from = 0;
+    while let Some(p) = text[from..].find("\\reqmantype") {
+        let at = from + p + "\\reqmantype".len();
+        let (prefix, e1) = latex::arg(&text, at).ok_or("\\reqmantype without a prefix")?;
+        let (stereotype, e2) = latex::arg(&text, e1).ok_or("\\reqmantype without a stereotype")?;
+        let (description, e3) = latex::arg(&text, e2).ok_or("\\reqmantype without a description")?;
+        let (terminal, e4) = match latex::opt_arg(&text, e3) {
+            Some((o, e)) => (o.trim() == "terminal", e),
+            None => (false, e3),
+        };
+        let description = convert::normalize(&plain_title(description));
+        imp.types.push(ArtifactType {
+            prefix: prefix.trim().to_string(),
+            role: infer_role(prefix.trim(), stereotype.trim(), &description),
+            stereotype: stereotype.trim().to_string(),
+            description,
+            terminal,
+        });
+        from = e4;
+    }
+    let title_at = text[..doc_start]
+        .match_indices("\\title")
+        .map(|(p, _)| p)
+        .find(|&p| !text[p + "\\title".len()..].starts_with(|c: char| c.is_ascii_alphabetic()));
+    if let Some(p) = title_at {
+        if let Some((t, _)) = latex::arg(&text, p + "\\title".len()) {
+            let t = convert::normalize(&plain_title(t));
+            imp.title = t.replacen(" Specification", ": Specification", 1);
+        }
+    }
+    let body_start = doc_start + "\\begin{document}".len();
+    let body_text = &text[body_start..doc_end];
+    let body_line = latex::line_at(&text, body_start, 1);
+    // The type declarations sit in the body too: take them out of the prose.
+    let mut body_owned = body_text.to_string();
+    while let Some(p) = body_owned.find("\\reqmantype") {
+        let at = p + "\\reqmantype".len();
+        let mut end = at;
+        for _ in 0..3 {
+            end = latex::arg(&body_owned, end).map(|(_, e)| e).unwrap_or(end);
+        }
+        end = latex::opt_arg(&body_owned, end).map(|(_, e)| e).unwrap_or(end);
+        let newlines = body_owned[p..end].matches('\n').count();
+        body_owned.replace_range(p..end, &"\n".repeat(newlines));
+    }
+    let main_name = main.to_string();
+    imp.parse_text(&body_owned, &main_name, body_line)?;
+
+    // Pass two: convert, now that every label and artifact is known.
+    let artifact_paths: HashMap<String, String> = imp
+        .artifacts
+        .values()
+        .map(|a| (a.id.to_string(), format::artifact_path(&a.id.key)))
+        .collect();
+    let section_paths: HashMap<usize, (String, String)> = imp
+        .sections
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (i, (format::section_path(&s.name), s.title.clone())))
+        .collect();
+    let labels = imp.labels.clone();
+    let path_of = |id: &str| artifact_paths.get(id).cloned();
+    let label_of = |l: &str| labels.get(l).and_then(|i| section_paths.get(i).cloned());
+    let mut losses = Vec::new();
+    let mut unknown = BTreeSet::new();
+
+    let mut artifacts = BTreeMap::new();
+    for raw in imp.artifacts.values() {
+        let path = format::artifact_path(&raw.id.key);
+        let title = convert::normalize(&plain_title(&raw.title));
+        let mut c = Converter {
+            from: path.clone(),
+            artifact_path: &path_of,
+            label_section: &label_of,
+            reqid: Some((raw.id.to_string(), title.clone())),
+            place: raw.id.to_string(),
+            file: raw.file.clone(),
+            base_line: raw.line,
+            losses: Vec::new(),
+            unknown: BTreeSet::new(),
+        };
+        let body = c.blocks(&raw.body, raw.line);
+        losses.extend(c.losses);
+        unknown.extend(c.unknown);
+        let ty = imp.types.iter().find(|t| t.prefix == raw.id.key.prefix);
+        // The stereotype is stated only where it differs from its type's.
+        let stereotype = raw
+            .stereotype
+            .clone()
+            .filter(|s| ty.is_none_or(|t| &t.stereotype != s));
+        artifacts.insert(
+            raw.id.key.clone(),
+            Artifact {
+                id: raw.id.clone(),
+                title,
+                status: raw.status,
+                stereotype,
+                interface: false,
+                relationships: raw.relationships.clone(),
+                obligations: raw
+                    .obligations
+                    .iter()
+                    .map(|(kind, target, note)| Obligation {
+                        kind: kind.clone(),
+                        target: target.clone(),
+                        note: note.clone(),
+                    })
+                    .collect(),
+                terminal: raw.terminal.clone(),
+                body,
+            },
+        );
+    }
+
+    let mut sections = BTreeMap::new();
+    for s in &imp.sections {
+        let path = format::section_path(&s.name);
+        let mut blocks: Vec<String> = Vec::new();
+        for part in &s.parts {
+            match part {
+                Part::Prose { text, file, line } => {
+                    let mut c = Converter {
+                        from: path.clone(),
+                        artifact_path: &path_of,
+                        label_section: &label_of,
+                        reqid: None,
+                        place: format!("section {}", s.name),
+                        file: file.clone(),
+                        base_line: *line,
+                        losses: Vec::new(),
+                        unknown: BTreeSet::new(),
+                    };
+                    let md = c.blocks(text, *line);
+                    losses.extend(c.losses);
+                    unknown.extend(c.unknown);
+                    if !md.trim().is_empty() {
+                        blocks.push(md);
+                    }
+                }
+                Part::Artifact(key) => {
+                    let id = artifacts.get(key).map(|a: &Artifact| a.id.to_string()).unwrap_or_default();
+                    blocks.push(format!(
+                        "[{id}]({})",
+                        format::relative_link(&path, &format::artifact_path(key))
+                    ));
+                }
+                Part::Section(name) => {
+                    let title = imp
+                        .sections
+                        .iter()
+                        .find(|x| &x.name == name)
+                        .map(|x| x.title.clone())
+                        .unwrap_or_default();
+                    blocks.push(format!(
+                        "[{}]({})",
+                        title.replace(['[', ']'], ""),
+                        format::relative_link(&path, &format::section_path(name))
+                    ));
+                }
+            }
+        }
+        let title = if s.name == "index" { imp.title.clone() } else { s.title.clone() };
+        sections.insert(
+            s.name.clone(),
+            Section {
+                name: s.name.clone(),
+                title,
+                body: blocks.join("\n\n"),
+            },
+        );
+    }
+
+    let mut exclude = options.exclude.clone();
+    exclude.sort();
+    exclude.dedup();
+    let project = Project {
+        project: ProjectInfo {
+            id: options.project_id.clone(),
+            name: if imp.title.is_empty() { "Specification".to_string() } else { imp.title.clone() },
+            format: 1,
+            reqman: reqman_core::RELEASE.to_string(),
+            main_branch: "main".to_string(),
+        },
+        types: imp.types.clone(),
+        rules: RulesConfig::default(),
+        source: SourceConfig {
+            exclude,
+            test_name: Some("{prefix}_{subid}_{version}".to_string()),
+            link: None,
+        },
+        agents: AgentsConfig {
+            addresses: options.agents.clone(),
+        },
+    };
+    let warnings = std::mem::take(&mut imp.warnings);
+    Ok(Imported {
+        state: State::new(project, artifacts, sections, Vec::new()),
+        losses,
+        unknown,
+        warnings,
+    })
+}

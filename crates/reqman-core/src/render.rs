@@ -1,0 +1,339 @@
+//! Rendering: the Markdown that agents read (FDS-AGENT.CONTEXT-01,
+//! ADR-AGENT.CONTEXT-01), and Markdown to HTML for documents.
+
+// IMP-CORE.CONTEXT-01: satisfy FDS-AGENT.CONTEXT-01 steps 2 to 5: expectations, the walk up, down or both, the rendering of each artifact, and pages within a size with a cursor
+// IMP-CORE.VIEWDATA-01: trace FRE-AGENT.VIEWDATA-01 the neighbourhood of an artifact as structured text, for agents
+
+use crate::check::obligation_met;
+use crate::cite::{CiteKind, Citation};
+use crate::format::{self, FileKind};
+use crate::ident::{Ident, Key};
+use crate::marks::Mark;
+use crate::model::{Artifact, ObTarget, RelKind};
+use crate::state::State;
+use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+/// Replaces each link to an artifact by its identifier, and each link to a
+/// section by its words, in a text written in the file at `from`.
+pub fn plain_links(md: &str, from: &str) -> String {
+    let links = format::find_links(md);
+    let mut out = md.to_string();
+    for l in links.iter().rev() {
+        let Some(path) = format::resolve_link(from, &l.target) else {
+            continue;
+        };
+        match format::classify(&path) {
+            FileKind::Artifact(_) | FileKind::Section(_) => {
+                out.replace_range(l.start..l.end, &l.text);
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Which related artifacts a request asks for (FRE-AGENT.DIRECTION-01).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Direction {
+    /// Towards what the artifact derives from, refines, satisfies, verifies.
+    Up,
+    /// Towards the artifacts that depend on it.
+    Down,
+    Both,
+}
+
+impl Direction {
+    pub fn parse(text: &str) -> Option<Direction> {
+        match text {
+            "up" => Some(Direction::Up),
+            "down" => Some(Direction::Down),
+            "both" => Some(Direction::Both),
+            _ => None,
+        }
+    }
+}
+
+/// An agent's request for an artifact and its neighbourhood.
+#[derive(Clone, Debug)]
+pub struct ContextRequest {
+    /// An identifier, or a key without its version.
+    pub id: String,
+    pub depth: u32,
+    pub direction: Direction,
+    /// The most bytes a page may hold.
+    pub max_bytes: Option<usize>,
+    /// The position of the first artifact of the page.
+    pub start: usize,
+}
+
+/// A page of an agent's context.
+#[derive(Clone, Debug, Serialize)]
+pub struct ContextPage {
+    pub markdown: String,
+    /// Where the next page starts, if there is one.
+    pub next: Option<usize>,
+    /// The size of the next artifact, when the page could not hold it whole.
+    pub next_size: Option<usize>,
+}
+
+fn find_key(state: &State, id: &str) -> Option<Key> {
+    if let Ok(ident) = Ident::parse(id) {
+        return Some(ident.key);
+    }
+    Key::parse(id).ok().filter(|k| state.get(k).is_some())
+}
+
+fn walk(state: &State, start: &Key, depth: u32, direction: Direction) -> Vec<(u32, Key)> {
+    let mut seen: BTreeSet<Key> = BTreeSet::from([start.clone()]);
+    let mut out = vec![(0, start.clone())];
+    let mut frontier = vec![start.clone()];
+    for d in 1..=depth {
+        let mut next: BTreeSet<Key> = BTreeSet::new();
+        for k in &frontier {
+            if matches!(direction, Direction::Up | Direction::Both) {
+                for (t, _) in state.dependencies(k) {
+                    if state.get(&t).is_some() && !seen.contains(&t) {
+                        next.insert(t);
+                    }
+                }
+            }
+            if matches!(direction, Direction::Down | Direction::Both) {
+                for (s, _) in state.dependents(k) {
+                    if !seen.contains(&s) {
+                        next.insert(s);
+                    }
+                }
+            }
+        }
+        for k in &next {
+            seen.insert(k.clone());
+            out.push((d, k.clone()));
+        }
+        frontier = next.into_iter().collect();
+    }
+    out
+}
+
+fn markers_by_key(citations: &[Citation]) -> HashMap<Key, Vec<&Citation>> {
+    let mut m: HashMap<Key, Vec<&Citation>> = HashMap::new();
+    for c in citations {
+        if c.marker.is_some() {
+            m.entry(c.cited.key.clone()).or_default().push(c);
+        }
+    }
+    m
+}
+
+fn titled(state: &State, id: &Ident) -> String {
+    match state.get(&id.key) {
+        Some(a) => format!("{id} ({})", a.title),
+        None => id.to_string(),
+    }
+}
+
+/// An artifact as an agent reads it: a header, the body as written with each
+/// link to an artifact replaced by its identifier, its relationships and
+/// obligations as lists, its marks and its citations in code.
+pub fn artifact_markdown(
+    state: &State,
+    a: &Artifact,
+    citations: &[Citation],
+    marks: &[Mark],
+) -> String {
+    let path = format::artifact_path(a.key());
+    let ty = state.project.type_of(&a.id.key.prefix);
+    let mut out = format!("## {} — {}\n", a.id, a.title);
+    out.push_str(&format!(
+        "*{}, {}* — status: {}\n\n",
+        ty.map(|t| t.prefix.as_str()).unwrap_or("undeclared type"),
+        state.stereotype_of(a),
+        a.status
+    ));
+    let body = plain_links(&a.body, &path);
+    if !body.trim().is_empty() {
+        out.push_str(body.trim_end());
+        out.push_str("\n\n");
+    }
+    let mut groups: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for r in &a.relationships {
+        groups
+            .entry(r.kind.outgoing_label())
+            .or_default()
+            .push(titled(state, &r.target));
+    }
+    for inc in state.incoming(a.key()) {
+        let label = if inc.kind == RelKind::ConflictsWith {
+            inc.kind.outgoing_label()
+        } else {
+            inc.kind.incoming_label()
+        };
+        groups.entry(label).or_default().push(titled(state, &inc.source));
+    }
+    for c in citations.iter().filter(|c| c.cited.key == *a.key()) {
+        let what = match (&c.kind, &c.marker) {
+            (CiteKind::Marker, Some(m)) => format!("{} {} at {}:{}", m.id, m.rel.incoming_label().replace(" by", ""), c.file, c.line),
+            (CiteKind::TestName, _) => format!("test at {}:{}", c.file, c.line),
+            _ => format!("{}:{}", c.file, c.line),
+        };
+        let label = match c.kind {
+            CiteKind::Marker => "implemented in code",
+            CiteKind::TestName => "verified by tests",
+            CiteKind::Mention => "mentioned in code",
+        };
+        groups.entry(label).or_default().push(what);
+    }
+    for (label, items) in groups {
+        let mut label = label.to_string();
+        if let Some(first) = label.get_mut(0..1) {
+            first.make_ascii_uppercase();
+        }
+        out.push_str(&format!("**{label}:** {}\n", items.join(", ")));
+    }
+    if !a.obligations.is_empty() {
+        let markers = markers_by_key(citations);
+        let items: Vec<String> = a
+            .obligations
+            .iter()
+            .map(|o| {
+                let met = obligation_met(state, &markers, a, o);
+                let mark = if met { "[x]" } else { "[ ]" };
+                match (&o.target, &o.note) {
+                    (ObTarget::Artifact(id), Some(note)) => {
+                        format!("{mark} {} by {id} — {note}", o.kind)
+                    }
+                    _ => format!("{mark} {} by {}", o.kind, o.target),
+                }
+            })
+            .collect();
+        out.push_str(&format!("**Required coverage:** {}\n", items.join("; ")));
+    }
+    if let Some(reason) = &a.terminal {
+        out.push_str(&format!("**Terminal:** {reason}\n"));
+    }
+    let suspect: Vec<String> = marks
+        .iter()
+        .filter(|m| m.dependent == *a.key())
+        .map(Mark::alteration_label)
+        .collect();
+    if !suspect.is_empty() {
+        out.push_str(&format!("**Suspect since:** {}\n", suspect.join("; ")));
+    }
+    out.push('\n');
+    out
+}
+
+/// An agent's context: the requested artifact, the obligations of other
+/// artifacts that name it, and its neighbourhood, a page at a time
+/// (FDS-AGENT.CONTEXT-01).
+pub fn context(
+    state: &State,
+    citations: &[Citation],
+    marks: &[Mark],
+    req: &ContextRequest,
+) -> Result<ContextPage, String> {
+    let key = find_key(state, &req.id).ok_or_else(|| format!("{} is no identifier", req.id))?;
+    let mut parts: Vec<String> = Vec::new();
+    let mut head = String::new();
+    let wanted = &key;
+    let expected: Vec<String> = state
+        .artifacts
+        .values()
+        .flat_map(|a| {
+            a.obligations.iter().filter_map(move |o| match &o.target {
+                ObTarget::Artifact(id) if id.key == *wanted => Some(match &o.note {
+                    Some(n) => format!("- {} expects `{} {}`: {n}", a.id, o.kind, id),
+                    None => format!("- {} expects `{} {}`", a.id, o.kind, id),
+                }),
+                _ => None,
+            })
+        })
+        .collect();
+    match state.get(&key) {
+        Some(a) => {
+            if let Ok(asked) = Ident::parse(&req.id) {
+                if asked.version != a.id.version {
+                    head.push_str(&format!(
+                        "> {} is not the current version: the specification holds {}.\n\n",
+                        asked, a.id
+                    ));
+                }
+            }
+        }
+        None => head.push_str(&format!(
+            "> The specification does not hold {} yet.\n\n",
+            req.id
+        )),
+    }
+    if !expected.is_empty() {
+        head.push_str(&format!("### Expected of {}\n{}\n\n", key, expected.join("\n")));
+    }
+    if !head.is_empty() {
+        parts.push(head);
+    }
+    if state.get(&key).is_some() {
+        for (_, k) in walk(state, &key, req.depth, req.direction) {
+            if let Some(a) = state.get(&k) {
+                parts.push(artifact_markdown(state, a, citations, marks));
+            }
+        }
+    }
+    let mut markdown = String::new();
+    let mut i = req.start;
+    while i < parts.len() {
+        if let Some(max) = req.max_bytes {
+            if markdown.len() + parts[i].len() > max {
+                let next_size = if markdown.is_empty() { Some(parts[i].len()) } else { None };
+                return Ok(ContextPage {
+                    markdown,
+                    next: Some(i),
+                    next_size,
+                });
+            }
+        }
+        markdown.push_str(&parts[i]);
+        i += 1;
+    }
+    Ok(ContextPage {
+        markdown,
+        next: None,
+        next_size: None,
+    })
+}
+
+/// Markdown to HTML, with each link to an artifact's file or a section's file
+/// turned into a link to its anchor in the document (FRE-VIEW.DOCLINKS-01).
+pub fn markdown_to_html(md: &str, from: &str, state: &State) -> String {
+    use pulldown_cmark::{CowStr, Event, Options, Parser, Tag};
+    let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH;
+    let parser = Parser::new_ext(md, options).map(|event| match event {
+        Event::Start(Tag::Link {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) => {
+            let dest = match format::resolve_link(from, &dest_url).map(|p| format::classify(&p)) {
+                Some(FileKind::Artifact(key)) => {
+                    let anchor = state
+                        .get(&key)
+                        .map(|a| a.id.key.to_string())
+                        .unwrap_or_else(|| key.to_string());
+                    CowStr::from(format!("#{anchor}"))
+                }
+                Some(FileKind::Section(name)) => CowStr::from(format!("#section-{name}")),
+                _ => dest_url,
+            };
+            Event::Start(Tag::Link {
+                link_type,
+                dest_url: dest,
+                title,
+                id,
+            })
+        }
+        other => other,
+    });
+    let mut html = String::new();
+    pulldown_cmark::html::push_html(&mut html, parser);
+    html
+}

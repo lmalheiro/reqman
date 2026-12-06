@@ -1,0 +1,83 @@
+[project]
+id = "01KBQ7REQMAN0SPEC000000000"
+name = "Requirement Manager: Specification"
+format = 1
+reqman = "0.1.0"
+main-branch = "main"
+
+[[type]]
+prefix = "HLR"
+role = "requirement"
+stereotype = "stakeholderRequirement"
+description = "High-Level Requirement: a stakeholder need or expectation, stated without commitment to a solution."
+terminal = false
+
+[[type]]
+prefix = "UC"
+role = "use-case"
+stereotype = "useCase"
+description = "Use Case: a behavioural scenario elaborating a stakeholder goal."
+terminal = false
+
+[[type]]
+prefix = "REQ"
+role = "requirement"
+stereotype = "requirement"
+description = "Base Requirement: a solution-neutral statement of capability or constraint — here, chiefly the derived constraints a foundational decision generates."
+terminal = false
+
+[[type]]
+prefix = "FRE"
+role = "requirement"
+stereotype = "functionalRequirement"
+description = "Functional Requirement: a solution-neutral statement of a verifiable function reqman must perform — the explicitly functional counterpart to the unbranded Base Requirement (REQ)."
+terminal = false
+
+[[type]]
+prefix = "ADR"
+role = "decision"
+stereotype = "designConstraint"
+description = "Architecture Decision Record: a choice among alternatives, closing design freedom; argued by context, alternatives, and consequences — ranging from the foundational, solution-shaping decision for a domain down to a single focused mechanism."
+terminal = false
+
+[[type]]
+prefix = "SDS"
+role = "design"
+stereotype = "structuralRequirement"
+description = "Structural Design: the static aspect of a design — the shape realising the decisions above it (layouts, modules, deployment); it specifies rather than decides."
+terminal = false
+
+[[type]]
+prefix = "FDS"
+role = "design"
+stereotype = "functionalRequirement"
+description = "Functional Design: the dynamic aspect of a design — the behaviour realising the decisions above it (flows, sequence diagrams); it specifies rather than decides."
+terminal = false
+
+[[type]]
+prefix = "TC"
+role = "test-case"
+stereotype = "verify"
+description = "Test Case: verifies that a requirement, decision, or design holds."
+terminal = true
+
+[[type]]
+prefix = "IMP"
+role = "implementation"
+stereotype = "requirement"
+description = "Implementation: source code satisfying a requirement or design."
+terminal = true
+
+[rules]
+defaults = "0.1.0"
+title-limit = 36
+vague-terms = ["appropriate", "adequate", "user-friendly", "robust", "seamless", "seamlessly", "intuitive", "flexible", "efficient", "sufficient", "easy", "minimize", "maximize", "etc.", "and/or"]
+escape-clauses = ["where possible", "if possible", "as far as possible", "if practical", "where practical", "as appropriate", "as required", "if necessary", "where necessary", "to the extent possible"]
+
+[source]
+exclude = ["crates/*/tests/data/", "docs/", "skills/"]
+test-name = "{prefix}_{subid}_{version}"
+link = "https://github.com/lmalheiro/reqman/blob/{revision}/{path}#L{line}"
+
+[agents]
+addresses = ["noreply@anthropic.com"]

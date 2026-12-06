@@ -20,3 +20,6 @@ docs/*-pending-coverage.json
 
 # Python
 __pycache__/
+
+# Rust build output
+/target/

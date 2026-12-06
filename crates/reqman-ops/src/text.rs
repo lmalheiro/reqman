@@ -1,0 +1,310 @@
+//! The Markdown that the commands print and the MCP tools return: one
+//! rendering for both surfaces (ADR-AGENT.PROTOCOL-01).
+
+// IMP-OPS.DIGEST-01: trace HLR-COLLAB.DIGEST-01 the account of a change artifact by artifact: differences, breaches brought in, dependents made suspect
+// IMP-OPS.GUIDANCE-01: trace FRE-AGENT.RULEDOC-01 each rule with its explanation, an example of a breach and of its fix
+// IMP-OPS.RULEBLOCK-01: trace FRE-AGENT.RULEBLOCK-01 each rule marked as blocking or not for the project
+
+use crate::{ChangeCheck, Version};
+use reqman_core::check::{render_breach, Diagnostic};
+use reqman_core::cite::{CiteKind, Citation};
+use reqman_core::diff;
+use reqman_core::ident::Key;
+use reqman_core::impact::Reached;
+use reqman_core::marks::{self, Mark, Waiting};
+use reqman_core::model::{Project, Status};
+use reqman_core::rules;
+use reqman_core::State;
+use std::collections::BTreeMap;
+
+/// The artifacts whose identifier, title or body hold every term, letter
+/// case aside (HLR-VIEW.SEARCH-01).
+pub fn search(state: &State, terms: &[String]) -> String {
+    let terms: Vec<String> = terms.iter().map(|t| t.to_lowercase()).collect();
+    let mut out = String::new();
+    let mut n = 0;
+    for a in state.artifacts_in_order() {
+        let hay = format!("{} {} {}", a.id, a.title, a.body).to_lowercase();
+        if terms.iter().all(|t| hay.contains(t)) {
+            out.push_str(&format!("- {} — {} [{}]\n", a.id, a.title, a.status));
+            n += 1;
+        }
+    }
+    format!("{n} artifacts match.\n\n{out}")
+}
+
+/// The specification in figures: artifacts by type and status, and by
+/// domain (HLR-VIEW.DOMAIN-01).
+pub fn overview(state: &State) -> String {
+    let p = &state.project;
+    let mut out = format!("# {}\n\n", p.project.name);
+    out.push_str("| Type | Role | ");
+    for s in Status::ALL {
+        out.push_str(&format!("{s} | "));
+    }
+    out.push_str("total |\n|---|---|");
+    out.push_str(&"---|".repeat(Status::ALL.len() + 1));
+    out.push('\n');
+    let mut prefixes: Vec<String> = p.types.iter().map(|t| t.prefix.clone()).collect();
+    for a in state.artifacts.values() {
+        if !prefixes.contains(&a.id.key.prefix) {
+            prefixes.push(a.id.key.prefix.clone());
+        }
+    }
+    for prefix in &prefixes {
+        let role = p.role_of(prefix).map(|r| r.name()).unwrap_or("undeclared");
+        out.push_str(&format!("| {prefix} | {role} | "));
+        let mut total = 0;
+        for s in Status::ALL {
+            let n = state
+                .artifacts
+                .values()
+                .filter(|a| &a.id.key.prefix == prefix && a.status == s)
+                .count();
+            total += n;
+            out.push_str(&format!("{n} | "));
+        }
+        out.push_str(&format!("{total} |\n"));
+    }
+    let mut domains: BTreeMap<&str, BTreeMap<&str, usize>> = BTreeMap::new();
+    for a in state.artifacts.values() {
+        *domains
+            .entry(a.id.domain())
+            .or_default()
+            .entry(a.id.key.prefix.as_str())
+            .or_default() += 1;
+    }
+    out.push_str("\n## Domains\n\n");
+    for (d, counts) in domains {
+        let total: usize = counts.values().sum();
+        let parts: Vec<String> = counts.iter().map(|(p, n)| format!("{n} {p}")).collect();
+        out.push_str(&format!("- **{d}**: {total} ({})\n", parts.join(", ")));
+    }
+    out
+}
+
+/// The dependents a change reaches, each with a shortest chain, and their
+/// citations in code (HLR-IMPACT.ANALYSIS-01, HLR-IMPACT.SOURCE-01).
+pub fn impact(state: &State, altered: &[Key], reached: &[Reached]) -> String {
+    let names: Vec<String> = altered
+        .iter()
+        .map(|k| state.get(k).map(|a| a.id.to_string()).unwrap_or_else(|| k.to_string()))
+        .collect();
+    let mut out = format!(
+        "Impact of altering {}: {} dependents reached.\n\n",
+        names.join(", "),
+        reached.len()
+    );
+    let mut depth = 0;
+    for r in reached {
+        if r.depth != depth {
+            depth = r.depth;
+            if !out.ends_with("\n\n") {
+                out.push('\n');
+            }
+            out.push_str(&format!("## Depth {depth}\n\n"));
+        }
+        out.push_str(&format!("- {} — {}\n  chain: {}\n", r.id, r.title, r.chain.join(" ")));
+        for c in &r.citations {
+            out.push_str(&format!("  cited: {}:{} ({})\n", c.file, c.line, cite_kind(c)));
+        }
+    }
+    out
+}
+
+fn cite_kind(c: &Citation) -> String {
+    match (&c.kind, &c.marker) {
+        (CiteKind::Marker, Some(m)) => format!("marker {} {} {}", m.id, m.rel, c.cited),
+        (CiteKind::TestName, _) => format!("test name, {}", c.cited),
+        _ => format!("mention of {}", c.cited),
+    }
+}
+
+/// The suspect artifacts, each with the alterations not yet reviewed, and
+/// the agents' reviews that wait for a human user.
+pub fn suspects(state: &State, open: &[Mark], waiting: &[Waiting]) -> String {
+    let mut by_dep: BTreeMap<&Key, Vec<&Mark>> = BTreeMap::new();
+    for m in open {
+        by_dep.entry(&m.dependent).or_default().push(m);
+    }
+    let mut out = format!("{} suspect artifacts.\n\n", by_dep.len());
+    for (k, ms) in by_dep {
+        let id = state.get(k).map(|a| a.id.to_string()).unwrap_or_else(|| k.to_string());
+        out.push_str(&format!("- {id}\n"));
+        for m in ms {
+            out.push_str(&format!(
+                "  - {} in {} ({}, {}); review it with `reqman review {id} --answers {}`\n",
+                m.alteration_label(),
+                &m.change_set.id[..m.change_set.id.len().min(10)],
+                m.change_set.author,
+                m.change_set.time,
+                m.alteration.answered_by()
+            ));
+        }
+    }
+    if !waiting.is_empty() {
+        out.push_str(&format!("\n{} reviews by agents wait for a human user's approval:\n\n", waiting.len()));
+        for w in waiting {
+            out.push_str(&format!(
+                "- {}: {} answers {} with `{}`, by {}; approve it with `reqman approve {}`\n",
+                w.review, w.dependent, w.answers, w.verdict, w.agent, w.review
+            ));
+        }
+    }
+    out
+}
+
+/// The project's authoring rules (HLR-AGENT.GUIDANCE-01): its artifact
+/// types, and each rule with its state, its explanation and its examples.
+pub fn rules_text(project: &Project) -> String {
+    let mut out = String::from("# Authoring rules\n\n## Artifact types\n\n");
+    for t in &project.types {
+        out.push_str(&format!(
+            "- **{}** ({}, «{}»{}): {}\n",
+            t.prefix,
+            t.role.name(),
+            t.stereotype,
+            if t.terminal { ", terminal" } else { "" },
+            t.description
+        ));
+    }
+    out.push_str("\n## Rules\n\n");
+    for r in rules::RULES {
+        let (on, blocking) = rules::effective(project, r.id);
+        let state = match (on, blocking) {
+            (false, _) => "off",
+            (true, true) => "on, blocking",
+            (true, false) => "on, not blocking",
+        };
+        out.push_str(&format!(
+            "### {} — {} ({state})\n\n{}\n\n- Breach: {}\n- Fix: {}\n- From: {}\n\n",
+            r.id, r.summary, r.explanation, r.breach, r.fix, r.source
+        ));
+    }
+    out.push_str(&format!(
+        "Settings: titles of at most {} characters; vague terms: {}; escape clauses: {}.\n",
+        project.rules.title_limit,
+        project.rules.vague_terms.join(", "),
+        project.rules.escape_clauses.join(", ")
+    ));
+    out
+}
+
+pub fn citations_text(cites: &[Citation], filter: Option<&Key>) -> String {
+    let list: Vec<&Citation> = cites
+        .iter()
+        .filter(|c| filter.is_none_or(|k| c.cited.key == *k))
+        .collect();
+    let mut out = format!("{} citations.\n\n", list.len());
+    for c in list {
+        out.push_str(&format!("- {}:{} {}\n", c.file, c.line, cite_kind(c)));
+    }
+    out
+}
+
+pub fn history_text(versions: &[Version]) -> String {
+    let mut out = String::new();
+    for v in versions {
+        out.push_str(&format!(
+            "- {} [{}] — {}\n  {} by {} <{}>, {}\n",
+            v.id,
+            v.status,
+            v.title,
+            &v.commit.id[..v.commit.id.len().min(10)],
+            v.commit.author,
+            v.commit.email,
+            v.commit.time
+        ));
+    }
+    if out.is_empty() {
+        out.push_str("No version on the main line yet.\n");
+    }
+    out
+}
+
+/// A change, artifact by artifact: each artifact it adds, alters or
+/// removes, with its differences, the breaches it brings into it, and the
+/// dependents it would make suspect (HLR-COLLAB.DIGEST-01).
+pub fn digest(base: &State, head: &State, brought_in: &[Diagnostic]) -> String {
+    let mut out = String::from("# The change, artifact by artifact\n\n");
+    let mut keys: Vec<&Key> = base.artifacts.keys().chain(head.artifacts.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    let alterations = marks::alterations(base, head);
+    let mut n = 0;
+    for k in keys {
+        let (b, h) = (base.get(k), head.get(k));
+        let (verb, old, new) = match (b, h) {
+            (None, Some(h)) => ("added", String::new(), format!("{}\n\n{}", h.title, h.body)),
+            (Some(b), None) => ("removed", format!("{}\n\n{}", b.title, b.body), String::new()),
+            (Some(b), Some(h)) if b != h => (
+                "altered",
+                format!("{}\n\n{}", b.title, b.body),
+                format!("{}\n\n{}", h.title, h.body),
+            ),
+            _ => continue,
+        };
+        n += 1;
+        let id = h.or(b).map(|a| a.id.to_string()).unwrap_or_default();
+        out.push_str(&format!("## {id} — {verb}\n\n"));
+        if let (Some(b), Some(h)) = (b, h) {
+            if b.status != h.status {
+                out.push_str(&format!("Status: {} → {}\n\n", b.status, h.status));
+            }
+            if b.relationships != h.relationships || b.obligations != h.obligations {
+                out.push_str("Relationships or obligations changed.\n\n");
+            }
+        }
+        if old != new {
+            out.push_str("```diff\n");
+            out.push_str(&diff::word_diff(&old, &new));
+            out.push_str("\n```\n\n");
+        }
+        let here: Vec<&Diagnostic> = brought_in
+            .iter()
+            .filter(|d| d.place.anchor() == k.to_string())
+            .collect();
+        if !here.is_empty() {
+            out.push_str("Breaches brought in:\n\n");
+            for d in here {
+                out.push_str(&render_breach(d));
+            }
+            out.push('\n');
+        }
+        if let Some(alt) = alterations.iter().find(|a| &a.before.key == k) {
+            let deps: Vec<String> = base
+                .dependents(&alt.before.key)
+                .into_iter()
+                .filter_map(|(d, _)| base.get(&d).map(|a| a.id.to_string()))
+                .collect();
+            if !deps.is_empty() {
+                out.push_str(&format!("Makes suspect: {}\n\n", deps.join(", ")));
+            }
+        }
+    }
+    if n == 0 {
+        out.push_str("The change alters no artifact.\n");
+    }
+    out
+}
+
+/// The check of a change, as continuous integration prints it.
+pub fn change_text(cc: &ChangeCheck) -> String {
+    let mut out = String::new();
+    let base = cc.base.as_ref().map(|b| b.state.clone()).unwrap_or_else(|| "nothing".to_string());
+    out.push_str(&format!(
+        "Check of the change from {base} to {}: {} breaches brought in, {} blocking.\n\n",
+        cc.head.state,
+        cc.brought_in.len(),
+        cc.brought_in.iter().filter(|d| d.blocking).count()
+    ));
+    for d in &cc.brought_in {
+        out.push_str(&render_breach(d));
+    }
+    out.push_str(if cc.fails() {
+        "\nThe change fails its check.\n"
+    } else {
+        "\nThe change passes its check.\n"
+    });
+    out
+}

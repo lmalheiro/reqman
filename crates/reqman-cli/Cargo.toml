@@ -1,0 +1,22 @@
+[package]
+name = "reqman-cli"
+description = "The reqman program: the commands, and the MCP server."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "reqman"
+path = "src/main.rs"
+
+[dependencies]
+reqman-ops = { workspace = true }
+reqman-import = { workspace = true }
+reqman-publish = { workspace = true }
+reqman-mcp = { workspace = true }
+clap = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

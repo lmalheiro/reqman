@@ -1,0 +1,9 @@
+---
+title: Charon
+---
+
+Every tool that analyses Rust code has had to build its own access to the Rust compiler and its build system, and to turn the compiler's internal representation into one fit for analysis. Charon provides that access once, for any tool. Run as `charon cargo` in a crate, it builds the crate with an instrumented Rust compiler, which writes out what the compiler has established instead of generating machine code. The output is a JSON file that holds the types, functions, constants, traits and trait implementations of the crate and of the crates it depends on, with their names and types resolved, the body of each function in a simplified form of the compiler's mid-level representation (MIR), and the place in the source of each item. A Rust library, `charon-lib`, reads the file, and so does an OCaml one.
+
+Charon gives function bodies in two forms. ULLBC, the Unstructured Low-Level Borrow Calculus, is like MIR a control-flow graph of basic blocks. LLBC, the Low-Level Borrow Calculus, recovers from that graph the loops and conditionals of a structured program. The output keeps the meaning of the code, not its syntax: scopes are not kept, and LLBC does not tell a `for` loop from a `while` loop or a `loop`.
+
+The paper that presents Charon shows four uses of it: Aeneas; Eurydice, a compiler from Rust to C for environments that cannot yet depend on the Rust toolchain; a checker that finds where cryptographic code lets secret values decide its timing; and a port of Rudra, an existing analyser of Rust code. Charon is written in Rust, under the Apache 2.0 licence. Its manual says it reads every feature of Rust except asynchronous code. It calls itself beta software, with breaking changes planned, and it is tied to one nightly release of the Rust compiler, `nightly-2026-11-25` when this appendix was written: a crate must build with that compiler for Charon to read it.

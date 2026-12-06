@@ -1,0 +1,10 @@
+[package]
+name = "reqman-code"
+description = "The citation scan of the governed system's repository."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+reqman-core = { workspace = true }

@@ -17,6 +17,14 @@ specification of the tool that is to succeed it.
   by human developers and AI agents alike. It is written with the
   toolchain, and it is a first draft: every artifact in it has the status
   `draft`.
+- **The implementation.** [`crates/`](crates/) holds an initial
+  implementation of reqman in Rust: the `reqman` program, which imports
+  this specification into its own text format (Markdown files with YAML
+  front matter, in [`spec/`](spec/)), checks it as continuous integration
+  would, traces it to code, analyses the impact of a change, serves agents
+  through an MCP server, and publishes it as HTML.
+  [`docs/bootstrap-implementation-2026-12-06.md`](docs/bootstrap-implementation-2026-12-06.md)
+  evaluates it against the bootstrap release.
 
 ## Repository layout
 
@@ -30,6 +38,10 @@ specification of the tool that is to succeed it.
 | `docs/requirements-manager-tool*.tex` | The specification of reqman: the main file and one file per chapter. |
 | `docs/hlr-audit-2026-12-01.md` | An audit of the first draft's high-level requirements, since applied. |
 | `docs/bootstrap-audit-2026-12-04.md` | An audit of the bootstrap release's artifacts below its high-level requirements, since applied. |
+| `docs/bootstrap-implementation-2026-12-06.md` | An evaluation of the initial implementation against the bootstrap release. |
+| `crates/` | The Rust workspace of reqman: `reqman-core` (the model and its rules, without input or output), `reqman-import`, `reqman-git`, `reqman-code`, `reqman-publish`, `reqman-ops`, `reqman-mcp` and `reqman-cli` (the `reqman` program). |
+| `spec/` | This specification in reqman's text format, generated from the LaTeX sources by `reqman import`. |
+| `.github/workflows/reqman.yml` | Continuous integration: the tests, the core built for WebAssembly, and `reqman check`. |
 | `skills/` | Three agent skills for requirements: `req-writing`, `req-checking` and `reqman-context`. |
 | `CLAUDE.md` | Guidance for coding agents: the build pipeline and the rules that the tooling enforces. |
 
@@ -38,6 +50,27 @@ specification of the tool that is to succeed it.
 - TeX Live, with `latexmk`, `pdflatex` and `pgf-umlsd` (in `texlive-pictures`)
 - Graphviz (`dot`)
 - Python 3, with `jinja2`
+
+## Building and running reqman
+
+The workspace needs the Rust toolchain that `rust-toolchain.toml` pins, and
+`git`. From the repository root:
+
+```bash
+cargo build --release && cargo test
+./target/release/reqman check                      # the checks of spec/
+./target/release/reqman check --base origin/main   # only what a change brings in, as CI does
+./target/release/reqman show FRE-MODEL.GRAMMAR-02  # an artifact and its neighbourhood, for agents
+./target/release/reqman impact HLR-MODEL.IDENTIFIER-01 --depth 2
+./target/release/reqman suspects                   # artifacts to review after a change
+./target/release/reqman fix                        # next versions and reference updates
+./target/release/reqman publish --out target/specification.html
+./target/release/reqman mcp                        # the MCP server, for an agent's host
+```
+
+`reqman --help` lists every command. `spec/` is generated: the LaTeX
+sources in `docs/` remain the master copy of the specification, and
+CLAUDE.md gives the command that regenerates `spec/`.
 
 ## Building the specification
 

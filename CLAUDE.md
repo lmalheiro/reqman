@@ -4,9 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repository is
 
-`reqman` is a requirements-management toolchain built on LaTeX. Requirements are written as
+`reqman` is a requirements-management tool. Its predecessor, and still the source of this
+project's own specification, is a toolchain built on LaTeX: requirements are written as
 `requirement` environments in `.tex` files. The model is inspired by SysML requirement diagrams.
-The repository has three parts:
+The repository has five parts:
 
 - `docs/tools/`: the toolchain. `reqman.sty` is the LaTeX package. `reqman-report.py` is the
   post-processor. `reqman-html.py` renders an HTML reading copy.
@@ -26,6 +27,11 @@ The repository has three parts:
   (TLA+ and tla-diagram) and `aeneas` (Charon and Aeneas) are background studies for the goal
   and for the ADRs: they inform and decide nothing. The Introduction's Open Questions hold what
   the stakeholder has not settled yet.
+- `crates/`: the initial implementation of reqman itself, a Rust workspace (see "The Rust
+  implementation" below). `docs/bootstrap-implementation-2026-12-06.md` evaluates it against the
+  bootstrap release.
+- `spec/`: this specification converted to reqman's own text format by `reqman import`. The LaTeX
+  sources stay the master: regenerate `spec/` rather than editing it (command below).
 - `skills/`: three Claude skills (`req-writing`, `req-checking`, `reqman-context`). They are meant to
   be installed into a consuming project's `.claude/skills/`. Their text therefore uses paths like
   `./.claude/skills/reqman-context/...`, and its examples come from `durable-cache`. In this repository
@@ -38,7 +44,9 @@ copyright headers of the Python scripts, and examples in the skills' worked exam
 ## Commands
 
 Dependencies are `latexmk` and `pdflatex` (TeX Live, plus `pgf-umlsd` from texlive-pictures),
-Graphviz `dot`, and `python3` with `jinja2`. There are no tests, no linter, and no package manifest.
+Graphviz `dot`, and `python3` with `jinja2`; for the Rust implementation, the toolchain that
+`rust-toolchain.toml` pins, and `git`. The LaTeX toolchain has no tests; the Rust workspace has
+`cargo test`.
 
 ```bash
 # Build the PDF. Run from docs/. latexmk reruns pdflatex and the post-processor until the output is stable.
@@ -60,6 +68,24 @@ python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-too
 python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-tool --overview
 python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-tool --ripple <ID>
 python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-tool --changed <git-rev>  # needs a git repo
+
+# The Rust implementation. Run from the repository root.
+cargo build --release && cargo test
+cargo test -p reqman-cli --test workflow suspects   # one test, by a part of its name
+cargo build -p reqman-core --target wasm32-unknown-unknown   # the core must stay WebAssembly-clean
+
+# Regenerate spec/ from the LaTeX sources, and compare its checks with the LaTeX export.
+# Rebuild the PDF first, so that the export sees the code's current markers.
+./target/release/reqman import docs/requirements-manager-tool.tex --out spec --force \
+  --project-id 01KBQ7REQMAN0SPEC000000000 --exclude skills/ --exclude 'crates/*/tests/data/' \
+  --agent noreply@anthropic.com --link 'https://github.com/lmalheiro/reqman/blob/{revision}/{path}#L{line}' \
+  --compare docs/requirements-manager-tool-requirements.json
+
+# reqman's own commands, on spec/ (found from the current directory).
+./target/release/reqman check                    # or --base origin/main, as CI does
+./target/release/reqman show FRE-MODEL.GRAMMAR-02 --depth 1
+./target/release/reqman impact HLR-MODEL.IDENTIFIER-01 --depth 2
+./target/release/reqman publish --out target/specification.html
 ```
 
 To check a change to the toolchain, rebuild the PDF. Then read the `reqman-report:` lines in the
@@ -67,6 +93,30 @@ output (warnings, unknown macros, and counts) and query the JSON export. latexmk
 `reqman-report.py` itself. After editing that script, run
 `rm docs/build/<job>-report.done && latexmk -g -pdf <job>` from `docs/`; otherwise the old output
 stays. To check layout, render pages with `pdftoppm -f N -l N -png`.
+
+## The Rust implementation
+
+The workspace follows SDS-ARCH.CRATES-01 where it can. `reqman-core` holds the model and every
+rule, and reads no files, opens no connections and reads no clock: callers pass file contents,
+times and record identifiers in. It must keep building for `wasm32-unknown-unknown`. The other
+crates are `reqman-import` (LaTeX to Markdown), `reqman-git` (runs the `git` program),
+`reqman-code` (the citation scan), `reqman-publish` (HTML, and PDF through a Chromium if one is
+installed), `reqman-ops` (the operations that both the commands and the MCP server call),
+`reqman-mcp` and `reqman-cli` (the `reqman` binary). There is no service, store or client yet.
+
+These rules are easy to break:
+
+- Code that implements a design or a test case carries an implementation marker, a comment alone
+  on its line: `// IMP-<SLUG>-NN: satisfy <TARGET-ID> [note]`. Both `reqman-report.py` and reqman's
+  own scan read them, and they meet the `satisfy IMP` obligations. Write `partial:` in the note
+  when the code covers part of the target, and keep IMP identifiers unique.
+- reqman's citation scan reads every text file outside `docs/`, `skills/`, `spec/` and
+  `crates/*/tests/data/`. An identifier of a declared prefix (HLR, UC, REQ, FRE, ADR, SDS, FDS, TC)
+  that names no artifact is reported. Test fixtures therefore use prefixes this specification does
+  not declare (ABC, NEED, DES...), and test data with real-looking identifiers goes under
+  `tests/data/`.
+- When a cited artifact takes a new version, update the markers that cite it: a stale citation
+  blocks `reqman check`.
 
 ## Build pipeline (spans reqman.sty, latexmkrc and reqman-report.py)
 

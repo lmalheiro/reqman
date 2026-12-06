@@ -1,0 +1,35 @@
+# reqman's Cargo workspace (SDS-ARCH.CRATES-01). The crates that hold the
+# model and its rules read no files and open no connections, so that every
+# tier, the WebAssembly front end included, compiles the same code.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.85"
+repository = "https://github.com/lmalheiro/reqman"
+
+[workspace.dependencies]
+reqman-core = { path = "crates/reqman-core" }
+reqman-import = { path = "crates/reqman-import" }
+reqman-git = { path = "crates/reqman-git" }
+reqman-code = { path = "crates/reqman-code" }
+reqman-publish = { path = "crates/reqman-publish" }
+reqman-ops = { path = "crates/reqman-ops" }
+reqman-mcp = { path = "crates/reqman-mcp" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+toml = "0.9"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+sha2 = "0.10"
+similar = "2"
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+tempfile = "3"
+
+[profile.dev.package."*"]
+opt-level = 1

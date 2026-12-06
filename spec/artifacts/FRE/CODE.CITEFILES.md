@@ -1,0 +1,17 @@
+---
+version: 2
+status: draft
+title: Files read for citations
+relationships:
+  deriveReqt:
+  - HLR-CODE.CITATIONS-01
+coverage:
+  satisfy:
+  - ADR
+  verify:
+  - TC
+---
+
+reqman shall read for citations every text file of the governed system's repository outside the specification's directory, except those that the project excludes.
+
+*Rationale:* build scripts, configuration files and documentation cite artifacts too. The predecessor reads only Rust sources. A binary file, such as an image or a compiled program, holds no citation that a person wrote. The specification's own files name artifacts by their nature, and its records name earlier versions on purpose: they hold references ([HLR-IMPACT.REFERENCES-01](../HLR/IMPACT.REFERENCES.md)), not citations.

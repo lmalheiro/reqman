@@ -1,0 +1,1072 @@
+//! The checks of a specification, their diagnostics and their report
+//! (FDS-CHECK.PIPELINE-02, SDS-CHECK.DIAGNOSTIC-01, ADR-CHECK.REPORT-01).
+//!
+//! Each check is a pure function of a state, the citation index of the
+//! governed system's code and the open suspect marks. The comparison of two
+//! revisions, which continuous integration runs (ADR-CHECK.CI-02), adds the
+//! rules that need both and counts the breaches that a change brings in.
+
+// IMP-CORE.CHECK-01: satisfy FDS-CHECK.PIPELINE-02 partial: steps 2 to 6 on a state read from a working copy or a revision; the service's jobs are left for later
+// IMP-CORE.DIAGNOSTIC-01: satisfy SDS-CHECK.DIAGNOSTIC-01 diagnostics with rule, blocking, place, words, related places and fingerprint; the report in JSON and SARIF 2.1.0
+
+use crate::cite::{CiteKind, Citation};
+use crate::format;
+use crate::ident::{Ident, Key};
+use crate::marks::Mark;
+use crate::model::{Artifact, ObTarget, Obligation, Project, RelKind, Role};
+use crate::records::CONFLICT_DECISIONS;
+use crate::rules::{self, ReportSection};
+use crate::state::State;
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+/// Where a diagnostic lies.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum Place {
+    /// An artifact, at its version, with its file in the specification.
+    Artifact { id: String, file: String },
+    /// A narrative section, with its file.
+    Section { name: String, file: String },
+    /// Another file of the specification, relative to its directory.
+    SpecFile { file: String },
+    /// A file of the governed system's repository, relative to its root.
+    File { file: String, line: Option<u32> },
+    /// The project as a whole.
+    Project,
+}
+
+impl Place {
+    pub fn artifact(a: &Artifact) -> Place {
+        Place::Artifact {
+            id: a.id.to_string(),
+            file: format::artifact_path(a.key()),
+        }
+    }
+
+    /// What a fingerprint names: the artifact's key, without its version, or
+    /// the file's path, without the line (FRE-CHECK.BASELINE-01).
+    pub fn anchor(&self) -> String {
+        match self {
+            Place::Artifact { id, .. } => match Ident::parse(id) {
+                Ok(i) => i.key.to_string(),
+                Err(_) => id.clone(),
+            },
+            Place::Section { name, .. } => format!("section {name}"),
+            Place::SpecFile { file } | Place::File { file, .. } => file.clone(),
+            Place::Project => "project".to_string(),
+        }
+    }
+
+    pub fn display(&self) -> String {
+        match self {
+            Place::Artifact { id, file } => format!("{id} ({file})"),
+            Place::Section { name, file } => format!("section {name} ({file})"),
+            Place::SpecFile { file } => file.clone(),
+            Place::File { file, line: Some(l) } => format!("{file}:{l}"),
+            Place::File { file, line: None } => file.clone(),
+            Place::Project => "the project".to_string(),
+        }
+    }
+}
+
+/// A diagnostic: a breach of a rule, or an entry of a report's section.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Diagnostic {
+    pub rule: String,
+    pub blocking: bool,
+    pub place: Place,
+    /// The words concerned (FRE-CHECK.WORDS-01).
+    pub words: String,
+    pub message: String,
+    /// Related places, in their order, such as the steps of a cycle.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub related: Vec<String>,
+    pub fingerprint: String,
+}
+
+impl Diagnostic {
+    /// A diagnostic of a rule, or none if the project turns the rule off.
+    pub fn new(
+        project: &Project,
+        rule: &str,
+        place: Place,
+        words: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Option<Diagnostic> {
+        let (on, blocking) = rules::effective(project, rule);
+        if !on {
+            return None;
+        }
+        let words = words.into();
+        let fingerprint = fingerprint(rule, &place.anchor(), &words);
+        Some(Diagnostic {
+            rule: rule.to_string(),
+            blocking,
+            place,
+            words,
+            message: message.into(),
+            related: Vec::new(),
+            fingerprint,
+        })
+    }
+
+    pub fn section(&self) -> ReportSection {
+        rules::info(&self.rule)
+            .map(|r| r.section)
+            .unwrap_or(ReportSection::Breaches)
+    }
+}
+
+/// A digest of the rule, the place without its line, and the words.
+pub fn fingerprint(rule: &str, anchor: &str, words: &str) -> String {
+    let mut h = Sha256::new();
+    h.update(rule.as_bytes());
+    h.update([0]);
+    h.update(anchor.as_bytes());
+    h.update([0]);
+    h.update(words.as_bytes());
+    h.finalize()[..16].iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// An artifact that an obligation names and the specification does not hold
+/// yet, with the obligations that name it (FRE-CHECK.PLAN-01).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Planned {
+    pub id: String,
+    pub expected_by: Vec<Expectation>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Expectation {
+    pub source: String,
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Counts {
+    pub artifacts: usize,
+    pub relationships: usize,
+    pub obligations: usize,
+    pub unmet: usize,
+    pub planned: usize,
+    pub unaccounted: usize,
+    pub orphans: usize,
+    pub open: usize,
+    pub breaches: usize,
+    pub blocking: usize,
+}
+
+/// The report of a specification's checks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Report {
+    /// The state checked: a revision, or the working copy.
+    pub state: String,
+    pub counts: Counts,
+    pub diagnostics: Vec<Diagnostic>,
+    pub plan: Vec<Planned>,
+}
+
+/// What the checks read.
+pub struct Input<'a> {
+    pub state: &'a State,
+    pub label: String,
+    /// The breaches of the format found reading the state.
+    pub format: &'a [Diagnostic],
+    pub citations: &'a [Citation],
+    pub marks: &'a [Mark],
+}
+
+/// Whether the table of relationship kinds lets a relationship of this kind
+/// join these roles (FRE-CHECK.ROLES-01).
+pub fn roles_allowed(kind: RelKind, source: Role, target: Role) -> bool {
+    use Role::*;
+    match kind {
+        RelKind::DeriveReqt => source == Requirement && matches!(target, Requirement | Decision),
+        RelKind::Refine => target == Requirement,
+        RelKind::Satisfy => match target {
+            Requirement => matches!(source, Decision | Design | Implementation),
+            Decision => matches!(source, Design | Implementation),
+            _ => false,
+        },
+        RelKind::Verify => source == TestCase,
+        RelKind::Trace | RelKind::Copies | RelKind::ConflictsWith => true,
+    }
+}
+
+/// Whether an obligation of `a` is met (FRE-MODEL.MET-01): a relationship of
+/// its kind targets the artifact, at its version, from a source that is not
+/// deprecated and is of the type, or is the artifact, that the obligation
+/// names. Implementation markers in the code count as such sources.
+pub fn obligation_met(
+    state: &State,
+    markers: &HashMap<Key, Vec<&Citation>>,
+    a: &Artifact,
+    ob: &Obligation,
+) -> bool {
+    let Some(kind) = RelKind::parse(&ob.kind) else {
+        return false;
+    };
+    let matches = |source: &Ident| match &ob.target {
+        ObTarget::Type(prefix) => &source.key.prefix == prefix,
+        ObTarget::Artifact(id) => source == id,
+    };
+    for inc in state.incoming(a.key()) {
+        if inc.kind != kind || inc.target != a.id {
+            continue;
+        }
+        match state.get_ident(&inc.source) {
+            Some(s) if !s.is_deprecated() && matches(&inc.source) => return true,
+            _ => {}
+        }
+    }
+    if kind == RelKind::ConflictsWith {
+        for r in &a.relationships {
+            if r.kind == kind && matches(&r.target) {
+                return true;
+            }
+        }
+    }
+    if let Some(cites) = markers.get(a.key()) {
+        for c in cites {
+            if let Some(m) = &c.marker {
+                if m.rel == kind && c.cited == a.id && matches(&m.id) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn excerpt(text: &str, max: usize) -> String {
+    let flat: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.chars().count() <= max {
+        flat
+    } else {
+        let cut: String = flat.chars().take(max).collect();
+        format!("{cut}…")
+    }
+}
+
+/// Whether `text` holds `term` as whole words, letter case aside.
+fn holds_term(text: &str, term: &str) -> bool {
+    let text = text.to_lowercase();
+    let term = term.to_lowercase();
+    let mut from = 0;
+    while let Some(pos) = text[from..].find(&term) {
+        let start = from + pos;
+        let end = start + term.len();
+        let before = text[..start].chars().next_back();
+        let after = text[end..].chars().next();
+        let apart = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+        let term_ends_in_word = term.chars().last().is_some_and(char::is_alphanumeric);
+        if apart(before) && (apart(after) || !term_ends_in_word) {
+            return true;
+        }
+        from = start + term.len().max(1);
+    }
+    false
+}
+
+fn count_word(text: &str, word: &str) -> usize {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.eq_ignore_ascii_case(word))
+        .count()
+}
+
+/// Whether a statement follows an EARS pattern, by its keywords and their
+/// order (FRE-CHECK.MECHANICAL-01).
+pub fn follows_ears(statement: &str) -> bool {
+    let s = statement.trim_start();
+    let before_shall = match s.find(" shall ") {
+        Some(i) => &s[..i],
+        None => return false,
+    };
+    if s.starts_with("IF ") {
+        return before_shall.contains("THEN ");
+    }
+    if s.starts_with("WHEN ") || s.starts_with("WHILE ") || s.starts_with("WHERE ") {
+        return before_shall.contains(',');
+    }
+    true
+}
+
+/// The cycles of deriveReqt and refine relationships, each once, as the keys
+/// along it in their order, starting from its smallest key.
+pub fn derivation_cycles(state: &State) -> Vec<Vec<Key>> {
+    let mut edges: BTreeMap<&Key, Vec<&Key>> = BTreeMap::new();
+    for a in state.artifacts.values() {
+        for r in &a.relationships {
+            if matches!(r.kind, RelKind::DeriveReqt | RelKind::Refine)
+                && state.get(&r.target.key).is_some()
+            {
+                edges.entry(a.key()).or_default().push(&r.target.key);
+            }
+        }
+    }
+    // Tarjan's strongly connected components.
+    struct Tarjan<'a> {
+        edges: &'a BTreeMap<&'a Key, Vec<&'a Key>>,
+        index: HashMap<&'a Key, usize>,
+        low: HashMap<&'a Key, usize>,
+        on_stack: BTreeSet<&'a Key>,
+        stack: Vec<&'a Key>,
+        next: usize,
+        comps: Vec<Vec<&'a Key>>,
+    }
+    impl<'a> Tarjan<'a> {
+        fn visit(&mut self, v: &'a Key) {
+            self.index.insert(v, self.next);
+            self.low.insert(v, self.next);
+            self.next += 1;
+            self.stack.push(v);
+            self.on_stack.insert(v);
+            if let Some(ws) = self.edges.get(v) {
+                for &w in ws {
+                    if !self.index.contains_key(w) {
+                        self.visit(w);
+                        let lw = self.low[w];
+                        let lv = self.low.get_mut(v).expect("visited");
+                        *lv = (*lv).min(lw);
+                    } else if self.on_stack.contains(w) {
+                        let iw = self.index[w];
+                        let lv = self.low.get_mut(v).expect("visited");
+                        *lv = (*lv).min(iw);
+                    }
+                }
+            }
+            if self.low[v] == self.index[v] {
+                let mut comp = Vec::new();
+                while let Some(w) = self.stack.pop() {
+                    self.on_stack.remove(w);
+                    comp.push(w);
+                    if w == v {
+                        break;
+                    }
+                }
+                self.comps.push(comp);
+            }
+        }
+    }
+    let mut t = Tarjan {
+        edges: &edges,
+        index: HashMap::new(),
+        low: HashMap::new(),
+        on_stack: BTreeSet::new(),
+        stack: Vec::new(),
+        next: 0,
+        comps: Vec::new(),
+    };
+    let nodes: Vec<&Key> = edges.keys().copied().collect();
+    for v in nodes {
+        if !t.index.contains_key(v) {
+            t.visit(v);
+        }
+    }
+    let mut cycles = Vec::new();
+    for comp in t.comps {
+        let members: BTreeSet<&Key> = comp.iter().copied().collect();
+        let start = *members.iter().next().expect("non-empty");
+        let self_loop = edges.get(start).is_some_and(|ws| ws.contains(&start));
+        if members.len() < 2 && !self_loop {
+            continue;
+        }
+        // Walk within the component, smallest successor first, back to start.
+        let mut path = vec![start];
+        let mut seen = BTreeSet::from([start]);
+        let mut current = start;
+        loop {
+            let succ: Vec<&Key> = edges
+                .get(current)
+                .map(|ws| ws.iter().copied().filter(|w| members.contains(w)).collect())
+                .unwrap_or_default();
+            if succ.contains(&start) && (path.len() > 1 || self_loop) {
+                break;
+            }
+            match succ.iter().copied().filter(|w| !seen.contains(w)).min() {
+                Some(next) => {
+                    seen.insert(next);
+                    path.push(next);
+                    current = next;
+                }
+                None => break,
+            }
+        }
+        cycles.push(path.into_iter().cloned().collect());
+    }
+    cycles.sort();
+    cycles
+}
+
+/// The checks of a state (FDS-CHECK.PIPELINE-02).
+pub fn check(input: &Input) -> Report {
+    let st = input.state;
+    let p = &st.project;
+    let mut ds: Vec<Diagnostic> = input.format.to_vec();
+    let mut plan: BTreeMap<Ident, Vec<Expectation>> = BTreeMap::new();
+
+    let mut markers: HashMap<Key, Vec<&Citation>> = HashMap::new();
+    for c in input.citations {
+        if c.marker.is_some() {
+            markers.entry(c.cited.key.clone()).or_default().push(c);
+        }
+    }
+
+    let reference_checks = |ds: &mut Vec<Diagnostic>, place: &Place, target: &Ident, what: &str| {
+        match st.get(&target.key) {
+            None => ds.extend(Diagnostic::new(
+                p,
+                "model.dangling",
+                place.clone(),
+                target.to_string(),
+                format!("{what} {target}: the specification holds no artifact {}", target.key),
+            )),
+            Some(t) if target.version > t.id.version => ds.extend(Diagnostic::new(
+                p,
+                "model.dangling",
+                place.clone(),
+                target.to_string(),
+                format!("{what} {target}: the current version is {}", t.id),
+            )),
+            Some(t) if target.version < t.id.version => ds.extend(Diagnostic::new(
+                p,
+                "history.stale-reference",
+                place.clone(),
+                target.to_string(),
+                format!("{what} {target}, an earlier version; the current one is {}", t.id),
+            )),
+            _ => {}
+        }
+    };
+
+    let mut relationship_count = 0;
+    let mut obligation_count = 0;
+    for a in st.artifacts.values() {
+        let place = Place::artifact(a);
+        let path = format::artifact_path(a.key());
+        let role = st.role_of(a.key());
+        relationship_count += a.relationships.len();
+        obligation_count += a.obligations.len();
+
+        if !p.declares(&a.id.key.prefix) {
+            ds.extend(Diagnostic::new(
+                p,
+                "model.undeclared-prefix",
+                place.clone(),
+                a.id.key.prefix.clone(),
+                format!("the project declares no type {}", a.id.key.prefix),
+            ));
+        }
+
+        for r in &a.relationships {
+            reference_checks(&mut ds, &place, &r.target, &format!("{} relationship to", r.kind));
+            if let (Some(rs), Some(rt)) = (role, st.role_of(&r.target.key)) {
+                if !roles_allowed(r.kind, rs, rt) {
+                    ds.extend(Diagnostic::new(
+                        p,
+                        "structure.roles",
+                        place.clone(),
+                        format!("{} {} {}", a.id, r.kind, r.target),
+                        format!(
+                            "a {} relationship from a {} to a {} is not one the table of relationship kinds allows",
+                            r.kind,
+                            rs.name(),
+                            rt.name()
+                        ),
+                    ));
+                }
+            }
+            if r.kind == RelKind::Copies {
+                if let Some(master) = st.get(&r.target.key) {
+                    if master.title != a.title || master.body != a.body {
+                        let mut d = Diagnostic::new(
+                            p,
+                            "structure.copy-differs",
+                            place.clone(),
+                            master.id.to_string(),
+                            format!("the copy differs from its master {}", master.id),
+                        );
+                        if let Some(d) = d.as_mut() {
+                            d.related = crate::diff::changed_passages(
+                                &format!("{}\n\n{}", master.title, master.body),
+                                &format!("{}\n\n{}", a.title, a.body),
+                            );
+                        }
+                        ds.extend(d);
+                    }
+                }
+            }
+        }
+
+        for reference in format::find_references(&a.title, &path)
+            .into_iter()
+            .chain(format::find_references(&a.body, &path))
+        {
+            reference_checks(&mut ds, &place, &reference.ident, "a reference to");
+        }
+
+        for ob in &a.obligations {
+            let kind_ok = RelKind::parse(&ob.kind).is_some();
+            if !kind_ok {
+                ds.extend(Diagnostic::new(
+                    p,
+                    "model.meetable",
+                    place.clone(),
+                    ob.words(),
+                    format!("`{}` is no relationship kind of the model", ob.kind),
+                ));
+            }
+            match &ob.target {
+                ObTarget::Type(prefix) if !p.declares(prefix) => ds.extend(Diagnostic::new(
+                    p,
+                    "model.meetable",
+                    place.clone(),
+                    ob.words(),
+                    format!("the project declares no type {prefix}"),
+                )),
+                ObTarget::Artifact(id) => match st.get(&id.key) {
+                    None if !a.is_deprecated() => plan.entry(id.clone()).or_default().push(Expectation {
+                        source: a.id.to_string(),
+                        kind: ob.kind.clone(),
+                        note: ob.note.clone(),
+                    }),
+                    Some(t) if id.version < t.id.version => reference_checks(&mut ds, &place, id, "an obligation naming"),
+                    _ => {}
+                },
+                _ => {}
+            }
+            if kind_ok && !a.is_deprecated() && !obligation_met(st, &markers, a, ob) {
+                let message = match &ob.target {
+                    ObTarget::Type(prefix) => format!("no {prefix} {} it", RelKind::parse(&ob.kind).map(|k| k.name()).unwrap_or("")),
+                    ObTarget::Artifact(id) => format!("{id} does not {} it", ob.kind),
+                };
+                ds.extend(Diagnostic::new(p, "coverage.unmet", place.clone(), ob.words(), message));
+            }
+        }
+
+        let terminal_type = p.type_of(&a.id.key.prefix).is_some_and(|t| t.terminal);
+        if !a.is_deprecated() && !terminal_type && a.obligations.is_empty() && a.terminal.is_none() {
+            let section = st
+                .section_of(a.key())
+                .map(|s| format!(", in section {}", s.title))
+                .unwrap_or_default();
+            ds.extend(Diagnostic::new(
+                p,
+                "coverage.unaccounted",
+                place.clone(),
+                a.id.key.prefix.clone(),
+                format!("declares neither a coverage obligation nor a terminal marker{section}"),
+            ));
+        }
+
+        if a.relationships.is_empty()
+            && st.incoming(a.key()).is_empty()
+            && a.obligations.is_empty()
+            && a.terminal.is_none()
+        {
+            ds.extend(Diagnostic::new(
+                p,
+                "structure.orphan",
+                place.clone(),
+                a.id.to_string(),
+                "is the source and the target of no relationship, and declares no obligation",
+            ));
+        }
+
+        if a.title.chars().count() > p.rules.title_limit {
+            ds.extend(Diagnostic::new(
+                p,
+                "writing.title-length",
+                place.clone(),
+                a.title.clone(),
+                format!("the title is longer than {} characters", p.rules.title_limit),
+            ));
+        }
+        if role == Some(Role::Requirement) && !a.is_deprecated() {
+            let statement = a.statement();
+            let shalls = count_word(statement, "shall");
+            if shalls != 1 {
+                ds.extend(Diagnostic::new(
+                    p,
+                    "writing.shall",
+                    place.clone(),
+                    excerpt(statement, 80),
+                    format!("the statement holds `shall` {shalls} times"),
+                ));
+            }
+            for term in &p.rules.vague_terms {
+                if holds_term(statement, term) {
+                    ds.extend(Diagnostic::new(
+                        p,
+                        "writing.vague",
+                        place.clone(),
+                        term.clone(),
+                        format!("the statement holds the vague term `{term}`"),
+                    ));
+                }
+            }
+            for clause in &p.rules.escape_clauses {
+                if holds_term(statement, clause) {
+                    ds.extend(Diagnostic::new(
+                        p,
+                        "writing.escape",
+                        place.clone(),
+                        clause.clone(),
+                        format!("the statement holds the escape clause `{clause}`"),
+                    ));
+                }
+            }
+            if shalls >= 1 && !follows_ears(statement) {
+                ds.extend(Diagnostic::new(
+                    p,
+                    "writing.ears",
+                    place.clone(),
+                    excerpt(statement, 60),
+                    "the statement follows no EARS pattern of the Conventions",
+                ));
+            }
+        }
+    }
+
+    for s in st.sections.values() {
+        let path = format::section_path(&s.name);
+        let place = Place::Section {
+            name: s.name.clone(),
+            file: path.clone(),
+        };
+        for reference in format::find_references(&s.body, &path) {
+            reference_checks(&mut ds, &place, &reference.ident, "a reference to");
+        }
+    }
+
+    for cycle in derivation_cycles(st) {
+        if let Some(a) = st.get(&cycle[0]) {
+            let mut d = Diagnostic::new(
+                p,
+                "structure.cycle",
+                Place::artifact(a),
+                cycle.iter().map(Key::to_string).collect::<Vec<_>>().join(" -> "),
+                "the deriveReqt and refine relationships along these artifacts form a cycle",
+            );
+            if let Some(d) = d.as_mut() {
+                d.related = cycle
+                    .iter()
+                    .filter_map(|k| st.get(k))
+                    .map(|x| x.id.to_string())
+                    .collect();
+            }
+            ds.extend(d);
+        }
+    }
+
+    // Citations in the governed system's code.
+    let implementation: BTreeSet<String> = p.implementation_prefixes().into_iter().collect();
+    let mut marker_places: BTreeMap<String, String> = BTreeMap::new();
+    for c in input.citations {
+        let place = Place::File {
+            file: c.file.clone(),
+            line: Some(c.line),
+        };
+        if let Some(m) = &c.marker {
+            let here = format!("{}:{}", c.file, c.line);
+            if let Some(first) = marker_places.get(&m.id.to_string()) {
+                ds.extend(Diagnostic::new(
+                    p,
+                    "code.duplicate-marker",
+                    place.clone(),
+                    m.id.to_string(),
+                    format!("the marker {} is also written at {first}", m.id),
+                ));
+            } else {
+                marker_places.insert(m.id.to_string(), here);
+            }
+        }
+        if implementation.contains(&c.cited.key.prefix) || !p.declares(&c.cited.key.prefix) {
+            continue;
+        }
+        let kind = match c.kind {
+            CiteKind::Marker => "marker",
+            CiteKind::TestName => "test name",
+            CiteKind::Mention => "mention",
+        };
+        match st.get(&c.cited.key) {
+            None => ds.extend(Diagnostic::new(
+                p,
+                "code.unknown-citation",
+                place,
+                c.cited.to_string(),
+                format!("the {kind} cites {}, which the specification does not hold", c.cited),
+            )),
+            Some(t) if t.is_deprecated() => ds.extend(Diagnostic::new(
+                p,
+                "code.deprecated-citation",
+                place,
+                c.cited.to_string(),
+                format!("the {kind} cites {}, which is deprecated", t.id),
+            )),
+            Some(t) if c.cited.version < t.id.version => ds.extend(Diagnostic::new(
+                p,
+                "code.stale-citation",
+                place,
+                c.cited.to_string(),
+                format!("the {kind} cites {}; the current version is {}", c.cited, t.id),
+            )),
+            Some(t) if c.cited.version > t.id.version => ds.extend(Diagnostic::new(
+                p,
+                "code.unknown-citation",
+                place,
+                c.cited.to_string(),
+                format!("the {kind} cites {}, a version that does not exist; the current one is {}", c.cited, t.id),
+            )),
+            _ => {}
+        }
+    }
+
+    // Open items: suspect artifacts (FRE-CHECK.OPEN-01).
+    let mut by_dependent: BTreeMap<&Key, Vec<&Mark>> = BTreeMap::new();
+    for m in input.marks {
+        by_dependent.entry(&m.dependent).or_default().push(m);
+    }
+    for (key, marks) in by_dependent {
+        if let Some(a) = st.get(key) {
+            let altered: Vec<String> = marks.iter().map(|m| m.alteration_label()).collect();
+            ds.extend(Diagnostic::new(
+                p,
+                "open.suspect",
+                Place::artifact(a),
+                altered.join(", "),
+                format!("suspect since {}", altered.join(", ")),
+            ));
+        }
+    }
+
+    ds.sort_by(|a, b| {
+        (a.section(), &a.rule, a.place.anchor(), &a.words, a.place.display())
+            .cmp(&(b.section(), &b.rule, b.place.anchor(), &b.words, b.place.display()))
+    });
+    let plan: Vec<Planned> = plan
+        .into_iter()
+        .map(|(id, expected_by)| Planned {
+            id: id.to_string(),
+            expected_by,
+        })
+        .collect();
+    let count = |s: ReportSection| ds.iter().filter(|d| d.section() == s).count();
+    let counts = Counts {
+        artifacts: st.artifacts.len(),
+        relationships: relationship_count,
+        obligations: obligation_count,
+        unmet: count(ReportSection::Unmet),
+        planned: plan.len(),
+        unaccounted: count(ReportSection::Unaccounted),
+        orphans: count(ReportSection::Orphans),
+        open: count(ReportSection::Open),
+        breaches: count(ReportSection::Breaches),
+        blocking: ds.iter().filter(|d| d.blocking).count(),
+    };
+    Report {
+        state: input.label.clone(),
+        counts,
+        diagnostics: ds,
+        plan,
+    }
+}
+
+/// What a comparison of two revisions knows besides their two states.
+#[derive(Clone, Debug, Default)]
+pub struct ChangeFacts {
+    /// Files of the specification renamed between the two revisions, as
+    /// (old path, new path).
+    pub renamed: Vec<(String, String)>,
+    /// Record files that the change alters or removes.
+    pub altered_records: Vec<String>,
+    /// Record files that the change adds, with their kinds.
+    pub added_records: Vec<(String, String)>,
+    /// The agent that the change's commits name as co-author, if any.
+    pub agent: Option<String>,
+}
+
+/// The rules that compare a change's base and head (ADR-CHECK.CI-02).
+pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnostic> {
+    let p = &head.project;
+    let mut ds = Vec::new();
+    for (key, h) in &head.artifacts {
+        match base.get(key) {
+            Some(b) => {
+                let altered = b.title != h.title || b.body.trim_end() != h.body.trim_end();
+                if altered && h.id.version != b.id.version + 1 {
+                    ds.extend(Diagnostic::new(
+                        p,
+                        "history.version",
+                        Place::artifact(h),
+                        h.id.to_string(),
+                        format!(
+                            "the title or the body changed since {}, so the version should be {}",
+                            b.id,
+                            b.id.next()
+                        ),
+                    ));
+                } else if !altered && h.id.version != b.id.version {
+                    ds.extend(Diagnostic::new(
+                        p,
+                        "history.version",
+                        Place::artifact(h),
+                        h.id.to_string(),
+                        format!("the version changed from {} without an alteration of the title or the body", b.id),
+                    ));
+                }
+            }
+            None if h.id.version != 1 => ds.extend(Diagnostic::new(
+                p,
+                "history.version",
+                Place::artifact(h),
+                h.id.to_string(),
+                "a new artifact starts at version 01",
+            )),
+            None => {}
+        }
+    }
+    for (old, new) in &facts.renamed {
+        if let (format::FileKind::Artifact(old_key), format::FileKind::Artifact(new_key)) =
+            (format::classify(old), format::classify(new))
+        {
+            let place = match head.get(&new_key) {
+                Some(a) => Place::artifact(a),
+                None => Place::SpecFile { file: new.clone() },
+            };
+            ds.extend(Diagnostic::new(
+                p,
+                "model.key-fixed",
+                place,
+                old_key.to_string(),
+                format!("the change renames {old_key} to {new_key}: add the new artifact and deprecate the old instead"),
+            ));
+        }
+    }
+    for path in &facts.altered_records {
+        ds.extend(Diagnostic::new(
+            p,
+            "records.only-added",
+            Place::SpecFile { file: path.clone() },
+            path.clone(),
+            "the change alters or removes a record",
+        ));
+    }
+    if let Some(agent) = &facts.agent {
+        for (kind, path) in &facts.added_records {
+            if CONFLICT_DECISIONS.contains(&kind.as_str()) {
+                ds.extend(Diagnostic::new(
+                    p,
+                    "conflict.human",
+                    Place::SpecFile { file: path.clone() },
+                    path.clone(),
+                    format!("the change, co-authored by the agent {agent}, adds a {kind} of a conflict"),
+                ));
+            }
+        }
+    }
+    ds
+}
+
+/// The diagnostics of the head that the base does not hold: a fingerprint
+/// counts as brought in when the base holds it fewer times than the head
+/// (FRE-CHECK.BASELINE-01).
+pub fn brought_in(base: &[Diagnostic], head: &[Diagnostic]) -> Vec<Diagnostic> {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for d in base {
+        *counts.entry(d.fingerprint.as_str()).or_default() += 1;
+    }
+    head.iter()
+        .filter(|d| match counts.get_mut(d.fingerprint.as_str()) {
+            Some(n) if *n > 0 => {
+                *n -= 1;
+                false
+            }
+            _ => true,
+        })
+        .cloned()
+        .collect()
+}
+
+impl Report {
+    pub fn section(&self, s: ReportSection) -> impl Iterator<Item = &Diagnostic> {
+        self.diagnostics.iter().filter(move |d| d.section() == s)
+    }
+
+    pub fn has_blocking(&self) -> bool {
+        self.diagnostics.iter().any(|d| d.blocking)
+    }
+
+    /// The report as text, for a terminal.
+    pub fn render_text(&self) -> String {
+        let mut out = format!(
+            "Checks of {}: {} artifacts, {} relationships, {} coverage obligations.\n",
+            self.state, self.counts.artifacts, self.counts.relationships, self.counts.obligations
+        );
+        let heading = |out: &mut String, title: &str, n: usize| {
+            out.push_str(&format!("\n{title} ({n}):\n"));
+        };
+        heading(&mut out, "Unmet coverage obligations", self.counts.unmet);
+        for d in self.section(ReportSection::Unmet) {
+            out.push_str(&format!("  {}  {}\n", place_id(&d.place), d.words));
+        }
+        heading(&mut out, "Planned artifacts", self.plan.len());
+        for p in &self.plan {
+            out.push_str(&format!("  {}\n", p.id));
+            for e in &p.expected_by {
+                match &e.note {
+                    Some(n) => out.push_str(&format!("    {} by {}: {}\n", e.kind, e.source, n)),
+                    None => out.push_str(&format!("    {} by {}\n", e.kind, e.source)),
+                }
+            }
+        }
+        heading(&mut out, "Unaccounted artifacts", self.counts.unaccounted);
+        for d in self.section(ReportSection::Unaccounted) {
+            out.push_str(&format!("  {}  {}\n", place_id(&d.place), d.message));
+        }
+        heading(&mut out, "Orphans", self.counts.orphans);
+        for d in self.section(ReportSection::Orphans) {
+            out.push_str(&format!("  {}\n", place_id(&d.place)));
+        }
+        heading(&mut out, "Open items", self.counts.open);
+        for d in self.section(ReportSection::Open) {
+            out.push_str(&format!("  {}  {}\n", place_id(&d.place), d.message));
+        }
+        heading(&mut out, "Breaches", self.counts.breaches);
+        for d in self.section(ReportSection::Breaches) {
+            out.push_str(&render_breach(d));
+        }
+        out
+    }
+}
+
+fn place_id(place: &Place) -> String {
+    match place {
+        Place::Artifact { id, .. } => id.clone(),
+        other => other.display(),
+    }
+}
+
+/// One breach as a line of text, with its related places below it.
+pub fn render_breach(d: &Diagnostic) -> String {
+    let flag = if d.blocking { "blocking" } else { "warning" };
+    let mut out = format!(
+        "  [{flag}] {}  {}: {}\n",
+        d.rule,
+        d.place.display(),
+        d.message
+    );
+    for r in &d.related {
+        out.push_str(&format!("      {r}\n"));
+    }
+    out
+}
+
+/// Diagnostics in SARIF 2.1.0 (SDS-CHECK.DIAGNOSTIC-01). `spec_dir` is the
+/// specification's directory relative to the repository's root.
+pub fn to_sarif(diagnostics: &[Diagnostic], spec_dir: &str, version: &str) -> serde_json::Value {
+    use serde_json::json;
+    let used: BTreeSet<&str> = diagnostics.iter().map(|d| d.rule.as_str()).collect();
+    let rule_entries: Vec<serde_json::Value> = used
+        .iter()
+        .map(|id| {
+            let info = rules::info(id);
+            json!({
+                "id": id,
+                "shortDescription": { "text": info.map(|r| r.summary).unwrap_or(id) },
+                "fullDescription": { "text": info.map(|r| r.explanation).unwrap_or("") },
+            })
+        })
+        .collect();
+    let join = |file: &str| {
+        if spec_dir.is_empty() || spec_dir == "." {
+            file.to_string()
+        } else {
+            format!("{}/{file}", spec_dir.trim_end_matches('/'))
+        }
+    };
+    let results: Vec<serde_json::Value> = diagnostics
+        .iter()
+        .map(|d| {
+            let (uri, line, logical) = match &d.place {
+                Place::Artifact { id, file } => (join(file), None, Some(id.clone())),
+                Place::Section { file, .. } => (join(file), None, None),
+                Place::SpecFile { file } => (join(file), None, None),
+                Place::File { file, line } => (file.clone(), *line, None),
+                Place::Project => (join(format::PROJECT_FILE), None, None),
+            };
+            let mut location = json!({
+                "physicalLocation": { "artifactLocation": { "uri": uri } }
+            });
+            if let Some(l) = line {
+                location["physicalLocation"]["region"] = json!({ "startLine": l });
+            }
+            if let Some(id) = logical {
+                location["logicalLocations"] = json!([{ "fullyQualifiedName": id }]);
+            }
+            json!({
+                "ruleId": d.rule,
+                "level": if d.blocking { "error" } else { "warning" },
+                "message": { "text": format!("{} ({})", d.message, d.words) },
+                "locations": [location],
+                "partialFingerprints": { "reqman/v1": d.fingerprint },
+            })
+        })
+        .collect();
+    json!({
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": { "driver": {
+                "name": "reqman",
+                "version": version,
+                "informationUri": "https://github.com/lmalheiro/reqman",
+                "rules": rule_entries,
+            }},
+            "results": results,
+        }]
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ears_patterns() {
+        assert!(follows_ears("reqman shall keep the lines."));
+        assert!(follows_ears("WHEN a user asks, reqman shall answer."));
+        assert!(follows_ears("IF the check fails, THEN reqman shall report it."));
+        assert!(!follows_ears("IF the check fails reqman shall report it."));
+        assert!(!follows_ears("WHEN a user asks reqman shall answer."));
+    }
+
+    #[test]
+    fn terms_are_whole_words() {
+        assert!(holds_term("Show it in an easy way.", "easy"));
+        assert!(!holds_term("Show it uneasily.", "easy"));
+        assert!(holds_term("lists, etc. and more", "etc."));
+        assert!(holds_term("Keep it, where possible, short.", "where possible"));
+    }
+
+    #[test]
+    fn brought_in_counts_repeats() {
+        let d = |fp: &str| Diagnostic {
+            rule: "r".into(),
+            blocking: true,
+            place: Place::Project,
+            words: String::new(),
+            message: String::new(),
+            related: vec![],
+            fingerprint: fp.into(),
+        };
+        let base = vec![d("a")];
+        let head = vec![d("a"), d("a"), d("b")];
+        let new = brought_in(&base, &head);
+        assert_eq!(new.len(), 2);
+    }
+}

@@ -1,0 +1,10 @@
+[package]
+name = "reqman-publish"
+description = "The rendering of a specification as one HTML document, printed to PDF by a headless Chromium."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+reqman-core = { workspace = true }

@@ -1,0 +1,10 @@
+---
+title: What Decides for the Views
+---
+
+- **Graph size.** A graph drawn as HTML or SVG elements slows down as its elements run into the thousands; one drawn on a canvas with WebGL, or by a GPU toolkit, keeps zoom and pan fluid well beyond. The first two ways can draw their graphs on a canvas inside the page while the rest stays HTML. The size that must stay fluid is for the performance requirement derived from [HLR-VIEW.GRAPH-01](../artifacts/HLR/VIEW.GRAPH.md).
+- **Text.** Artifact bodies hold formatted text, tables, formulas, code and diagrams ([HLR-EDIT.RICH-01](../artifacts/HLR/EDIT.RICH.md)), and specifications are read as documents ([HLR-VIEW.DOCUMENT-01](../artifacts/HLR/VIEW.DOCUMENT.md)). A web page brings text layout, selection, search, links, accessibility and mature editors; a GPU toolkit has to provide them itself, and its text editing and accessibility are less complete, most of all in a browser.
+- **Layout.** The predecessor lays graphs out with the dot program of Graphviz, which a browser cannot run. Layout must run as WebAssembly, written in Rust or compiled from Graphviz, or on the service, which then sends the views the positions to draw.
+- **Threads.** In a browser, WebAssembly gets threads only on pages isolated from other origins. Elsewhere, long work, such as laying out or searching a large specification, runs in web workers or on the service, so that the view stays responsive.
+- **Source code.** Reading a Rust project's packages, types and calls takes the project's files and tools such as Cargo and rust-analyzer, which run natively: in the desktop client's native part, or on the service, never in a browser. The views then draw a model of the code that no longer depends on its language. That model is also where the extensions of [HLR-CODE.LANGUAGES-01](../artifacts/HLR/CODE.LANGUAGES.md) plug in.
+- **Web views.** In the first two ways, the desktop client draws with the web engine of each operating system. The engines differ, in graphics features above all, so each needs testing of its own.

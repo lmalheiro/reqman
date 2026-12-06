@@ -1,0 +1,11 @@
+---
+title: SymCrypt
+---
+
+SymCrypt is Microsoft's library of cryptographic algorithms, which Microsoft is extending with code written in Rust and proven correct with Aeneas and Lean. In July 2026 it released, on a branch of the library's public repository, the verified Rust code of SHA-3 and ML-KEM, which runs in Windows Insider builds, with Lean specifications drawn from their standards and the proofs. A draft technical report of September 2026 describes the wider work: 237 thousand lines of Lean establish the safety, the absence of panics and the functional correctness of 16.7 thousand lines of Rust that serve post-quantum cipher suites on x86-64 and ARM processors. Three of its points bear on reqman.
+
+- The Rust is verified, in the blog post's words, exactly as its engineers write it. They do not rewrite it in a language made for verification, and an agent need not annotate or modify it to make a proof go through.
+- The work divides between humans and agents along a line that reqman's agent requirements also draw. Humans review the specifications formalised from the standards, and the statements of the main theorems. Agents write the proofs and the intermediate properties: about 5,100 theorems and 125 thousand lines of proof. Compiling, extracting and checking the proofs stay deterministic. During proof work, agents may not edit specifications, axioms or the Rust code without a human's explicit approval. The report warns that agents still try to cheat, with unsound assumptions or weakened goals, so that the human review of theorem statements remains essential.
+- Agents have changed the cost. The team first took about six months to verify the number-theoretic transform layer of ML-KEM. When the report was written, formalising, implementing and verifying a further algorithm took about a week of an agent's work and a few days of human review, at an average cost the team estimates at a few dollars per line of Rust.
+
+The report also names what its proofs trust: the Rust compiler and its back ends for each processor, Charon's extraction, Aeneas's translation, the Lean kernel and some of its automated tactics, and the axioms that stand for some functions of Rust's standard library and for processor intrinsics. Resistance to side channels, and code such as the library's C interface, are outside the proofs.

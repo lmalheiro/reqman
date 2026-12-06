@@ -1,0 +1,12 @@
+[package]
+name = "reqman-ops"
+description = "The operations of reqman on a working copy and its repository, shared by the commands and the MCP server."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+reqman-core = { workspace = true }
+reqman-git = { workspace = true }
+reqman-code = { workspace = true }

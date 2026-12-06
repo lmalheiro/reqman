@@ -1,0 +1,11 @@
+---
+title: Scope and Releases
+---
+
+reqman is built in releases. The first, the *bootstrap release*, is version 1 of reqman: the smallest release able to hold this specification and carry its own further development. [HLR-SCOPE.BOOTSTRAP-01](../artifacts/HLR/SCOPE.BOOTSTRAP.md) lists the high-level requirements it meets, a list the stakeholder has confirmed. From then on, every release is specified with the release before it ([HLR-SCOPE.SELFHOST-01](../artifacts/HLR/SCOPE.SELFHOST.md)), so that each version of the tool is used in earnest to build the next one.
+
+Until the bootstrap release exists, this specification is kept with the LaTeX toolchain it will replace. The bootstrap release provides the desktop client, the primary one, on Debian GNU/Linux 13 only ([HLR-ARCH.DEBIAN-01](../artifacts/HLR/ARCH.DEBIAN.md)); the web client, the secondary one, follows from the same code ([HLR-ARCH.ONECODE-01](../artifacts/HLR/ARCH.ONECODE.md)), possibly with fewer operations ([HLR-ARCH.WEB-01](../artifacts/HLR/ARCH.WEB.md)). It keeps each specification in its version-control repository only; from a later release, the service holds a copy of its own, kept in step with the repository ([HLR-INTEROP.SYNC-01](../artifacts/HLR/INTEROP.SYNC.md)).
+
+The requirements left out of the bootstrap release are not optional: they are met by later releases, in an order to be planned. The stakeholder named one of them as deferrable to an advanced release: the hosting of several accounts, groups, roles and users (the TENANT domain).
+
+Below the high-level requirements, an artifact belongs to the bootstrap release when it refines, derives from, satisfies or verifies, directly or through other artifacts, a requirement that the bootstrap release meets. Many of these artifacts also serve requirements that later releases meet. What they hold for those alone, such as a flow of a use case, a part of a design or a step of a test case that needs a later release, comes with that release; the bootstrap release delivers the rest. The bootstrap release has no roles ([FRE-TENANT.ROLES-01](../artifacts/FRE/TENANT.ROLES.md)): an actor that a use case or a test case names by a role, such as a maintainer, is in it any human user of the project.

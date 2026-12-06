@@ -1,0 +1,485 @@
+//! The bootstrap release's workflow, end to end: a specification in a git
+//! repository, changed on branches and merged to the main line, checked as
+//! continuous integration checks it. The fixture's types use prefixes that
+//! reqman's own specification does not declare, so that its citation scan
+//! finds nothing here.
+
+// IMP-TEST.CICHECK-01: satisfy TC-CHECK.CICHECK-02 partial: steps 2, 3 and 7 on fixture repositories; the cache, SARIF validation and the workstation comparison are left for later
+// IMP-TEST.OUTSIDE-01: satisfy TC-INTEROP.OUTSIDE-02 the four changes of step 1, and `reqman fix` of step 2
+// IMP-TEST.MARKS-01: satisfy TC-IMPACT.MARKS-02 partial: steps 1, 2, 5 and 6 with marks derived from the main line; attached change sets are left for later
+// IMP-TEST.RELATIONS-01: satisfy TC-MODEL.RELATIONS-02 partial: steps 1 and 2 on a removed artifact, through the check of a change
+// IMP-TEST.TRAVERSE-01: satisfy TC-IMPACT.TRAVERSE-02 partial: depths, chains and citations of the dependents reached
+// IMP-TEST.LATEX-01: satisfy TC-INTEROP.LATEX-02 partial: steps 1, 3 and 4 on this specification
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+struct Fixture {
+    dir: tempfile::TempDir,
+}
+
+struct Out {
+    code: i32,
+    stdout: String,
+    stderr: String,
+}
+
+const PROJECT: &str = r#"[project]
+id = "01JFIXTURE0000000000000000"
+name = "Fixture"
+format = 1
+reqman = "0.1.0"
+main-branch = "main"
+
+[[type]]
+prefix = "NEED"
+role = "requirement"
+stereotype = "stakeholderRequirement"
+description = "Need"
+
+[[type]]
+prefix = "USE"
+role = "use-case"
+stereotype = "useCase"
+description = "Use case"
+
+[[type]]
+prefix = "DEC"
+role = "decision"
+stereotype = "designConstraint"
+description = "Decision"
+
+[[type]]
+prefix = "DES"
+role = "design"
+stereotype = "functionalRequirement"
+description = "Design"
+
+[[type]]
+prefix = "CHK"
+role = "test-case"
+stereotype = "verify"
+description = "Check"
+terminal = true
+
+[[type]]
+prefix = "IMPL"
+role = "implementation"
+stereotype = "requirement"
+description = "Implementation"
+terminal = true
+
+[rules]
+defaults = "0.1.0"
+title-limit = 36
+vague-terms = ["easy"]
+escape-clauses = ["where possible"]
+
+[source]
+test-name = "{prefix}_{subid}_{version}"
+
+[agents]
+addresses = ["agent@example.org"]
+"#;
+
+fn artifact(version: u32, status: &str, title: &str, rels: &str, coverage: &str, body: &str) -> String {
+    let mut s = format!("---\nversion: {version}\nstatus: {status}\ntitle: {title}\n");
+    if !rels.is_empty() {
+        s.push_str(&format!("relationships:\n{rels}"));
+    }
+    if !coverage.is_empty() {
+        s.push_str(&format!("coverage:\n{coverage}"));
+    }
+    s.push_str(&format!("---\n\n{body}\n"));
+    s
+}
+
+impl Fixture {
+    fn new() -> Fixture {
+        let f = Fixture {
+            dir: tempfile::tempdir().expect("a temporary directory"),
+        };
+        f.git(&["init", "-q", "-b", "main"]);
+        f.write("spec/reqman.toml", PROJECT);
+        f.write(
+            "spec/artifacts/NEED/STORE.md",
+            &artifact(1, "accepted", "Store things", "", "  refine:\n  - USE\n  satisfy:\n  - DEC\n", "The system shall store things."),
+        );
+        f.write(
+            "spec/artifacts/USE/STORE.md",
+            &artifact(1, "draft", "A user stores a thing", "  refine:\n  - NEED-STORE-01\n", "  verify:\n  - CHK\n", "A user stores a thing, and finds it again."),
+        );
+        f.write(
+            "spec/artifacts/DEC/STORE.md",
+            &artifact(1, "accepted", "Things in files", "  satisfy:\n  - NEED-STORE-01\n", "  satisfy:\n  - DES\n", "**Decision:** things are files."),
+        );
+        f.write(
+            "spec/artifacts/DES/STORE.md",
+            &artifact(1, "draft", "Writing a thing", "  satisfy:\n  - DEC-STORE-01\n", "  satisfy:\n  - IMPL\n  verify:\n  - CHK\n", "Write the thing to its file."),
+        );
+        f.write(
+            "spec/artifacts/CHK/STORE.md",
+            &artifact(1, "draft", "Write and read back", "  verify:\n  - DES-STORE-01\n", "", "Write a thing; expect its file."),
+        );
+        f.write(
+            "spec/artifacts/CHK/USE.md",
+            &artifact(1, "draft", "Store and find", "  verify:\n  - USE-STORE-01\n", "", "Store a thing; expect to find it."),
+        );
+        f.write(
+            "spec/sections/index.md",
+            "---\ntitle: Fixture\n---\n\nThe fixture's needs, see [NEED-STORE-01](../artifacts/NEED/STORE.md).\n\n\
+[NEED-STORE-01](../artifacts/NEED/STORE.md)\n\n[USE-STORE-01](../artifacts/USE/STORE.md)\n\n\
+[DEC-STORE-01](../artifacts/DEC/STORE.md)\n\n[DES-STORE-01](../artifacts/DES/STORE.md)\n\n\
+[CHK-STORE-01](../artifacts/CHK/STORE.md)\n\n[CHK-USE-01](../artifacts/CHK/USE.md)\n",
+        );
+        f.write("src/lib.rs", "// IMPL-STORE-01: satisfy DES-STORE-01 the store\npub fn store() {}\n");
+        f.commit_all("Add the fixture's specification", None);
+        f
+    }
+
+    fn path(&self, rel: &str) -> PathBuf {
+        self.dir.path().join(rel)
+    }
+
+    fn write(&self, rel: &str, text: &str) {
+        let p = self.path(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    }
+
+    fn read(&self, rel: &str) -> String {
+        std::fs::read_to_string(self.path(rel)).unwrap()
+    }
+
+    fn git(&self, args: &[&str]) -> String {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(self.dir.path())
+            .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+            .args(args)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_AUTHOR_NAME", "Ann Author")
+            .env("GIT_AUTHOR_EMAIL", "ann@example.org")
+            .env("GIT_COMMITTER_NAME", "Ann Author")
+            .env("GIT_COMMITTER_EMAIL", "ann@example.org")
+            .output()
+            .expect("git runs");
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    }
+
+    fn commit_all(&self, message: &str, coauthor: Option<&str>) {
+        self.git(&["add", "-A"]);
+        let message = match coauthor {
+            Some(c) => format!("{message}\n\nCo-Authored-By: {c}"),
+            None => message.to_string(),
+        };
+        self.git(&["commit", "-q", "-m", &message]);
+    }
+
+    fn reqman(&self, args: &[&str]) -> Out {
+        let out = Command::new(env!("CARGO_BIN_EXE_reqman"))
+            .arg("-C")
+            .arg(self.dir.path())
+            .args(args)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .expect("reqman runs");
+        Out {
+            code: out.status.code().unwrap_or(-1),
+            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        }
+    }
+
+    /// Replaces `from` by `to` in a file of the fixture.
+    fn edit(&self, rel: &str, from: &str, to: &str) {
+        let text = self.read(rel);
+        assert!(text.contains(from), "{rel} holds no `{from}`");
+        self.write(rel, &text.replacen(from, to, 1));
+    }
+}
+
+fn assert_has(out: &Out, needle: &str) {
+    assert!(
+        out.stdout.contains(needle),
+        "expected `{needle}` in:\n{}\n{}",
+        out.stdout,
+        out.stderr
+    );
+}
+
+#[test]
+fn the_fixture_checks_clean() {
+    let f = Fixture::new();
+    let out = f.reqman(&["check"]);
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    assert_has(&out, "Unmet coverage obligations (0)");
+    assert_has(&out, "Breaches (0)");
+}
+
+#[test]
+fn an_outside_edit_needs_its_versions_and_references() {
+    let f = Fixture::new();
+    f.git(&["checkout", "-q", "-b", "change"]);
+    // Altered without its next version.
+    f.edit("spec/artifacts/NEED/STORE.md", "store things.", "store every thing.");
+    f.commit_all("Alter the need", None);
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 1);
+    assert_has(&out, "history.version");
+
+    // `reqman fix` gives the version and updates the references.
+    let fix = f.reqman(&["fix"]);
+    assert_eq!(fix.code, 0, "{}", fix.stderr);
+    assert_has(&fix, "version: NEED-STORE-01 -> NEED-STORE-02");
+    assert!(f.read("spec/artifacts/USE/STORE.md").contains("NEED-STORE-02"));
+    assert!(f.read("spec/sections/index.md").contains("[NEED-STORE-02]"));
+    f.commit_all("Version the need", None);
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+
+    // A next version given by hand, with a reference left behind.
+    f.git(&["checkout", "-q", "main"]);
+    f.git(&["checkout", "-q", "-b", "by-hand"]);
+    f.edit("spec/artifacts/NEED/STORE.md", "version: 1", "version: 2");
+    f.edit("spec/artifacts/NEED/STORE.md", "store things.", "store all things.");
+    f.edit("spec/artifacts/DEC/STORE.md", "NEED-STORE-01", "NEED-STORE-02");
+    f.edit("spec/sections/index.md", "[NEED-STORE-01](../artifacts/NEED/STORE.md)\n", "[NEED-STORE-02](../artifacts/NEED/STORE.md)\n");
+    f.edit("spec/sections/index.md", "see [NEED-STORE-01]", "see [NEED-STORE-02]");
+    f.commit_all("Alter the need by hand", None);
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 1);
+    assert_has(&out, "history.stale-reference");
+    assert_has(&out, "USE-STORE-01");
+
+    // A status alone changes no version.
+    f.git(&["checkout", "-q", "main"]);
+    f.git(&["checkout", "-q", "-b", "status"]);
+    f.edit("spec/artifacts/USE/STORE.md", "status: draft", "status: proposed");
+    f.commit_all("Propose the use case", None);
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+}
+
+#[test]
+fn suspects_follow_the_main_line_and_reviews_clear_them() {
+    let f = Fixture::new();
+    f.edit("spec/artifacts/NEED/STORE.md", "store things.", "store every thing.");
+    assert_eq!(f.reqman(&["fix", "--base", "HEAD"]).code, 0);
+    f.commit_all("Alter the need", None);
+
+    let out = f.reqman(&["suspects"]);
+    assert_has(&out, "2 suspect artifacts");
+    assert_has(&out, "USE-STORE-01");
+    assert_has(&out, "DEC-STORE-01");
+    assert_has(&out, "NEED-STORE-01 became NEED-STORE-02");
+
+    // A human user's review clears its mark.
+    let review = f.reqman(&["review", "USE-STORE-01", "--answers", "NEED-STORE-02", "--reviewer", "Ann"]);
+    assert_eq!(review.code, 0, "{}", review.stderr);
+    let out = f.reqman(&["suspects"]);
+    assert_has(&out, "1 suspect artifacts");
+    assert!(!out.stdout.contains("- USE-STORE-01"));
+
+    // An agent's review of an accepted artifact waits for an approval.
+    let review = f.reqman(&["review", "DEC-STORE-01", "--answers", "NEED-STORE-02", "--agent", "Bot 1.0"]);
+    let id = review.stdout.split_whitespace().nth(3).unwrap().to_string();
+    let out = f.reqman(&["suspects"]);
+    assert_has(&out, "1 suspect artifacts");
+    assert_has(&out, "wait for a human user's approval");
+    assert_eq!(f.reqman(&["approve", &id, "--approver", "Ann"]).code, 0);
+    let out = f.reqman(&["suspects"]);
+    assert_has(&out, "0 suspect artifacts");
+    f.commit_all("Review the dependents", None);
+
+    // A later alteration marks the dependents again, and only with itself.
+    f.edit("spec/artifacts/NEED/STORE.md", "every thing.", "each thing.");
+    assert_eq!(f.reqman(&["fix", "--base", "HEAD"]).code, 0);
+    f.commit_all("Alter the need again", None);
+    let out = f.reqman(&["suspects"]);
+    assert_has(&out, "2 suspect artifacts");
+    assert_has(&out, "NEED-STORE-02 became NEED-STORE-03");
+    assert!(!out.stdout.contains("NEED-STORE-01 became"));
+
+    // The history keeps each version.
+    let out = f.reqman(&["history", "NEED-STORE"]);
+    assert_has(&out, "NEED-STORE-01");
+    assert_has(&out, "NEED-STORE-03");
+    let out = f.reqman(&["diff", "NEED-STORE"]);
+    assert_has(&out, "[-every-]{+each+}");
+}
+
+#[test]
+fn citations_of_earlier_versions_fail_the_check() {
+    let f = Fixture::new();
+    f.git(&["checkout", "-q", "-b", "change"]);
+    f.edit("spec/artifacts/DES/STORE.md", "to its file.", "to its file, atomically.");
+    assert_eq!(f.reqman(&["fix"]).code, 0);
+    f.commit_all("Alter the design", None);
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 1);
+    assert_has(&out, "code.stale-citation");
+    assert_has(&out, "the current version is DES-STORE-02");
+    f.edit("src/lib.rs", "DES-STORE-01", "DES-STORE-02");
+    f.commit_all("Cite the design's new version", None);
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    let out = f.reqman(&["citations", "DES-STORE"]);
+    assert_has(&out, "src/lib.rs:1 marker IMPL-STORE-01 satisfy DES-STORE-02");
+}
+
+#[test]
+fn renames_records_and_agents_are_checked() {
+    let f = Fixture::new();
+    // A renamed artifact changes its key.
+    f.git(&["checkout", "-q", "-b", "rename"]);
+    f.git(&["mv", "spec/artifacts/CHK/USE.md", "spec/artifacts/CHK/USAGE.md"]);
+    f.edit("spec/sections/index.md", "[CHK-USE-01](../artifacts/CHK/USE.md)", "[CHK-USAGE-01](../artifacts/CHK/USAGE.md)");
+    f.commit_all("Rename a check", None);
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 1);
+    assert_has(&out, "model.key-fixed");
+
+    // Records are only added.
+    f.git(&["checkout", "-q", "main"]);
+    f.write("spec/records/review/01JREVIEW00000000000000000.yaml", "dependent: USE-STORE-01\nanswers: NEED-STORE-01\nverdict: holds\nreviewer: Ann\ntime: 2026-12-06T10:00:00Z\n");
+    f.commit_all("Add a review", None);
+    f.git(&["checkout", "-q", "-b", "records"]);
+    f.edit("spec/records/review/01JREVIEW00000000000000000.yaml", "verdict: holds", "verdict: revised");
+    f.commit_all("Edit the review", None);
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 1);
+    assert_has(&out, "records.only-added");
+
+    // Only humans settle conflicts.
+    f.git(&["checkout", "-q", "main"]);
+    f.git(&["checkout", "-q", "-b", "agent"]);
+    f.write("spec/records/resolution/01JRESOLUTION0000000000000.yaml", "follows: 01JCONFLICT0000000000000000\ndecision: keep both\nuser: Bot\ntime: 2026-12-06T10:00:00Z\n");
+    f.commit_all("Resolve a conflict", Some("Bot 1.0 <agent@example.org>"));
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 1);
+    assert_has(&out, "conflict.human");
+    f.git(&["checkout", "-q", "main"]);
+    f.git(&["checkout", "-q", "-b", "human"]);
+    f.write("spec/records/resolution/01JRESOLUTION0000000000000.yaml", "follows: 01JCONFLICT0000000000000000\ndecision: keep both\nuser: Ann\ntime: 2026-12-06T10:00:00Z\n");
+    f.commit_all("Resolve a conflict", None);
+    assert_eq!(f.reqman(&["check", "--base", "main"]).code, 0);
+}
+
+#[test]
+fn a_removed_artifact_leaves_no_dangling_reference() {
+    let f = Fixture::new();
+    f.git(&["checkout", "-q", "-b", "remove"]);
+    std::fs::remove_file(f.path("spec/artifacts/USE/STORE.md")).unwrap();
+    f.commit_all("Remove the use case", None);
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 1);
+    assert_has(&out, "model.dangling");
+    assert_has(&out, "USE-STORE-01");
+    // Accepted once the relationship and the placement go too.
+    f.edit("spec/artifacts/CHK/USE.md", "relationships:\n  verify:\n  - USE-STORE-01\n", "");
+    f.edit("spec/sections/index.md", "[USE-STORE-01](../artifacts/USE/STORE.md)\n\n", "");
+    f.commit_all("Remove what targets it", None);
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+}
+
+#[test]
+fn impact_reaches_dependents_and_code() {
+    let f = Fixture::new();
+    let out = f.reqman(&["impact", "NEED-STORE-01"]);
+    assert_has(&out, "5 dependents reached");
+    assert_has(&out, "chain: DES-STORE-01 satisfies DEC-STORE-01 satisfies NEED-STORE-01");
+    assert_has(&out, "src/lib.rs:1 (marker IMPL-STORE-01 satisfy DES-STORE-01)");
+    let out = f.reqman(&["impact", "NEED-STORE-01", "--depth", "1"]);
+    assert_has(&out, "2 dependents reached");
+}
+
+#[test]
+fn agents_reach_the_specification_through_mcp() {
+    let f = Fixture::new();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_reqman"))
+        .arg("-C")
+        .arg(f.dir.path())
+        .arg("mcp")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    {
+        use std::io::Write;
+        let stdin = child.stdin.as_mut().unwrap();
+        for m in [
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#,
+            r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+            r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+            r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"artifacts_get","arguments":{"id":"NEED-STORE-01","depth":1,"direction":"down"}}}"#,
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"artifacts_get","arguments":{"id":"NEED-GONE-01"}}}"#,
+            r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"artifacts_get","arguments":{"id":"not an identifier"}}}"#,
+        ] {
+            writeln!(stdin, "{m}").unwrap();
+        }
+    }
+    let out = child.wait_with_output().unwrap();
+    let lines: Vec<serde_json::Value> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(lines.len(), 5, "one answer per request, none to the notification");
+    assert_eq!(lines[0]["result"]["serverInfo"]["name"], "reqman");
+    assert!(lines[1]["result"]["tools"].as_array().unwrap().len() >= 10);
+    let text = lines[2]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("## NEED-STORE-01 — Store things"));
+    assert!(text.contains("## USE-STORE-01"));
+    // An artifact not written yet is no refusal: its expectations come back
+    // (FRE-AGENT.EXPECTED-01). Text that is no identifier is refused, with
+    // the reason (FRE-AGENT.REFUSAL-01).
+    assert_eq!(lines[3]["result"]["isError"], false);
+    assert!(lines[3]["result"]["content"][0]["text"].as_str().unwrap().contains("does not hold NEED-GONE-01"));
+    assert_eq!(lines[4]["result"]["isError"], true);
+    assert!(lines[4]["result"]["content"][0]["text"].as_str().unwrap().contains("is no identifier"));
+}
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
+}
+
+#[test]
+fn this_specification_imports_from_latex() {
+    let root = repo_root();
+    let main = root.join("docs/requirements-manager-tool.tex");
+    let out_dir = tempfile::tempdir().unwrap();
+    let spec = out_dir.path().join("spec");
+    let args = vec![
+        "import".to_string(),
+        main.to_string_lossy().into_owned(),
+        "--out".to_string(),
+        spec.to_string_lossy().into_owned(),
+        "--exclude".to_string(),
+        "skills/".to_string(),
+    ];
+    // The comparison with the predecessor's export (`--compare`) is left to
+    // a run after a LaTeX build: the export holds the markers of the code as
+    // it stood at that build, and the code moves on.
+    let out = Command::new(env!("CARGO_BIN_EXE_reqman"))
+        .arg("-C")
+        .arg(&root)
+        .args(&args)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(0), "{stdout}{}", String::from_utf8_lossy(&out.stderr));
+    let n: usize = stdout
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap();
+    assert!(n > 500, "{stdout}");
+    assert!(stdout.contains("figure drawn by TeX"), "the context diagram is kept as LaTeX: {stdout}");
+    assert!(spec.join("artifacts/HLR/SCOPE.BOOTSTRAP.md").is_file());
+    let ctx = std::fs::read_to_string(spec.join("sections/system-context.md")).unwrap();
+    assert!(ctx.contains("```latex"));
+}

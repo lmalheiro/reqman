@@ -1,0 +1,9 @@
+[package]
+name = "reqman-git"
+description = "Reading repositories for reqman: revisions, trees, files and the main line, through the git program."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
