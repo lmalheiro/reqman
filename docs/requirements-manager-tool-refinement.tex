@@ -36,13 +36,13 @@ alternative flows that branch from its steps, and the outcome. The steps say
 what the actors do and what reqman does in response; the requirements the
 use case refines say what reqman must do.
 
-\begin{requirement}{UC-SCOPE.BOOTSTRAP-01}[draft][useCase]{Develop reqman with reqman}
+\begin{requirement}{UC-SCOPE.BOOTSTRAP-02}[draft][useCase]{Develop reqman with reqman}
 The reqman development team takes this specification over from the LaTeX
 toolchain into the bootstrap release, and specifies the next release with
 it.
 
-\textbf{Actors:} the developers of reqman, human users, and the coding
-agents that act for them.
+\textbf{Actors:} the developers of reqman, who are human users, and the
+coding agents that act for them.
 
 \textbf{Preconditions:} the bootstrap release runs on the developers'
 workstations, under Debian GNU/Linux 13; this specification is in reqman's
@@ -51,28 +51,28 @@ repository, written with \texttt{reqman.sty}.
 \textbf{Main flow:}
 \begin{enumerate}
   \item A developer imports this specification into a project of the
-    bootstrap release (\reqref{UC-INTEROP.IMPORT-01}), and compares the
+    bootstrap release (\reqref{UC-INTEROP.IMPORT-02}), and compares the
     result with the predecessor's tracing report.
   \item From then on, the repository holds the specification in the text
     format that the bootstrap release reads and writes, and the developers
     build it with reqman alone.
   \item A developer writes the artifacts of the next release in the desktop
-    client (\reqref{UC-EDIT.ARTIFACT-01}), in change sets.
+    client (\reqref{UC-EDIT.ARTIFACT-02}), in change sets.
   \item Coding agents implement them, citing the artifacts in the code
     (\reqref{UC-AGENT.CODE-01}); continuous integration checks each pull
     request (\reqref{UC-CHECK.CI-01}).
   \item When an accepted artifact changes, the developers assess the impact
     of the change, and review the dependents it makes suspect
-    (\reqref{UC-IMPACT.ASSESS-01}, \reqref{UC-IMPACT.REVIEW-01}).
+    (\reqref{UC-IMPACT.ASSESS-01}, \reqref{UC-IMPACT.REVIEW-02}).
   \item The developers publish the specification of the next release
-    (\reqref{UC-VIEW.PUBLISH-01}).
+    (\reqref{UC-VIEW.PUBLISH-02}).
 \end{enumerate}
 
 \textbf{Alternative flows:}
 \begin{itemize}
-  \item At step 1, the import reports constructs that reqman's body format
+    \item At step 1, the import reports constructs that reqman's text format
     cannot express, such as this document's TikZ figures. The developers
-    rewrite them in reqman's body format before going on.
+    rewrite them in reqman's text format before going on.
 \end{itemize}
 
 \textbf{Outcome:} the next release of reqman is specified, checked and
@@ -149,7 +149,7 @@ sets, by whom and when.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{UC-EDIT.ARTIFACT-01}[draft][useCase]{Write an artifact}
+\begin{requirement}{UC-EDIT.ARTIFACT-02}[draft][useCase]{Write an artifact}
 An author adds an artifact to a specification, and alters another, in a
 client, without writing markup.
 
@@ -164,17 +164,12 @@ client, without writing markup.
   \item The author chooses the artifact's status, draft by default, and a
     stereotype if the type's does not fit.
   \item The author writes the body: formatted text, a list, a table, a
-    formula or a diagram.
-  \item The author starts a reference to another artifact, typing part of its
-    identifier or title. reqman offers the matching artifacts of the project,
-    and of the public interfaces of the releases it depends on. The author
-    picks one, and reqman inserts a reference to its current version.
-  \item In the same way, the author adds relationships from the artifact,
-    choosing their kind and target, and declares the coverage the artifact
+    formula or a diagram, and a reference to another artifact, by its
+    identifier. reqman keeps the reference to the artifact's current
+    version.
+  \item The author adds relationships from the artifact, choosing their
+    kind and naming their target, and declares the coverage the artifact
     requires.
-  \item The artifact limits a time. The author states that quantity as a
-    parameter: they choose the parameter among the project's, and give the
-    range that the artifact allows, in the parameter's unit.
   \item Throughout, reqman shows each breach of the model rules where it
     lies, such as an identifier outside the grammar or a relationship to an
     artifact that does not exist, and names the rule. The author removes
@@ -187,10 +182,17 @@ client, without writing markup.
 
 \textbf{Alternative flows:}
 \begin{itemize}
-  \item At step 7, the project has no such parameter yet. The author
-    declares it once for the project, with its name and unit, and later
-    artifacts choose it.
-  \item At step 8, an edit brings in a breach through another artifact, such
+  \item At step 4 or 5, the author starts a reference or a target by typing
+    part of an artifact's identifier or title. reqman offers the matching
+    artifacts of the project, and of the public interfaces of the releases
+    it depends on. The author picks one, and reqman inserts a reference to
+    its current version.
+  \item At step 5, the artifact limits a quantity, such as a time. The
+    author states that quantity as a parameter: they choose the parameter
+    among the project's, or declare it once for the project, with its name
+    and unit, if the project has none yet; and they give the range that the
+    artifact allows, in the parameter's unit.
+  \item At step 6, an edit brings in a breach through another artifact, such
     as a cycle of relationships. reqman shows it too, naming the artifacts
     involved.
 \end{itemize}
@@ -356,7 +358,7 @@ change will make suspect, and which code may no longer meet them.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{UC-IMPACT.REVIEW-01}[draft][useCase]{Review suspect dependents}
+\begin{requirement}{UC-IMPACT.REVIEW-02}[draft][useCase]{Review suspect dependents}
 After a change is accepted, users review the dependents it made suspect, one
 step down the refinement chain at a time.
 
@@ -368,24 +370,34 @@ accepted, and the artifact's direct dependents are suspect.
 
 \textbf{Main flow:}
 \begin{enumerate}
-  \item The human user asks the agent to review the suspect dependents.
-  \item For each, the agent reads the alteration that made it suspect: the
+  \item The human user lists the suspect dependents.
+  \item For each, the user reads the alteration that made it suspect: the
     altered artifact's versions before and after, and the differences
     between them.
-  \item Where the dependent still holds, the agent records a review saying
-    so. The review of a draft or proposed dependent ends its suspicion at
-    once.
-  \item Where the dependent no longer holds, the agent attaches to it a change
-    set that revises it in response to the change.
-  \item The human user lists the agent's reviews that wait for their
-    approval, those of accepted or implemented dependents, and approves
-    several at once, rejecting one.
-  \item The human user reads the attached revisions, and accepts or rejects
-    each. An accepted revision records the review of its dependent, and
-    makes the dependent's own dependents suspect.
+  \item Where the dependent still holds, the user records a review saying
+    so, which ends its suspicion.
+  \item Where the dependent no longer holds, the user revises it in a change
+    set, with a review that names the change set. When the change set is
+    accepted, the dependent's suspicion ends, and its own dependents
+    become suspect.
   \item The users repeat the review one step further down the chain, until
     no artifact is suspect.
 \end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 1, the human user asks the agent to review the suspect
+    dependents, and the agent carries out steps 2 and 3. Its review of a
+    draft or proposed dependent ends the suspicion at once; that of an
+    accepted or implemented one waits for the human user's approval. The
+    human user lists the waiting reviews, and approves several at once,
+    rejecting one.
+  \item At step 4, the agent attaches to the dependent a change set that
+    revises it in response to the change. The human user reads the
+    attached revision, and accepts or rejects it. An accepted revision
+    records the review of its dependent, and makes the dependent's own
+    dependents suspect.
+\end{itemize}
 
 \textbf{Outcome:} every artifact that the change reached is reviewed: it
 still holds, or it is revised.
@@ -396,36 +408,38 @@ still holds, or it is revised.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{UC-CONFLICT.SETTLE-01}[draft][useCase]{Settle a conflict}
-A conflict between two artifacts is found, confirmed and resolved.
+\begin{requirement}{UC-CONFLICT.SETTLE-02}[draft][useCase]{Settle a conflict}
+A conflict between two artifacts is recorded and resolved.
 
-\textbf{Actors:} the user, human or agent, or the check that reports a
-candidate conflict; a human user who decides on it.
+\textbf{Actors:} a human user who records and resolves a conflict; the
+user, human or agent, or the check that reports a candidate conflict.
 
 \textbf{Main flow:}
 \begin{enumerate}
-  \item The checks find two artifacts that allow ranges of one parameter with
-    no value in common, and report the pair as a candidate conflict, with
-    the parameter and both ranges.
-  \item A human user examines the candidate and confirms it. It becomes an
-    open conflict, shown on both artifacts.
-  \item The human user prepares a change set that narrows one of the ranges,
-    and records the conflict's resolution, naming that change set.
+  \item A human user finds that two artifacts cannot both be met, and
+    records a conflict between them in a change set. Once the change set
+    is accepted, the conflict is open, and shown on both artifacts.
+  \item The human user prepares a change set that alters one of the
+    artifacts so that both can be met, and records the conflict's
+    resolution, naming that change set.
   \item When the change set is accepted, reqman closes the conflict.
 \end{enumerate}
 
 \textbf{Alternative flows:}
 \begin{itemize}
-  \item At step 1, an agent reports the candidate instead, giving the
+  \item At step 1, the checks find two artifacts that allow ranges of one
+    parameter with no value in common, and report the pair as a candidate
+    conflict, with the parameter and both ranges. A human user examines
+    the candidate and confirms it, and it becomes an open conflict.
+  \item At step 1, an agent reports a candidate instead, giving the
     statements it finds incompatible. It stays a candidate until a human
     user decides on it.
-  \item At step 2, the human user finds no conflict, and dismisses the
-    candidate. reqman does not report it again while neither artifact takes
-    a new version.
-  \item At step 3, the project accepts the conflict. The human user records
+  \item At step 1, the human user examines a candidate, finds no conflict,
+    and dismisses it. reqman does not report it again while neither
+    artifact takes a new version.
+  \item At step 2, the project accepts the conflict. The human user records
     a decision that keeps both artifacts as they are, with its reasons, and
     reqman closes the conflict.
-  \item A human user declares a conflict directly: it is confirmed at once.
 \end{itemize}
 
 \textbf{Outcome:} each conflict is removed by a change, or accepted by a
@@ -471,31 +485,31 @@ artifacts around it.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{UC-VIEW.PUBLISH-01}[draft][useCase]{Publish a specification}
-A user publishes a release of a specification as a document, for readers who
-do not use a client.
+\begin{requirement}{UC-VIEW.PUBLISH-02}[draft][useCase]{Publish a specification}
+A user publishes a specification as a document, for readers who do not use
+a client.
 
 \textbf{Actor:} a maintainer, a human user.
 
 \textbf{Main flow:}
 \begin{enumerate}
-  \item The maintainer selects a release of the specification, and requests
-    its publication.
+  \item The maintainer requests the publication of the specification's
+    current state.
   \item reqman publishes the document in PDF and in HTML: the narrative
     sections and artifacts in the project's order, each artifact with its
     coverage obligations and a diagram of its relationships, then the
     reports of unmet obligations, unaccounted artifacts and breaches of the
     relationship rules.
-  \item The maintainer checks that the document names the release, and
-    follows a reference from one artifact to another, in both formats.
+  \item The maintainer checks that the document names the state it holds,
+    and follows a reference from one artifact to another, in both formats.
   \item The maintainer sends the document to its readers, a customer for
     instance.
 \end{enumerate}
 
 \textbf{Alternative flows:}
 \begin{itemize}
-  \item At step 1, the maintainer publishes the current state of the
-    specification instead, for a review. The document names that state.
+  \item At step 1, the maintainer selects a release of the specification
+    instead. The document names the release.
 \end{itemize}
 
 \textbf{Outcome:} the readers have the specification, in PDF or in HTML as
@@ -826,7 +840,7 @@ specification.
     the change set, it updates the references to the interface artifacts
     that 3.2 holds under new versions.
   \item The change set is accepted, and the listed artifacts become suspect.
-  \item The author reviews them (\reqref{UC-IMPACT.REVIEW-01}): most still
+  \item The author reviews them (\reqref{UC-IMPACT.REVIEW-02}): most still
     hold, and one is revised.
 \end{enumerate}
 
@@ -941,7 +955,7 @@ An author groups edits into a change set and submits it.
 \textbf{Main flow:}
 \begin{enumerate}
   \item The author starts a change set, describing its purpose.
-  \item The author makes the edits (\reqref{UC-EDIT.ARTIFACT-01}).
+  \item The author makes the edits (\reqref{UC-EDIT.ARTIFACT-02}).
   \item The author submits the change set.
   \item The change set gets the approvals that the project requires
     (\reqref{UC-COLLAB.REVIEW-01}), and reqman accepts it, applying all its
@@ -1081,7 +1095,7 @@ one history.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{UC-INTEROP.IMPORT-01}[draft][useCase]{Import a LaTeX specification}
+\begin{requirement}{UC-INTEROP.IMPORT-02}[draft][useCase]{Import a LaTeX specification}
 A project's maintainer imports a specification written with
 \texttt{reqman.sty}.
 
@@ -1097,13 +1111,14 @@ toolchain, and its tracing report is at hand.
     artifacts with their identifiers, types, stereotypes, statuses, titles,
     relationships, obligations and bodies; and the links of its file of
     external links and of the markers in its source code.
-  \item reqman reports each construct of a body that its body format cannot
-    express, with the artifact, the construct's place and what was kept in
-    its stead, and keeps the original text with the artifact.
+    \item reqman reports each construct of a body or a section that its text
+    format cannot express, with the artifact or section, the construct's
+    place and what was kept in its stead, and keeps the original text with
+    it.
   \item The maintainer requests reqman's checks, and compares them with the
     predecessor's tracing report: the same unmet obligations, unaccounted
     artifacts and orphans.
-  \item The maintainer rewrites the lost constructs in reqman's body format,
+    \item The maintainer rewrites the lost constructs in reqman's text format,
     in a change set.
 \end{enumerate}
 
@@ -1299,18 +1314,36 @@ override of \reqref{HLR-MODEL.ARTIFACT-01} the other way.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-MODEL.GRAMMAR-01}[draft][functionalRequirement]{Identifier grammar}
+\begin{requirement}{FRE-MODEL.GRAMMAR-02}[draft][functionalRequirement]{Identifier grammar}
 reqman shall accept as an artifact's identifier only three parts joined by
-hyphens: the prefix of the artifact's type; a SUBID of one or more names
-joined by dots, each name made of letters and digits; and a version of two
-or more decimal digits.
+hyphens: the prefix of the artifact's type, of one or more of the capital
+letters A to Z; a SUBID of one or more names joined by dots, each name of
+one or more of the capital letters A to Z and the digits 0 to 9; and a
+version, a positive whole number written with two digits, as 01 to 99, or
+with more digits and no leading zero, as 100.
 
 The first name of the SUBID is the artifact's domain:
 \reqref{HLR-MODEL.VERSION-01} belongs to the MODEL domain.
 
 \emph{Rationale:} this is the form of the predecessor's identifiers, whose
-two hyphens \texttt{reqman.sty} enforces. The identifiers of an imported
-specification stay valid (\reqref{HLR-INTEROP.IMPORT-01}).
+two hyphens \texttt{reqman.sty} enforces; the identifiers of an imported
+specification stay valid (\reqref{HLR-INTEROP.IMPORT-01}). Capital letters
+alone, and a single way of writing each version, give each identifier one
+spelling, so that two spellings cannot name one artifact or one version.
+
+\deriveReqt{HLR-MODEL.IDENTIFIER-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-MODEL.KEYFIXED-01}[draft][functionalRequirement]{Type and SUBID fixed}
+IF a change set changes the type or the SUBID of an artifact that the
+project already holds, THEN reqman shall reject the change set.
+
+\emph{Rationale:} the type's prefix and the SUBID are the artifact's key, on
+which its history, the references to it and its citations in code rest
+(\reqref{HLR-MODEL.HISTORY-01}). To rename an artifact, an author adds a
+new one and deprecates the old.
 
 \deriveReqt{HLR-MODEL.IDENTIFIER-01}
 \reqcover{satisfy}{ADR}
@@ -1346,24 +1379,28 @@ predecessor's tracing report flags them too.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-MODEL.TYPEINUSE-01}[draft][functionalRequirement]{Types in use kept}
-IF a change set removes an artifact type, or changes its prefix, while the
-project holds an artifact of that type, THEN reqman shall reject the change
-set.
+\begin{requirement}{FRE-MODEL.TYPEINUSE-02}[draft][functionalRequirement]{Types in use kept}
+IF a change set removes an artifact type, or changes its prefix, and the
+project would hold an artifact of that type once the change set is
+accepted, THEN reqman shall reject the change set.
 
 \deriveReqt{HLR-MODEL.TYPES-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-MODEL.DANGLING-01}[draft][functionalRequirement]{Relationships to existing artifacts}
-IF a change set adds a relationship whose target is neither an artifact of
-the project nor an interface artifact of a release on which the project
+\begin{requirement}{FRE-MODEL.DANGLING-02}[draft][functionalRequirement]{References to existing artifacts}
+IF a change set would leave a relationship, or a reference in a title, a
+body or a narrative section, whose target is neither an artifact of the
+project nor an interface artifact of a release on which the project
 depends, THEN reqman shall reject the change set.
 
 \emph{Rationale:} an artifact not yet written can be named only by a coverage
 obligation (\reqref{HLR-MODEL.COVERAGE-01}), which records a plan. A
-relationship states a fact about two artifacts that exist.
+relationship states a fact about two artifacts that exist, and a reference
+leads a reader to one; the model rules count both
+(\reqref{HLR-EDIT.VALIDATE-01}). A change set that removes an artifact
+therefore also removes, or redirects, what still targets it.
 
 \deriveReqt{HLR-MODEL.RELATIONS-01}
 \reqcover{satisfy}{ADR}
@@ -1393,10 +1430,10 @@ hide a gap from the report of \reqref{HLR-CHECK.COVERAGE-01}.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-MODEL.MEETABLE-01}[draft][functionalRequirement]{Obligations that can be met}
-IF a user declares a coverage obligation whose relationship kind is none of
-those of \reqref{HLR-MODEL.RELATIONS-01}, or whose artifact type the project
-does not declare, THEN reqman shall refuse the declaration.
+\begin{requirement}{FRE-MODEL.MEETABLE-02}[draft][functionalRequirement]{Obligations that can be met}
+IF a change set declares a coverage obligation whose relationship kind is
+none of those of \reqref{HLR-MODEL.RELATIONS-01}, or whose artifact type the
+project does not declare, THEN reqman shall reject the change set.
 
 \emph{Rationale:} no relationship could ever meet such an obligation. The
 predecessor accepts one, and reports a gap that never closes.
@@ -1415,10 +1452,10 @@ number, written with at least two digits.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-MODEL.UNDONE-01}[draft][functionalRequirement]{Undone alterations keep the version}
-IF the edits of a change set leave an artifact's title and body as they were
-before the change set, THEN reqman shall keep the artifact's earlier
-version.
+\begin{requirement}{FRE-MODEL.UNDONE-02}[draft][functionalRequirement]{Undone alterations keep the version}
+WHEN reqman accepts a change set whose edits leave an artifact's title and
+body as they were before the change set, reqman shall keep the artifact's
+earlier version.
 
 \emph{Rationale:} a new version tells every reader that what they rely on has
 changed; an alteration made and then undone changes nothing.
@@ -1880,9 +1917,10 @@ a reviewer weighs it knowing what it reaches
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-IMPACT.REMOVAL-01}[draft][functionalRequirement]{Removal and deprecation reach}
-WHEN reqman lists the impact of a change set, reqman shall count the removal
-or the deprecation of an artifact as an alteration of it.
+\begin{requirement}{FRE-IMPACT.REMOVAL-02}[draft][functionalRequirement]{Removal and deprecation reach}
+WHEN reqman lists the impact of a change set, or marks the dependents of
+what an accepted change set alters, reqman shall count the removal or the
+deprecation of an artifact as an alteration of it.
 
 \emph{Rationale:} a dependent of a removed or deprecated artifact has lost
 what it derives from, refines or is verified against. Its authors need to
@@ -1917,13 +1955,14 @@ alter an artifact at its head.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-IMPACT.MARK-01}[draft][functionalRequirement]{What a suspect mark records}
+\begin{requirement}{FRE-IMPACT.MARK-02}[draft][functionalRequirement]{What a suspect mark records}
 reqman shall record a suspect mark on a dependent for each alteration that
 makes it suspect, with the altered artifact, its versions before and after
 the alteration, and the change set that altered it.
 
-A review of the dependent clears every mark made before it, so the reviewer
-weighs every alteration not yet reviewed. A dependent is suspect while it
+A review answers one alteration, and clears the mark of that alteration and
+every earlier mark on the dependent, so the reviewer weighs every
+alteration not yet reviewed. A dependent is suspect while it
 holds a mark that no review has cleared.
 
 \deriveReqt{HLR-IMPACT.SUSPECT-01}
@@ -2064,6 +2103,22 @@ THEN reqman shall keep the conflict open until that change set is accepted.
 the specification; and the change set may yet be rejected.
 
 \deriveReqt{HLR-CONFLICT.RECORD-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-CONFLICT.HUMAN-01}[draft][functionalRequirement]{Only humans settle conflicts}
+IF an agent records the confirmation, the dismissal or the resolution of a
+conflict, THEN reqman shall refuse the record.
+
+\emph{Rationale:} \reqref{HLR-CONFLICT.RECORD-01} keeps a conflict open
+until a human user records its resolution, and
+\reqref{HLR-CONFLICT.CANDIDATE-01} keeps a candidate until a human user
+decides on it. In the bootstrap release, where records enter the repository
+as files, refusing the record is rejecting the change set that holds it.
+
+\deriveReqt{HLR-CONFLICT.RECORD-01}
+\deriveReqt{HLR-CONFLICT.CANDIDATE-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2307,13 +2362,17 @@ reqman shall give with it the artifact's current version.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-CODE.CITEFILES-01}[draft][functionalRequirement]{Files read for citations}
+\begin{requirement}{FRE-CODE.CITEFILES-02}[draft][functionalRequirement]{Files read for citations}
 reqman shall read for citations every text file of the governed system's
-repository except those that the project excludes.
+repository outside the specification's directory, except those that the
+project excludes.
 
 \emph{Rationale:} build scripts, configuration files and documentation cite
 artifacts too. The predecessor reads only Rust sources. A binary file, such
 as an image or a compiled program, holds no citation that a person wrote.
+The specification's own files name artifacts by their nature, and its
+records name earlier versions on purpose: they hold references
+(\reqref{HLR-IMPACT.REFERENCES-01}), not citations.
 
 \deriveReqt{HLR-CODE.CITATIONS-01}
 \reqcover{satisfy}{ADR}
@@ -3386,15 +3445,18 @@ outside reqman, with the tools they already use
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-INTEROP.EXTVERSION-01}[draft][functionalRequirement]{Outside edits need versions}
+\begin{requirement}{FRE-INTEROP.EXTVERSION-02}[draft][functionalRequirement]{Outside edits fully versioned}
 reqman shall provide a default rule, blocking a change by default, that a
-change made outside reqman breaches when it alters an artifact without
-giving the artifact its next version.
+change made outside reqman breaches when it lacks an edit that reqman would
+have generated for it: the next version of an artifact whose title or body
+it alters, or the update of a reference, in a title, a body or a narrative
+section, to an artifact to which it gives a new version.
 
-\emph{Rationale:} reqman cannot give the version itself to a change that it
-did not make. Continuous integration reports the breach
-(\reqref{HLR-CHECK.CI-01}), and the author fixes it in the working copy
-(\reqref{FRE-INTEROP.FIXUP-01}).
+\emph{Rationale:} reqman cannot make these edits itself in a change that it
+did not make, and a reference left at an earlier version would mislead its
+readers (\reqref{HLR-IMPACT.REFERENCES-01}). Continuous integration reports
+the breach (\reqref{HLR-CHECK.CI-01}), and the author fixes it in the
+working copy (\reqref{FRE-INTEROP.FIXUP-01}).
 
 \deriveReqt{HLR-INTEROP.EXTERNAL-01}
 \reqcover{satisfy}{ADR}
@@ -3452,13 +3514,13 @@ implementation markers in the source code declare.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-INTEROP.IMPORTSAME-01}[draft][functionalRequirement]{Import checked against LaTeX}
+\begin{requirement}{FRE-INTEROP.IMPORTSAME-02}[draft][functionalRequirement]{Import checked against LaTeX}
 reqman shall report, in the checks of a specification that it imported from
 \texttt{reqman.sty}, the unmet coverage obligations, unaccounted artifacts
 and orphans that the predecessor's tracing report gives for that
-specification, but for the differences that this chapter makes.
+specification, but for the three differences below.
 
-These differences are three. reqman leaves out the obligations of deprecated
+reqman leaves out the obligations of deprecated
 artifacts (\reqref{FRE-CHECK.UNMET-01}), counts no obligation as met by a
 deprecated artifact (\reqref{FRE-MODEL.MET-01}), and does not count as an
 orphan an artifact that has a terminal marker (\reqref{FRE-CHECK.ORPHAN-01}).
@@ -3472,25 +3534,26 @@ bootstrap release holds it (\reqref{HLR-SCOPE.BOOTSTRAP-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-INTEROP.LOSSLOCATE-01}[draft][functionalRequirement]{Where each loss is}
-reqman shall give with each construct that an import reports the artifact,
-the place of the construct in the artifact's body, and what reqman kept in
-its stead.
+\begin{requirement}{FRE-INTEROP.LOSSLOCATE-02}[draft][functionalRequirement]{Where each loss is}
+reqman shall give with each construct that an import reports the artifact
+or the narrative section that holds it, the place of the construct in its
+text, and what reqman kept in its stead.
 
-\deriveReqt{HLR-INTEROP.LOSSES-01}
+\deriveReqt{HLR-INTEROP.LOSSES-02}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-INTEROP.LOSSORIGINAL-01}[draft][functionalRequirement]{Original text kept}
-reqman shall keep, with its artifact, the original text of each imported
-construct that reqman's body format could not express.
+\begin{requirement}{FRE-INTEROP.LOSSORIGINAL-02}[draft][functionalRequirement]{Original text kept}
+reqman shall keep, with its artifact or narrative section, the original
+text of each imported construct that reqman's text format could not
+express.
 
 \emph{Rationale:} nothing is then lost for good: an author can rewrite the
-construct from it, and a later release whose body format can express the
+construct from it, and a later release whose text format can express the
 construct can recover it.
 
-\deriveReqt{HLR-INTEROP.LOSSES-01}
+\deriveReqt{HLR-INTEROP.LOSSES-02}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}

@@ -12,10 +12,10 @@ case. A test case passes when each of its steps yields the result that it
 expects, and fails otherwise. The tests that carry out a test case cite it,
 so that reqman's specification links each test case to its tests and,
 from the release that keeps test runs, to their results
-(\reqref{SDS-TEST.SUITES-01}).
+(\reqref{SDS-TEST.SUITES-02}).
 
 \paragraph{Methods.} A test case's method says where it runs. The first
-four are the suites of \reqref{SDS-TEST.SUITES-01}, which continuous
+four are the suites of \reqref{SDS-TEST.SUITES-02}, which continuous
 integration runs on each change to reqman's repository.
 \begin{itemize}
   \item \textbf{Acceptance:} a feature of \texttt{tests/features}. A test
@@ -52,13 +52,17 @@ with each role of \reqref{FRE-TENANT.ROLES-01} work on it, and an agent
 acts for its author. A step that accepts a change set accepts it through
 the service; in the bootstrap release, where the repository holds the
 specification, the step merges a commit to the main line instead
-(\reqref{FDS-INTEROP.MAINLINE-01}).
+(\reqref{FDS-INTEROP.MAINLINE-02}).
 
 \paragraph{Releases.} A test case enters the suites with the release that
 delivers what it verifies: the test cases of artifacts that the bootstrap
 release does not meet run from the release that meets them, and the
 scenario of a use case flow from the release that can carry the flow out
-(\reqref{HLR-TEST.ACCEPT-01}). A measurement
+(\reqref{HLR-TEST.ACCEPT-01}). Likewise, a step that needs what only a
+later release delivers, such as a role, a finding, a thread, a candidate
+conflict, a parameter, an approval, a release or a dependency on another
+project's release, runs from that release, and so does the part of a
+method that needs PostgreSQL or the web client. A measurement
 whose bound the stakeholder has not yet given reports the times it
 measures, and passes or fails once the bound is given.
 
@@ -74,7 +78,7 @@ These test cases verify that reqman takes its own specification over from
 the LaTeX toolchain, that a project moves to a later release of reqman
 with all it holds, and that the check of a change keeps pace with agents.
 
-\begin{requirement}{TC-SCOPE.BOOTSTRAP-01}[draft][verify]{Taking this specification over}
+\begin{requirement}{TC-SCOPE.BOOTSTRAP-02}[draft][verify]{Taking this specification over}
 \textbf{Method:} acceptance, with the bootstrap release, under Debian
 GNU/Linux 13.
 
@@ -96,18 +100,19 @@ export and the tracing report that the LaTeX toolchain built from it.
     citation listed with the artifact.
   \item Main flow, step 5: alter an accepted artifact. Expect the impact of
     the change set to list the artifact's dependents, and each of them
-    marked suspect until it is reviewed.
+    marked suspect. Review one of them, and expect its mark cleared and
+    the others' kept.
   \item Main flow, step 6: publish the specification. Expect a document
     that holds every artifact of the project, built without the LaTeX
     toolchain.
   \item Alternative flow at step 1: import a specification whose chapter
     holds a TikZ figure. Expect the import to report the figure, with its
-    file and line, as a construct that reqman's body format cannot express.
-    Rewrite it in that format, and expect the next check to report nothing
-    about it.
+    section and its place in the section's text, as a construct that
+    reqman's text format cannot express. Rewrite it in that format, and
+    expect no block marked as LaTeX left in the section.
 \end{enumerate}
 
-\verify{UC-SCOPE.BOOTSTRAP-01}
+\verify{UC-SCOPE.BOOTSTRAP-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -212,12 +217,13 @@ identifiers, types, relationships and obligations, versions and their
 history, sections, parameters, and the core library and store that hold
 them.
 
-\begin{requirement}{TC-MODEL.HISTORY-01}[draft][verify]{Tracing an artifact's history}
+\begin{requirement}{TC-MODEL.HISTORY-02}[draft][verify]{Tracing an artifact's history}
 \textbf{Method:} acceptance.
 
-\textbf{Setup:} the sample project, with an artifact altered by three
-accepted change sets, written by a human user, by an agent acting for that
-user, and by another human user; and a section altered by two.
+\textbf{Setup:} the sample project, with an artifact created by an
+accepted change set and altered by two more, the three written by a human
+user, by an agent acting for that user, and by another human user; and a
+section altered by two.
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -240,33 +246,40 @@ user, and by another human user; and a section altered by two.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-MODEL.IDENT-01}[draft][verify]{Identifiers, keys and versions}
+\begin{requirement}{TC-MODEL.IDENT-02}[draft][verify]{Identifiers, keys and versions}
 \textbf{Method:} crate tests of the core library; API.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item Parse \texttt{FRE-CHECK.RUN-01}, \texttt{HLR-A-100} and
     \texttt{ADR-ARCH.TIERS2.X-07}. Expect each accepted, with its prefix,
-    SUBID and version (\reqref{FRE-MODEL.GRAMMAR-01}).
+    SUBID and version (\reqref{FRE-MODEL.GRAMMAR-02}).
   \item Parse identifiers with a hyphen too many, as
     \texttt{FRE-CHECK-RUN-01}; with an empty name, as
     \texttt{FRE-CHECK..RUN-01} and \texttt{FRE-.RUN-01}; with a version of
     one digit, as \texttt{FRE-CHECK.RUN-1}, or not of digits, as
-    \texttt{FRE-CHECK.RUN-0A}; and with a name that holds an underscore or
-    a space, as \texttt{FRE-CHECK.RUN\_X-01} and
-    \texttt{FRE-CHECK.RUN X-01}. Expect each refused
-    (\reqref{FRE-MODEL.GRAMMAR-01}).
+    \texttt{FRE-CHECK.RUN-0A}; with a name that holds an underscore, a
+    space or a small letter, as \texttt{FRE-CHECK.RUN\_X-01},
+    \texttt{FRE-CHECK.RUN X-01} and \texttt{FRE-check.RUN-01}; with a
+    prefix that holds a digit, as \texttt{FR2-CHECK.RUN-01}; and with a
+    version of zero, as \texttt{FRE-CHECK.RUN-00}, or of three digits that
+    begin with a zero, as \texttt{FRE-CHECK.RUN-001}. Expect each refused
+    (\reqref{FRE-MODEL.GRAMMAR-02}).
   \item Submit a change set that adds \texttt{FRE-CHECK.RUN-02} to a
     project that holds \texttt{FRE-CHECK.RUN-01}, then one that adds two
     new artifacts with the same prefix and SUBID. Expect each rejected,
     naming the two artifacts (\reqref{FRE-MODEL.UNIQUE-01}).
   \item Alter and accept artifacts at versions 01, 09, 99 and 100. Expect
-    versions 02, 10, 100 and 101 (\reqref{FRE-MODEL.NEXTVERSION-01}).
+        versions 02, 10, 100 and 101 (\reqref{FRE-MODEL.NEXTVERSION-01}).
+  \item Submit a change set that changes the SUBID of an accepted artifact,
+    and one that changes its type. Expect each rejected
+    (\reqref{FRE-MODEL.KEYFIXED-01}).
 \end{enumerate}
 
-\verify{FRE-MODEL.GRAMMAR-01}
+\verify{FRE-MODEL.GRAMMAR-02}
 \verify{FRE-MODEL.UNIQUE-01}
 \verify{FRE-MODEL.NEXTVERSION-01}
+\verify{FRE-MODEL.KEYFIXED-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -290,17 +303,17 @@ user, and by another human user; and a section altered by two.
   \item Submit a change set that removes the type FRE, and one that changes
     its prefix, while the project holds an FRE artifact. Expect each
     rejected. Remove a type that no artifact has, and expect the change set
-    accepted (\reqref{FRE-MODEL.TYPEINUSE-01}).
+    accepted (\reqref{FRE-MODEL.TYPEINUSE-02}).
 \end{enumerate}
 
 \verify{FRE-MODEL.TYPEROLE-01}
 \verify{FRE-MODEL.STEREOTYPE-01}
 \verify{FRE-MODEL.UNDECLARED-01}
-\verify{FRE-MODEL.TYPEINUSE-01}
+\verify{FRE-MODEL.TYPEINUSE-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-MODEL.RELATIONS-01}[draft][verify]{Relationships and obligations}
+\begin{requirement}{TC-MODEL.RELATIONS-02}[draft][verify]{Relationships and obligations}
 \textbf{Method:} API; crate tests of the core library.
 
 \textbf{Setup:} the sample project, which depends on a release of another
@@ -311,7 +324,12 @@ project with one artifact in its public interface and one outside it.
   \item Submit change sets that add relationships to an identifier that no
     artifact has, to the other project's interface artifact, and to its
     other artifact. Expect the second accepted, and the first and third
-    rejected (\reqref{FRE-MODEL.DANGLING-01}).
+        rejected (\reqref{FRE-MODEL.DANGLING-02}).
+  \item Submit a change set that removes an artifact that a relationship of
+    another artifact targets, and one that removes an artifact to which a
+    narrative section refers. Expect each rejected, naming the relationship
+    or the reference, and each accepted once it removes those too
+    (\reqref{FRE-MODEL.DANGLING-02}).
   \item Record in artifact A a conflict with artifact B. Expect the
     conflict among the relationships of both A and B
     (\reqref{FRE-MODEL.MUTUAL-01}).
@@ -321,15 +339,15 @@ project with one artifact in its public interface and one outside it.
   \item Give an artifact the obligation to be satisfied by one named ADR.
     Expect it unmet when another ADR satisfies the artifact, and met when
     the named one does (\reqref{FRE-MODEL.MET-01}).
-  \item Declare an obligation whose kind is \texttt{implements}, and one
-    whose type the project does not declare. Expect each refused
-    (\reqref{FRE-MODEL.MEETABLE-01}).
+    \item Submit change sets that declare an obligation whose kind is
+    \texttt{implements}, and one whose type the project does not declare.
+    Expect each rejected (\reqref{FRE-MODEL.MEETABLE-02}).
 \end{enumerate}
 
-\verify{FRE-MODEL.DANGLING-01}
+\verify{FRE-MODEL.DANGLING-02}
 \verify{FRE-MODEL.MUTUAL-01}
 \verify{FRE-MODEL.MET-01}
-\verify{FRE-MODEL.MEETABLE-01}
+\verify{FRE-MODEL.MEETABLE-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -341,7 +359,7 @@ project with one artifact in its public interface and one outside it.
   \item Accept a change set whose edits alter an artifact's body and then
     restore it, and another whose edits alter its title and then restore
     it. Expect the artifact's version unchanged, and no new version in its
-    history (\reqref{FRE-MODEL.UNDONE-01}).
+    history (\reqref{FRE-MODEL.UNDONE-02}).
   \item Alter an artifact twice, then request its version 01. Expect that
     version, with the change set that produced it, that change set's
     author, and the time it was accepted (\reqref{FRE-MODEL.PAST-01}).
@@ -350,7 +368,7 @@ project with one artifact in its public interface and one outside it.
     (\reqref{FRE-MODEL.PAST-01}).
 \end{enumerate}
 
-\verify{FRE-MODEL.UNDONE-01}
+\verify{FRE-MODEL.UNDONE-02}
 \verify{FRE-MODEL.PAST-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
@@ -441,26 +459,26 @@ project with one artifact in its public interface and one outside it.
 \begin{enumerate}
   \item Record a finding, then a resolution of it. Expect it open, then
     closed. Do the same with a thread, then reopen it. Expect the thread
-    open again (\reqref{FDS-MODEL.OPENITEMS-01}).
+    open again (\reqref{FDS-MODEL.OPENITEMS-02}).
   \item Record a confirmed conflict, then a resolution that names a change
     set still under review. Expect the conflict open until that change set
-    is accepted, and closed after (\reqref{FDS-MODEL.OPENITEMS-01}).
+    is accepted, and closed after (\reqref{FDS-MODEL.OPENITEMS-02}).
   \item On two branches, write two records that follow the same finding,
     then merge the branches. Expect one state, that of the later record by
     time, and by identifier at equal times
-    (\reqref{FDS-MODEL.OPENITEMS-01}).
+    (\reqref{FDS-MODEL.OPENITEMS-02}).
   \item Dismiss a candidate conflict that a check detects. Expect it left
     out of the next check, and reported again once one of its two
-    artifacts has a new version (\reqref{FDS-MODEL.OPENITEMS-01}).
+    artifacts has a new version (\reqref{FDS-MODEL.OPENITEMS-02}).
   \item After the steps above, build the open items again from every
     record of the project. Expect them equal to the service's index
-    (\reqref{FDS-MODEL.OPENITEMS-01}).
+    (\reqref{FDS-MODEL.OPENITEMS-02}).
   \item In the bootstrap release, write a record in the working tree.
     Expect it shown to its author at once, and counted by the CI check of
-    the change that carries it (\reqref{FDS-MODEL.OPENITEMS-01}).
+    the change that carries it (\reqref{FDS-MODEL.OPENITEMS-02}).
 \end{enumerate}
 
-\verify{FDS-MODEL.OPENITEMS-01}
+\verify{FDS-MODEL.OPENITEMS-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -493,7 +511,7 @@ library.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-MODEL.STORE-01}[draft][verify]{The log and records in the store}
+\begin{requirement}{TC-MODEL.STORE-02}[draft][verify]{The log and records in the store}
 \textbf{Method:} API, with PostgreSQL and with SQLite; inspection of the
 schema.
 
@@ -501,22 +519,23 @@ schema.
 \begin{enumerate}
   \item Compare the store's tables with the design. Expect each table and
     column it lists, and the account on each row of an account's data
-    (\reqref{SDS-MODEL.STORE-01}).
-  \item Accept change sets and write records, then, with the instances'
-    role, update and delete a row of \texttt{log\_entries} and one of
-    \texttt{records}. Expect the database to refuse each
-    (\reqref{SDS-MODEL.STORE-01}).
+    (\reqref{SDS-MODEL.STORE-02}).
+    \item Accept change sets and write records, then, connected as the
+    instances are, update and delete a row of \texttt{log\_entries} and one
+    of \texttt{records}. Expect the database to refuse each: PostgreSQL by
+    the role's grants, SQLite by its triggers
+    (\reqref{SDS-MODEL.STORE-02}).
   \item Drop the derived indexes and build them again from the log and the
     records. Expect them equal to those that the service kept current
-    (\reqref{SDS-MODEL.STORE-01}).
+    (\reqref{SDS-MODEL.STORE-02}).
   \item With the bootstrap release, merge change sets and records of the
     sample project to its main line, then list what the store holds.
     Expect no log and no records: only data derived from the repository,
     the queue, the events and the agents' tokens
-    (\reqref{SDS-MODEL.STORE-01}).
+    (\reqref{SDS-MODEL.STORE-02}).
 \end{enumerate}
 
-\verify{SDS-MODEL.STORE-01}
+\verify{SDS-MODEL.STORE-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -527,7 +546,7 @@ These test cases verify that an author writes an artifact without markup:
 its attributes and links chosen in forms, its body in rich content, with
 offers for references, and each breach shown while the artifact is edited.
 
-\begin{requirement}{TC-EDIT.ARTIFACT-01}[draft][verify]{Writing an artifact}
+\begin{requirement}{TC-EDIT.ARTIFACT-02}[draft][verify]{Writing an artifact}
 \textbf{Method:} acceptance.
 
 \textbf{Setup:} the sample project, which depends on a release of another
@@ -540,29 +559,30 @@ project, and declares no parameter yet.
     identifier formed with the type's prefix and version 01, and its
     status draft.
   \item Main flow, step 4: write a body that holds formatted text, a list,
-    a table, a formula and a diagram. Expect each read back as written.
-  \item Main flow, step 5: request the offers for a reference with part of
-    an identifier. Expect the matching artifacts of the project and of the
-    other project's interface. Pick one, and expect a reference to its
-    current version.
-  \item Main flow, steps 6 and 7: add two relationships and an obligation,
-    and the range that the artifact allows for a parameter. Expect each
-    held by the artifact.
-  \item Main flow, step 8: write a SUBID outside the grammar, then a
+    a table, a formula, a diagram and a reference to another artifact by
+    its identifier. Expect each read back as written, and the reference
+    to the artifact's current version.
+  \item Main flow, step 5: add two relationships, naming their targets, and
+    an obligation. Expect each held by the artifact.
+  \item Main flow, step 6: write a SUBID outside the grammar, then a
     relationship to an identifier that no artifact has. Expect each breach
     at its place, naming its rule; remove them, and expect none.
-  \item Main flow, steps 9 and 10: alter the body of an existing artifact,
+  \item Main flow, steps 7 and 8: alter the body of an existing artifact,
     and submit. Expect the artifact at its next version, the references to
     it updated, and the change set submitted.
-  \item Alternative flow at step 7: declare a parameter with its name and
+  \item Alternative flow, offers: request the offers for a reference with
+    part of an identifier. Expect the matching artifacts of the project and
+    of the other project's interface. Pick one, and expect a reference to
+    its current version.
+  \item Alternative flow, parameter: declare a parameter with its name and
     unit, then give a range of it in two artifacts. Expect one parameter,
-    used by both.
-  \item Alternative flow at step 8: add a relationship that closes a cycle
+    used by both, and each range held by its artifact.
+  \item Alternative flow at step 6: add a relationship that closes a cycle
     of derivation through two other artifacts. Expect the breach, naming
     the artifacts of the cycle.
 \end{enumerate}
 
-\verify{UC-EDIT.ARTIFACT-01}
+\verify{UC-EDIT.ARTIFACT-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -596,7 +616,7 @@ project, and declares no parameter yet.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-EDIT.VALIDATE-01}[draft][verify]{Breaches shown while editing}
+\begin{requirement}{TC-EDIT.VALIDATE-02}[draft][verify]{Breaches shown while editing}
 \textbf{Method:} client, with the desktop and the web client; crate tests
 of the core library.
 
@@ -606,22 +626,23 @@ of the core library.
     that no artifact has. Expect each breach marked at the field or the
     passage that holds it, naming its rule
     (\reqref{FRE-EDIT.BREACHAT-01}).
-  \item Add a relationship that closes a cycle of derivation through two
-    other artifacts, and remove the relationship that met another
-    artifact's obligation. Expect each breach listed, naming the other
-    artifacts (\reqref{FRE-EDIT.BREACHWIDE-01}).
+    \item Add a relationship that closes a cycle of derivation through two
+    other artifacts, and remove a relationship that is the only one of the
+    artifact it targets. Expect each breach listed, naming the other
+    artifacts: those of the cycle, and the one left without a relationship
+    (\reqref{FRE-EDIT.BREACHWIDE-01}).
   \item Make twenty edits in quick succession while a check runs. Expect
     the breaches shown at the end to be those of the last edit
-    (\reqref{FDS-EDIT.VALIDATE-01}).
+    (\reqref{FDS-EDIT.VALIDATE-02}).
   \item For each artifact of this specification, check a candidate state
     of it as the editor does, and the whole state as the checks do. Expect
     the editor's breaches to be those of the checks that concern the
-    candidate (\reqref{FDS-EDIT.VALIDATE-01}).
+    candidate (\reqref{FDS-EDIT.VALIDATE-02}).
 \end{enumerate}
 
 \verify{FRE-EDIT.BREACHAT-01}
 \verify{FRE-EDIT.BREACHWIDE-01}
-\verify{FDS-EDIT.VALIDATE-01}
+\verify{FDS-EDIT.VALIDATE-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -902,7 +923,7 @@ conflict.
 \textbf{Steps:}
 \begin{enumerate}
   \item Create a project. Expect its rules to be those of the registry,
-    each in its default state (\reqref{SDS-CHECK.REGISTRY-01}).
+    each in its default state (\reqref{SDS-CHECK.REGISTRY-02}).
   \item In a change set, turn a rule off, turn another on, mark one
     blocking and another not, and change the list of vague terms, the list
     of escape clauses, the longest title and the roles allowed at an end of
@@ -915,18 +936,18 @@ conflict.
     (\reqref{FRE-CHECK.RULECHANGE-01}).
   \item Check a project whose project file records an earlier release than
     the one under test. Expect each default rule that a later release
-    added to be off (\reqref{SDS-CHECK.REGISTRY-01}).
+    added to be off (\reqref{SDS-CHECK.REGISTRY-02}).
   \item For each rule of the registry, check its example of a breach and
     its example of a fix. Expect the rule to report the first and not the
     second, and each rule to have an identifier, a kind, a default state,
     the release that added it, and its settings with their types and
-    defaults (\reqref{SDS-CHECK.REGISTRY-01}).
+    defaults (\reqref{SDS-CHECK.REGISTRY-02}).
 \end{enumerate}
 
 \verify{FRE-CHECK.ADOPT-01}
 \verify{FRE-CHECK.SETTINGS-01}
 \verify{FRE-CHECK.RULECHANGE-01}
-\verify{SDS-CHECK.REGISTRY-01}
+\verify{SDS-CHECK.REGISTRY-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -937,21 +958,21 @@ conflict.
 \begin{enumerate}
   \item Check the sample project through the service, through
     \texttt{reqman check} on a working copy, and in the desktop client.
-    Expect the three reports equal (\reqref{FDS-CHECK.PIPELINE-01}).
+    Expect the three reports equal (\reqref{FDS-CHECK.PIPELINE-02}).
   \item Run the checks of the service with its rules in parallel, and in
-    turn. Expect equal reports (\reqref{FDS-CHECK.PIPELINE-01}).
+    turn. Expect equal reports (\reqref{FDS-CHECK.PIPELINE-02}).
   \item Commit a file whose front matter breaks its schema. Expect the
-    file reported by the reading (\reqref{FDS-CHECK.PIPELINE-01}).
+    file reported by the reading (\reqref{FDS-CHECK.PIPELINE-02}).
   \item Request the checks of a generated specification of \emph{A}
     artifacts. Expect them run as a job of the service, whose result the
-    user receives when it ends (\reqref{FDS-CHECK.PIPELINE-01}).
+    user receives when it ends (\reqref{FDS-CHECK.PIPELINE-02}).
 \end{enumerate}
 
-\verify{FDS-CHECK.PIPELINE-01}
+\verify{FDS-CHECK.PIPELINE-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-CHECK.CICHECK-01}[draft][verify]{The CI check, base and head}
+\begin{requirement}{TC-CHECK.CICHECK-02}[draft][verify]{The CI check, base and head}
 \textbf{Method:} surfaces, for \texttt{reqman check}, with a repository in
 the fixtures.
 
@@ -959,7 +980,7 @@ the fixtures.
 \begin{enumerate}
   \item Run the command at a release other than the one that the project
     file pins. Expect it stopped, naming both releases
-    (\reqref{FDS-CHECK.CICHECK-01}).
+    (\reqref{FDS-CHECK.CICHECK-02}).
   \item On a base that holds one breach, check a change that brings in two
     others, one of them blocking. Expect the two reported, with the
     artifact or the source location of each, the base's breach not
@@ -971,9 +992,13 @@ the fixtures.
     first, and one breach by the second (\reqref{FRE-CHECK.BASELINE-01}).
   \item Check the same change twice. Expect the second run to take the
     base from the cache, and to read only the files that the change alters
-    (\reqref{FDS-CHECK.CICHECK-01}).
+    (\reqref{FDS-CHECK.CICHECK-02}).
   \item Validate the SARIF output against the schema of SARIF 2.1.0.
-    Expect it valid (\reqref{FDS-CHECK.CICHECK-01}).
+    Expect it valid (\reqref{FDS-CHECK.CICHECK-02}).
+    \item Check a change whose commits name an agent as co-author and that
+    adds the resolution of a conflict, and the same change without the
+    agent. Expect the first failed, naming the record, and the second
+    passed (\reqref{FRE-CONFLICT.HUMAN-01}).
   \item Run the command at the same release, with the same two revisions,
     on a developer's workstation under each supported system. Expect the
     breaches and the result that continuous integration reported
@@ -983,7 +1008,8 @@ the fixtures.
 \verify{FRE-CHECK.BASELINE-01}
 \verify{FRE-CHECK.CIREPORT-01}
 \verify{FRE-CHECK.LOCAL-01}
-\verify{FDS-CHECK.CICHECK-01}
+\verify{FRE-CONFLICT.HUMAN-01}
+\verify{FDS-CHECK.CICHECK-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -1024,7 +1050,7 @@ and dependents at each depth.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-IMPACT.REVIEW-01}[draft][verify]{Reviewing suspect dependents}
+\begin{requirement}{TC-IMPACT.REVIEW-02}[draft][verify]{Reviewing suspect dependents}
 \textbf{Method:} acceptance.
 
 \textbf{Setup:} the sample project, after the acceptance of a change set
@@ -1033,43 +1059,49 @@ three accepted ones, each with dependents of its own.
 
 \textbf{Steps:}
 \begin{enumerate}
-  \item Main flow, steps 1 and 2: as the agent, list the suspect
+  \item Main flow, steps 1 and 2: as the human user, list the suspect
     dependents and read each one's alteration. Expect the altered
     artifact's versions before and after, and the differences between
     them.
-  \item Main flow, step 3: as the agent, review the draft dependent and two
-    of the accepted ones as still holding. Expect the draft one no longer
-    suspect, and the other two reviews waiting for approval.
-  \item Main flow, step 4: as the agent, attach to the third accepted
-    dependent a change set that revises it. Expect it shown with the
-    dependent.
-  \item Main flow, step 5: as the human user, list the waiting reviews,
+  \item Main flow, step 3: review the draft dependent and two of the
+    accepted ones as still holding. Expect none of the three suspect.
+  \item Main flow, step 4: revise the third accepted dependent in a change
+    set, with a review that names it, and have the change set accepted.
+    Expect that dependent no longer suspect, and its own dependents
+    suspect.
+  \item Main flow, step 5: review each remaining suspect artifact, a step
+    further down at a time. Expect no artifact suspect at the end.
+  \item Alternative flow at step 1, from the setup again: as the agent,
+    review the draft dependent and two of the accepted ones as still
+    holding. Expect the draft one no longer suspect, and the other two
+    reviews waiting for approval; as the human user, list them, and
     approve one and reject the other at once. Expect the first dependent
     no longer suspect, and the second still suspect.
-  \item Main flow, step 6: accept the attached change set. Expect the
-    review of its dependent recorded, and that dependent's own dependents
-    suspect.
-  \item Main flow, step 7: review each remaining suspect artifact, a step
-    further down at a time. Expect no artifact suspect at the end.
+  \item Alternative flow at step 4: as the agent, attach to the third
+    accepted dependent a change set that revises it. Expect it shown with
+    the dependent; accept it, and expect the review of the dependent
+    recorded, and the dependent's own dependents suspect.
 \end{enumerate}
 
-\verify{UC-IMPACT.REVIEW-01}
+\verify{UC-IMPACT.REVIEW-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-IMPACT.TRAVERSE-01}[draft][verify]{Traversing to the dependents}
+\begin{requirement}{TC-IMPACT.TRAVERSE-02}[draft][verify]{Traversing to the dependents}
 \textbf{Method:} crate tests of the core library; API.
 
-\textbf{Setup:} artifacts B, C and D, where D derives from C, C from B and
-B from A; E, in conflict with A; X, reached from A by two chains of
-different lengths; and source code that cites A in a comment, B by a test
-name, and C by a marker.
+\textbf{Setup:} artifacts A to E and X, where D derives from C, C from B
+and B from A; E is in conflict with A; and X is reached from A by two
+chains, of three and of four relationships, through artifacts of their
+own; and source code that cites A in a comment, B by a test name, and C
+by a marker.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item Request, to a depth of two, the impact of a change set still being
     written that alters A. Expect B and E at depth one, C at depth two, and
-    neither D nor A's other artifacts (\reqref{FRE-IMPACT.PENDING-01},
+    neither D, nor X, nor the artifacts of X's chains
+    (\reqref{FRE-IMPACT.PENDING-01},
     \reqref{FDS-IMPACT.TRAVERSE-01}).
   \item Request it to the depth of X. Expect X with the shorter of its two
     chains, and the same chains in each of ten runs
@@ -1079,24 +1111,24 @@ name, and C by a marker.
     \reqref{FRE-IMPACT.CITEDETAIL-01}).
   \item Request the impact of a change set that removes A, and of one that
     deprecates it. Expect the dependents of step 1
-    (\reqref{FRE-IMPACT.REMOVAL-01}).
+    (\reqref{FRE-IMPACT.REMOVAL-02}).
   \item Request the impact of a change set that alters one artifact of a
     specification of 100,000 artifacts. Expect only the artifacts reached
     and their relationships read (\reqref{FDS-IMPACT.TRAVERSE-01}).
 \end{enumerate}
 
 \verify{FRE-IMPACT.PENDING-01}
-\verify{FRE-IMPACT.REMOVAL-01}
+\verify{FRE-IMPACT.REMOVAL-02}
 \verify{FRE-IMPACT.CODEREACH-01}
 \verify{FRE-IMPACT.CITEDETAIL-01}
 \verify{FDS-IMPACT.TRAVERSE-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-IMPACT.MARKS-01}[draft][verify]{Suspect marks and their reviews}
+\begin{requirement}{TC-IMPACT.MARKS-02}[draft][verify]{Suspect marks and their reviews}
 \textbf{Method:} API; crate tests of the core library.
 
-\textbf{Setup:} the artifacts of \reqref{TC-IMPACT.TRAVERSE-01}, all
+\textbf{Setup:} the artifacts of \reqref{TC-IMPACT.TRAVERSE-02}, all
 accepted.
 
 \textbf{Steps:}
@@ -1104,11 +1136,12 @@ accepted.
   \item Accept a change set that alters A. Expect a mark on B and on E,
     each with A, its versions before and after, and the change set; then
     alter A again, and expect a second mark on each
-    (\reqref{FRE-IMPACT.MARK-01}, \reqref{FDS-IMPACT.MARKS-01}).
-  \item As a human user, review B as still holding, answering the latest
-    alteration. Expect both of B's marks cleared, and the review recorded
-    with its reviewer, its time and its verdict
-    (\reqref{FRE-IMPACT.REVIEWREC-01}, \reqref{FDS-IMPACT.MARKS-01}).
+    (\reqref{FRE-IMPACT.MARK-02}, \reqref{FDS-IMPACT.MARKS-01}).
+    \item Accept a third alteration of A; then, as a human user, review B as
+    still holding, answering the second. Expect B's first two marks
+    cleared and its third kept, and the review recorded with its reviewer,
+    its time and its verdict (\reqref{FRE-IMPACT.MARK-02},
+    \reqref{FRE-IMPACT.REVIEWREC-01}, \reqref{FDS-IMPACT.MARKS-01}).
   \item Attach to E a change set that revises it. Expect the change set
     shown with E, naming the alteration that it answers
     (\reqref{FRE-IMPACT.PROPOSE-01}).
@@ -1116,18 +1149,22 @@ accepted.
     revises it with that change set, and E's dependents marked
     (\reqref{FRE-IMPACT.PROPOSED-01}, \reqref{FRE-IMPACT.REVIEWREC-01}).
   \item As an agent, review an accepted dependent. Expect its mark kept
-    until a human user approves the review
+        until a human user approves the review
     (\reqref{FDS-IMPACT.MARKS-01}).
+  \item Accept a change set that deprecates A. Expect a new mark on B and
+    on E, naming the deprecation (\reqref{FRE-IMPACT.REMOVAL-02},
+    \reqref{FDS-IMPACT.MARKS-01}).
   \item Build the open marks again from the log and the reviews. Expect
     them equal to the service's index, and, in the bootstrap release, to
     those derived from the main line and the review files
     (\reqref{FDS-IMPACT.MARKS-01}).
 \end{enumerate}
 
-\verify{FRE-IMPACT.MARK-01}
+\verify{FRE-IMPACT.MARK-02}
 \verify{FRE-IMPACT.REVIEWREC-01}
 \verify{FRE-IMPACT.PROPOSE-01}
 \verify{FRE-IMPACT.PROPOSED-01}
+\verify{FRE-IMPACT.REMOVAL-02}
 \verify{FDS-IMPACT.MARKS-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
@@ -1180,33 +1217,35 @@ These test cases verify how a conflict is found, recorded and closed: the
 candidates that parameter ranges yield, those that users report, and the
 decisions on them.
 
-\begin{requirement}{TC-CONFLICT.SETTLE-01}[draft][verify]{Settling a conflict}
+\begin{requirement}{TC-CONFLICT.SETTLE-02}[draft][verify]{Settling a conflict}
 \textbf{Method:} acceptance.
 
 \textbf{Setup:} the sample project, with two artifacts whose ranges of
-\texttt{latency} share no value.
+\texttt{latency} share no value, and two artifacts C and D that cannot both
+be met.
 
 \textbf{Steps:}
 \begin{enumerate}
-  \item Main flow, step 1: request the checks. Expect the pair as a
-    candidate conflict, with the parameter and both ranges.
-  \item Main flow, step 2: as a human user, confirm the candidate. Expect
-    an open conflict, shown on both artifacts.
-  \item Main flow, steps 3 and 4: record a resolution that names a change
-    set narrowing one range, then accept the change set. Expect the
-    conflict open until the acceptance, and closed after.
-  \item Alternative flow at step 1: as an agent, report a candidate with
-    the statements it finds incompatible. Expect it a candidate until a
-    human user decides on it.
-  \item Alternative flow at step 2: dismiss the candidate. Expect it not
+  \item Main flow, step 1: as a human user, record a conflict between C and
+    D in a change set, and have it accepted. Expect an open conflict,
+    shown on both artifacts.
+  \item Main flow, steps 2 and 3: record a resolution that names a change
+    set altering D, then accept the change set. Expect the conflict open
+    until the acceptance, and closed after.
+  \item Alternative flow, candidate from the checks: request the checks.
+    Expect the pair of ranges as a candidate conflict, with the parameter
+    and both ranges; confirm it as a human user, and expect an open
+    conflict, shown on both artifacts.
+  \item Alternative flow, agent's report: as an agent, report a candidate
+    with the statements it finds incompatible. Expect it a candidate until
+    a human user decides on it.
+  \item Alternative flow, dismissal: dismiss a candidate. Expect it not
     reported again until one of its artifacts takes a new version.
-  \item Alternative flow at step 3: record a decision that keeps both
+  \item Alternative flow at step 2: record a decision that keeps both
     artifacts, with its reasons. Expect the conflict closed.
-  \item Alternative flow, direct declaration: as a human user, declare a
-    conflict. Expect it confirmed at once.
 \end{enumerate}
 
-\verify{UC-CONFLICT.SETTLE-01}
+\verify{UC-CONFLICT.SETTLE-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -1307,26 +1346,26 @@ unmet obligation.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-VIEW.PUBLISH-01}[draft][verify]{Publishing a specification}
+\begin{requirement}{TC-VIEW.PUBLISH-02}[draft][verify]{Publishing a specification}
 \textbf{Method:} acceptance.
 
 \textbf{Setup:} the sample project, with a release.
 
 \textbf{Steps:}
 \begin{enumerate}
-  \item Main flow, steps 1 and 2: publish the release. Expect a PDF and an
-    HTML document, each holding the sections and artifacts in the
+  \item Main flow, steps 1 and 2: publish the current state. Expect a PDF
+    and an HTML document, each holding the sections and artifacts in the
     project's order, each artifact with its obligations and a diagram of
     its relationships, followed by the reports of unmet obligations,
     unaccounted artifacts and breaches of the relationship rules.
-  \item Main flow, step 3: expect each document to name the release, and a
-    reference from one artifact to another to lead, in each, to the
+  \item Main flow, step 3: expect each document to name the state it holds,
+    and a reference from one artifact to another to lead, in each, to the
     other artifact.
-  \item Alternative flow at step 1: publish the current state. Expect the
-    documents to name that state.
+  \item Alternative flow at step 1: publish the release. Expect the
+    documents to name the release.
 \end{enumerate}
 
-\verify{UC-VIEW.PUBLISH-01}
+\verify{UC-VIEW.PUBLISH-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -1541,7 +1580,7 @@ code cites artifacts, and which holds a Compose file.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-CODE.SCAN-01}[draft][verify]{Scanning for citations}
+\begin{requirement}{TC-CODE.SCAN-02}[draft][verify]{Scanning for citations}
 \textbf{Method:} crate tests of the core library; surfaces, for the scan
 of \texttt{reqman check}.
 
@@ -1549,8 +1588,9 @@ of \texttt{reqman check}.
 without a note, in Rust, Python and YAML files; a line that holds a marker
 after code; a test named after a test case in the project's form; a
 transition marker; identifiers in a Markdown file and in a file without
-an extension; a binary file; a directory that the project excludes; and,
-in the working copy, a file that Git ignores.
+an extension; a binary file; a directory that the project excludes; the
+specification's directory, whose files name artifacts and earlier
+versions; and, in the working copy, a file that Git ignores.
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -1564,19 +1604,20 @@ in the working copy, a file that Git ignores.
     state before, its state after and its function
     (\reqref{FRE-CODE.TRANSMARK-01}).
   \item Expect citations found in every text file, whatever its extension,
-    and none in the excluded directory, in the ignored file or in the
-    binary file (\reqref{FRE-CODE.CITEFILES-01},
-    \reqref{FDS-CODE.SCAN-01}).
+    and none in the excluded directory, in the specification's directory,
+    in the ignored file or in the binary file
+    (\reqref{FRE-CODE.CITEFILES-02},
+    \reqref{FDS-CODE.SCAN-02}).
   \item Commit a change to two files, and scan again. Expect only those
     two files read, and an index equal to that of a full scan
-    (\reqref{FDS-CODE.SCAN-01}).
+    (\reqref{FDS-CODE.SCAN-02}).
 \end{enumerate}
 
 \verify{FRE-CODE.MARKERS-01}
 \verify{FRE-CODE.TESTNAMES-01}
 \verify{FRE-CODE.TRANSMARK-01}
-\verify{FRE-CODE.CITEFILES-01}
-\verify{FDS-CODE.SCAN-01}
+\verify{FRE-CODE.CITEFILES-02}
+\verify{FDS-CODE.SCAN-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -1886,7 +1927,7 @@ passed, failed and not run.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-TEST.SUITES-01}[draft][verify]{reqman's own test suites}
+\begin{requirement}{TC-TEST.SUITES-02}[draft][verify]{reqman's own test suites}
 \textbf{Method:} inspection of continuous integration, with scripted
 steps.
 
@@ -1901,20 +1942,21 @@ steps.
   \item List the features and their scenarios. Expect one feature per use
     case, one scenario per flow that the release carries out, and each
     scenario tagged with the identifier of a test case
-    (\reqref{SDS-TEST.SUITES-01}, \reqref{REQ-TEST.SCENARIOS-01}).
+    (\reqref{SDS-TEST.SUITES-02}, \reqref{REQ-TEST.SCENARIOS-01}).
   \item Read the configuration and the log of a run of continuous
     integration. Expect the client tests run on each system of
     \reqref{REQ-ARCH.OSLIST-01}, on Debian 13 alone for the bootstrap
-    release, and in each browser of \reqref{REQ-ARCH.BROWSERS-01}
-    (\reqref{REQ-TEST.GUIOS-01}); and the API tests run with PostgreSQL and
-    with SQLite (\reqref{SDS-TEST.SUITES-01}).
+    release, and, from the release that delivers the web client, in each
+    browser of \reqref{REQ-ARCH.BROWSERS-01} (\reqref{REQ-TEST.GUIOS-01});
+    and the API tests run with SQLite and, from the release that runs the
+    service in a cloud, with PostgreSQL (\reqref{SDS-TEST.SUITES-02}).
   \item Expect a test of \texttt{tests/surfaces} for each tool of the MCP
     server and each command of the program, checking the operation it
     reaches; and, from the release that keeps test runs, each suite's
-    results submitted to reqman as a run (\reqref{SDS-TEST.SUITES-01}).
+    results submitted to reqman as a run (\reqref{SDS-TEST.SUITES-02}).
 \end{enumerate}
 
-\verify{SDS-TEST.SUITES-01}
+\verify{SDS-TEST.SUITES-02}
 \verify{REQ-TEST.OPCOVER-01}
 \verify{REQ-TEST.SCENARIOS-01}
 \verify{REQ-TEST.GUIOS-01}
@@ -2679,20 +2721,20 @@ S.
 \begin{enumerate}
   \item Read Y. Expect the position at which it started, the version from
     which each edit started, and a revision that changes with each edit
-    (\reqref{FDS-COLLAB.REVIEW-01}).
+    (\reqref{FDS-COLLAB.REVIEW-02}).
   \item Accept X. Expect B and S, and not C, marked in Y for
     reconciliation (\reqref{FRE-COLLAB.PERARTIFACT-01}).
   \item Reconcile B. Expect it shown as it started, as X left it, and as Y
     leaves it; edit Y's version, and expect it to start from X's
-    (\reqref{FRE-COLLAB.THREEWAY-01}, \reqref{FDS-COLLAB.REVIEW-01}).
+    (\reqref{FRE-COLLAB.THREEWAY-01}, \reqref{FDS-COLLAB.REVIEW-02}).
   \item In the bootstrap release, start a draft and submit it. Expect a
     branch of the user's clone, a commit of the edits with the user as its
-    author, and the branch pushed (\reqref{FDS-COLLAB.REVIEW-01}).
+    author, and the branch pushed (\reqref{FDS-COLLAB.REVIEW-02}).
 \end{enumerate}
 
 \verify{FRE-COLLAB.PERARTIFACT-01}
 \verify{FRE-COLLAB.THREEWAY-01}
-\verify{FDS-COLLAB.REVIEW-01}
+\verify{FDS-COLLAB.REVIEW-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -2705,16 +2747,16 @@ S.
     another with reasons, and reject a third. Expect each verdict
     recorded, the approval naming the revision approved, and the third
     change set ended (\reqref{FRE-COLLAB.VERDICT-01},
-    \reqref{FDS-COLLAB.REVIEW-01}).
+    \reqref{FDS-COLLAB.REVIEW-02}).
   \item Change an edit of the approved change set. Expect the approval no
     longer counted, and counted again once the reviewer approves the new
     revision (\reqref{FRE-COLLAB.REAPPROVE-01},
-    \reqref{FDS-COLLAB.REVIEW-01}).
+    \reqref{FDS-COLLAB.REVIEW-02}).
 \end{enumerate}
 
 \verify{FRE-COLLAB.VERDICT-01}
 \verify{FRE-COLLAB.REAPPROVE-01}
-\verify{FDS-COLLAB.REVIEW-01}
+\verify{FDS-COLLAB.REVIEW-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -2821,28 +2863,29 @@ integration in the fixtures.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-INTEROP.IMPORT-01}[draft][verify]{Importing a LaTeX specification}
+\begin{requirement}{TC-INTEROP.IMPORT-02}[draft][verify]{Importing a LaTeX specification}
 \textbf{Method:} acceptance.
 
 \textbf{Setup:} a specification written with \texttt{reqman.sty}, with
-its file of external links, source code with markers, a body with a TikZ
-figure, and the predecessor's tracing report.
+its file of external links, source code with markers, a body and a
+section each with a TikZ figure, and the predecessor's tracing report.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item Main flow, steps 1 and 2: import the specification. Expect its
     types, sections and artifacts with all their attributes, and the
     links of its file of external links and of its markers.
-  \item Main flow, step 3: expect the figure reported, with its artifact,
-    its place and what was kept, and its original text kept with the
-    artifact.
+    \item Main flow, step 3: expect each figure reported, with its artifact
+    or section, its place and what was kept, and its original text kept
+    with the artifact or section.
   \item Main flow, step 4: request the checks. Expect the unmet
     obligations, unaccounted artifacts and orphans of the tracing report.
-  \item Main flow, step 5: rewrite the figure in reqman's body format in a
-    change set. Expect it accepted, and the figure no longer reported.
+    \item Main flow, step 5: rewrite the figures in reqman's text format in a
+    change set. Expect it accepted, and no block marked as LaTeX left in
+    the body or the section.
 \end{enumerate}
 
-\verify{UC-INTEROP.IMPORT-01}
+\verify{UC-INTEROP.IMPORT-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -2901,51 +2944,68 @@ repository in the fixtures.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-INTEROP.OUTSIDE-01}[draft][verify]{Edits made outside reqman}
+\begin{requirement}{TC-INTEROP.OUTSIDE-02}[draft][verify]{Edits made outside reqman}
 \textbf{Method:} surfaces, for \texttt{reqman check} and
 \texttt{reqman fix}.
 
 \textbf{Steps:}
 \begin{enumerate}
-  \item Check a change that alters an artifact's body without its next
-    version, one that alters only its status, and one that alters its body
-    with its next version. Expect the first reported as a blocking breach,
-    and not the others (\reqref{FRE-INTEROP.EXTVERSION-01}).
+    \item Check a change that alters an artifact's body without its next
+    version; one that alters only its status; one that alters its body
+    with its next version and updates the references to it; and one that
+    alters its body with its next version but leaves a reference in
+    another artifact's body at the earlier version. Expect the first and
+    the last reported as blocking breaches, and not the others
+    (\reqref{FRE-INTEROP.EXTVERSION-02}).
   \item Run \texttt{reqman fix} on the first change. Expect the artifact at
     its next version and the references to it updated, as the service
     does in a change set, and the check passed
     (\reqref{FRE-INTEROP.FIXUP-01}).
 \end{enumerate}
 
-\verify{FRE-INTEROP.EXTVERSION-01}
+\verify{FRE-INTEROP.EXTVERSION-02}
 \verify{FRE-INTEROP.FIXUP-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-INTEROP.MAINLINE-01}[draft][verify]{Change sets from the main line}
+\begin{requirement}{TC-INTEROP.MAINLINE-02}[draft][verify]{Change sets from the main line}
 \textbf{Method:} API, with the bootstrap release and a repository whose
 origin is in the fixtures.
 
 \textbf{Steps:}
 \begin{enumerate}
-  \item Push to the origin's main line a merged pull request of two
-    commits, a squashed merge, and a commit made on the main line. Expect
-    three change sets, each with the differences between its commit and
-    the commit's first parent (\reqref{FDS-INTEROP.MAINLINE-01}).
+  \item Push to the origin's main line a merged pull request of two commits,
+    a squashed merge, and a commit made on the main line. Expect three
+    change sets, each with the differences between its commit and the
+    commit's first parent (\reqref{FDS-INTEROP.MAINLINE-02}).
   \item Expect each with the authors of its commits, its commit's message,
     the time of its earliest commit and that of its commit on the main
     line, and the one whose co-author the project lists as an agent as an
-    agent's change set (\reqref{FDS-INTEROP.MAINLINE-01}).
+    agent's change set (\reqref{FDS-INTEROP.MAINLINE-02},
+    \reqref{FRE-COLLAB.RECORD-01}).
+  \item As an agent, submit through the service a draft whose third edit
+    cannot be applied, then one whose edits can. Expect nothing committed
+    for the first, and the failed edit named; and, for the second, a
+    commit on a pushed branch, with the user as author and the agent as
+    co-author, under the name and version it declared
+    (\reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FRE-COLLAB.ATOMIC-01}).
+  \item Merge to the main line a pull request whose commits an agent alone
+    authored. Expect an agent's change set, on behalf of the author of the
+    merge commit (\reqref{FDS-INTEROP.MAINLINE-02}).
   \item Commit to a branch that the origin's main line does not hold.
-    Expect no change set (\reqref{FDS-INTEROP.MAINLINE-01}).
+    Expect no change set (\reqref{FDS-INTEROP.MAINLINE-02}).
   \item Request an earlier version of an artifact. Expect it read from the
-    commit that produced it (\reqref{FDS-INTEROP.MAINLINE-01}).
+    commit that produced it (\reqref{FDS-INTEROP.MAINLINE-02}).
   \item Drop the store's index of change sets and open the project. Expect
-    the index built again from the main line, equal to the one dropped
-    (\reqref{FDS-INTEROP.MAINLINE-01}).
+    the index built again from the main line, equal to the one dropped.
+    Then rewrite the origin's main line before the last commit taken, and
+    expect the index built again and the user told
+    (\reqref{FDS-INTEROP.MAINLINE-02}).
 \end{enumerate}
 
-\verify{FDS-INTEROP.MAINLINE-01}
+\verify{FDS-INTEROP.MAINLINE-02}
+\verify{FRE-COLLAB.ATOMIC-01}
+\verify{FRE-COLLAB.RECORD-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3006,38 +3066,40 @@ host in the fixtures.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-INTEROP.LATEX-01}[draft][verify]{Importing from reqman.sty}
+\begin{requirement}{TC-INTEROP.LATEX-02}[draft][verify]{Importing from reqman.sty}
 \textbf{Method:} surfaces, for \texttt{reqman import}, on a machine
 without TeX.
 
 \textbf{Setup:} this specification's LaTeX sources at a tagged commit,
 with its file of external links, the markers of reqman's source code, and
 its JSON export; and a small specification whose bodies hold a TikZ
-figure, a macro of its own, and a table.
+figure, a macro of its own, and a table, and one of whose sections holds
+another TikZ figure.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item Import this specification. Expect its types, its chapters and
     sections as sections in their order, and each artifact where it
     stands, with its identifier, status, stereotype, title, relationships,
-    obligations and terminal marker (\reqref{FDS-INTEROP.IMPORT-01}).
+    obligations and terminal marker (\reqref{FDS-INTEROP.IMPORT-02}).
   \item Expect the links of the file of external links and of the markers
     among the imported relationships (\reqref{FRE-INTEROP.IMPORTLINKS-01}).
   \item Request the checks. Expect the unmet obligations, unaccounted
     artifacts and orphans of the JSON export, but for the differences
-    that the requirement allows (\reqref{FRE-INTEROP.IMPORTSAME-01}).
-  \item Import the small specification. Expect the table converted, and
-    the figure and the macro each reported with its artifact, its line in
-    the body and what was kept in its stead
-    (\reqref{FRE-INTEROP.LOSSLOCATE-01}), and kept with the artifact in a
-    block marked as LaTeX (\reqref{FRE-INTEROP.LOSSORIGINAL-01}).
+    that the requirement allows (\reqref{FRE-INTEROP.IMPORTSAME-02}).
+    \item Import the small specification. Expect the table converted, and
+    the figures and the macro each reported with its artifact or section,
+    its line there and what was kept in its stead
+    (\reqref{FRE-INTEROP.LOSSLOCATE-02}), and kept with its artifact or
+    section in a block marked as LaTeX
+    (\reqref{FRE-INTEROP.LOSSORIGINAL-02}).
 \end{enumerate}
 
 \verify{FRE-INTEROP.IMPORTLINKS-01}
-\verify{FRE-INTEROP.IMPORTSAME-01}
-\verify{FRE-INTEROP.LOSSLOCATE-01}
-\verify{FRE-INTEROP.LOSSORIGINAL-01}
-\verify{FDS-INTEROP.IMPORT-01}
+\verify{FRE-INTEROP.IMPORTSAME-02}
+\verify{FRE-INTEROP.LOSSLOCATE-02}
+\verify{FRE-INTEROP.LOSSORIGINAL-02}
+\verify{FDS-INTEROP.IMPORT-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3300,7 +3362,7 @@ PostgreSQL that its project supports.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-ARCH.WORKSTATION-01}[draft][verify]{The service on a workstation}
+\begin{requirement}{TC-ARCH.WORKSTATION-02}[draft][verify]{The service on a workstation}
 \textbf{Method:} client, with the desktop client, under each system of
 \reqref{REQ-ARCH.OSLIST-01}; inspection, with scripted steps.
 
@@ -3311,23 +3373,25 @@ PostgreSQL that its project supports.
     (\reqref{REQ-ARCH.SINGLE-01}).
   \item Connect to the process from another machine. Expect it refused:
     the process listens on the loopback interface alone
-    (\reqref{SDS-ARCH.WORKSTATION-01}).
+    (\reqref{SDS-ARCH.WORKSTATION-02}).
   \item Read the file that names the port and the secret, as the user and
     as another user. Expect it readable by the user alone, and its secret
-    drawn again at each start (\reqref{SDS-ARCH.WORKSTATION-01}).
-  \item Run a command and the MCP server. Expect each to find and reach
-    the process through the file (\reqref{SDS-ARCH.WORKSTATION-01}).
+    drawn again at each start (\reqref{SDS-ARCH.WORKSTATION-02}).
+    \item Run a command, and the MCP server for an agent. Expect each to
+    find the process through the file, the command to authenticate with
+    the file's secret, and the MCP server with the agent's token
+    (\reqref{SDS-ARCH.WORKSTATION-02}).
   \item Open a project from a clone, and carry out each operation that the
     desktop client offers. Expect each to work on the clone
     (\reqref{REQ-ARCH.LOCALREPO-01}).
   \item Watch the process's network traffic during the steps above.
     Expect connections only to the remotes of the clone and of its
-    dependencies (\reqref{SDS-ARCH.WORKSTATION-01}).
+    dependencies (\reqref{SDS-ARCH.WORKSTATION-02}).
 \end{enumerate}
 
 \verify{REQ-ARCH.SINGLE-01}
 \verify{REQ-ARCH.LOCALREPO-01}
-\verify{SDS-ARCH.WORKSTATION-01}
+\verify{SDS-ARCH.WORKSTATION-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3357,7 +3421,7 @@ PostgreSQL that its project supports.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-ARCH.PLATFORMS-01}[draft][verify]{Packages for each platform}
+\begin{requirement}{TC-ARCH.PLATFORMS-02}[draft][verify]{Packages for each platform}
 \textbf{Method:} scripted steps that continuous integration runs on each
 release; client.
 
@@ -3365,11 +3429,12 @@ release; client.
 \begin{enumerate}
   \item Build every package of the release. Expect all of them built from
     one revision, with the stable compiler that the workspace names
-    (\reqref{SDS-ARCH.PLATFORMS-01}).
+    (\reqref{SDS-ARCH.PLATFORMS-02}).
   \item Install the Debian 13 package on a fresh Debian 13 system whose
-    only package source is the Debian 13 archive. Expect it installed and
-    the client started; and its dependencies to name packages of that
-    archive alone (\reqref{REQ-ARCH.DEBPKG-01}).
+    only package source is the Debian 13 archive. Expect it installed, the
+    client started and a document published there in PDF; and its
+    dependencies to name packages of that archive alone
+    (\reqref{REQ-ARCH.DEBPKG-01}, \reqref{SDS-ARCH.PLATFORMS-02}).
   \item Install and start the client on each system of
     \reqref{REQ-ARCH.OSLIST-01}, on each processor named. Expect the client
     tests passed on each (\reqref{REQ-ARCH.OSLIST-01}).
@@ -3377,13 +3442,13 @@ release; client.
     Chrome, Edge and Safari. Expect the client tests passed in each
     (\reqref{REQ-ARCH.BROWSERS-01}).
   \item Load it in a browser with WebGL2 turned off. Expect it to name
-    what the browser lacks (\reqref{SDS-ARCH.PLATFORMS-01}).
+    what the browser lacks (\reqref{SDS-ARCH.PLATFORMS-02}).
 \end{enumerate}
 
 \verify{REQ-ARCH.DEBPKG-01}
 \verify{REQ-ARCH.OSLIST-01}
 \verify{REQ-ARCH.BROWSERS-01}
-\verify{SDS-ARCH.PLATFORMS-01}
+\verify{SDS-ARCH.PLATFORMS-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3529,15 +3594,19 @@ default role allows, as \reqref{FRE-TENANT.ROLES-01} lists them.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-TENANT.AGENTS-01}[draft][verify]{Agents' credentials and limits}
-\textbf{Method:} API, with the identity provider of the fixtures.
+\begin{requirement}{TC-TENANT.AGENTS-02}[draft][verify]{Agents' credentials and limits}
+\textbf{Method:} API, with the identity provider of the fixtures, and on
+a workstation.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item As an agent, request a device code with permissions to read and to
     write; as the user, approve reading alone. Expect a token that names
     the agent and the user, other than the user's own session secret
-    (\reqref{FRE-TENANT.AGENTCRED-01}, \reqref{FDS-TENANT.SIGNIN-01}).
+    (\reqref{FRE-TENANT.AGENTCRED-01}, \reqref{FDS-TENANT.SIGNIN-02}).
+  \item On a workstation, request a device code as an agent, and approve it
+    with the reqman program's command. Expect a token that names the agent
+    and the workstation's user (\reqref{FDS-TENANT.SIGNIN-02}).
   \item With the token, read an artifact and submit a change set. Expect
     the read served and the submission refused
     (\reqref{FRE-TENANT.AGENTSCOPE-01}).
@@ -3548,7 +3617,7 @@ default role allows, as \reqref{FRE-TENANT.ROLES-01} lists them.
 \verify{FRE-TENANT.AGENTCRED-01}
 \verify{FRE-TENANT.AGENTSCOPE-01}
 \verify{FRE-TENANT.AGENTREVOKE-01}
-\verify{FDS-TENANT.SIGNIN-01}
+\verify{FDS-TENANT.SIGNIN-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3561,10 +3630,10 @@ for the desktop client's sign-in.
   \item Sign in as a user who belongs to two accounts. Expect one session
     that reaches both (\reqref{FRE-TENANT.ONESIGNIN-01}).
   \item Present identity tokens with a wrong issuer, audience, nonce or
-    signature. Expect each refused (\reqref{FDS-TENANT.SIGNIN-01}).
+    signature. Expect each refused (\reqref{FDS-TENANT.SIGNIN-02}).
   \item Sign in from the desktop client. Expect the system's browser
     opened, and the answer received on a loopback address
-    (\reqref{FDS-TENANT.SIGNIN-01}).
+    (\reqref{FDS-TENANT.SIGNIN-02}).
   \item Leave a session idle for longer than the operator's period, and
     another for less. Expect the first refused and the second served
     (\reqref{FRE-TENANT.EXPIRY-01}).
@@ -3572,7 +3641,7 @@ for the desktop client's sign-in.
 
 \verify{FRE-TENANT.ONESIGNIN-01}
 \verify{FRE-TENANT.EXPIRY-01}
-\verify{FDS-TENANT.SIGNIN-01}
+\verify{FDS-TENANT.SIGNIN-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3583,18 +3652,18 @@ for the desktop client's sign-in.
 \begin{enumerate}
   \item Compare the store's tables with the design. Expect each table it
     lists, with the account on each table of an account's data
-    (\reqref{SDS-TENANT.SCHEMA-01}).
+    (\reqref{SDS-TENANT.SCHEMA-02}).
   \item Search the database for the secrets of a session and of a token.
     Expect neither found, only their digests
-    (\reqref{SDS-TENANT.SCHEMA-01}).
+    (\reqref{SDS-TENANT.SCHEMA-02}).
   \item With the service's role, acting in one account, query each table
     without a condition. Expect no row of another account, and no table
-    owned by the role (\reqref{SDS-TENANT.SCHEMA-01}).
+    owned by the role (\reqref{SDS-TENANT.SCHEMA-02}).
   \item Ask for a user's roles in a project, held directly and through two
     groups. Expect them from one query of the index
-    (\reqref{SDS-TENANT.SCHEMA-01}).
+    (\reqref{SDS-TENANT.SCHEMA-02}).
 \end{enumerate}
 
-\verify{SDS-TENANT.SCHEMA-01}
+\verify{SDS-TENANT.SCHEMA-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}

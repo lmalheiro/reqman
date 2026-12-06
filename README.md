@@ -29,6 +29,7 @@ specification of the tool that is to succeed it.
 | `docs/latexmkrc` | Build rules, which run the post-processor after each `pdflatex` pass until the output is stable. |
 | `docs/requirements-manager-tool*.tex` | The specification of reqman: the main file and one file per chapter. |
 | `docs/hlr-audit-2026-12-01.md` | An audit of the first draft's high-level requirements, since applied. |
+| `docs/bootstrap-audit-2026-12-04.md` | An audit of the bootstrap release's artifacts below its high-level requirements, since applied. |
 | `skills/` | Three agent skills for requirements: `req-writing`, `req-checking` and `reqman-context`. |
 | `CLAUDE.md` | Guidance for coding agents: the build pipeline and the rules that the tooling enforces. |
 
@@ -65,7 +66,7 @@ artifact is a `requirement` environment:
 ```latex
 \reqmantype{FRE}{functionalRequirement}{Functional Requirement: ...}
 
-\begin{requirement}{FRE-MODEL.GRAMMAR-01}[draft][functionalRequirement]{Identifier grammar}
+\begin{requirement}{FRE-MODEL.GRAMMAR-02}[draft][functionalRequirement]{Identifier grammar}
 reqman shall accept as an artifact's identifier only three parts joined by
 hyphens: ...
 
@@ -99,7 +100,7 @@ and people can query requirements without parsing the LaTeX. Run it from
 the repository root:
 
 ```bash
-python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-tool FRE-MODEL.GRAMMAR-01 --depth 1
+python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-tool FRE-MODEL.GRAMMAR-02 --depth 1
 python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-tool --search citation
 python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-tool --overview
 ```

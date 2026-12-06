@@ -22,8 +22,11 @@ structure is what an inspection or a test confirms, and a step of a flow
 is what a test observes. The names of crates, files, tables and commands
 belong to the designs and may change with them.
 
-Where part of a design serves only the releases after the bootstrap
-release, the design says so. The designs are drafts, as the decisions are.
+Where part of a design serves the bootstrap release in a way of its own,
+the design says so. A part that serves only requirements that the bootstrap
+release does not meet comes with the release that meets them
+(\hyperref[sec:scope]{Scope and Releases}). The designs are drafts, as the
+decisions are.
 
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Structure of reqman}
@@ -38,7 +41,7 @@ running when an instance fails.
 reqman's code is one Cargo workspace. Its crates, and the direction of the
 dependencies between them, keep the model and its rules free of input and
 output, so that every tier compiles the same code
-(\reqref{ADR-MODEL.CORE-01}).
+(\reqref{ADR-MODEL.CORE-02}).
 
 \textbf{Elements:}
 \begin{itemize}
@@ -88,7 +91,7 @@ Continuous integration builds the three crates for WebAssembly, and
 compares the dependency graph that Cargo's metadata gives with these
 invariants.
 
-\satisfy{ADR-MODEL.CORE-01}
+\satisfy{ADR-MODEL.CORE-02}
 \satisfy{REQ-ARCH.STABLE-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -99,12 +102,12 @@ The core library, \texttt{reqman-core}, is a set of modules over one
 immutable value: the state of a specification. Every function takes values
 and returns values. The caller supplies what the library cannot compute
 without input or output, such as the time, the identifiers of new records
-and the text of files (\reqref{ADR-MODEL.CORE-01}).
+and the text of files (\reqref{ADR-MODEL.CORE-02}).
 
 \textbf{Elements:}
 \begin{itemize}
   \item \texttt{ident}: identifiers, keys and versions, parsed by the
-    grammar of \reqref{FRE-MODEL.GRAMMAR-01}. A key is a type prefix and a
+    grammar of \reqref{FRE-MODEL.GRAMMAR-02}. A key is a type prefix and a
     SUBID; a version is a number, written with two digits or more.
   \item \texttt{format}: the reading and writing of the files of
     \reqref{SDS-INTEROP.LAYOUT-01} and of the project file of
@@ -117,9 +120,9 @@ and the text of files (\reqref{ADR-MODEL.CORE-01}).
     parts, so a copy with a change set's edits applied costs in proportion
     to the edits.
   \item \texttt{validate}: the validation of a change set against the state
-    it would produce, as \reqref{ADR-MODEL.CORE-01} lists it.
+    it would produce, as \reqref{ADR-MODEL.CORE-02} lists it.
   \item \texttt{rules} and \texttt{check}: the registry of rules
-    (\reqref{SDS-CHECK.REGISTRY-01}) and the assembly of a report
+    (\reqref{SDS-CHECK.REGISTRY-02}) and the assembly of a report
     (\reqref{SDS-CHECK.DIAGNOSTIC-01}).
   \item \texttt{edits}, \texttt{diff}, \texttt{impact}, \texttt{marks} and
     \texttt{digest}: the generated edits, the comparison of versions, the
@@ -141,7 +144,7 @@ returns is in a defined order. It starts no thread; a caller that wants
 parallel work, such as the service running independent rules, calls it
 from several threads on shared states.
 
-\satisfy{ADR-MODEL.CORE-01}
+\satisfy{ADR-MODEL.CORE-02}
 \trace{SDS-ARCH.CRATES-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -156,7 +159,7 @@ the connections that clients hold to it, and the requests in progress
 \textbf{Elements:}
 \begin{itemize}
   \item A request pipeline: the HTTP server, the authentication of
-    \reqref{FDS-TENANT.SIGNIN-01}, the authorisation of
+    \reqref{FDS-TENANT.SIGNIN-02}, the authorisation of
     \reqref{FDS-TENANT.AUTHORISE-01}, and the handler of each operation,
     which calls the core library and the store.
   \item An event hub, which holds the clients' WebSocket connections and
@@ -195,7 +198,7 @@ the connections that clients hold to it, and the requests in progress
 \satisfy{ADR-ARCH.TIERS-01}
 \satisfy{REQ-ARCH.STATELESS-01}
 \satisfy{REQ-ARCH.MIX-01}
-\trace{SDS-MODEL.STORE-01}
+\trace{SDS-MODEL.STORE-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -287,7 +290,7 @@ client is the same build, which the service serves to browsers
   \item The desktop shell starts the workstation's service, or finds it
     running, and the views reach it as they reach a service in a cloud, so
     every operation of the desktop client works on a local clone
-    (\reqref{SDS-ARCH.WORKSTATION-01}).
+    (\reqref{SDS-ARCH.WORKSTATION-02}).
 \end{itemize}
 
 \satisfy{ADR-ARCH.CLIENTS-01}
@@ -347,7 +350,7 @@ connect again (\reqref{FDS-ARCH.EVENTS-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-ARCH.WORKSTATION-01}[draft][structuralRequirement]{The service on a workstation}
+\begin{requirement}{SDS-ARCH.WORKSTATION-02}[draft][structuralRequirement]{The service on a workstation}
 On a workstation, the service is one process of the reqman program, run by
 the user. It needs no other service: its store is an SQLite database in the
 user's data directory (\reqref{REQ-ARCH.SINGLE-01}).
@@ -358,8 +361,10 @@ user's data directory (\reqref{REQ-ARCH.SINGLE-01}).
     the system assigns. It writes the port and a secret, drawn at random at
     each start, to a file in the user's runtime directory that only the
     user can read (\reqref{ADR-TENANT.AUTH-01}).
-  \item The desktop client, the reqman program's commands and the MCP
-    server read that file to find the service and to authenticate to it.
+  \item The desktop client and the reqman program's commands read that file to
+    find the service and to authenticate to it. The MCP server reads it to
+    find the service only, and authenticates with the token of the agent
+    that runs it (\reqref{ADR-TENANT.AUTH-01}).
     The desktop shell starts the process when the file names none that
     answers.
   \item The store holds the agents' tokens, the jobs, the events and the
@@ -369,7 +374,7 @@ user's data directory (\reqref{REQ-ARCH.SINGLE-01}).
     clone of its repository. The service records the clone's path and reads
     the specification from it: the main line as the project's accepted
     state, and the working tree for the user's drafts
-    (\reqref{FDS-INTEROP.MAINLINE-01}, \reqref{FDS-COLLAB.REVIEW-01}).
+    (\reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-COLLAB.REVIEW-02}).
   \item One account with one user, who runs the process. Agents obtain
     their tokens from it as from a service in a cloud.
 \end{itemize}
@@ -380,7 +385,7 @@ reaches the network only to fetch from and push to the remotes of its
 clones and of the specifications they depend on.
 
 \satisfy{ADR-ARCH.TIERS-01}
-\satisfy{ADR-ARCH.STORAGE-01}
+\satisfy{ADR-ARCH.STORAGE-02}
 \satisfy{ADR-TENANT.AUTH-01}
 \satisfy{REQ-ARCH.SINGLE-01}
 \satisfy{REQ-ARCH.LOCALREPO-01}
@@ -389,7 +394,7 @@ clones and of the specifications they depend on.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-ARCH.PLATFORMS-01}[draft][structuralRequirement]{Builds for each platform}
+\begin{requirement}{SDS-ARCH.PLATFORMS-02}[draft][structuralRequirement]{Builds for each platform}
 Continuous integration builds each release of reqman into the packages
 below, from one revision, with the stable compiler that the workspace names
 (\reqref{REQ-ARCH.STABLE-01}).
@@ -404,7 +409,9 @@ below, from one revision, with the stable compiler that the workspace names
     with a newer C library does not run with an older one.
   \item The Debian 13 package declares its dependencies by the names of
     packages of the Debian 13 archive: the WebKitGTK web view, GTK and the
-    libraries they need, and nothing else (\reqref{REQ-ARCH.DEBPKG-01}).
+    libraries they need, the Chromium with which publishing makes its PDF
+    documents (\reqref{ADR-VIEW.PUBLISH-01}), and nothing else
+    (\reqref{REQ-ARCH.DEBPKG-01}).
   \item A disk image of the application for macOS 14 and later on Apple
     silicon, and an installer for Windows 11 on x86-64, which uses the
     WebView2 that Windows 11 includes.
@@ -422,7 +429,7 @@ on a fresh Debian 13 system whose only package source is the Debian 13
 archive, and starts the client there. It installs and starts the packages
 for the other systems on those systems, and loads the web client in the two
 latest major releases of Firefox, Chrome, Edge and Safari, as the client
-tests do (\reqref{SDS-TEST.SUITES-01}).
+tests do (\reqref{SDS-TEST.SUITES-02}).
 
 \satisfy{REQ-ARCH.OSLIST-01}
 \satisfy{REQ-ARCH.DEBPKG-01}
@@ -507,7 +514,7 @@ stopped runs again at its next start.
 
 \satisfy{REQ-ARCH.JOBS-01}
 \trace{SDS-ARCH.INSTANCE-01}
-\trace{SDS-MODEL.STORE-01}
+\trace{SDS-MODEL.STORE-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -571,7 +578,7 @@ marks (\reqref{ADR-INTEROP.FORMAT-01}). Its files are laid out as follows.
 \end{itemize}
 
 \satisfy{ADR-INTEROP.FORMAT-01}
-\satisfy{ADR-ARCH.STORAGE-01}
+\satisfy{ADR-ARCH.STORAGE-02}
 \satisfy{ADR-MODEL.RECORDS-01}
 \satisfy{ADR-MODEL.PARAMETERS-01}
 \satisfy{ADR-FORMAL.LANGUAGES-01}
@@ -590,13 +597,13 @@ directory. It holds what applies to the whole specification
   \item \texttt{project}: the project's lasting identifier, drawn when the
     project is created and never changed; its name; the version of the
     format of its files; the release of reqman that it pins
-    (\reqref{ADR-CHECK.CI-01}); and the branch of its main line.
+    (\reqref{ADR-CHECK.CI-02}); and the branch of its main line.
   \item \texttt{type}: one entry per artifact type, with its prefix, role,
     stereotype, description and terminal mark.
   \item \texttt{rules}: the release of reqman whose default rules the
     project took when it was created, and one entry per rule that the
     project sets, on or off, blocking or not, with its settings
-    (\reqref{SDS-CHECK.REGISTRY-01}).
+    (\reqref{SDS-CHECK.REGISTRY-02}).
   \item \texttt{parameter}: one entry per parameter, with its name, its unit
     in UCUM and its description (\reqref{ADR-MODEL.PARAMETERS-01}).
   \item \texttt{dependency}: one entry per specification that the project
@@ -608,12 +615,12 @@ directory. It holds what applies to the whole specification
     form in which a test's name cites an artifact, and the template of a
     link to a file and line in the repository's web view, with the
     placeholders \texttt{path}, \texttt{line} and \texttt{revision}
-    (\reqref{FDS-CODE.SCAN-01}).
+    (\reqref{FDS-CODE.SCAN-02}).
   \item \texttt{agents}: the e-mail addresses, or their patterns, by which
     commits name agents as their co-authors
-    (\reqref{FDS-INTEROP.MAINLINE-01}).
+    (\reqref{FDS-INTEROP.MAINLINE-02}).
   \item \texttt{approvers}: the users of the code host who may approve an
-    agent's change in the repository (\reqref{FDS-CHECK.CICHECK-01}).
+    agent's change in the repository (\reqref{FDS-CHECK.CICHECK-02}).
   \item \texttt{release}: the pattern from which a release's label makes
     the name of its tag (\reqref{FDS-MODULE.RELEASE-01}).
   \item \texttt{formal}: for each formal language, the command that checks
@@ -636,13 +643,13 @@ accepted (\reqref{FRE-CHECK.RULECHANGE-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-MODEL.STORE-01}[draft][structuralRequirement]{Log and records in the store}
+\begin{requirement}{SDS-MODEL.STORE-02}[draft][structuralRequirement]{Log and records in the store}
 From the release after the bootstrap release, the store holds each
 specification as the log of its accepted change sets, with its records
 beside it (\reqref{ADR-MODEL.LOG-01}, \reqref{ADR-MODEL.RECORDS-01}). The
 same tables serve PostgreSQL in a cloud and SQLite on a workstation, and
 each row of an account's data carries its account
-(\reqref{SDS-TENANT.SCHEMA-01}).
+(\reqref{SDS-TENANT.SCHEMA-02}).
 
 \textbf{Elements:}
 \begin{itemize}
@@ -669,10 +676,13 @@ each row of an account's data carries its account
     queue, the event channel and the sync workers.
 \end{itemize}
 
-\textbf{Invariants:} the role with which the instances reach the database
-may insert rows into \texttt{log\_entries} and \texttt{records}, but neither
-update nor delete them; only a migration, under a role of its own, converts
-them (\reqref{FDS-SCOPE.MIGRATE-01}). The derived indexes, built again from
+\textbf{Invariants:} the instances may insert rows into
+\texttt{log\_entries} and \texttt{records}, but neither update nor delete
+them: in PostgreSQL, by the grants of the role with which they reach the
+database; in SQLite, by triggers that abort an update or a delete. Only a
+migration converts them (\reqref{FDS-SCOPE.MIGRATE-01}), in PostgreSQL
+under a role of its own, and in SQLite with the triggers dropped while it
+runs. The derived indexes, built again from
 the log and the records, equal those that the service has kept current. In
 the bootstrap release, the store holds no log and no records, which the
 repository holds (\reqref{SDS-INTEROP.LAYOUT-01}), but only what it can
@@ -680,33 +690,43 @@ derive from them, besides its queue, its events and the agents' tokens.
 
 \satisfy{ADR-MODEL.LOG-01}
 \satisfy{ADR-MODEL.RECORDS-01}
-\trace{SDS-TENANT.SCHEMA-01}
+\trace{SDS-TENANT.SCHEMA-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-INTEROP.MAINLINE-01}[draft][functionalRequirement]{Change sets from the main line}
-In the bootstrap release, the repository's main line is the log: the
-service on the workstation takes each step of the main line that reaches
-the repository's origin as one accepted change set
-(\reqref{ADR-ARCH.STORAGE-01}, \reqref{ADR-MODEL.LOG-01}).
+\begin{requirement}{FDS-INTEROP.MAINLINE-02}[draft][functionalRequirement]{Change sets from the main line}
+In the bootstrap release, the repository's main line is the log: the service
+on the workstation takes each step of the main line that reaches the
+repository's origin as one accepted change set (\reqref{ADR-ARCH.STORAGE-02},
+\reqref{ADR-MODEL.LOG-01}).
 
 \textbf{Steps:}
 \begin{enumerate}
+  \item Submitting through the service: a draft is a branch of the user's
+    clone, which the service creates from the main line, and to whose
+    working tree it writes the author's edits and the generated ones, all
+    of them or none (\reqref{FRE-COLLAB.ATOMIC-01}). Submitting commits
+    them, with the user as author and, for an agent's draft, the agent as
+    co-author, under the name and the version that it declares and an
+    address that the project file lists among the agents'. The service
+    then pushes the branch, and the user opens its pull request on the
+    code host.
   \item The service fetches the main line from the clone's origin when the
     user opens the project, every minute while it is open, and whenever the
     user asks.
-  \item It walks the main line's first parents, from the last commit it
-    took to the one fetched. Each commit on that walk is one change set: the
+  \item It walks the main line's first parents, from the last commit it took
+    to the one fetched. Each commit on that walk is one change set: the
     merge of a pull request, a squashed merge, or a commit made on the main
     line itself. Its edits are the differences in the specification's
     directory between the commit's first parent and the commit.
   \item The change set's authors are the authors of the commits it brings
-    in. Each co-author whose address the project file lists among the
-    agents' makes it an agent's change set, on behalf of the commit's author
-    (\reqref{HLR-AGENT.PROVENANCE-01}). Its description is the commit's
-    message, its submission time that of its earliest commit, and its
-    acceptance time that of the commit on the main line.
+    in. Each author or co-author whose address the project file lists among
+    the agents' makes it an agent's change set, on behalf of its other
+    authors or, if it has none, of the author of its commit on the main
+    line (\reqref{HLR-AGENT.PROVENANCE-01}). Its description is the
+    commit's message, its submission time that of its earliest commit, and
+    its acceptance time that of the commit on the main line.
   \item The service reads the change set's new states and checks them. It
     records in its store, as derived data, the change set, the commit it
     came from and the version of each artifact it produced, and sends the
@@ -718,21 +738,31 @@ the repository's origin as one accepted change set
   \item A commit that has not reached the main line of the origin is not a
     change set, so a change set is accepted only once the repository holds
     it (\reqref{REQ-ARCH.COMMIT-01}).
+  \item The code host must protect the main line from rewriting, and from
+    any change whose check has not passed (\reqref{FDS-CHECK.CICHECK-02}),
+    so that the main line holds only change sets that reqman accepted as a
+    whole. IF the last commit that the service took is no longer on the
+    main line, THEN the service builds its index again from the main line,
+    and tells the user.
+  \item A change set that its check rejects never reaches the main line.
+    Its record is its pull request on the code host: its author, its
+    description and the time it was opened, with the failed run of the
+    check and the time of that run.
   \item An earlier version of an artifact is read from the commit that
     produced it, which the store's index names (\reqref{FRE-MODEL.PAST-01}).
   \item The index of change sets can be built again from the history of the
     main line alone.
 \end{itemize}
 
-\satisfy{ADR-ARCH.STORAGE-01}
+\satisfy{ADR-ARCH.STORAGE-02}
 \satisfy{ADR-MODEL.LOG-01}
 \satisfy{REQ-ARCH.COMMIT-01}
-\trace{SDS-ARCH.WORKSTATION-01}
+\trace{SDS-ARCH.WORKSTATION-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-MODEL.OPENITEMS-01}[draft][functionalRequirement]{Open items from records}
+\begin{requirement}{FDS-MODEL.OPENITEMS-02}[draft][functionalRequirement]{Open items from records}
 What is open, such as a finding, a candidate conflict, a conflict or a
 thread, is derived from the records, which are only ever added
 (\reqref{ADR-MODEL.RECORDS-01}).
@@ -742,7 +772,13 @@ thread, is derived from the records, which are only ever added
   \item Writing a record: the service gives the record its identifier and
     time, and adds it as a row of the store or, in the bootstrap release, as
     a file in the working tree of the user's clone, which reaches the main
-    line with the user's next change (\reqref{SDS-INTEROP.LAYOUT-01}).
+    line with the user's next change (\reqref{SDS-INTEROP.LAYOUT-01}). There,
+    a review that revises its dependent by a change set, or a resolution
+    that removes its conflict by one, is written on that change set's
+    branch and names no change set: the change set that brings the record
+    to the main line is the one it names. The service refuses a
+    confirmation, a dismissal or a resolution of a conflict that an agent
+    requests (\reqref{FRE-CONFLICT.HUMAN-01}).
   \item Reading: the core library groups the records into chains, each
     record after the one it follows, and takes the state of each item from
     the latest record of its chain, by time and then by identifier. Two
@@ -767,8 +803,8 @@ their own records at once, and the CI check derives them from the change's
 head.
 
 \satisfy{ADR-MODEL.RECORDS-01}
-\satisfy{ADR-ARCH.STORAGE-01}
-\trace{SDS-MODEL.STORE-01}
+\satisfy{ADR-ARCH.STORAGE-02}
+\trace{SDS-MODEL.STORE-02}
 \trace{SDS-INTEROP.LAYOUT-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -787,7 +823,7 @@ repository (\reqref{ADR-INTEROP.SYNC-01}).
   \item Inwards: when the code host reports a push to the main line, and at
     an interval that the operator sets, the worker fetches the main line.
     It takes each new commit that carries no change set's identifier
-    written by reqman as a change set, as \reqref{FDS-INTEROP.MAINLINE-01}
+    written by reqman as a change set, as \reqref{FDS-INTEROP.MAINLINE-02}
     describes, and accepts it as \reqref{FDS-COLLAB.ACCEPT-01} does.
   \item Clash: if such a commit alters an artifact or a section that a
     change set accepted in the service, and not yet pushed, also alters,
@@ -815,7 +851,7 @@ crosses within the \textit{S} seconds of \reqref{REQ-INTEROP.SYNCDELAY-01}.
 
 \satisfy{ADR-INTEROP.SYNC-01}
 \satisfy{REQ-INTEROP.SYNCDELAY-01}
-\trace{FDS-INTEROP.MAINLINE-01}
+\trace{FDS-INTEROP.MAINLINE-02}
 \trace{FDS-COLLAB.ACCEPT-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -855,7 +891,7 @@ specification in each format that a release has written, and its tests
 read each one.
 
 \satisfy{ADR-SCOPE.MIGRATION-01}
-\trace{SDS-MODEL.STORE-01}
+\trace{SDS-MODEL.STORE-02}
 \trace{SDS-INTEROP.LAYOUT-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -870,7 +906,7 @@ come what follows from it: the differences between versions, the
 dependents it reaches, the suspect marks it leaves and its digest; and the
 threads in which users discuss artifacts.
 
-\begin{requirement}{FDS-COLLAB.REVIEW-01}[draft][functionalRequirement]{Drafts, verdicts and approvals}
+\begin{requirement}{FDS-COLLAB.REVIEW-02}[draft][functionalRequirement]{Drafts, verdicts and approvals}
 A change set is written as a draft, which records where each of its edits
 started, and is reviewed revision by revision
 (\reqref{ADR-COLLAB.CHANGESETS-01}).
@@ -901,14 +937,12 @@ started, and is reviewed revision by revision
 \end{enumerate}
 
 In the bootstrap release, the draft is a branch of the user's clone, which
-the service creates from the main line, and to whose working tree it writes
-the author's edits and the generated ones. Submitting commits them, with
-the user as author, and pushes the branch, whose pull request takes the
-code host's review.
+submitting commits and pushes (\reqref{FDS-INTEROP.MAINLINE-02}); its pull
+request takes the code host's review.
 
 \satisfy{ADR-COLLAB.CHANGESETS-01}
 \trace{FDS-IMPACT.GENERATE-01}
-\trace{SDS-MODEL.STORE-01}
+\trace{SDS-MODEL.STORE-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -925,7 +959,7 @@ more at acceptance (\reqref{ADR-IMPACT.PROPAGATE-01}).
   \item Versions: give each artifact whose title or body differs from its
     start version the next version, once per change set. An artifact whose
     title and body equal those of its start version keeps that version
-    (\reqref{FRE-MODEL.UNDONE-01}).
+    (\reqref{FRE-MODEL.UNDONE-02}).
   \item Copies: give each copy of a master that step 2 versions the
     master's title and body, and the copy's own next version
     (\reqref{FRE-IMPACT.COPYVER-01}).
@@ -980,7 +1014,7 @@ transaction of the store, which applies all its edits or none
   \item Refuse if the change set lacks an approval it needs, from the
     reviewers that the project requires, or from a human user for an
     agent's change (\reqref{HLR-AGENT.APPROVAL-01}), or if an approval names
-    an earlier revision (\reqref{FDS-COLLAB.REVIEW-01}).
+    an earlier revision (\reqref{FDS-COLLAB.REVIEW-02}).
   \item Append to the log one entry for each artifact and section changed,
     with its complete new state. Record the time of acceptance and, for each
     suspect mark that the change set answers, a review that revises the
@@ -1000,8 +1034,8 @@ learns the outcome of the transaction, which took place once or not at all
 \satisfy{ADR-COLLAB.CHANGESETS-01}
 \satisfy{REQ-ARCH.COMMIT-01}
 \trace{FDS-IMPACT.GENERATE-01}
-\trace{FDS-COLLAB.REVIEW-01}
-\trace{SDS-MODEL.STORE-01}
+\trace{FDS-COLLAB.REVIEW-02}
+\trace{SDS-MODEL.STORE-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1053,7 +1087,7 @@ library, from the artifacts that it alters to their dependents
     for one still being written or reviewed, a copy of its start state with
     its edits applied (\reqref{FRE-IMPACT.PENDING-01}).
   \item Start, at depth 0, from each artifact that the change set alters,
-    removes or deprecates (\reqref{FRE-IMPACT.REMOVAL-01}).
+    removes or deprecates (\reqref{FRE-IMPACT.REMOVAL-02}).
   \item From each artifact reached, follow the index of relationships in
     reverse, from target to source, and each conflict in both directions,
     to each artifact not yet reached, at the next depth, up to the
@@ -1071,14 +1105,14 @@ reads only the artifacts and relationships that it reaches.
 
 \satisfy{ADR-IMPACT.GRAPH-01}
 \trace{SDS-MODEL.CORE-01}
-\trace{FDS-CODE.SCAN-01}
+\trace{FDS-CODE.SCAN-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
 
 \begin{requirement}{FDS-IMPACT.MARKS-01}[draft][functionalRequirement]{Deriving suspect marks}
 reqman derives the suspect marks from the log and the reviews, and writes
-none (\reqref{ADR-IMPACT.SUSPECT-01}).
+none (\reqref{ADR-IMPACT.SUSPECT-02}).
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -1087,7 +1121,7 @@ none (\reqref{ADR-IMPACT.SUSPECT-01}).
     that, in the state before the change set, was the source of a
     relationship to it or in conflict with it. Each gets a mark: the
     altered artifact, its versions before and after, and the change set
-    (\reqref{FRE-IMPACT.MARK-01}).
+    (\reqref{FRE-IMPACT.MARK-02}).
   \item A change set that moves a dependency to another release yields a
     mark for each alteration, deprecation or removal of an interface
     artifact between the two releases, on the project's artifacts that
@@ -1106,12 +1140,12 @@ none (\reqref{ADR-IMPACT.SUSPECT-01}).
 \textbf{Invariants:} the service keeps the open marks in an index, which it
 updates with each accepted change set and each review, and which equals
 the one that replaying the log and the reviews builds. In the bootstrap
-release, the log is the main line (\reqref{FDS-INTEROP.MAINLINE-01}) and the
+release, the log is the main line (\reqref{FDS-INTEROP.MAINLINE-02}) and the
 reviews are files (\reqref{SDS-INTEROP.LAYOUT-01}).
 
-\satisfy{ADR-IMPACT.SUSPECT-01}
+\satisfy{ADR-IMPACT.SUSPECT-02}
 \trace{FDS-COLLAB.ACCEPT-01}
-\trace{FDS-MODEL.OPENITEMS-01}
+\trace{FDS-MODEL.OPENITEMS-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1147,7 +1181,7 @@ the run of continuous integration.
 
 \satisfy{ADR-COLLAB.DIGEST-01}
 \trace{FDS-MODEL.WORDDIFF-01}
-\trace{FDS-CHECK.CICHECK-01}
+\trace{FDS-CHECK.CICHECK-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1179,7 +1213,7 @@ and e-mail.
 
 \satisfy{ADR-COLLAB.THREADS-01}
 \trace{FDS-ARCH.EVENTS-01}
-\trace{FDS-MODEL.OPENITEMS-01}
+\trace{FDS-MODEL.OPENITEMS-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1192,7 +1226,7 @@ yield, and the index that a client holds to check edits. Then come the
 flows that run the checks: in the service, in continuous integration, over
 the ranges of parameters, and in the editor as the user types.
 
-\begin{requirement}{SDS-CHECK.REGISTRY-01}[draft][structuralRequirement]{Registry of rules}
+\begin{requirement}{SDS-CHECK.REGISTRY-02}[draft][structuralRequirement]{Registry of rules}
 The rules form a registry in the core library
 (\reqref{ADR-CHECK.RULES-01}). Each entry is a value with these parts.
 
@@ -1214,8 +1248,9 @@ The rules form a registry in the core library
 
 \textbf{Invariants:} a project's rules are the registry's, each in its
 default state, except that a default rule added by a release later than the
-one that the project file records is off; the entries of the project file
-then override both (\reqref{FRE-CHECK.ADOPT-01}). The same registry serves
+one whose default rules the project took, which its project file records
+(\reqref{SDS-INTEROP.PROJECTFILE-01}), is off; the entries of the project
+file then override both (\reqref{FRE-CHECK.ADOPT-01}). The same registry serves
 the checks, the editor, the documents, and the agents that ask for the
 authoring rules, each rule with its description and whether the project
 makes it blocking (\reqref{FRE-AGENT.RULEDOC-01},
@@ -1256,7 +1291,7 @@ is the file and the span, whose logical location is the artifact's
 identifier, and whose fingerprint is the diagnostic's.
 
 \satisfy{ADR-CHECK.REPORT-01}
-\trace{SDS-CHECK.REGISTRY-01}
+\trace{SDS-CHECK.REGISTRY-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1300,7 +1335,7 @@ position of the log.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-CHECK.PIPELINE-01}[draft][functionalRequirement]{Running the checks}
+\begin{requirement}{FDS-CHECK.PIPELINE-02}[draft][functionalRequirement]{Running the checks}
 The checks of a specification take the same steps in the service, in the
 reqman program and in the clients (\reqref{ADR-CHECK.RULES-01}).
 
@@ -1310,33 +1345,34 @@ reqman program and in the clients (\reqref{ADR-CHECK.RULES-01}).
     repository, or from a working copy. The reading reports each file that
     breaks its schema.
   \item Resolve the project's rules from the registry and the project file
-    (\reqref{SDS-CHECK.REGISTRY-01}).
+    (\reqref{SDS-CHECK.REGISTRY-02}).
   \item Run each rule that is on. The rules are independent: the service
     and the program run them in parallel, and a client runs them in turn.
   \item Evaluate the coverage obligations as \reqref{FRE-MODEL.MET-01}
     defines them, and list the unaccounted artifacts and the orphans.
-  \item Add the open items (\reqref{FDS-MODEL.OPENITEMS-01},
+  \item Add the open items (\reqref{FDS-MODEL.OPENITEMS-02},
     \reqref{FDS-IMPACT.MARKS-01}) and the breaches that the citation index
-    yields (\reqref{FDS-CODE.SCAN-01}).
+    yields (\reqref{FDS-CODE.SCAN-02}).
   \item Mark each diagnostic as blocking or not, as the project sets,
     compute its fingerprint, and assemble the report
     (\reqref{SDS-CHECK.DIAGNOSTIC-01}).
 \end{enumerate}
 
 \textbf{Invariants:} the same state and the same rules give the same report
-in every tier. The checks of a large specification run as a job of the
-service (\reqref{FDS-ARCH.JOBQUEUE-01}).
+in every tier. In the service, each request for checks runs as a job
+(\reqref{FDS-ARCH.JOBQUEUE-01}), whose result the user receives when it
+ends.
 
 \satisfy{ADR-CHECK.RULES-01}
-\trace{SDS-CHECK.REGISTRY-01}
+\trace{SDS-CHECK.REGISTRY-02}
 \trace{SDS-CHECK.DIAGNOSTIC-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-CHECK.CICHECK-01}[draft][functionalRequirement]{The CI check, base and head}
+\begin{requirement}{FDS-CHECK.CICHECK-02}[draft][functionalRequirement]{The CI check, base and head}
 Continuous integration runs \texttt{reqman check} with the revisions of a
-change's base and head (\reqref{ADR-CHECK.CI-01}). The command needs no
+change's base and head (\reqref{ADR-CHECK.CI-02}). The command needs no
 service.
 
 \textbf{Steps:}
@@ -1351,13 +1387,16 @@ service.
     files of the specification that differ between the two revisions, and
     update the citation index, scanning again only the source files that
     differ.
-  \item Check the head (\reqref{FDS-CHECK.PIPELINE-01}), with the rules that
-    compare the two revisions: an artifact altered without its next version
-    (\reqref{FRE-INTEROP.EXTVERSION-01}); and, for a change whose commits
-    name an agent as co-author and that alters an accepted or implemented
-    artifact or sets a status to accepted, the approval of the pull request,
-    at its head, by an approver whom the project file lists, which the code
-    host's API reports (\reqref{FRE-AGENT.APPROVALREPO-01}).
+  \item Check the head (\reqref{FDS-CHECK.PIPELINE-02}), with the rules that
+    compare the two revisions: an edit that reqman would have generated and
+    that the change lacks, a next version or the update of a reference
+    (\reqref{FRE-INTEROP.EXTVERSION-02}); and, for a change whose commits
+    name an agent as co-author, a record that it adds and that confirms,
+    dismisses or resolves a conflict (\reqref{FRE-CONFLICT.HUMAN-01}), and,
+    if it alters an accepted or implemented artifact or sets a status to
+    accepted, the approval of the pull request, at its head, by an approver
+    whom the project file lists, which the code host's API reports
+    (\reqref{FRE-AGENT.APPROVALREPO-01}).
   \item Run the formal checks that the change touches
     (\reqref{FDS-FORMAL.RUN-01}).
   \item Count as brought in the breaches of the head whose fingerprint the
@@ -1375,10 +1414,10 @@ relationships, which \reqref{REQ-SCOPE.VOLUME-01} bounds. On a workstation,
 the same command, at the same release and with the same two revisions,
 gives the same result (\reqref{FRE-CHECK.LOCAL-01}).
 
-\satisfy{ADR-CHECK.CI-01}
+\satisfy{ADR-CHECK.CI-02}
 \satisfy{REQ-SCOPE.VOLUME-01}
-\trace{FDS-CHECK.PIPELINE-01}
-\trace{FDS-CODE.SCAN-01}
+\trace{FDS-CHECK.PIPELINE-02}
+\trace{FDS-CODE.SCAN-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1404,7 +1443,7 @@ each parameter, and shows each range in the text that refers to it
     artifact's range is not within that ancestor's, the two are a candidate
     (\reqref{FRE-CONFLICT.NARROWER-01}).
   \item Leave out each candidate that a dismissal names at both artifacts'
-    current versions (\reqref{FDS-MODEL.OPENITEMS-01}).
+    current versions (\reqref{FDS-MODEL.OPENITEMS-02}).
   \item In display, replace each link to \texttt{param:NAME} with the
     artifact's range of the parameter and the symbol of its unit
     (\reqref{FRE-MODEL.PARAMTEXT-01}).
@@ -1416,7 +1455,7 @@ each parameter, and shows each range in the text that refers to it
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-EDIT.VALIDATE-01}[draft][functionalRequirement]{Checking an edit as it is made}
+\begin{requirement}{FDS-EDIT.VALIDATE-02}[draft][functionalRequirement]{Checking an edit as it is made}
 A client checks each edit of an artifact itself, against its project index,
 and shows the breaches before the user submits
 (\reqref{ADR-EDIT.EDITOR-01}).
@@ -1431,9 +1470,12 @@ and shows the breaches before the user submits
     it the rules that concern one artifact.
   \item It puts the candidate in its copy of the index, and runs the rules
     over the graph on the candidate's neighbourhood only: the obligations
-    that the candidate declares, those that it meets or ceases to meet, the
-    identifiers it shares, and the cycles through it, which a search from
-    the candidate finds.
+    that the candidate declares, whose kind and type must exist
+    (\reqref{FRE-MODEL.MEETABLE-02}); the identifiers it shares; the
+    targets of its relationships and references, which must exist
+    (\reqref{FRE-MODEL.DANGLING-02}); the artifacts that it leaves without
+    a relationship; and the cycles through it, which a search from the
+    candidate finds.
   \item The client places each breach at the field or passage that holds
     it, naming its rule (\reqref{FRE-EDIT.BREACHAT-01}), and lists the
     breaches that the edit brings in through other artifacts, naming them
@@ -1489,7 +1531,7 @@ A graph view draws a scene on a canvas through WebGL2
   \item The accessibility description: a hidden list, in the page, of the
     artifacts in view, each with its marks and its relationships, which the
     platform's accessibility interface reads, and the client tests too
-    (\reqref{SDS-TEST.SUITES-01}).
+    (\reqref{SDS-TEST.SUITES-02}).
 \end{itemize}
 
 \textbf{Invariants:} zooming and panning change only the view's transform.
@@ -1799,26 +1841,30 @@ the revision read (\reqref{FRE-CODE.SOURCELINK-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-CODE.SCAN-01}[draft][functionalRequirement]{Scanning for citations}
+\begin{requirement}{FDS-CODE.SCAN-02}[draft][functionalRequirement]{Scanning for citations}
 The citation scan reads every file of the repository as text, finds the
 citations of artifacts, and builds the citation index
-(\reqref{ADR-CODE.CITATIONS-01}). The service and the reqman program run the
+(\reqref{ADR-CODE.CITATIONS-02}). The service and the reqman program run the
 same scan.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item List the files of the revision, or those of the working copy that
-    Git does not ignore. Leave out the files that the project file excludes,
-    and those whose first eight kilobytes hold a zero byte.
+    Git does not ignore. Leave out the specification's directory
+    (\reqref{SDS-INTEROP.LAYOUT-01}), the files that the project file
+    excludes, and those whose first eight kilobytes hold a zero byte.
   \item Build one pattern for identifiers, from the prefixes that the
     project declares, and one for the form of test names that the project
     sets.
-  \item In each line, find: an implementation marker, a line that holds
-    only a comment whose text is an IMP identifier, a colon, a relationship
-    kind, a target and an optional note (\reqref{FRE-CODE.MARKERS-01}); a
+    \item In each line, find: an implementation marker, a line that holds
+    only a comment whose text is an identifier of a type whose role is
+    implementation, a colon, a relationship kind, a target and an optional
+    note (\reqref{FRE-CODE.MARKERS-01}); a
     transition marker, a line that holds only a comment whose text is the
     word STATE followed by two states and a function; a test's name in the
-    project's form; and any other identifier.
+    project's form; and any other identifier. A comment, here, is what
+    follows a leader that comes first on its line after blanks: two
+    slashes, a hash sign, two hyphens, a semicolon or a percent sign.
   \item Record each citation with the key and version it cites, its file,
     its line and its kind.
   \item From the index, report each citation of an identifier that no
@@ -1833,7 +1879,7 @@ same scan.
 files alone, so a later scan reads only the files that have changed since
 an indexed revision, and keeps the rest of that revision's index.
 
-\satisfy{ADR-CODE.CITATIONS-01}
+\satisfy{ADR-CODE.CITATIONS-02}
 \trace{SDS-INTEROP.PROJECTFILE-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -1910,7 +1956,7 @@ These designs give reqman's own test suites and how the test runs of any
 project are kept. Then come the flows that take a run in, run the formal
 checks, and draw the state diagram of a model.
 
-\begin{requirement}{SDS-TEST.SUITES-01}[draft][structuralRequirement]{reqman's test suites}
+\begin{requirement}{SDS-TEST.SUITES-02}[draft][structuralRequirement]{reqman's test suites}
 reqman's automated tests are four suites of Rust tests in its workspace,
 which continuous integration runs on each change
 (\reqref{ADR-TEST.TOOLS-01}).
@@ -1923,8 +1969,8 @@ which continuous integration runs on each change
     process, the identifier of each operation it calls. A step after the
     suite compares the operations recorded with those that the OpenAPI
     document lists, and fails the change's check, naming each operation
-    that no test called (\reqref{REQ-TEST.OPCOVER-01}). The suite runs
-    against PostgreSQL and against SQLite.
+    that no test called (\reqref{REQ-TEST.OPCOVER-01}). The suite runs against SQLite and, from the release that runs the
+    service in a cloud, against PostgreSQL.
   \item \texttt{tests/surfaces}: tests of the MCP server and of the reqman
     program's commands, which check that each tool and command reaches the
     operation it names.
@@ -1933,7 +1979,8 @@ which continuous integration runs on each change
     tauri-driver on Linux and Windows, and through Appium's Mac2 driver on
     macOS; the web client through each browser's own driver. They run on
     each system of \reqref{REQ-ARCH.OSLIST-01}, on Debian 13 alone for the
-    bootstrap release, and in each browser of \reqref{REQ-ARCH.BROWSERS-01}
+    bootstrap release, and, from the release that delivers the web client,
+    in each browser of \reqref{REQ-ARCH.BROWSERS-01}
     (\reqref{REQ-TEST.GUIOS-01}).
   \item \texttt{tests/features}: Gherkin scenarios, run by the cucumber
     crate, one feature per use case and one scenario per flow, whose steps
@@ -1982,7 +2029,7 @@ for a test case, an artifact or a run is computed when it is read
 (\reqref{FDS-TEST.INGEST-01}).
 
 \satisfy{ADR-TEST.REPORTS-01}
-\trace{SDS-MODEL.STORE-01}
+\trace{SDS-MODEL.STORE-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1998,7 +2045,7 @@ service, which derives the results of test cases when they are read
     format. It counts an error as a failure, and keeps each failure's
     message.
   \item It scans the working copy, at the revision tested, for citations
-    (\reqref{FDS-CODE.SCAN-01}), and gives each test the artifact versions
+    (\reqref{FDS-CODE.SCAN-02}), and gives each test the artifact versions
     that it cites: by its name, in the project's form, or by a marker in the
     lines just above the test's definition, with no other test's name
     between the two.
@@ -2019,7 +2066,7 @@ service, which derives the results of test cases when they are read
 
 \satisfy{ADR-TEST.REPORTS-01}
 \trace{SDS-TEST.RUNS-01}
-\trace{FDS-CODE.SCAN-01}
+\trace{FDS-CODE.SCAN-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2052,7 +2099,7 @@ touches (\reqref{ADR-FORMAL.CHECKS-01}).
 \end{enumerate}
 
 \satisfy{ADR-FORMAL.CHECKS-01}
-\trace{FDS-CHECK.CICHECK-01}
+\trace{FDS-CHECK.CICHECK-02}
 \trace{SDS-CODE.EXTENSIONS-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -2125,7 +2172,7 @@ of \reqref{SDS-INTEROP.LAYOUT-01}.
 in a use declaration, so that the compiler refuses a citation of an
 artifact that the specification does not hold, and warns where code cites
 a superseded or deprecated one. A breach of the specification never fails
-the build; only the CI check fails on it (\reqref{FDS-CHECK.CICHECK-01}).
+the build; only the CI check fails on it (\reqref{FDS-CHECK.CICHECK-02}).
 
 \satisfy{ADR-MODULE.PACKAGING-01}
 \trace{SDS-INTEROP.LAYOUT-01}
@@ -2291,10 +2338,10 @@ These designs give how reqman imports a specification written with
 \texttt{reqman.sty}, and how specifications travel to and from other tools
 in ReqIF.
 
-\begin{requirement}{FDS-INTEROP.IMPORT-01}[draft][functionalRequirement]{Importing from reqman.sty}
+\begin{requirement}{FDS-INTEROP.IMPORT-02}[draft][functionalRequirement]{Importing from reqman.sty}
 The command \texttt{reqman import} reads a specification written with
 \texttt{reqman.sty} from its LaTeX sources, without running TeX, and writes
-it in reqman's format (\reqref{ADR-INTEROP.IMPORT-01}).
+it in reqman's format (\reqref{ADR-INTEROP.IMPORT-02}).
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -2305,24 +2352,24 @@ it in reqman's format (\reqref{ADR-INTEROP.IMPORT-01}).
     converted to Markdown, and each requirement environment as an artifact,
     placed where it stands, with its identifier, status, stereotype, title,
     relationships, obligations and terminal marker.
-  \item Convert each body with the mapping of the predecessor's
-    post-processor, extended to tables and mathematics. Keep each construct
-    that the mapping cannot express in a fenced block marked as LaTeX, and
-    report it with its artifact, its line in the body, and what was kept
-    in its stead (\reqref{FRE-INTEROP.LOSSORIGINAL-01},
-    \reqref{FRE-INTEROP.LOSSLOCATE-01}).
+    \item Convert each body, and the prose of each section, with the mapping
+    of the predecessor's post-processor, extended to tables and
+    mathematics. Keep each construct that the mapping cannot express in a
+    fenced block marked as LaTeX, and report it with its artifact or
+    section, its line there, and what was kept in its stead (\reqref{FRE-INTEROP.LOSSORIGINAL-02},
+    \reqref{FRE-INTEROP.LOSSLOCATE-02}).
   \item Add the links of the predecessor's file of external links, and
     those that the implementation markers in the source code declare
     (\reqref{FRE-INTEROP.IMPORTLINKS-01}).
   \item Check the result, and compare its unmet obligations, unaccounted
     artifacts and orphans with those of the predecessor's JSON export, once
-    the three differences of \reqref{FRE-INTEROP.IMPORTSAME-01} are applied
+    the three differences of \reqref{FRE-INTEROP.IMPORTSAME-02} are applied
     to the export. Report each difference that remains.
   \item Write the files to a working copy, for a first change set, or, in
     the service, submit them as one change set.
 \end{enumerate}
 
-\satisfy{ADR-INTEROP.IMPORT-01}
+\satisfy{ADR-INTEROP.IMPORT-02}
 \trace{SDS-INTEROP.LAYOUT-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -2372,7 +2419,7 @@ These designs give the tables of accounts, users, groups, roles and
 credentials, and the flows that authenticate a person or an agent and
 authorise each request.
 
-\begin{requirement}{SDS-TENANT.SCHEMA-01}[draft][structuralRequirement]{Accounts, grants and tokens}
+\begin{requirement}{SDS-TENANT.SCHEMA-02}[draft][structuralRequirement]{Accounts, grants and tokens}
 The tables of accounts and access lie in the store, beside those of the
 specifications (\reqref{ADR-TENANT.ACCOUNTS-01}).
 
@@ -2401,16 +2448,18 @@ specifications (\reqref{ADR-TENANT.ACCOUNTS-01}).
 and a row-level security policy of PostgreSQL limits every query to the
 rows of the account in which the request acts. The service reaches the
 database with a role that owns no table, so that the policies bind it.
+SQLite, which serves the one account of a workstation
+(\reqref{SDS-ARCH.WORKSTATION-02}), needs no such policy.
 
 \satisfy{ADR-TENANT.ACCOUNTS-01}
 \satisfy{ADR-TENANT.AUTH-01}
 \satisfy{ADR-TENANT.ACCESS-01}
-\trace{SDS-MODEL.STORE-01}
+\trace{SDS-MODEL.STORE-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-TENANT.SIGNIN-01}[draft][functionalRequirement]{Sign-in and agent tokens}
+\begin{requirement}{FDS-TENANT.SIGNIN-02}[draft][functionalRequirement]{Sign-in and agent tokens}
 People sign in through OpenID Connect; agents obtain tokens through the
 device authorisation grant of OAuth 2.0 (\reqref{ADR-TENANT.AUTH-01}).
 
@@ -2431,7 +2480,10 @@ device authorisation grant of OAuth 2.0 (\reqref{ADR-TENANT.AUTH-01}).
     shows, signs in, sees the agent's name and the permissions, and approves
     them, or fewer. The agent, which polls meanwhile, then receives an
     opaque token, which names the agent and the user
-    (\reqref{FRE-TENANT.AGENTCRED-01}).
+    (\reqref{FRE-TENANT.AGENTCRED-01}). On a workstation, where no identity
+    provider signs the user in, the user approves in the desktop client or
+    with a command of the reqman program, either of which authenticates
+    with the secret file (\reqref{SDS-ARCH.WORKSTATION-02}).
   \item Each request of an agent carries its token, and a header with the
     name and version that the agent declares, which the service records
     with each change set that the agent submits
@@ -2442,11 +2494,11 @@ device authorisation grant of OAuth 2.0 (\reqref{ADR-TENANT.AUTH-01}).
 \end{enumerate}
 
 \textbf{Invariants:} a look-up's result serves its own request only. On a
-workstation, the secret file of \reqref{SDS-ARCH.WORKSTATION-01} takes the
+workstation, the secret file of \reqref{SDS-ARCH.WORKSTATION-02} takes the
 place of the identity provider for the user.
 
 \satisfy{ADR-TENANT.AUTH-01}
-\trace{SDS-TENANT.SCHEMA-01}
+\trace{SDS-TENANT.SCHEMA-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2463,7 +2515,7 @@ Each request is authorised from the store, at the time it is made
     user is not a member of the account, answer as for a project that does
     not exist (\reqref{FRE-TENANT.NOTFOUND-01}).
   \item Open the request's transaction with its account and its user set
-    for the row-level policies (\reqref{SDS-TENANT.SCHEMA-01}).
+    for the row-level policies (\reqref{SDS-TENANT.SCHEMA-02}).
   \item Read the user's roles in the project, directly and through groups,
     and allow the request if one of them holds the permission
     (\reqref{FRE-TENANT.ROLEUNION-01}). For an agent, also require the
@@ -2483,7 +2535,7 @@ between requests, a change of role applies from the next request
 (\reqref{FRE-TENANT.IMMEDIATE-01}).
 
 \satisfy{ADR-TENANT.ACCESS-01}
-\trace{SDS-TENANT.SCHEMA-01}
+\trace{SDS-TENANT.SCHEMA-02}
 \trace{SDS-ARCH.API-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
