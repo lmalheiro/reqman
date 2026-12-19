@@ -198,9 +198,12 @@ the picture in the text and large in the place of the graph.
    - DOT files, which go through `dot -Tplain` to become TikZ diagrams
 
    It writes three JSON files to `docs/`, beside the PDF instead of in `build/`:
-   `<job>-requirements.json`, `<job>-types.json` and `<job>-pending-coverage.json`.
+   `<job>-requirements.json`, `<job>-types.json` and `<job>-pending-coverage.json`. After a pass that
+   LaTeX did not finish, it writes the fragments only, and the JSON files stay as they were.
 3. **Next pdflatex pass.** This pass `\input`s the fragments. Because of `-recorder`, the `.fls` file
-   lists them, so latexmk notices when they change and reruns (`$max_repeat = 5`).
+   lists them, so latexmk notices when they change and reruns (`$max_repeat = 5`). It does not list
+   the ones that a pass looked for and did not find: `\reqman@missing` names those in the log
+   (`No file ...`), from which latexmk knows them. A new kind of fragment needs that line too.
 4. **Consumers of the JSON.** `reqman-context.py` (for agents) and `reqman-html.py` read
    `<job>-requirements.json`. Its schema is the contract between the scripts. If you change the
    schema in `generate_requirements_json()`, update both readers. `reqman-html.py` loads
@@ -211,7 +214,12 @@ These rules are easy to break:
 
 - The build directory name (`build`) is set in three places, and they must match:
   `$build_dir` in `latexmkrc`, `\reqmanoutdir{build}` in the `.tex` file, and the second argument
-  to `reqman-report.py`.
+  to `reqman-report.py`. Otherwise the build fails: the wrapper removes `<job>-artifacts.csv` before
+  each pass, and the post-processor stops where it is missing.
+- The wrapper drops the exit status of `pdflatex`. After a LaTeX error that still gives a PDF, such as
+  an unknown macro, latexmk reports success: look for lines that start with `!` in the `.log`.
+- In `reqman.sty`, define a macro that `\ifx` compares with `\@empty` by `\newcommand*`. Without the
+  star it is `\long`, and the two are never equal.
 - `latexmkrc` adds `docs/tools/` to `TEXINPUTS`, so `\usepackage{reqman}` resolves from there.
 - Fragments that `reqman-report.py` generates are `\input` where `@` is not a letter. They must call
   `\reqbreakid`, never `\reqman@breakid`.

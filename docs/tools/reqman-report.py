@@ -1989,6 +1989,15 @@ def generate_coverage_report(outdir, jobname, artifacts, links):
 
 # ── Entry point ────────────────────────────────────────────────────────────────
 
+def latex_stopped(jobname):
+    """Whether the last LaTeX pass stopped before the end of the document."""
+    try:
+        with open(f"{jobname}.log", encoding="utf-8", errors="replace") as f:
+            return "no output PDF file produced" in f.read()
+    except FileNotFoundError:
+        return False
+
+
 def main():
     if len(sys.argv) < 2:
         print("Usage: reqman-report.py <jobname> [outdir]")
@@ -1996,7 +2005,14 @@ def main():
     jobname = sys.argv[1]
     outdir  = sys.argv[2] if len(sys.argv) > 2 else "."
     outdir  = "." if outdir == "" else outdir
-    os.makedirs(outdir, exist_ok=True)
+
+    # LaTeX writes this file at \begin{document}. Without it there is nothing to
+    # report on, and an empty export would take the place of the last good one.
+    if not os.path.exists(f"{outdir}/{jobname}-artifacts.csv"):
+        sys.exit(f"reqman-report: LaTeX wrote no {jobname}-artifacts.csv to {outdir!r}, so there is nothing to report on.\n"
+                 f"  \\reqmanoutdir in {jobname}.tex, $build_dir in latexmkrc and the second argument of this\n"
+                 f"  script have to name the same directory. After a change of latexmkrc alone, run latexmk -g.")
+
     print(f"reqman-report: processing {jobname}"
           + (f" (generated files in {outdir}/)" if outdir != "." else ""))
 
@@ -2019,9 +2035,8 @@ def main():
         print(f"  WARNING: IMP markers reference unknown requirement IDs: {unknown_imp_tgts}")
 
     # Sync stereotype labels from the LaTeX-generated vocab CSV (single source of truth).
-    # Falls back to the built-in SYSML_REQTYPE_LABEL dict on the first run before
-    # the CSV exists.  Later entries in the CSV override earlier ones, so user
-    # \reqmanlabel calls in the .tex file take precedence over the package defaults.
+    # Later entries in the CSV override earlier ones, so user \reqmanlabel calls in
+    # the .tex file take precedence over the package defaults.
     for row in vocab:
         name = row["Name"].strip()
         label = row["Label"].strip()
@@ -2053,10 +2068,8 @@ def main():
         prefix_reqtype = dict(PREFIX_REQTYPE)
 
     # A document that declares \reqmantype{IMP}{...}[terminal] has type_rows
-    # cover it on every normal run; this only matters on the very first
-    # invocation of a fresh checkout, before any LaTeX pass has produced
-    # types.csv yet, when the PREFIX_REQTYPE fallback above is used instead
-    # and doesn't know about IMP.
+    # cover it; this only matters for one that declares nothing, when the
+    # PREFIX_REQTYPE fallback above is used instead and doesn't know about IMP.
     prefix_reqtype.setdefault("IMP", "requirement")
 
     # Split coverage.csv rows into \reqcover/\reqexpect obligations and
@@ -2093,10 +2106,16 @@ def main():
     generate_tracing_report(outdir, jobname, artifacts, links, obligations, prefix_reqtype,
                             type_descriptions, undeclared_types, terminal_prefixes,
                             terminal_reqs, ext_links)
-    generate_requirements_json(outdir, jobname, artifacts, links, obligations,
-                               prefix_reqtype, undeclared_types, terminal_prefixes,
-                               terminal_reqs, source_index, ext_links)
-    generate_types_json(jobname, prefix_reqtype, type_descriptions, terminal_prefixes)
+    # Where LaTeX stopped, the CSVs are cut short. The fragments are written all
+    # the same, since LaTeX may have stopped at one that the last report left;
+    # the JSON exports stay as the last complete pass left them.
+    if latex_stopped(jobname):
+        print("  LaTeX stopped before the end of the document: the JSON exports stay as they were")
+    else:
+        generate_requirements_json(outdir, jobname, artifacts, links, obligations,
+                                   prefix_reqtype, undeclared_types, terminal_prefixes,
+                                   terminal_reqs, source_index, ext_links)
+        generate_types_json(jobname, prefix_reqtype, type_descriptions, terminal_prefixes)
     generate_reqtables(outdir, jobname, artifacts, links, obligations, ext_links,
                        prefix_reqtype, terminal_reqs)
     generate_coverage_report(outdir, jobname, artifacts, links)

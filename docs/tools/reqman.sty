@@ -73,9 +73,12 @@
 % exist) where reqman.sty writes its CSV/body files and where it looks for
 % reqman-report.py's generated fragments. Call once, right after
 % \usepackage{reqman}. Defaults to "" (current directory) if never called.
-% Must match the directory latexmkrc creates and passes to reqman-report.py.
-\newcommand{\reqman@outdir}{}
-\newcommand{\reqmanoutdir}[1]{\renewcommand{\reqman@outdir}{#1}}
+% Must match the directory latexmkrc creates and passes to reqman-report.py:
+% its $build_dir, where '.' is the current directory.
+% The macro is starred because \ifx below compares it with \@empty: a plain
+% \newcommand makes it \long, and then the two are never equal.
+\newcommand*{\reqman@outdir}{}
+\newcommand{\reqmanoutdir}[1]{\renewcommand*{\reqman@outdir}{#1}}
 \newcommand{\reqman@path}[1]{%
   \ifx\reqman@outdir\@empty
     \jobname-#1%
@@ -83,6 +86,12 @@
     \reqman@outdir/\jobname-#1%
   \fi
 }
+
+% \reqman@missing{file}
+% Says in the log that a generated file is missing, in LaTeX's own words.
+% latexmk looks for these, and makes another pass if reqman-report.py has
+% written the file after this one. It cannot know of the file otherwise.
+\newcommand*{\reqman@missing}[1]{\typeout{No file \reqman@path{#1}.}}
 
 % \reqmanlabel{sysml-type-name}{friendly display label}
 % Defines the LaTeX lookup entry and writes it to the vocab CSV so that
@@ -114,6 +123,8 @@
   \immediate\write\@reqman@typefile{Prefix,ReqType,Description,Terminal}
   \immediate\openout\@reqman@vocabfile=\reqman@path{reqtypes-vocab.csv}
   \immediate\write\@reqman@vocabfile{Name,Label}
+  % Each run of reqman-report.py writes this file. Without it, there was none.
+  \IfFileExists{\reqman@path{tracing-report.tex}}{}{\reqman@missing{tracing-report.tex}}%
   % Default stereotype labels — override with \reqmanlabel after this point.
   \reqmanlabel{stakeholderRequirement}{stakeholder requirement}%
   \reqmanlabel{functionalRequirement}{functional requirement}%
@@ -334,8 +345,8 @@
 %   reqman-report.py renders it as "display [path:line]" in the JSON export.
 %   Example: \reqmansourcebase{https://github.com/org/repo/blob/v1.2.0/}
 %            \footnote{See \srcref{src/cache.rs}{42}{\texttt{Cache::get}}.}
-\newcommand{\reqman@sourcebase}{}
-\newcommand{\reqmansourcebase}[1]{\renewcommand{\reqman@sourcebase}{#1}}
+\newcommand*{\reqman@sourcebase}{}% starred, as \reqman@outdir is
+\newcommand{\reqmansourcebase}[1]{\renewcommand*{\reqman@sourcebase}{#1}}
 \NewDocumentCommand{\srcref}{m m m}{%
   \ifx\reqman@sourcebase\@empty
     #3%
@@ -447,6 +458,7 @@
   \IfFileExists{\reqman@path{partial-#2-tikz.tikz}}{%
     \input{\reqman@path{partial-#2-tikz.tikz}}%
   }{%
+    \reqman@missing{partial-#2-tikz.tikz}%
     \textbf{[Partial diagram ``#2'' not yet generated -- recompile]}%
   }%
 }
@@ -526,6 +538,7 @@
   \reqmanpartexists{#2}{1}%
       { \setcounter{reqman@partno}{1}\reqman@diagramsloop{#1}{#2}{#3} }%
       {%
+          \reqman@missing{partial-#2-p1-tikz.tikz}%
           \begin{figure}[H]%
               \centering%
               \textbf{[Diagram ``#2'' not yet generated -- recompile]}%

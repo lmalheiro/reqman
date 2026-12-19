@@ -50,7 +50,12 @@ $ENV{REQMAN_BUILD_DIR} = $build_dir;
 # without the .fls latexmk cannot see that those inputs changed and may stop
 # with a PDF built from the previous pass's report; with it, latexmk compares
 # their contents and reruns until they settle.
-# The done-file guard prevents re-running on every LaTeX pass.
+# artifacts.csv is removed before each pass, so that an old one never hides that
+# this pass wrote it to another directory: reqman-report.py then says so, and the
+# build fails. A document that writes no such file at all does not use reqman.sty
+# and gets no report, unless LaTeX stopped before it could: that fails as well.
+# The done-file guard prevents re-running on every LaTeX pass. Only a report that
+# succeeded counts as done.
 # Triggers: done file absent, main .tex newer, any reqman CSV newer, or
 # externals CSV newer — covers edits to included .tex files (which regenerate
 # the CSVs without touching the root .tex mtime).
@@ -63,19 +68,26 @@ $pdflatex = <<'SH';
 sh -c '
 bd="$REQMAN_BUILD_DIR"
 mkdir -p "$bd"
-pdflatex --synctex=1 -recorder -interaction=nonstopmode "$1"
 b=$(basename "$1" .tex)
+artifacts="$bd/${b}-artifacts.csv"
+rm -f "$artifacts"
+pdflatex --synctex=1 -recorder -interaction=nonstopmode "$1"
+if ! grep -qF "${b}-artifacts.csv" "${b}.fls"; then
+    grep -q "no output PDF file produced" "${b}.log" && exit 1
+    exit 0
+fi
 done="$bd/${b}-report.done"
 need_run=0
 [ ! -f "$done" ] && need_run=1
+[ ! -f "$artifacts" ] && need_run=1
 [ "$1" -nt "$done" ] && need_run=1
-for csv in "$bd/${b}-artifacts.csv" "$bd/${b}-links.csv" "$bd/${b}-coverage.csv" "$bd/${b}-partial-diagrams.csv" "$bd/${b}-types.csv"; do
+for csv in "$artifacts" "$bd/${b}-links.csv" "$bd/${b}-coverage.csv" "$bd/${b}-partial-diagrams.csv" "$bd/${b}-types.csv"; do
     [ -f "$csv" ] && [ "$csv" -nt "$done" ] && need_run=1
 done
 extlinks="${b}-externals.csv"
 [ -f "$extlinks" ] && [ "$extlinks" -nt "$done" ] && need_run=1
 if [ "$need_run" -eq 1 ]; then
-    python3 tools/reqman-report.py "$b" "$bd"
+    python3 tools/reqman-report.py "$b" "$bd" || exit 1
     touch "$done"
 fi
 ' -- %S
