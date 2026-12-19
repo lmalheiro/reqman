@@ -216,8 +216,10 @@ These rules are easy to break:
   `$build_dir` in `latexmkrc`, `\reqmanoutdir{build}` in the `.tex` file, and the second argument
   to `reqman-report.py`. Otherwise the build fails: the wrapper removes `<job>-artifacts.csv` before
   each pass, and the post-processor stops where it is missing.
-- The wrapper drops the exit status of `pdflatex`. After a LaTeX error that still gives a PDF, such as
-  an unknown macro, latexmk reports success: look for lines that start with `!` in the `.log`.
+- A LaTeX error fails the build, even one after which LaTeX still writes the PDF, such as an unknown
+  macro. The wrapper lists the errors and passes the exit status of `pdflatex` on only from a pass that
+  changed none of the files LaTeX reads back (`.aux`, `.toc` and so on). A status passed on earlier
+  would stop latexmk, although the next pass may be without the error.
 - In `reqman.sty`, define a macro that `\ifx` compares with `\@empty` by `\newcommand*`. Without the
   star it is `\long`, and the two are never equal.
 - `latexmkrc` adds `docs/tools/` to `TEXINPUTS`, so `\usepackage{reqman}` resolves from there.

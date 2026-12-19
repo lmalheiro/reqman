@@ -1993,7 +1993,8 @@ def latex_stopped(jobname):
     """Whether the last LaTeX pass stopped before the end of the document."""
     try:
         with open(f"{jobname}.log", encoding="utf-8", errors="replace") as f:
-            return "no output PDF file produced" in f.read()
+            # LaTeX breaks the lines of its log after 79 characters.
+            return "no output PDF file produced" in f.read().replace("\n", "")
     except FileNotFoundError:
         return False
 

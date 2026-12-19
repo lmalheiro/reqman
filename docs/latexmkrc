@@ -53,7 +53,12 @@ $ENV{REQMAN_BUILD_DIR} = $build_dir;
 # artifacts.csv is removed before each pass, so that an old one never hides that
 # this pass wrote it to another directory: reqman-report.py then says so, and the
 # build fails. A document that writes no such file at all does not use reqman.sty
-# and gets no report, unless LaTeX stopped before it could: that fails as well.
+# and gets no report.
+# A LaTeX error fails the build, even where LaTeX goes on and writes the PDF. It
+# counts only in a pass that leaves the files LaTeX reads back (.aux, .toc and so
+# on) as it found them: after any other pass latexmk makes one more, which may be
+# without it. A heading corrected since the last build still stands wrong in the
+# .toc, and latexmk, once told of a failure, waits for a source to change.
 # The done-file guard prevents re-running on every LaTeX pass. Only a report that
 # succeeded counts as done.
 # Triggers: done file absent, main .tex newer, any reqman CSV newer, or
@@ -71,24 +76,30 @@ mkdir -p "$bd"
 b=$(basename "$1" .tex)
 artifacts="$bd/${b}-artifacts.csv"
 rm -f "$artifacts"
-pdflatex --synctex=1 -recorder -interaction=nonstopmode "$1"
-if ! grep -qF "${b}-artifacts.csv" "${b}.fls"; then
-    grep -q "no output PDF file produced" "${b}.log" && exit 1
-    exit 0
+read_back() { cat "$b.aux" "$b.toc" "$b.lof" "$b.lot" "$b.out" 2>/dev/null | cksum; }
+before=$(read_back)
+pdflatex --synctex=1 -recorder -file-line-error -interaction=nonstopmode "$1"
+latex=$?
+if grep -qF "${b}-artifacts.csv" "${b}.fls"; then
+    done="$bd/${b}-report.done"
+    need_run=0
+    [ ! -f "$done" ] && need_run=1
+    [ ! -f "$artifacts" ] && need_run=1
+    [ "$1" -nt "$done" ] && need_run=1
+    for csv in "$artifacts" "$bd/${b}-links.csv" "$bd/${b}-coverage.csv" "$bd/${b}-partial-diagrams.csv" "$bd/${b}-types.csv"; do
+        [ -f "$csv" ] && [ "$csv" -nt "$done" ] && need_run=1
+    done
+    extlinks="${b}-externals.csv"
+    [ -f "$extlinks" ] && [ "$extlinks" -nt "$done" ] && need_run=1
+    if [ "$need_run" -eq 1 ]; then
+        python3 tools/reqman-report.py "$b" "$bd" || exit 1
+        touch "$done"
+    fi
 fi
-done="$bd/${b}-report.done"
-need_run=0
-[ ! -f "$done" ] && need_run=1
-[ ! -f "$artifacts" ] && need_run=1
-[ "$1" -nt "$done" ] && need_run=1
-for csv in "$artifacts" "$bd/${b}-links.csv" "$bd/${b}-coverage.csv" "$bd/${b}-partial-diagrams.csv" "$bd/${b}-types.csv"; do
-    [ -f "$csv" ] && [ "$csv" -nt "$done" ] && need_run=1
-done
-extlinks="${b}-externals.csv"
-[ -f "$extlinks" ] && [ "$extlinks" -nt "$done" ] && need_run=1
-if [ "$need_run" -eq 1 ]; then
-    python3 tools/reqman-report.py "$b" "$bd" || exit 1
-    touch "$done"
+if [ "$latex" -ne 0 ] && [ "$(read_back)" = "$before" ]; then
+    echo "LaTeX reported errors, so the build fails:"
+    sed -E -n "/^(! |[^ ]+:[0-9]+: )/,/^l\.[0-9]/p" "$b.log" | head -n 40
+    exit "$latex"
 fi
 ' -- %S
 SH
