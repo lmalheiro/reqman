@@ -10,7 +10,7 @@ use crate::starts;
 use crate::view::{self, Domains, Filter, View};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use reqman_api::{Checked, Delete, Document, Draft, Field, Link, Refusal, Save, Saved, Spec};
+use reqman_api::{Checked, Delete, Document, Draft, Field, Link, Problem, Refusal, Save, Saved, Spec};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -60,11 +60,13 @@ pub struct Store {
     pub beside: RwSignal<bool>,
     /// Which drawing of its text the cursor goes to in the form that opens.
     pub aim: RwSignal<Option<usize>>,
+    /// The text that the user goes to for something in it.
+    pub landing: RwSignal<Option<(Shown, Goal)>>,
 
     /// The artifact whose choices are open, and where.
     pub menu: RwSignal<Option<Menu>>,
-    /// The artifact whose relationships the form should bring into view.
-    pub related: RwSignal<Option<Shown>>,
+    /// The part of an artifact's form that should come into view.
+    pub turn: RwSignal<Option<Turn>>,
     pub dialog: RwSignal<Option<Dialog>>,
     pub notices: RwSignal<Vec<Notice>>,
     pub tab: RwSignal<Tab>,
@@ -155,6 +157,34 @@ pub struct Viewing {
     pub at: usize,
     /// The line of it that the cursor is in, while it is edited.
     pub line: Option<u32>,
+    /// Where it stands, if the text beside it only refers to it.
+    pub cited: Option<Cited>,
+}
+
+/// What the user goes to in a text.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Goal {
+    /// The figure or the table of this label.
+    Float(String),
+    /// One of the artifact's problems, by its position.
+    Problem(usize),
+}
+
+/// A field of an artifact's form, and the passage of it if it is the body.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Turn {
+    pub shown: Shown,
+    pub field: Field,
+    pub span: Option<(usize, usize)>,
+}
+
+/// What a text refers to that stands in another one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cited {
+    /// As the server's HTML names it.
+    pub label: String,
+    pub caption: String,
+    pub home: Shown,
 }
 
 /// An artifact, and the point of the page where its choices open.
@@ -268,8 +298,9 @@ impl Store {
             chosen: RwSignal::new(None),
             beside: RwSignal::new(true),
             aim: RwSignal::new(None),
+            landing: RwSignal::new(None),
             menu: RwSignal::new(None),
-            related: RwSignal::new(None),
+            turn: RwSignal::new(None),
             dialog: RwSignal::new(None),
             notices: RwSignal::new(Vec::new()),
             tab: RwSignal::new(Tab::Sections),
@@ -297,6 +328,13 @@ impl Store {
             };
             if store.drafts.with_untracked(|d| d.iter().any(idle)) {
                 store.drafts.update(|d| d.retain(|e| !idle(e)));
+            }
+            // So does the way to something in a text, or in a form.
+            if store.landing.with_untracked(|l| l.as_ref().is_some_and(|(home, _)| *home != shown)) {
+                store.landing.set(None);
+            }
+            if store.turn.with_untracked(|t| t.as_ref().is_some_and(|t| t.shown != shown)) {
+                store.turn.set(None);
             }
         });
         store
@@ -411,6 +449,32 @@ impl Store {
             };
         }
         self.go(route);
+    }
+
+    /// Opens the text that holds a figure or a table, with that in view.
+    pub fn land(self, at: &Cited) {
+        if at.home.artifact().is_some_and(|key| self.pick(key)) {
+            return;
+        }
+        self.landing.set(Some((at.home.clone(), Goal::Float(at.label.clone()))));
+        match &at.home {
+            Shown::Artifact(key) => self.show(key),
+            home => self.set_shown(home.clone()),
+        }
+    }
+
+    /// Opens an artifact with one of its problems in view: in its form, if
+    /// that is open.
+    pub fn show_problem(self, key: &str, at: usize) {
+        if self.pick(key) {
+            return;
+        }
+        let shown = Shown::Artifact(key.to_string());
+        match (untrack(|| self.editing(&shown)), self.now().get(key).and_then(|a| a.problems.get(at))) {
+            (Some(_), Some(p)) => self.turn.set(Some(Turn { shown, field: p.field, span: p.span })),
+            _ => self.landing.set(Some((shown, Goal::Problem(at)))),
+        }
+        self.show(key);
     }
 
     /// Turns the graph to an artifact and those around it.
@@ -578,6 +642,12 @@ impl Store {
         self.edit(key);
     }
 
+    /// Opens an artifact for editing, where a problem lies.
+    pub fn edit_problem(self, key: &str, p: &Problem) {
+        self.turn.set(Some(Turn { shown: Shown::Artifact(key.to_string()), field: p.field, span: p.span }));
+        self.edit(key);
+    }
+
     /// Gives its place back to the graph.
     pub fn close_drawing(self) {
         if self.viewing.with_untracked(|v| v.as_ref().is_some_and(|v| v.line.is_some())) {
@@ -601,6 +671,7 @@ impl Store {
                 self.show(&key);
             } else {
                 self.aim.set(None);
+                self.turn.set(None);
             }
         });
     }
@@ -617,12 +688,16 @@ impl Store {
             return self.show(&from.key);
         }
         let link = Link { kind, to: to.key.clone(), id: to.id.clone() };
-        self.related.set(Some(Shown::Artifact(from.key.clone())));
+        self.turn_to_links(Shown::Artifact(from.key.clone()));
         self.edit_with(&from.key, move |d| {
             if !d.relationships.iter().any(|l| held(l, &link.kind, &link.to)) {
                 d.relationships.push(link);
             }
         });
+    }
+
+    fn turn_to_links(self, shown: Shown) {
+        self.turn.set(Some(Turn { shown, field: Field::Relationships, span: None }));
     }
 
     /// Opens an artifact with a relationship that waits for what it points
@@ -641,7 +716,7 @@ impl Store {
                 d.relationships.push(Link { kind: kind.unwrap_or_default(), ..Default::default() });
             });
             let shown = Shown::Artifact(key.clone());
-            self.related.set(Some(shown.clone()));
+            self.turn_to_links(shown.clone());
             self.show(&key);
             let picking = Picking { shown, field: Field::Relationship(at) };
             self.added.set_value(Some(picking.clone()));
@@ -714,11 +789,24 @@ impl Store {
         }
     }
 
+    /// The identifier that the artifact in a form has in the files.
+    pub fn held(self, e: Editing) -> Option<String> {
+        self.index.with(|ix| e.shown.with(|s| s.artifact().and_then(|k| ix.get(k)).map(|a| a.id.clone())))
+    }
+
+    /// Whether saving gives the artifact its next version though its form may
+    /// hold no change: its text was altered elsewhere, and its version left.
+    pub fn takes_version(self, e: Editing) -> bool {
+        let next = |h: String| e.checked.with(|c| c.as_ref().is_some_and(|c| !c.id.is_empty() && c.id != h));
+        self.held(e).is_some_and(next)
+    }
+
     pub fn save(self, e: Editing) {
         if self.saving.get_untracked() {
             return;
         }
-        if !e.changed_now() && matches!(e.shown.get_untracked(), Shown::Artifact(_)) {
+        let same = !e.changed_now() && !untrack(|| self.takes_version(e));
+        if same && matches!(e.shown.get_untracked(), Shown::Artifact(_)) {
             return self.notify("Nothing is changed yet.");
         }
         self.saving.set(true);

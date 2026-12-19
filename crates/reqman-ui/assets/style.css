@@ -291,6 +291,8 @@ button.row:hover { background: var(--hover); }
 .row.gone .title { color: var(--ink-3); }
 .passage { display: block; font-size: 12px; color: var(--ink-2); text-wrap: pretty; overflow-wrap: anywhere; }
 .row .passage { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.row .passage.whole { display: block; }
+.named { font-weight: 600; white-space: nowrap; }
 
 .section { display: flex; align-items: center; border-radius: 7px; }
 .section:hover { background: var(--hover); }
@@ -389,6 +391,7 @@ div.tip .id .quiet { font-weight: 400; margin-left: auto; padding-left: 12px; }
 div.tip .text { color: var(--ink-2); }
 div.tip .marks { display: flex; gap: 10px; }
 div.tip .kind { display: flex; align-items: center; gap: 7px; color: var(--ink-2); padding-left: 2px; }
+div.tip .breach { display: flex; align-items: baseline; gap: 7px; margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); }
 div.tip ul { margin-top: 5px; min-width: 190px; }
 div.tip li { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
 
@@ -409,6 +412,8 @@ div.tip li { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
 /* A drawing in the place of the graph. */
 .viewer { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--stage); }
 .viewer header { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 14px; }
+.viewer header .cut:has(.link) { display: flex; gap: .3em; }
+.viewer header .link { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .viewer .tool.wide { min-width: 54px; font-variant-numeric: tabular-nums; }
 .viewer .window { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
 .viewer .window:focus-visible { outline-offset: -2px; }
@@ -425,6 +430,7 @@ div.tip li { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
 .stops { display: block; width: 100%; padding: 9px 14px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--warning) 14%, var(--surface)); }
 button.stops:hover { text-decoration: underline; text-underline-offset: 3px; }
 .stops.note { background: var(--surface); color: var(--ink-2); }
+.stops.caption { max-height: 30%; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; background: var(--surface); text-wrap: pretty; }
 
 /* The pane on the right, to read. */
 .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -448,9 +454,9 @@ button.stops:hover { text-decoration: underline; text-underline-offset: 3px; }
 .prose li + li { margin-top: .35em; }
 .prose li::marker { color: var(--ink-3); }
 .prose code { padding: .08em .3em; border-radius: 4px; background: var(--surface-2); }
-.prose a.artifact { font-weight: 600; font-size: .93em; text-decoration: none; white-space: nowrap; }
-.prose a.artifact::before { content: ""; display: inline-block; width: .55em; height: .55em; margin-right: .34em; border-radius: 2px; background: var(--t8); vertical-align: .06em; }
-.prose a.artifact:hover { text-decoration: underline; text-underline-offset: 3px; }
+a.artifact { font-weight: 600; font-size: .93em; text-decoration: none; white-space: nowrap; }
+a.artifact::before { content: ""; display: inline-block; width: .55em; height: .55em; margin-right: .34em; border-radius: 2px; background: var(--t8); vertical-align: .06em; }
+a.artifact:hover { text-decoration: underline; text-underline-offset: 3px; }
 .prose a.missing { color: var(--critical); text-decoration: underline wavy; text-underline-offset: 3px; }
 .prose a.place { display: block; padding: 5px 9px; border: 1px solid var(--line); border-radius: 7px; white-space: normal; font-weight: 400; font-size: 13px; text-decoration: none; }
 .prose a.place:hover { background: var(--hover); text-decoration: none; }
@@ -468,6 +474,13 @@ button.stops:hover { text-decoration: underline; text-underline-offset: 3px; }
 .drawing .note { font-size: 13px; }
 .drawing pre { margin-top: 6px; }
 .prose .caption { margin-top: -.3em; text-align: center; font-size: 13px; color: var(--ink-2); text-wrap: balance; }
+.prose em.caption { display: block; margin: 0; }
+/* What the user came for. */
+.prose > *, [data-field] { scroll-margin-top: 14px; }
+[data-problem] { scroll-margin-top: 46px; }
+.lit { border-radius: 4px; animation: lit 1.8s ease-out; }
+p.caption.lit { clip-path: inset(.3em 0 0); }
+@keyframes lit { from { background: color-mix(in srgb, var(--match-line) 38%, transparent); } to { background: transparent; } }
 .waits { color: var(--ink-3); text-align: center; }
 .trouble { display: flex; gap: 8px; }
 .trouble .mark { height: 1.5em; }
@@ -475,6 +488,10 @@ button.stops:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .kind-row { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 3px 0; }
 .kind-row .label { color: var(--ink-3); padding-top: 2px; }
+.kind-row .other { display: flex; align-items: flex-start; gap: 6px; }
+.kind-row .other > .name { flex: 1; min-width: 0; }
+.kind-row .other > .plain { flex: none; padding: 3px; border-radius: 5px; }
+.kind-row .other > .plain:hover { background: var(--hover); }
 .name { display: block; padding: 2px 0 2px 16px; text-indent: -16px; text-wrap: pretty; }
 button.name { padding: 0; text-indent: 0; width: 100%; border-radius: 5px; }
 button.name:hover { background: var(--hover); box-shadow: 0 0 0 3px var(--hover); }

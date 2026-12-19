@@ -6,8 +6,8 @@
 use super::drawing::Figures;
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::net;
-use super::store::{Dialog, Store, store};
-use super::{artifact_name, count, phrase};
+use super::store::{Cited, Dialog, Goal, Store, Viewing, store};
+use super::{artifact_name, count, message, phrase, source_link};
 use crate::index::Index;
 use crate::marks::Mark;
 use crate::route::{Scope, Shown};
@@ -19,6 +19,7 @@ use leptos::task::spawn_local;
 use reqman_api::{Artifact, Change, Document, Problem, SectionText, Severity};
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 use wasm_bindgen::JsCast;
 
 /// The link under an event in a text that the server rendered.
@@ -28,25 +29,85 @@ fn link_at(target: Option<web_sys::EventTarget>) -> Option<(web_sys::Element, St
     Some((a, href))
 }
 
+/// The caption of a text that has this label.
+fn captioned(text: &web_sys::Element, label: &str) -> Option<web_sys::Element> {
+    text.query_selector(&format!(".caption[data-labels~=\"{label}\"]")).ok().flatten()
+}
+
+/// How long what the user came for is lit up.
+const LIT: Duration = Duration::from_millis(1800);
+
+/// A figure or a table, with the caption below it.
+fn with_caption(caption: web_sys::Element) -> Vec<web_sys::Element> {
+    caption.previous_element_sibling().into_iter().chain([caption]).collect()
+}
+
+/// Brings what the user came for into view, and lights it up for a moment.
+pub fn light_up(lit: Vec<web_sys::Element>) {
+    let (Some(first), Some(last)) = (lit.first(), lit.last()) else { return };
+    let around = first.closest(".scroll, .preview").ok().flatten().map(|e| e.get_bounding_client_rect());
+    let (top, foot) = (first.get_bounding_client_rect().top(), last.get_bounding_client_rect().bottom());
+    if around.is_some_and(|a| top < a.top() || a.bottom() < foot) {
+        let to = web_sys::ScrollIntoViewOptions::new();
+        to.set_block(web_sys::ScrollLogicalPosition::Start);
+        first.scroll_into_view_with_scroll_into_view_options(&to);
+    }
+    let turn = |lit: &[web_sys::Element], on: bool| {
+        for e in lit {
+            let _ = e.class_list().toggle_with_force("lit", on);
+        }
+    };
+    // One that is lit already starts again.
+    turn(&lit, false);
+    let next = lit.clone();
+    request_animation_frame(move || turn(&next, true));
+    set_timeout(move || turn(&lit, false), LIT);
+}
+
 /// Text that the server rendered. Its links lead to other artifacts and
-/// sections, which the graph follows, and a picture stands for each of its
-/// drawings.
+/// sections, which the graph follows, and to figures and tables. A picture
+/// stands for each of its drawings.
 #[component]
 pub fn Prose(
     #[prop(into)] html: Signal<String>,
     #[prop(default = "prose")] class: &'static str,
-    /// The artifact whose text it is.
-    #[prop(optional_no_strip)]
-    key: Option<String>,
+    /// The artifact or the section whose text it is.
+    home: Shown,
     /// What a click on a drawing does, given which it is and the line of it.
     #[prop(optional)]
     choose: Option<Callback<(usize, u32)>>,
 ) -> impl IntoView {
     let store = store();
     let text = NodeRef::<html::Div>::new();
-    let figures = StoredValue::new_local(Figures::new(key, choose));
+    let figures = StoredValue::new_local(Figures::new(home.artifact().map(str::to_string), choose));
+    let home = StoredValue::new(home);
+    // The drawing of another text that this one refers to, while it shows.
+    let name = StoredValue::new(format!("text {}/", store.number()));
+    let mine = move || {
+        let named = |v: &Viewing| name.with_value(|n| v.name.starts_with(n));
+        store.viewing.with_untracked(|v| v.as_ref().filter(|v| named(v)).and_then(|v| v.cited.clone()))
+    };
+    on_cleanup(move || {
+        // Unless the form that opens goes on with it.
+        if store.aim.with_untracked(Option::is_none) && mine().is_some() {
+            store.viewing.set(None);
+        }
+    });
+    let cite = move |a: &web_sys::Element, cited: Cited| {
+        let Some(source) = a.get_attribute("data-source") else { return false };
+        store.viewing.set(Some(Viewing {
+            name: name.with_value(|n| format!("{n}{}", cited.label)),
+            source,
+            key: cited.home.artifact().map(str::to_string),
+            at: a.get_attribute("data-at").and_then(|n| n.parse().ok()).unwrap_or_default(),
+            line: None,
+            cited: Some(cited),
+        }));
+        true
+    };
     Effect::new(move |before: Option<String>| {
         let now = html.get();
+        let landing = store.landing.get();
         let Some(div) = text.get() else { return before.unwrap_or_default() };
         if before.as_ref() != Some(&now)
             && let Ok(fresh) = document().create_element("div")
@@ -57,17 +118,50 @@ pub fn Prose(
             while let Some(child) = fresh.first_child() {
                 let _ = div.append_child(&child);
             }
+            if let Some(cited) = mine() {
+                let there = div.query_selector(&format!("a[data-label=\"{}\"]", cited.label)).ok().flatten();
+                if !there.and_then(|a| Some(cite(&a, cited_by(&a)?))).unwrap_or_default() {
+                    store.viewing.set(None);
+                }
+            }
+        }
+        if let Some((to, Goal::Float(label))) = landing
+            && home.with_value(|h| *h == to)
+            && let Some(caption) = captioned(&div, &label)
+        {
+            store.landing.set(None);
+            light_up(with_caption(caption));
         }
         now
     });
+    // The reference that was clicked last.
+    let last = StoredValue::new(String::new());
     let click = move |e: ev::MouseEvent| {
-        let Some((_, href)) = link_at(e.target()) else { return };
+        let Some((a, href)) = link_at(e.target()) else { return };
         e.prevent_default();
-        match href.strip_prefix('#') {
-            Some(to) => match to.strip_prefix("section-") {
-                Some(name) => store.set_shown(Shown::Section(name.to_string())),
-                None => store.show(to),
-            },
+        if let Some(label) = a.get_attribute("data-label") {
+            let again = last.with_value(|l| *l == label);
+            last.set_value(label.clone());
+            if let Some(cited) = cited_by(&a) {
+                let open = mine().is_some_and(|c| c.label == cited.label);
+                if open {
+                    store.viewing.set(None);
+                } else if !cite(&a, cited.clone()) {
+                    store.land(&cited);
+                }
+                return;
+            }
+            let at = a.get_attribute("data-at").and_then(|n| n.parse().ok());
+            if !at.is_some_and(|n| figures.with_value(|f| f.press(store, n, again)))
+                && let Some(caption) = text.get_untracked().and_then(|t| captioned(&t, &label))
+            {
+                light_up(with_caption(caption));
+            }
+            return;
+        }
+        match shown_at(&href) {
+            Some(Shown::Artifact(key)) => store.show(&key),
+            Some(to) => store.set_shown(to),
             None => {
                 let _ = window().open_with_url_and_target_and_features(&href, "_blank", "noopener");
             }
@@ -90,9 +184,22 @@ pub fn Prose(
     }
 }
 
-/// The address that opens a source file in the user's editor.
-pub fn source_link(ix: &Index, file: &str, line: u32) -> String {
-    format!("vscode://file{}/{file}:{line}", ix.spec.root)
+/// Where a link of a text leads within the specification.
+fn shown_at(href: &str) -> Option<Shown> {
+    let to = href.strip_prefix('#')?;
+    Some(match to.strip_prefix("section-") {
+        Some(name) => Shown::Section(name.to_string()),
+        None => Shown::Artifact(to.to_string()),
+    })
+}
+
+/// The figure or the table that a link names, if that stands in another text.
+fn cited_by(a: &web_sys::Element) -> Option<Cited> {
+    Some(Cited {
+        label: a.get_attribute("data-label")?,
+        caption: a.get_attribute("data-caption")?,
+        home: shown_at(&a.get_attribute("href")?)?,
+    })
 }
 
 #[component]
@@ -113,12 +220,34 @@ pub fn Reader(key: String) -> impl IntoView {
         });
     });
     let found = Memo::new(move |_| store.index.with(|ix| key.with_value(|k| ix.find(k))));
+    let holds = Memo::new(move |_| found.with(Option::is_some));
     let html = Signal::derive(move || document.with(|d| d.as_ref().map(|d| d.html.clone()).unwrap_or_default()));
-    view! {
-        {move || {
+    let below = NodeRef::<html::Div>::new();
+    // The way to a problem, once the text that comes before it is there.
+    Effect::new(move || {
+        let Some((to, Goal::Problem(at))) = store.landing.get() else { return };
+        if key.with_value(|k| to.artifact() != Some(k)) || document.with(Option::is_none) {
+            return;
+        }
+        store.landing.set(None);
+        request_animation_frame(move || {
+            let row = below.get_untracked().and_then(|b| b.query_selector(&format!("[data-problem=\"{at}\"]")).ok()?);
+            light_up(row.into_iter().collect());
+        });
+    });
+    // What is around the text comes anew with the index. The text keeps its
+    // place.
+    let around = move |part: fn(Store, &Arc<Index>, usize) -> AnyView| {
+        move || {
             let ix = store.index.get();
-            let Some(i) = found.get() else {
-                return view! {
+            found.get().map(|i| part(store, &ix, i))
+        }
+    };
+    view! {
+        <Show
+            when=move || holds.get()
+            fallback=move || {
+                view! {
                     <header class="head">
                         <div class="line">
                             <span class="spacer"></span>
@@ -128,24 +257,30 @@ pub fn Reader(key: String) -> impl IntoView {
                     </header>
                     <p class="note pad">"The specification does not hold this artifact."</p>
                 }
-                    .into_any();
-            };
-            let a = ix.artifact(i);
-            view! {
-                <Head i />
-                <div class="scroll pad">
-                    {notes(&ix, a)} <Prose html key=Some(a.key.clone()) /> {relationships(store, &ix, i)}
-                    {coverage(store, &ix, a)} {problems(a)}
-                    {move || document.get().map(|d| extras(&store.index.get(), &d))} <p class="source">
-                        <a href=source_link(&ix, &a.file, a.line) title="Open in Visual Studio Code">
-                            <Icon name="file" />
-                            {format!("{}:{}", a.file, a.line)}
-                        </a>
-                    </p>
-                </div>
             }
-                .into_any()
-        }}
+        >
+            {around(|_, _, i| view! { <Head i /> }.into_any())}
+            <div node_ref=below class="scroll pad">
+                {around(|store, ix, i| notes(store, ix, ix.artifact(i)))}
+                <Prose html home=Shown::Artifact(key.get_value()) />
+                {around(relationships)}
+                {around(|store, ix, i| coverage(store, ix, ix.artifact(i)))}
+                {around(|store, ix, i| problems(store, ix, ix.artifact(i)))}
+                {move || document.get().map(|d| extras(&store.index.get(), &d))}
+                <p class="source">
+                    {around(|_, ix, i| {
+                        let a = ix.artifact(i);
+                        view! {
+                            <a href=source_link(ix, &a.file, a.line) title="Open in Visual Studio Code">
+                                <Icon name="file" />
+                                {format!("{}:{}", a.file, a.line)}
+                            </a>
+                        }
+                            .into_any()
+                    })}
+                </p>
+            </div>
+        </Show>
     }
 }
 
@@ -208,6 +343,21 @@ fn Head(i: usize) -> impl IntoView {
         })
         .collect_view();
     let around = move || matches!(store.scope.get(), Scope::Around(a) if key.with_value(|k| a.key == *k));
+    // The mark of a breach leads to the first one.
+    let breach = a.problems.iter().position(|p| p.severity != Severity::Open);
+    let mark = move |m: Mark| match breach.filter(|_| m == Mark::Breach) {
+        Some(at) => view! {
+            <button
+                class="link"
+                title="Read what it breaches"
+                on:click=move |_| key.with_value(|k| store.show_problem(k, at))
+            >
+                <MarkIcon mark=m word=true />
+            </button>
+        }
+        .into_any(),
+        None => view! { <MarkIcon mark=m word=true /> }.into_any(),
+    };
     view! {
         <header class="head">
             <div class="line">
@@ -224,7 +374,7 @@ fn Head(i: usize) -> impl IntoView {
                     {a.id.clone()}
                 </button>
                 <span class="status">{a.status.clone()}</span>
-                {ix.marks(i).into_iter().map(|m| view! { <MarkIcon mark=m word=true /> }).collect_view()}
+                {ix.marks(i).into_iter().map(mark).collect_view()}
             </div>
             <div class="line actions">
                 <button class="button main" title="Edit (E)" on:click=move |_| key.with_value(|k| store.edit(k))>
@@ -262,7 +412,7 @@ fn Head(i: usize) -> impl IntoView {
 }
 
 /// What the reader should know before the text.
-fn notes(ix: &Index, a: &Artifact) -> AnyView {
+fn notes(store: Store, ix: &Arc<Index>, a: &Artifact) -> AnyView {
     let base = ix.spec.base.clone().unwrap_or_default();
     let change = match a.change {
         Change::None => None,
@@ -281,7 +431,7 @@ fn notes(ix: &Index, a: &Artifact) -> AnyView {
             view! {
                 <p class="flag">
                     <MarkIcon mark />
-                    {text}
+                    <span>{message(store, ix, &text)}</span>
                 </p>
             }
         })
@@ -289,22 +439,45 @@ fn notes(ix: &Index, a: &Artifact) -> AnyView {
     view! { {notes} }.into_any()
 }
 
+/// A relationship as the artifact at one end of it shows it.
+struct End {
+    /// The key of the artifact at the other end.
+    other: String,
+    /// The artifact that holds the relationship, and which of its own it is.
+    source: usize,
+    link: usize,
+}
+
 /// The relationships, from the artifact's side: what it points at, then what
-/// points at it.
+/// points at it. One that breaks a rule carries the mark of that.
 fn relationships(store: Store, ix: &Arc<Index>, i: usize) -> AnyView {
     let a = ix.artifact(i);
-    let mut rows: Vec<(String, Vec<String>)> = Vec::new();
-    let mut add = |label: &str, key: String| match rows.iter_mut().find(|(l, _)| l == label) {
-        Some((_, keys)) => keys.push(key),
-        None => rows.push((label.to_string(), vec![key])),
+    let mut rows: Vec<(String, Vec<End>)> = Vec::new();
+    let mut add = |label: &str, end: End| match rows.iter_mut().find(|(l, _)| l == label) {
+        Some((_, ends)) => ends.push(end),
+        None => rows.push((label.to_string(), vec![end])),
     };
     for k in &ix.spec.kinds {
-        a.links.iter().filter(|l| l.kind == k.name).for_each(|l| add(&k.outgoing, l.to.clone()));
+        let links = a.links.iter().enumerate().filter(|(_, l)| l.kind == k.name);
+        links.for_each(|(link, l)| add(&k.outgoing, End { other: l.to.clone(), source: i, link }));
     }
     for k in &ix.spec.kinds {
-        let from = ix.incoming(i).iter().map(|&(s, l)| (ix.artifact(s), l)).filter(|(s, l)| s.links[*l].kind == k.name);
-        from.for_each(|(s, _)| add(&k.incoming, s.key.clone()));
+        let from = ix.incoming(i).iter().map(|&(source, link)| (ix.artifact(source), source, link));
+        let from = from.filter(|(s, _, link)| s.links[*link].kind == k.name);
+        from.for_each(|(s, source, link)| add(&k.incoming, End { other: s.key.clone(), source, link }));
     }
+    // The mark leads to the words about it, where the source has them.
+    let mark = |&End { source, link, .. }: &End| {
+        let p = ix.breach(source, link)?;
+        let from = ix.artifact(source);
+        let at = from.problems.iter().position(|q| std::ptr::eq(p, q))?;
+        let key = from.key.clone();
+        Some(view! {
+            <button class="plain" title=p.message.replace('`', "") on:click=move |_| store.show_problem(&key, at)>
+                <MarkIcon mark=Mark::Breach />
+            </button>
+        })
+    };
     if rows.is_empty() {
         return view! {
             <section>
@@ -316,11 +489,13 @@ fn relationships(store: Store, ix: &Arc<Index>, i: usize) -> AnyView {
     }
     let rows = rows
         .into_iter()
-        .map(|(label, keys)| {
+        .map(|(label, ends)| {
+            let others =
+                ends.iter().map(|e| view! { <div class="other">{artifact_name(store, ix, &e.other)} {mark(e)}</div> });
             view! {
                 <div class="kind-row">
                     <span class="label">{label}</span>
-                    <div>{keys.iter().map(|k| artifact_name(store, ix, k)).collect_view()}</div>
+                    <div>{others.collect_view()}</div>
                 </div>
             }
         })
@@ -428,19 +603,37 @@ fn article(prefix: &str) -> &'static str {
     if an { "an" } else { "a" }
 }
 
+/// Where a copy differs from its master.
+pub fn difference(p: &Problem) -> impl IntoView + use<> {
+    let html = p.difference.clone();
+    (!html.is_empty()).then(|| view! { <div class="difference" inner_html=html></div> })
+}
+
 /// Problems, apart from the obligations that the coverage shows.
-fn problems(a: &Artifact) -> AnyView {
-    let found: Vec<&Problem> = a.problems.iter().filter(|p| p.severity != Severity::Open).collect();
+fn problems(store: Store, ix: &Arc<Index>, a: &Artifact) -> AnyView {
+    let found: Vec<(usize, &Problem)> =
+        a.problems.iter().enumerate().filter(|(_, p)| p.severity != Severity::Open).collect();
     if found.is_empty() {
         return ().into_any();
     }
     let rows = found
         .into_iter()
-        .map(|p| {
+        .map(|(at, p)| {
+            let (key, here) = (a.key.clone(), p.clone());
             view! {
-                <li>
+                <li data-problem=at>
                     <MarkIcon mark=Mark::Breach />
-                    <div class="grow">{phrase(&p.message)}<span class="passage">{phrase(&p.summary)}</span></div>
+                    <div class="grow">
+                        {message(store, ix, &p.message)} <span class="passage">{phrase(&p.summary)}</span>
+                        {difference(p)}
+                    </div>
+                    <button
+                        class="link"
+                        title="Open the form where this is"
+                        on:click=move |_| store.edit_problem(&key, &here)
+                    >
+                        "Edit"
+                    </button>
                 </li>
             }
         })
@@ -544,7 +737,7 @@ pub fn SectionReader(name: String) -> impl IntoView {
             <h2>{title}</h2>
         </header>
         <div class="scroll pad">
-            <Prose html class="prose section-text" />
+            <Prose html class="prose section-text" home=Shown::Section(name.get_value()) />
             {move || {
                 text.get()
                     .map(|t| {

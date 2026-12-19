@@ -4,7 +4,8 @@
 use super::choices::KindLine;
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::store::{Menu, Picking, Shape, store};
-use super::{artifact_chip, count};
+use super::{artifact_chip, count, message_in_list};
+use crate::marks::Mark;
 use crate::route::Scope;
 use crate::starts;
 use leptos::ev;
@@ -263,6 +264,16 @@ pub fn TipBox(tip: Tip, window: Size) -> impl IntoView {
                         {ix.kind_label(&link.kind, false).to_string()}
                     </p>
                     <p>{artifact_chip(&ix, &link.to)}</p>
+                    {ix
+                        .breach(*s, *l)
+                        .map(|p| {
+                            view! {
+                                <p class="breach">
+                                    <MarkIcon mark=Mark::Breach />
+                                    <span>{message_in_list(&ix, &p.message)}</span>
+                                </p>
+                            }
+                        })}
                 }
                 .into_any()
             }

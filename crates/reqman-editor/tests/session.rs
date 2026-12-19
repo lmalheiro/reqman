@@ -402,6 +402,76 @@ fn problems_lie_at_the_field_or_the_passage_they_concern() {
 }
 
 #[test]
+fn a_problem_names_every_part_of_it_and_says_where_that_is() {
+    let f = Fixture::new();
+    let links = "The tool shall find things.\n\n\\deriveReqt{NEED-STORE.KEEP-01}\n\\satisfy{NEED-STORE.KEEP-01}\n\
+                 \\copies{NEED-STORE.KEEP-01}";
+    let needs = NEEDS.replace("The tool shall find things.", links);
+    f.write("doc/needs.tex", &needs.replace("Nothing here yet.", "See \\reqref{DES-STORE.GONE-01}."));
+    f.write("src/more.rs", "\n// As DES-STORE.LOST-01 says.\n");
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-q", "-m", "More"]);
+    let s = f.open();
+    let spec = s.spec();
+    let need = artifact(&spec, "NEED-FIND.WORD");
+    let about = |rule: &str| need.problems.iter().find(|p| p.rule == rule).unwrap();
+
+    // A relationship's problem is at its place among the artifact's.
+    let roles = about("structure.roles");
+    assert_eq!(roles.field, Field::Relationship(1));
+    assert_eq!((need.links[1].kind.as_str(), need.links[1].to.as_str()), ("satisfy", "NEED-STORE.KEEP"));
+    assert_eq!(
+        roles.message,
+        "Satisfies NEED-STORE.KEEP-01, a requirement: a requirement can derive from, refine or trace to one, not satisfy it"
+    );
+    let copy = about("structure.copy-differs");
+    assert_eq!((copy.field, copy.spot.clone()), (Field::Relationship(2), api::Spot::Here));
+    assert_eq!(copy.message, "The copy differs from its master NEED-STORE.KEEP-01");
+    assert!(
+        copy.difference.starts_with("<del>Keep</del><ins>Find</ins> things\n\nThe tool shall "),
+        "{}",
+        copy.difference
+    );
+
+    // What lies on no artifact says where it does.
+    let elsewhere = |rule: &str| {
+        let p = spec.problems.iter().find(|p| p.rule == rule).unwrap_or_else(|| panic!("{rule}: {:?}", spec.problems));
+        (p.place.as_str(), p.spot.clone(), p.message.contains("DES-STORE."))
+    };
+    assert_eq!(
+        elsewhere("model.dangling"),
+        ("The section “Empty”", api::Spot::Section("needs.empty".to_string()), true)
+    );
+    assert_eq!(
+        elsewhere("code.unknown-citation"),
+        ("src/more.rs:2", api::Spot::File("src/more.rs".to_string(), Some(2)), true)
+    );
+}
+
+#[test]
+fn a_version_that_was_left_is_raised_without_another_change() {
+    let f = Fixture::new();
+    let altered = NEEDS.replace("things it is given", "things someone gives it");
+    f.write("doc/needs.tex", &altered);
+    let mut s = f.open();
+    let left = |spec: &api::Spec| -> Vec<(Field, String)> {
+        let problems = artifact(spec, "NEED-STORE.KEEP").problems.iter().filter(|p| p.rule == "history.version");
+        problems.map(|p| (p.field, p.message.clone())).collect()
+    };
+    let (field, message) = left(&s.spec()).remove(0);
+    assert_eq!(field, Field::Identifier);
+    assert!(message.contains("NEED-STORE.KEEP-01") && message.contains("NEED-STORE.KEEP-02"), "{message}");
+
+    let doc = s.document("NEED-STORE.KEEP").unwrap();
+    let checked = s.check(&doc.draft).unwrap();
+    assert_eq!((checked.id.as_str(), checked.references, checked.settled), ("NEED-STORE.KEEP-02", 3, 1));
+    let saved = s.save(&api::Save { draft: doc.draft, stamp: doc.stamp }).unwrap();
+    assert_eq!(left(&saved.spec), []);
+    assert_eq!(f.read("doc/needs.tex"), altered.replace("NEED-STORE.KEEP-01", "NEED-STORE.KEEP-02"));
+    assert_eq!(f.read("doc/designs.tex"), DESIGNS.replace("NEED-STORE.KEEP-01", "NEED-STORE.KEEP-02"));
+}
+
+#[test]
 fn what_an_edit_breaks_through_other_artifacts_names_them() {
     let f = Fixture::new();
     let mut s = f.open();
@@ -495,6 +565,13 @@ fn what_the_source_holds_already_stops_no_edit() {
     assert_eq!(latex(&draft), [(Severity::Error, true)]);
     edit(&mut s, "NEED-FIND.WORD", |d| d.status = "accepted".into());
     assert_eq!(f.read("doc/needs.tex").matches("a_b").count(), 1);
+
+    // The form marks no passage of a note: the message says which it is.
+    let mut draft = s.document("NEED-STORE.KEEP").unwrap().draft;
+    draft.obligations[0].note = api::Words { text: "Show the len_max, kept.".into(), latex: true };
+    let checked = s.check(&draft).unwrap();
+    let note = checked.problems.iter().find(|p| p.field == Field::Obligation(0) && p.severity == Severity::Error);
+    assert_eq!(note.unwrap().message, "Write `\\_`: alone, `_` breaks the document, as in “len_max”");
 }
 
 #[test]
@@ -777,4 +854,52 @@ fn a_draft_that_cannot_be_written_yet_reads_all_the_same() {
     let checked = s.check(&draft).unwrap();
     assert!(checked.html.unwrap().contains("<em>each</em>"));
     assert_eq!(checked.id, "NEED-FIND.WORD-01");
+}
+
+#[test]
+fn references_to_figures_follow_them_without_a_new_version() {
+    let f = Fixture::new();
+    let figure = DRAWING.replace("A thing}", "Keeping: step by step}\\label{fig:keep}");
+    let needs = NEEDS.replace("things it is given.", &format!("things it is given.\n\n{figure}"));
+    f.write("doc/needs.tex", &needs.replace("Nothing here yet.", "As Figure~\\ref{fig:keep} shows."));
+    f.write("doc/designs.tex", &DESIGNS.replace("is a file", "is a file, as Figure~\\ref{fig:keep} says"));
+    f.git(&["commit", "-q", "-a", "-m", "Draw"]);
+    let mut s = f.open();
+    assert!(s.section("needs.empty").unwrap().html.contains("Figure <a href=\"#NEED-STORE.KEEP\""));
+    let design = s.document("DES-STORE.FILE").unwrap();
+    assert!(design.html.contains(">“Keeping”</a> says"), "{}", design.html);
+    assert!(design.html.contains("data-source=\"\\begin{figure}\n"), "{}", design.html);
+    assert_eq!(
+        artifact(&s.spec(), "DES-STORE.FILE").text.split(" says").next(),
+        Some("The store is a file, as Figure “Keeping”")
+    );
+
+    // Its caption is the need's to change, and alters nothing else.
+    let doc = s.document("NEED-STORE.KEEP").unwrap();
+    let body = doc.draft.body.replace("Keeping: step by step", "Storing: step by step");
+    let saved = s.save(&api::Save { draft: api::Draft { body, ..doc.draft.clone() }, stamp: doc.stamp }).unwrap();
+    assert_eq!(artifact(&saved.spec, "NEED-STORE.KEEP").change, Change::Altered);
+    assert_eq!(artifact(&saved.spec, "DES-STORE.FILE").change, Change::None);
+    assert!(s.document("DES-STORE.FILE").unwrap().html.contains(">“Storing”</a> says"));
+
+    // Without its label, the texts that name it lead nowhere.
+    let mut draft = s.document("NEED-STORE.KEEP").unwrap().draft;
+    draft.body = draft.body.replace("\\label{fig:keep}", "") + "\n\nSee \\ref{fig:new}.";
+    let checked = s.check(&draft).unwrap();
+    let said = |p: &api::Problem| (p.place.clone(), p.message.split(':').take(2).collect::<Vec<_>>().join(":"));
+    let keep = "Nothing sets the label `fig:keep`".to_string();
+    assert_eq!(
+        checked.elsewhere.iter().map(said).collect::<Vec<_>>(),
+        [("DES-STORE.FILE-01".to_string(), keep.clone()), ("The section “Empty”".to_string(), keep)]
+    );
+    let here = checked.problems.iter().find(|p| p.message.contains("fig:new")).unwrap();
+    assert_eq!((here.place.as_str(), here.field, here.severity), ("", Field::Body, Severity::Breach));
+    let (from, to) = here.span.unwrap();
+    assert_eq!(&draft.body[from..to], "{fig:new}");
+    assert!(checked.saves() && checked.html.unwrap().contains("class=\"missing\""));
+    // One that the draft itself sets is known at once.
+    draft.body = draft.body.replace("\\caption{Storing", "\\caption{\\label{fig:new}Storing");
+    let checked = s.check(&draft).unwrap();
+    assert!(checked.html.unwrap().contains(" data-at=\"0\">“Storing”</a>"));
+    assert!(!checked.problems.iter().any(|p| p.message.contains("fig:new")), "{:?}", checked.problems);
 }

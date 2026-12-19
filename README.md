@@ -84,7 +84,14 @@ minutes.
   diagrams and other TikZ pictures among them. Click one to see it large.
   While you edit, the diagram at the cursor stays beside its code and follows
   what you type. An error shows on its line, and a click on a message in the
-  picture leads to the line that writes it.
+  picture leads to the line that writes it. A reference to a figure or a
+  table shows the opening words of its caption, since only the PDF numbers
+  them, and a click on it leads there.
+- **Problems** are listed by the rule that they breach. Each message names
+  every artifact that has a part in it. Click one to read it at its artifact,
+  with links to the others; “Edit” there opens the form at the field or the
+  passage to mend. A relationship that breaches a rule is also marked in the
+  artifact's list and on the graph.
 - **Saving** writes the `.tex` files in `docs/`, and changes only the lines
   that the edit concerns. It can be undone. The editor commits nothing:
   `git diff` shows what it wrote. It never changes source code: code that

@@ -31,6 +31,14 @@ impl Role {
             Role::Implementation => "implementation",
         }
     }
+
+    /// The article that its name takes.
+    pub fn article(self) -> &'static str {
+        match self {
+            Role::Implementation => "an",
+            _ => "a",
+        }
+    }
 }
 
 /// A kind of relationship, named as `reqman.sty` names it.
@@ -70,6 +78,19 @@ impl RelKind {
 
     pub fn parse(text: &str) -> Option<RelKind> {
         RelKind::ALL.into_iter().find(|k| k.name() == text)
+    }
+
+    /// What its source does to its target.
+    pub fn verb(self) -> &'static str {
+        match self {
+            RelKind::DeriveReqt => "derive from",
+            RelKind::Refine => "refine",
+            RelKind::Satisfy => "satisfy",
+            RelKind::Verify => "verify",
+            RelKind::Trace => "trace to",
+            RelKind::Copies => "copy",
+            RelKind::ConflictsWith => "conflict with",
+        }
     }
 
     /// The relationship read from its source.

@@ -164,6 +164,15 @@ the picture in the text and large in the place of the graph.
   from the files and from a draft: `convert::drawings` and the Markdown both take it from
   `kept_source`, which drops comments, the indentation around it and the spaces at line ends, and
   keeps each line in its place. Errors, clicks and the cursor count lines in it.
+- A `\ref` reads as a name, not as a number: the opening words of the caption, or the title, of what
+  its label stands at (`reqman-import/src/label.rs`). The Markdown of the editor keeps the labels
+  themselves (`Options::keep_labels`), so that a new caption alters no artifact that refers to it;
+  `reqman-editor/src/text.rs` puts the names into the HTML and the plain text.
+- A check's message names every artifact that has a part in the problem, by its full identifier: the
+  page makes links of them (`Index::named`). Its `words` identify it, in fingerprints and from one
+  draft to the next, so reword messages freely and leave `words` alone. `Field::Relationship(i)` is
+  the artifact's i-th relationship in the order of the source, and `Spot` says where a problem lies
+  that shows apart from there.
 - The n-th `pre.drawing` in a text's HTML is the n-th entry of `Checked::sketches`. What the
   toolchain's own macros draw (`\localreqdiagram` and the like) needs the whole document, and stays
   code (`convert::drawable`).

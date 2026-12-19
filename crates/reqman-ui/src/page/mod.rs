@@ -23,6 +23,7 @@ use icons::Swatch;
 use leptos::ev;
 use leptos::html;
 use leptos::prelude::*;
+use reqman_api::{Problem, Spot};
 use std::sync::Arc;
 use std::time::Duration;
 use store::{Menu, Store, keep, kept};
@@ -52,16 +53,94 @@ fn count(n: usize, one: &str, many: &str) -> String {
 
 /// A message or a title, whose passages in backticks are code.
 fn phrase(text: &str) -> AnyView {
+    spelled(text, &|words| words.to_string().into_any())
+}
+
+/// A message, with links to the artifacts that it names.
+fn message(store: Store, ix: &Arc<Index>, text: &str) -> AnyView {
+    spelled(text, &|words| {
+        let piece = |(words, at): (String, Option<usize>)| match at {
+            Some(i) => artifact_link(store, ix, i, words),
+            None => words.into_any(),
+        };
+        ix.named(words).into_iter().map(piece).collect_view().into_any()
+    })
+}
+
+/// A message in a list that leads elsewhere, with the artifacts that it names
+/// set apart.
+fn message_in_list(ix: &Index, text: &str) -> AnyView {
+    spelled(text, &|words| {
+        let piece = |(words, at): (String, Option<usize>)| match at {
+            Some(_) => view! { <b class="named">{words}</b> }.into_any(),
+            None => words.into_any(),
+        };
+        ix.named(words).into_iter().map(piece).collect_view().into_any()
+    })
+}
+
+/// A text whose passages in backticks are code, and what becomes of the rest.
+fn spelled(text: &str, rest: &dyn Fn(&str) -> AnyView) -> AnyView {
     let parts: Vec<&str> = text.split('`').collect();
     // A backtick without its pair stands for itself.
     if parts.len().is_multiple_of(2) {
-        return text.to_string().into_any();
+        return rest(text);
     }
     let part = |(i, p): (usize, &str)| {
-        let p = p.to_string();
-        if i % 2 == 1 { view! { <code>{p}</code> }.into_any() } else { p.into_any() }
+        if i % 2 == 1 { view! { <code>{p.to_string()}</code> }.into_any() } else { rest(p) }
     };
     parts.into_iter().enumerate().filter(|(_, p)| !p.is_empty()).map(part).collect_view().into_any()
+}
+
+/// An artifact within a sentence, as the texts show one, to go to.
+fn artifact_link(store: Store, ix: &Index, i: usize, words: String) -> AnyView {
+    let a = ix.artifact(i);
+    let (open, over) = (a.key.clone(), a.key.clone());
+    view! {
+        <a
+            class="artifact"
+            href=format!("#{}", a.key)
+            title=a.title.replace('`', "")
+            on:click=move |e| {
+                e.prevent_default();
+                store.show(&open);
+            }
+            on:mouseenter=move |_| store.hover.set(Some(over.clone()))
+            on:mouseleave=move |_| store.hover.set(None)
+        >
+            {words}
+        </a>
+    }
+    .into_any()
+}
+
+/// What a problem lies on, to go to.
+fn spot(store: Store, ix: &Arc<Index>, p: &Problem) -> AnyView {
+    let name = p.place.clone();
+    match &p.spot {
+        Spot::Artifact(key) => artifact_name(store, ix, key),
+        Spot::Section(section) => {
+            let to = Shown::Section(section.clone());
+            view! {
+                <button class="link" title="Read it" on:click=move |_| store.set_shown(to.clone())>
+                    {name}
+                </button>
+            }
+            .into_any()
+        }
+        Spot::File(path, line) => view! {
+            <a class="link" href=source_link(ix, path, line.unwrap_or(1)) title="Open in Visual Studio Code">
+                {name}
+            </a>
+        }
+        .into_any(),
+        Spot::Here => view! { <b>{name}</b> }.into_any(),
+    }
+}
+
+/// The address that opens a source file in the user's editor.
+fn source_link(ix: &Index, file: &str, line: u32) -> String {
+    format!("vscode://file{}/{file}:{line}", ix.spec.root)
 }
 
 /// An artifact by its identifier and its title, to read.

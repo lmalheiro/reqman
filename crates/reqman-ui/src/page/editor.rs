@@ -8,9 +8,9 @@ use super::body::BodyEditor;
 use super::drawing::{DrawingButton, Sketched};
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::picker::ArtifactField;
-use super::reader::Prose;
-use super::store::{Dialog, Editing, Picking, store};
-use super::{artifact_name, count, phrase};
+use super::reader::{Prose, difference, light_up};
+use super::store::{Dialog, Editing, Picking, Store, Turn, store};
+use super::{count, message, phrase, spot};
 use crate::drawing;
 use crate::marks::Mark;
 use crate::route::Shown;
@@ -79,13 +79,14 @@ pub fn Editor(editing: Editing) -> impl IntoView {
             .chain(stopped)
             .collect::<Vec<_>>()
     });
-    // A relationship drawn on the graph shows in the form. Otherwise the user
-    // starts with what is missing first, or with the text.
-    let drawn = store.related.with_untracked(|r| r.as_ref().is_some_and(|s| e.is(s)));
+    // A relationship drawn on the graph shows in the form, and so does what
+    // the user came to mend. Otherwise they start with what is missing first,
+    // or with the text.
+    let turned = store.turn.with_untracked(|t| t.as_ref().is_some_and(|t| e.is(&t.shown)));
     let form = NodeRef::<html::Div>::new();
     Effect::new(move |before: Option<()>| {
         let Some(div) = form.get() else { return };
-        if before.is_none() && is_new && !drawn {
+        if before.is_none() && is_new && !turned {
             let named = e.draft.with_untracked(|d| !d.subid.is_empty() && !d.subid.ends_with('.'));
             request_animation_frame(move || {
                 if let Some(i) = document().get_element_by_id(if named { "title" } else { "subid" }) {
@@ -93,23 +94,44 @@ pub fn Editor(editing: Editing) -> impl IntoView {
                 }
             });
         }
-        if store.related.get().is_some_and(|s| e.is(&s)) {
-            store.related.set(None);
-            request_animation_frame(move || {
-                if let Ok(Some(section)) = div.query_selector(".relationships") {
-                    let by = section.get_bounding_client_rect().top() - div.get_bounding_client_rect().top();
+        // Once the draft was checked, what is wrong shows too.
+        if e.stale.get() {
+            return;
+        }
+        let Some(Turn { field, span, .. }) = store.turn.get().filter(|t| e.is(&t.shown)) else { return };
+        store.turn.set(None);
+        request_animation_frame(move || {
+            // The identifier may stand above the form.
+            let Some(panel) = div.parent_element() else { return };
+            let Ok(Some(part)) = panel.query_selector(&format!("[data-field=\"{}\"]", field_name(field))) else {
+                return;
+            };
+            match (field, span) {
+                // The text shows the passage itself.
+                (Field::Body, Some(_)) if !e.changed_now() => reveal.set(span),
+                (Field::Relationships | Field::Obligations | Field::Body | Field::Whole, _) => {
+                    let by = part.get_bounding_client_rect().top() - div.get_bounding_client_rect().top();
                     div.set_scroll_top(div.scroll_top() + by as i32 - 12);
                 }
-            });
-        }
+                _ => {
+                    if let Ok(Some(first)) = part.query_selector("select, input, textarea") {
+                        let quiet = web_sys::FocusOptions::new();
+                        quiet.set_prevent_scroll(true);
+                        let _ = first.unchecked_into::<web_sys::HtmlElement>().focus_with_options(&quiet);
+                    }
+                    light_up(vec![part]);
+                }
+            }
+        });
     });
     let saves = move || {
-        (e.changed() || is_new) && !store.saving.get() && e.checked.with(|c| c.as_ref().is_some_and(Checked::saves))
+        (e.changed() || is_new || store.takes_version(e))
+            && !store.saving.get()
+            && e.checked.with(|c| c.as_ref().is_some_and(Checked::saves))
     };
     let version = move || {
-        let held = store.index.with(|ix| e.shown.with(|s| s.artifact().and_then(|k| ix.get(k)).map(|a| a.id.clone())));
         let next = e.checked.with(|c| c.as_ref().map(|c| c.id.clone())).filter(|i| !i.is_empty());
-        match (held, next) {
+        match (store.held(e), next) {
             (Some(h), Some(n)) if h != n => {
                 // Only the version differs, unless it takes another name.
                 let same = h.rsplit_once('-').map(|(k, _)| k) == n.rsplit_once('-').map(|(k, _)| k);
@@ -126,7 +148,8 @@ pub fn Editor(editing: Editing) -> impl IntoView {
         }
     };
     let close = shown.clone();
-    let key = shown.artifact().map(str::to_string);
+    let home = shown.clone();
+    let named = is_new || e.was.with_untracked(|w| w.renamable);
     view! {
         <header class="head">
             <div class="line">
@@ -137,8 +160,9 @@ pub fn Editor(editing: Editing) -> impl IntoView {
                             let prefix = e.draft.with(|d| d.prefix.clone());
                             view! { <Swatch at=ix.type_at(&prefix) /> }
                         })
-                }} <h2 class="ids">{version}</h2> <span class="spacer"></span>
-                <button class="button" on:click=move |_| store.close(e)>
+                }} <h2 class="ids" data-field=(!named).then(|| field_name(Field::Identifier))>
+                    {version}
+                </h2> <span class="spacer"></span> <button class="button" on:click=move |_| store.close(e)>
                     {move || if e.changed() || is_new { "Discard" } else { "Close" }}
                 </button>
                 <button
@@ -153,8 +177,8 @@ pub fn Editor(editing: Editing) -> impl IntoView {
             </div>
         </header>
         <div node_ref=form class="scroll pad form">
-            {(is_new || e.was.with_untracked(|w| w.renamable)).then(|| view! { <Naming e is_new /> })}
-            <div class="row-field">
+            {named.then(|| view! { <Naming e is_new /> })}
+            <div class="row-field" data-field=field_name(Field::Title)>
                 <label for="title">"Title"</label>
                 <WordsField
                     id="title"
@@ -165,7 +189,7 @@ pub fn Editor(editing: Editing) -> impl IntoView {
                 <Problems e fields=vec![Field::Title] />
             </div>
             <div class="cells">
-                <div class="row-field">
+                <div class="row-field" data-field=field_name(Field::Status)>
                     <label for="status">"Status"</label>
                     <Choice
                         id="status"
@@ -189,15 +213,15 @@ pub fn Editor(editing: Editing) -> impl IntoView {
                     />
                 </div>
             </div>
-            <div class="row-field">
+            <div class="row-field" data-field=field_name(Field::Body)>
                 <span class="label">"Text"</span>
                 <div class="text-panes">
-                    <BodyEditor editing=e problems=passages reveal cursor=sketched.cursor start=!is_new && !drawn>
+                    <BodyEditor editing=e problems=passages reveal cursor=sketched.cursor start=!is_new && !turned>
                         <DrawingButton sketched />
                     </BodyEditor>
                     <div class="preview">
                         <span class="corner">"As it reads"</span>
-                        <Prose html key choose=sketched.choose />
+                        <Prose html home=home choose=sketched.choose />
                     </div>
                 </div>
                 <Problems e fields=vec![Field::Body] reveal=reveal />
@@ -262,11 +286,10 @@ fn Effects(
             }
             .into_any();
         }
-        if !e.changed() && !is_new {
+        if !e.changed() && !is_new && !store.takes_version(e) {
             return view! { <span class="quiet">"Nothing is changed yet."</span> }.into_any();
         }
-        let held = store.index.with(|ix| e.shown.with(|s| s.artifact().and_then(|k| ix.get(k)).map(|a| a.id.clone())));
-        let mut says = vec![match held {
+        let mut says = vec![match store.held(e) {
             None => format!("Saving adds {}", c.id),
             Some(h) if h != c.id => format!("Saving makes it {}", c.id),
             Some(_) => "Saving keeps its version".to_string(),
@@ -376,7 +399,7 @@ fn Naming(e: Editing, is_new: bool) -> impl IntoView {
         })
     });
     view! {
-        <div class="naming">
+        <div class="naming" data-field=field_name(Field::Identifier)>
             <div class="row-field">
                 <label for="type">"Type"</label>
                 <Choice id="type" value=prefix among=types set=Callback::new(set_type) />
@@ -567,6 +590,16 @@ fn WordsField(
     }
 }
 
+/// How the form names a field, to find it.
+fn field_name(field: Field) -> String {
+    match field {
+        Field::Relationship(i) => format!("relationship {i}"),
+        Field::Obligation(i) => format!("obligation {i}"),
+        Field::Terminal => field_name(Field::Obligations),
+        f => format!("{f:?}").to_lowercase(),
+    }
+}
+
 /// The problems of some fields, each with the rule that it breaches.
 #[component]
 fn Problems(
@@ -577,6 +610,7 @@ fn Problems(
     #[prop(optional, into)]
     busy: Signal<bool>,
 ) -> impl IntoView {
+    let store = store();
     let found = Memo::new(move |_| {
         // What a new artifact lacks is no problem before the user starts it.
         if e.was.with(|w| w.key.is_empty()) && !e.changed() {
@@ -593,7 +627,7 @@ fn Problems(
                 .then(|| {
                     view! {
                         <ul class="problems-here">
-                            {found.get().into_iter().map(|p| problem(p, reveal)).collect_view()}
+                            {found.get().into_iter().map(|p| problem(store, p, reveal)).collect_view()}
                         </ul>
                     }
                 })
@@ -601,15 +635,11 @@ fn Problems(
     }
 }
 
-fn problem(p: Problem, reveal: Option<RwSignal<Option<(usize, usize)>>>) -> impl IntoView {
+fn problem(store: Store, p: Problem, reveal: Option<RwSignal<Option<(usize, usize)>>>) -> impl IntoView {
     let rule = match p.severity {
         Severity::Error => "It cannot be saved like this.".to_string(),
         _ if p.summary.is_empty() => String::new(),
         _ => format!("{} ({})", p.summary, p.rule),
-    };
-    let words = view! {
-        {phrase(&p.message)}
-        <span class="passage">{phrase(&rule)}</span>
     };
     let grave = p.severity == Severity::Error;
     view! {
@@ -624,12 +654,21 @@ fn problem(p: Problem, reveal: Option<RwSignal<Option<(usize, usize)>>>) -> impl
                             title="Show it in the text"
                             on:click=move |_| reveal.set(Some(span))
                         >
-                            {words}
+                            {phrase(&p.message)}
+                            <span class="passage">{phrase(&rule)}</span>
                         </button>
                     }
                         .into_any()
                 }
-                _ => view! { <div class="grow">{words}</div> }.into_any(),
+                _ => {
+                    view! {
+                        <div class="grow">
+                            {message(store, &store.now(), &p.message)} <span class="passage">{phrase(&rule)}</span>
+                            {difference(&p)}
+                        </div>
+                    }
+                        .into_any()
+                }
             }}
         </li>
     }
@@ -655,11 +694,6 @@ fn Elsewhere(e: Editing) -> impl IntoView {
                                     .get()
                                     .into_iter()
                                     .map(|p| {
-                                        let key = p
-                                            .place
-                                            .rsplit_once('-')
-                                            .map(|(k, _)| k.to_string())
-                                            .filter(|k| ix.find(k).is_some());
                                         let mark = if p.severity == Severity::Open {
                                             Mark::Unmet
                                         } else {
@@ -669,10 +703,8 @@ fn Elsewhere(e: Editing) -> impl IntoView {
                                             <li>
                                                 <MarkIcon mark />
                                                 <div class="grow">
-                                                    {match key {
-                                                        Some(k) => artifact_name(store, &ix, &k),
-                                                        None => view! { <b>{p.place.clone()}</b> }.into_any(),
-                                                    }} <span class="passage">{phrase(&p.message)}</span>
+                                                    {spot(store, &ix, &p)}
+                                                    <span class="passage">{message(store, &ix, &p.message)}</span>
                                                 </div>
                                             </li>
                                         }
@@ -726,7 +758,7 @@ fn Relationships(e: Editing) -> impl IntoView {
             })
         });
         view! {
-            <div class="link-row">
+            <div class="link-row" data-field=field_name(Field::Relationship(i))>
                 <Choice
                     id=""
                     value=Signal::derive(move || {
@@ -778,7 +810,7 @@ fn Relationships(e: Editing) -> impl IntoView {
         }
     };
     view! {
-        <section class="relationships">
+        <section data-field=field_name(Field::Relationships)>
             <h3>"Relationships"</h3>
             {move || {
                 (many.get() == 0)
@@ -834,7 +866,7 @@ fn Obligations(e: Editing) -> impl IntoView {
         let picking = Picking { shown: e.shown.get_untracked(), field: Field::Obligation(i) };
         let named = Memo::new(move |_| !of(i).of_type);
         view! {
-            <div class="link-row">
+            <div class="link-row" data-field=field_name(Field::Obligation(i))>
                 <Choice
                     id=""
                     value=Signal::derive(move || of(i).kind)
@@ -910,7 +942,7 @@ fn Obligations(e: Editing) -> impl IntoView {
     };
     let terminal = Memo::new(move |_| e.draft.with(|d| d.terminal.is_some()));
     view! {
-        <section>
+        <section data-field=field_name(Field::Obligations)>
             <h3>"Coverage"</h3>
             {move || {
                 (many.get() == 0 && !terminal.get())

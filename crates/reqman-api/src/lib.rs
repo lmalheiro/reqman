@@ -179,6 +179,20 @@ pub enum Field {
     Whole,
 }
 
+/// Where a problem lies that shows apart from there.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Spot {
+    /// It shows where it lies, or it lies nowhere that the page can go to.
+    #[default]
+    Here,
+    /// On the artifact of this key.
+    Artifact(String),
+    /// In the text of the section of this name.
+    Section(String),
+    /// In a file, by its path from the repository's root, and on a line.
+    File(String, Option<u32>),
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Problem {
     pub rule: String,
@@ -186,12 +200,17 @@ pub struct Problem {
     pub summary: String,
     pub severity: Severity,
     pub field: Field,
+    /// It names each artifact that has a part in the problem.
     pub message: String,
+    /// Where a copy differs from its master, as HTML: the master's text, with
+    /// what the copy lacks in `del` and what it adds in `ins`.
+    pub difference: String,
     /// The passage of the body that it concerns.
     pub span: Option<(usize, usize)>,
     /// The artifact, the section or the file, where it is not plain from the
-    /// context.
+    /// context, in words, and how to go there.
     pub place: String,
+    pub spot: Spot,
     /// Whether the draft brings it in.
     pub new: bool,
 }

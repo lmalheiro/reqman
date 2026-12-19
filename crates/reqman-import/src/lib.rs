@@ -11,10 +11,12 @@
 // IMP-IMPORT.LATEX-01: satisfy FDS-INTEROP.IMPORT-02 partial: steps 1 to 3 and 6; the external links of step 4 are left for later (this specification has none), and step 5 is `reqman import --compare`
 
 pub mod convert;
+pub mod label;
 pub mod latex;
 pub mod source;
 
 use convert::{Converter, Loss, MODEL_MACROS};
+use label::{Home, Labels};
 use reqman_core::format;
 use reqman_core::ident::{Ident, Key};
 use reqman_core::model::{
@@ -22,7 +24,8 @@ use reqman_core::model::{
     Relationship, Role, RulesConfig, Section, SourceConfig, Status,
 };
 use reqman_core::State;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A place in the sources: a file, by the path it was read with, and a line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +45,10 @@ pub struct Imported {
     /// Macros and environments that the mapping does not know, unwrapped to
     /// their text.
     pub unknown: BTreeSet<String>,
+    /// What the labels of the texts stand at.
+    pub labels: Labels,
+    /// The labels that no text sets, with the texts that refer to them.
+    pub missing: BTreeMap<String, BTreeSet<Home>>,
     pub warnings: Vec<String>,
 }
 
@@ -55,6 +62,10 @@ pub struct Options {
     pub exclude: Vec<String>,
     /// The addresses by which commits name agents.
     pub agents: Vec<String>,
+    /// Whether the texts keep the labels that they refer to, and mark their
+    /// captions, for a reader who has `Imported::labels`. Otherwise they say
+    /// what the labels stand at.
+    pub keep_labels: bool,
 }
 
 struct RawArtifact {
@@ -94,7 +105,7 @@ struct Importer<'r> {
     /// Open sections, by depth: index, chapter, section, subsection...
     stack: Vec<usize>,
     names: BTreeSet<String>,
-    labels: HashMap<String, usize>,
+    labels: Labels,
     artifacts: BTreeMap<Key, RawArtifact>,
     order: Vec<Key>,
     warnings: Vec<String>,
@@ -183,18 +194,9 @@ impl<'r> Importer<'r> {
         if text.trim_matches(|c: char| c.is_whitespace() || c == latex::JOIN).is_empty() {
             return;
         }
-        // Labels in prose name the section that holds them.
-        let current = *self.stack.last().expect("open");
-        let mut from = 0;
-        while let Some(p) = text[from..].find("\\label") {
-            let at = from + p + "\\label".len();
-            if let Some((label, end)) = latex::arg(text, at) {
-                self.labels.insert(label.trim().to_string(), current);
-                from = end;
-            } else {
-                from = at;
-            }
-        }
+        let s = &self.sections[*self.stack.last().expect("the root is open")];
+        let title = if s.title.is_empty() { &self.title } else { &s.title };
+        self.labels.add_section(text, &s.name, title);
         self.current().parts.push(Part::Prose {
             text: text.to_string(),
             file: file.to_string(),
@@ -268,7 +270,7 @@ impl<'r> Importer<'r> {
                     let skipped = rest.len() - rest.trim_start_matches(|c: char| c.is_whitespace() || c == latex::JOIN).len();
                     if text[end + skipped..].starts_with("\\label") {
                         if let Some((label, e)) = latex::arg(text, end + skipped + "\\label".len()) {
-                            self.labels.insert(label.trim().to_string(), index);
+                            self.labels.add_heading(label, &self.sections[index].name, &title);
                             end = e;
                         }
                     }
@@ -312,6 +314,7 @@ impl<'r> Importer<'r> {
         if self.artifacts.contains_key(&id.key) {
             return Err(format!("{file}:{line}: a second artifact {} (FRE-MODEL.UNIQUE-01)", id.key));
         }
+        self.labels.add_artifact(&body, &id, &convert::normalize(&plain_title(title)));
         let key = id.key.clone();
         self.artifacts.insert(
             key.clone(),
@@ -347,20 +350,7 @@ fn document_title(latex_text: &str) -> String {
 
 /// Titles hold few macros: they are converted to plain text.
 fn plain_title(latex_text: &str) -> String {
-    let paths = |_: &str| None;
-    let labels = |_: &str| None;
-    let mut c = Converter {
-        from: String::new(),
-        artifact_path: &paths,
-        label_section: &labels,
-        reqid: None,
-        place: String::new(),
-        file: String::new(),
-        base_line: 1,
-        losses: Vec::new(),
-        unknown: BTreeSet::new(),
-    };
-    c.inline(latex_text, true)
+    Converter::new(String::new(), &|_| None, &|_| None).inline(latex_text, true)
 }
 
 type Model = (
@@ -468,7 +458,7 @@ pub fn import(
         }],
         stack: vec![0],
         names: BTreeSet::from(["index".to_string()]),
-        labels: HashMap::new(),
+        labels: Labels::default(),
         artifacts: BTreeMap::new(),
         order: Vec::new(),
         warnings: Vec::new(),
@@ -525,17 +515,17 @@ pub fn import(
     imp.parse_text(&body_owned, &main_name, body_line)?;
 
     // Pass two: convert, now that every label and artifact is known.
-    let section_paths: HashMap<usize, (String, String)> = imp
-        .sections
-        .iter()
-        .enumerate()
-        .map(|(i, s)| (i, (format::section_path(&s.name), s.title.clone())))
-        .collect();
-    let labels = imp.labels.clone();
+    let labels = std::mem::take(&mut imp.labels);
     // A reference is a link whatever it names, so that the checks find one to
     // an earlier version, or to an artifact that does not exist.
     let path_of = |id: &str| Ident::parse(id).ok().map(|i| format::artifact_path(&i.key));
-    let label_of = |l: &str| labels.get(l).and_then(|i| section_paths.get(i).cloned());
+    let missing = RefCell::new(BTreeMap::new());
+    let label = |home: &Home, l: &str| {
+        if !labels.holds(l) {
+            missing.borrow_mut().entry(l.to_string()).or_insert_with(BTreeSet::new).insert(home.clone());
+        }
+        if options.keep_labels { Some(labels.by_label(l)) } else { labels.by_name(l) }
+    };
     let mut losses = Vec::new();
     let mut unknown = BTreeSet::new();
 
@@ -543,16 +533,15 @@ pub fn import(
     for raw in imp.artifacts.values() {
         let path = format::artifact_path(&raw.id.key);
         let title = convert::normalize(&plain_title(&raw.title));
+        let home = Home::Artifact(raw.id.key.clone());
+        let label = |l: &str| label(&home, l);
         let mut c = Converter {
-            from: path.clone(),
-            artifact_path: &path_of,
-            label_section: &label_of,
+            mark_captions: options.keep_labels,
             reqid: Some((raw.id.to_string(), title.clone())),
             place: raw.id.to_string(),
             file: raw.file.clone(),
             base_line: raw.body_line,
-            losses: Vec::new(),
-            unknown: BTreeSet::new(),
+            ..Converter::new(path.clone(), &path_of, &label)
         };
         let body = c.blocks(&raw.body, raw.body_line);
         losses.extend(c.losses);
@@ -590,20 +579,18 @@ pub fn import(
     let mut sections = BTreeMap::new();
     for s in &imp.sections {
         let path = format::section_path(&s.name);
+        let home = Home::Section(s.name.clone());
+        let label = |l: &str| label(&home, l);
         let mut blocks: Vec<String> = Vec::new();
         for part in &s.parts {
             match part {
                 Part::Prose { text, file, line } => {
                     let mut c = Converter {
-                        from: path.clone(),
-                        artifact_path: &path_of,
-                        label_section: &label_of,
-                        reqid: None,
+                        mark_captions: options.keep_labels,
                         place: format!("section {}", s.name),
                         file: file.clone(),
                         base_line: *line,
-                        losses: Vec::new(),
-                        unknown: BTreeSet::new(),
+                        ..Converter::new(path.clone(), &path_of, &label)
                     };
                     let md = c.blocks(text, *line);
                     losses.extend(c.losses);
@@ -690,6 +677,8 @@ pub fn import(
         section_places,
         losses,
         unknown,
+        missing: missing.into_inner(),
+        labels,
         warnings,
     })
 }

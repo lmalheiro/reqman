@@ -287,7 +287,8 @@ impl Artist<'_> {
             if scene.edges.iter().any(|e| e.kind.is_none()) {
                 self.domain_links(scene, &strength, rest);
             }
-            for (e, &s) in scene.edges.iter().zip(&strength).filter(|(e, s)| e.kind.is_some() && **s > 0.0) {
+            let strong = || scene.edges.iter().zip(&strength).filter(|(e, s)| e.kind.is_some() && **s > 0.0);
+            for (e, &s) in strong() {
                 self.strong_edge(look.ix, e, zoom, pose.edges * s);
             }
             // The words of kinds, where they can be read, and those of the
@@ -306,6 +307,9 @@ impl Artist<'_> {
                         None => {}
                     }
                 }
+            }
+            for (e, &s) in strong() {
+                self.breach(look.ix, e, zoom, pose.edges * s);
             }
             for &(from, to, kind) in look.drafted {
                 self.drafted(look.ix, scene, (from, to), kind, zoom, pose.edges);
@@ -757,21 +761,42 @@ impl Artist<'_> {
     /// The marks of an artifact, on the upper border of its card. What is
     /// not covered shows in its obligations.
     fn marks(&self, ix: &Index, i: usize, Place { at, size, zoom, .. }: Place) {
-        let (ctx, p) = (self.ctx, self.paint);
         let r = 8.0f64.max(4.2 / zoom).min(20.0);
         let mut x = at.x + size.w / 2.0 - r - 4.0;
         for m in ix.marks(i).iter().filter(|m| **m != Mark::Unmet) {
-            ctx.begin_path();
-            let _ = ctx.arc(x, at.y - size.h / 2.0, r, 0.0, 2.0 * PI);
-            ctx.set_fill_style_str(p.tone(m.tone()));
-            ctx.fill();
-            ctx.set_stroke_style_str(&p.surface);
-            ctx.set_line_width(r * 0.18);
-            ctx.stroke();
-            let colour = if m.tone() == Tone::Warning { "#191919" } else { &p.on_tone };
-            self.shape(m, x, at.y - size.h / 2.0, r * 0.52, colour);
+            self.badge(m, x, at.y - size.h / 2.0, r);
             x -= 2.0 * r + 2.0;
         }
+    }
+
+    /// A mark on a disc of its colour.
+    fn badge(&self, m: &Mark, x: f64, y: f64, r: f64) {
+        let (ctx, p) = (self.ctx, self.paint);
+        ctx.begin_path();
+        let _ = ctx.arc(x, y, r, 0.0, 2.0 * PI);
+        ctx.set_fill_style_str(p.tone(m.tone()));
+        ctx.fill();
+        ctx.set_stroke_style_str(&p.surface);
+        ctx.set_line_width(r * 0.18);
+        ctx.stroke();
+        let colour = if m.tone() == Tone::Warning { "#191919" } else { &p.on_tone };
+        self.shape(m, x, y, r * 0.52, colour);
+    }
+
+    /// Marks a relationship that breaks a rule, in the middle of its line.
+    fn breach(&self, ix: &Index, e: &Edge, zoom: f64, alpha: f64) {
+        let breaks = e.links.iter().any(|&(source, link)| ix.breach(source, link).is_some());
+        let Some(middle) = e.path.get(e.path.len() / 2).filter(|_| breaks) else { return };
+        let at = match e.path.len() {
+            // On a short line it gives way to the name of the kind, which is
+            // at the arrow-head.
+            1 => 1.0 - (54.0 / (middle[3].x - middle[0].x).abs().max(1.0)).clamp(0.5, 0.8),
+            n if n.is_multiple_of(2) => 0.0,
+            _ => 0.5,
+        };
+        let at = point_at(middle, at);
+        self.ctx.set_global_alpha(alpha);
+        self.badge(&Mark::Breach, at.x, at.y, 8.0f64.max(4.2 / zoom).min(20.0));
     }
 
     /// The shape of a mark.

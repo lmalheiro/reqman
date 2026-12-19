@@ -2,14 +2,16 @@
 //! passage that it concerns, and those that a draft brings in apart from
 //! those that were there (FRE-EDIT.BREACHAT-01, FRE-EDIT.BREACHWIDE-01).
 
-use reqman_api::{Field, Problem, Severity};
+use reqman_api::{Field, Problem, Severity, Spot};
 use reqman_core::State;
 use reqman_core::check::{Diagnostic, Place};
 use reqman_core::diff::{Passage, passages};
 use reqman_core::ident::{Ident, Key, without_versions};
-use reqman_core::render::escape_html;
+use reqman_core::model::Artifact;
+use reqman_core::render::{escape_html, markdown_to_text};
 use reqman_core::rules::{self, ReportSection};
 use reqman_import::convert::first_paragraph;
+use reqman_import::label::Home;
 use reqman_import::source::{Parts, Statement};
 use std::collections::HashMap;
 use std::ops::Range;
@@ -32,6 +34,26 @@ pub fn error(field: Field, message: String) -> Problem {
         message: sentence(&message),
         new: true,
         ..Default::default()
+    }
+}
+
+/// A text refers to a label that no text sets.
+pub fn missing_label(label: &str, home: &Home, state: &State) -> Problem {
+    let (place, spot) = match home {
+        Home::Artifact(key) => {
+            (state.get(key).map_or_else(|| key.to_string(), |a| a.id.to_string()), Spot::Artifact(key.to_string()))
+        }
+        Home::Section(name) => (in_section(name, state), Spot::Section(name.clone())),
+    };
+    let message = format!("Nothing sets the label `{label}`: unless a macro does, the reference leads nowhere");
+    Problem { severity: Severity::Breach, place, spot, ..error(Field::Body, message) }
+}
+
+/// What a reader calls a section, at the head of what lies there.
+fn in_section(name: &str, state: &State) -> String {
+    match state.sections.get(name) {
+        Some(s) => format!("The section “{}”", s.title),
+        None => format!("The section {name}"),
     }
 }
 
@@ -76,6 +98,15 @@ pub fn place(d: &Diagnostic) -> String {
     }
 }
 
+fn spot(d: &Diagnostic) -> Spot {
+    match &d.place {
+        Place::Artifact { .. } => artifact_of(d).map_or(Spot::Here, |k| Spot::Artifact(k.to_string())),
+        Place::Section { name, .. } => Spot::Section(name.clone()),
+        Place::File { file, line } => Spot::File(file.clone(), *line),
+        Place::SpecFile { .. } | Place::Project => Spot::Here,
+    }
+}
+
 pub fn of(d: &Diagnostic, placed: Placed, state: &State) -> Problem {
     let severity = match d.section() {
         ReportSection::Breaches if d.blocking => Severity::Blocking,
@@ -91,16 +122,18 @@ pub fn of(d: &Diagnostic, placed: Placed, state: &State) -> Problem {
         Placed::In(parts) | Placed::Of(_, parts) => span.map(|r| units(&parts.body, r)),
         Placed::Elsewhere => None,
     };
-    let place = match (&placed, &d.place) {
-        (Placed::Elsewhere, Place::Section { name, .. }) => {
-            state.sections.get(name).map(|s| format!("the section “{}”", s.title)).unwrap_or_else(|| place(d))
-        }
-        (Placed::Elsewhere, _) => place(d),
-        _ => String::new(),
+    let (place, spot) = match (&placed, &d.place) {
+        (Placed::Elsewhere, Place::Section { name, .. }) => (in_section(name, state), spot(d)),
+        (Placed::Elsewhere, _) => (place(d), spot(d)),
+        _ => Default::default(),
     };
     let from = match &placed {
         Placed::Of(key, _) => Some((*key).clone()),
         _ => artifact_of(d),
+    };
+    let copied = || {
+        let master = Ident::parse(&d.words).ok().filter(|_| d.rule == "structure.copy-differs")?;
+        Some(apart(state.get(&master.key)?, state.get(from.as_ref()?)?))
     };
     Problem {
         rule: d.rule.clone(),
@@ -108,9 +141,22 @@ pub fn of(d: &Diagnostic, placed: Placed, state: &State) -> Problem {
         severity,
         field,
         message: round(d, from.as_ref()).unwrap_or_else(|| sentence(&d.message)),
+        difference: copied().unwrap_or_default(),
         span,
         place,
+        spot,
         new: false,
+    }
+}
+
+/// Where a copy differs from its master: in the words, or else in what
+/// stands around them.
+fn apart(master: &Artifact, copy: &Artifact) -> String {
+    let text = |a: &Artifact| format!("{}\n\n{}", a.title, markdown_to_text(&a.body));
+    let source = |a: &Artifact| format!("{}\n\n{}", a.title, a.body);
+    match (text(master), text(copy)) {
+        (m, c) if m != c => difference(&m, &c),
+        _ => difference(&source(master), &source(copy)),
     }
 }
 
@@ -283,7 +329,7 @@ mod tests {
     #[test]
     fn messages_open_as_sentences() {
         assert_eq!(sentence("the title is long"), "The title is long");
-        assert_eq!(sentence("no TC verify it"), "No TC verify it");
+        assert_eq!(sentence("no TC verifies it"), "No TC verifies it");
         assert_eq!(sentence("deriveReqt relationship to X"), "deriveReqt relationship to X");
     }
 }

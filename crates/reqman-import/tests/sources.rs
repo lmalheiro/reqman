@@ -1,11 +1,18 @@
 //! This specification's own LaTeX sources, read and rewritten in place.
 
+use reqman_core::render::markdown_to_text;
+use reqman_import::convert::{CAPTION, drawable};
+use reqman_import::label::Home;
 use reqman_import::source::{self, Found, Layout, Statement};
+use reqman_import::{Options, import};
 use std::path::{Path, PathBuf};
 
+fn docs() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs")
+}
+
 fn sources() -> Vec<(String, String)> {
-    let docs: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs");
-    let mut out: Vec<(String, String)> = std::fs::read_dir(docs)
+    let mut out: Vec<(String, String)> = std::fs::read_dir(docs())
         .expect("docs/")
         .map(|e| e.expect("an entry").path())
         .filter(|p| p.extension().is_some_and(|x| x == "tex"))
@@ -58,4 +65,32 @@ fn every_environment_is_read_whole_and_written_back_alike() {
         }
     }
     assert!(artifacts > 500, "{artifacts}");
+}
+
+#[test]
+fn a_label_is_at_the_caption_and_the_drawing_that_its_text_shows() {
+    let read = |p: &str| std::fs::read_to_string(docs().join(p)).map_err(|e| format!("{p}: {e}"));
+    let options = Options { keep_labels: true, ..Default::default() };
+    let imported = import("requirements-manager-tool.tex", &read, &options).unwrap();
+    assert_eq!(imported.missing.len(), 0, "{:?}", imported.missing);
+    let st = &imported.state;
+    let artifacts = st.artifacts.values().map(|a| (Home::Artifact(a.key().clone()), &a.body));
+    let sections = st.sections.values().map(|s| (Home::Section(s.name.clone()), &s.body));
+    let (mut captioned, mut drawn) = (0, 0);
+    for (home, md) in artifacts.chain(sections) {
+        let opens = format!("]({CAPTION}): ");
+        let captions: Vec<String> = md.lines().filter(|l| l.contains(&opens)).map(markdown_to_text).collect();
+        let kept = md.split("```latex\n").skip(1).map(|rest| rest.split("\n```").next().unwrap());
+        let drawings: Vec<&str> = kept.filter(|source| drawable(source)).collect();
+        for (label, n) in imported.labels.at_captions(&home) {
+            let at = imported.labels.get(label).unwrap().float.unwrap();
+            assert_eq!(captions[n], format!("{}: {}", at.kind, at.caption.replace('`', "")), "{label}");
+            captioned += 1;
+            if let Some((n, source)) = at.drawing {
+                assert_eq!(drawings[n], source, "{label}");
+                drawn += 1;
+            }
+        }
+    }
+    assert!(captioned > 5 && drawn > 0, "{captioned} {drawn}");
 }

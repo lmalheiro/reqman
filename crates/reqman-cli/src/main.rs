@@ -560,6 +560,7 @@ fn import(
         project_id: project_id.unwrap_or_else(new_record_id),
         exclude: excluded,
         agents: agents.to_vec(),
+        keep_labels: false,
     };
     let mut imported = reqman_import::import(&main.to_string_lossy(), &read, &options)?;
     if link.is_some() {
@@ -591,6 +592,12 @@ fn import(
             "\nMacros and environments that the mapping does not know, unwrapped to their text: {}",
             imported.unknown.iter().cloned().collect::<Vec<_>>().join(", ")
         );
+    }
+    if !imported.missing.is_empty() {
+        println!("\nLabels that no text sets, and the files that refer to them:");
+        for (label, homes) in &imported.missing {
+            println!("  {label}: {}", homes.iter().map(|h| h.path()).collect::<Vec<_>>().join(", "));
+        }
     }
     for w in &imported.warnings {
         println!("warning: {w}");

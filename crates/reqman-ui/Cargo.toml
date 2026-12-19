@@ -29,6 +29,7 @@ web-sys = { workspace = true, features = [
     "CanvasRenderingContext2d",
     "Clipboard",
     "DomRect",
+    "DomTokenList",
     "FocusOptions",
     "Headers",
     "History",

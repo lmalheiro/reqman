@@ -6,7 +6,7 @@
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::picker::into_view;
 use super::store::{Dialog, Store, Tab, store};
-use super::{artifact_name, count, open_menu, phrase};
+use super::{artifact_name, count, message, message_in_list, open_menu, phrase, spot};
 use crate::index::{Index, marked};
 use crate::marks::Mark;
 use crate::route::Shown;
@@ -135,7 +135,7 @@ fn Found() -> impl IntoView {
                 let a = ix.artifact(m.artifact);
                 let passage =
                     m.passage.as_ref().map(|p| view! { <span class="passage">{words(p, &query)}</span> }.into_any());
-                titled(store, &ix, m.artifact, words(&a.title, &query), words(&a.id, &query), passage)
+                titled(store, &ix, m.artifact, words(&a.title, &query), words(&a.id, &query), passage, None)
             })
             .collect_view();
         let rest = found.len().saturating_sub(LISTED);
@@ -230,10 +230,25 @@ fn words(text: &str, query: &str) -> AnyView {
 /// An artifact in a list.
 fn row(store: Store, ix: &Arc<Index>, i: usize, below: Option<AnyView>) -> AnyView {
     let a = ix.artifact(i);
-    titled(store, ix, i, phrase(&a.title), a.id.clone().into_any(), below)
+    titled(store, ix, i, phrase(&a.title), a.id.clone().into_any(), below, None)
 }
 
-fn titled(store: Store, ix: &Arc<Index>, i: usize, title: AnyView, id: AnyView, below: Option<AnyView>) -> AnyView {
+/// One of an artifact's problems in a list, which leads to the words about it.
+fn problem_row(store: Store, ix: &Arc<Index>, i: usize, at: usize) -> AnyView {
+    let a = ix.artifact(i);
+    let says = view! { <span class="passage whole">{message_in_list(ix, &a.problems[at].message)}</span> }.into_any();
+    titled(store, ix, i, phrase(&a.title), a.id.clone().into_any(), Some(says), Some(at))
+}
+
+fn titled(
+    store: Store,
+    ix: &Arc<Index>,
+    i: usize,
+    title: AnyView,
+    id: AnyView,
+    below: Option<AnyView>,
+    problem: Option<usize>,
+) -> AnyView {
     let a = ix.artifact(i);
     let key = || a.key.clone();
     let (open, over, focus, menu, key) = (key(), key(), key(), key(), key());
@@ -244,7 +259,10 @@ fn titled(store: Store, ix: &Arc<Index>, i: usize, title: AnyView, id: AnyView, 
             class:chosen=move || store.shown.with(|s| s.artifact() == Some(&key))
             class:deprecated=a.status == "deprecated"
             data-key=a.key.clone()
-            on:click=move |_| store.show(&open)
+            on:click=move |_| match problem {
+                Some(at) => store.show_problem(&open, at),
+                None => store.show(&open),
+            }
             on:dblclick=move |_| store.focus(&focus)
             on:contextmenu=move |e| open_menu(store, &menu, &e)
             on:mouseenter=move |_| store.hover.set(Some(over.clone()))
@@ -462,10 +480,12 @@ fn Problems() -> impl IntoView {
     let open = RwSignal::new(BTreeSet::<String>::new());
     let rows = move || {
         let ix = store.index.get();
-        // Those of one kind together, each with its artifact if it has one.
-        type Found = Vec<(Option<usize>, Problem)>;
+        // Those of one kind together, each with its artifact if it has one,
+        // and which of the artifact's it is.
+        type Found = Vec<(Option<(usize, usize)>, Problem)>;
         let mut groups: Vec<(Severity, String, Found)> = Vec::new();
-        let here = ix.spec.artifacts.iter().enumerate().flat_map(|(i, a)| a.problems.iter().map(move |p| (Some(i), p)));
+        let here = ix.spec.artifacts.iter().enumerate();
+        let here = here.flat_map(|(i, a)| a.problems.iter().enumerate().map(move |(at, p)| (Some((i, at)), p)));
         for (i, p) in here.chain(ix.spec.problems.iter().map(|p| (None, p))) {
             let name = if p.summary.is_empty() { &p.rule } else { &p.summary };
             match groups.iter_mut().find(|(s, n, _)| *s == p.severity && n == name) {
@@ -492,18 +512,13 @@ fn Problems() -> impl IntoView {
                 let rows = is_open.then(|| {
                     problems
                         .into_iter()
-                        .map(|(i, p)| match i {
-                            Some(i) => row(
-                                store,
-                                &ix,
-                                i,
-                                Some(view! { <span class="passage">{phrase(&p.message)}</span> }.into_any()),
-                            ),
+                        .map(|(at, p)| match at {
+                            Some((i, at)) => problem_row(store, &ix, i, at),
                             None => view! {
                                 <p class="row">
                                     <span class="grow">
-                                        <span class="title">{p.place}</span>
-                                        <span class="passage">{phrase(&p.message)}</span>
+                                        <span class="title">{spot(store, &ix, &p)}</span>
+                                        <span class="passage whole">{message(store, &ix, &p.message)}</span>
                                     </span>
                                 </p>
                             }

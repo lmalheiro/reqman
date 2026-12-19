@@ -7,9 +7,10 @@
 use super::icons::{Icon, MarkIcon};
 use super::net;
 use super::phrase;
-use super::store::{Editing, Viewing, store};
+use super::store::{Editing, Store, Viewing, store};
 use crate::drawing::{self, CLOSEST, Queue, Wanted};
 use crate::marks::Mark;
+use crate::route;
 use crate::scene::Camera;
 use leptos::ev;
 use leptos::html;
@@ -259,11 +260,41 @@ pub struct Figures {
 }
 
 struct Held {
+    drawn: Drawn,
+    element: web_sys::HtmlElement,
+    _view: Box<dyn Any>,
+}
+
+/// A drawing of a text, whatever its source says now.
+#[derive(Clone)]
+struct Drawn {
+    name: String,
     source: RwSignal<String>,
     /// Which figure of the text it is.
     at: RwSignal<usize>,
-    element: web_sys::HtmlElement,
-    _view: Box<dyn Any>,
+    key: Option<String>,
+    choose: Option<Callback<(usize, u32)>>,
+}
+
+impl Drawn {
+    /// Whether it shows large.
+    fn shows(&self, store: Store) -> bool {
+        store.viewing.with_untracked(|v| v.as_ref().is_some_and(|v| v.name == self.name))
+    }
+
+    /// Does what a click on the picture does, at this line of the source.
+    fn press(&self, store: Store, line: u32) {
+        if let Some(choose) = self.choose {
+            return choose.run((self.at.get_untracked(), line));
+        }
+        store.viewing.set((!self.shows(store)).then(|| Viewing {
+            name: self.name.clone(),
+            source: self.source.get_untracked(),
+            key: self.key.clone(),
+            at: self.at.get_untracked(),
+            ..Default::default()
+        }));
+    }
 }
 
 impl Figures {
@@ -282,16 +313,16 @@ impl Figures {
         // A figure stays with its drawing, or else with the one that came in
         // its stead.
         let mut old: Vec<Option<Held>> = std::mem::take(&mut self.held).into_iter().map(Some).collect();
-        let same = |h: &Option<Held>, s: &str| h.as_ref().is_some_and(|h| h.source.with_untracked(|o| o == s));
+        let same = |h: &Option<Held>, s: &str| h.as_ref().is_some_and(|h| h.drawn.source.with_untracked(|o| o == s));
         let mut new: Vec<Option<Held>> =
             sources.iter().map(|s| old.iter_mut().find(|h| same(h, s)).and_then(Option::take)).collect();
         for (i, (block, source)) in blocks.iter().zip(sources).enumerate() {
             let held = match new[i].take().or_else(|| old.iter_mut().find_map(Option::take)) {
                 Some(h) => {
-                    if h.source.with_untracked(|o| *o != source) {
-                        h.source.set(source);
+                    if h.drawn.source.with_untracked(|o| *o != source) {
+                        h.drawn.source.set(source);
                     }
-                    h.at.set(i);
+                    h.drawn.at.set(i);
                     h
                 }
                 None => match self.figure(source, i) {
@@ -300,58 +331,51 @@ impl Figures {
                 },
             };
             let _ = block.replace_with_with_node_1(&held.element);
-            caption(&held.element);
             self.held.push(held);
         }
+    }
+
+    /// Does what a click on a figure does, if that has a picture. A figure
+    /// that shows large closes only if what is pressed opened it.
+    pub fn press(&self, store: Store, at: usize, again: bool) -> bool {
+        let figure = self.held.iter().find(|h| h.drawn.at.get_untracked() == at);
+        let pictured = figure.filter(|h| h.element.query_selector(".picture").is_ok_and(|p| p.is_some()));
+        pictured
+            .map(|h| {
+                if again || !h.drawn.shows(store) {
+                    h.drawn.press(store, 1)
+                }
+            })
+            .is_some()
     }
 
     fn figure(&self, source: String, i: usize) -> Option<Held> {
         let element: web_sys::HtmlElement = document().create_element("figure").ok()?.unchecked_into();
         element.set_class_name("drawing");
         let (key, choose) = (self.key.clone(), self.choose);
-        let (source, at, view) = self.owner.with(|| {
-            let (source, at) = (RwSignal::new(source), RwSignal::new(i));
-            let view: UnmountHandle<_> =
-                mount_to(element.clone(), move || view! { <Figure source at key choose /> }.into_any());
-            (source, at, view)
+        let (drawn, view) = self.owner.with(|| {
+            let name = format!("figure {}", store().number());
+            let drawn = Drawn { name, source: RwSignal::new(source), at: RwSignal::new(i), key, choose };
+            let shown = drawn.clone();
+            let view: UnmountHandle<_> = mount_to(element.clone(), move || view! { <Figure drawn=shown /> }.into_any());
+            (drawn, view)
         });
-        Some(Held { source, at, element, _view: Box::new(view) })
-    }
-}
-
-/// Marks the caption that follows a drawing.
-fn caption(figure: &web_sys::HtmlElement) {
-    if let Some(p) = figure.next_element_sibling().filter(|e| e.tag_name() == "P")
-        && p.child_nodes().length() == 1
-        && let Some(words) = p.first_element_child().filter(|e| e.tag_name() == "EM")
-        && words.text_content().is_some_and(|t| t.starts_with("Figure: ") || t.starts_with("Table: "))
-    {
-        p.set_class_name("caption");
+        Some(Held { drawn, element, _view: Box::new(view) })
     }
 }
 
 /// A drawing in a text: its picture, or its LaTeX as long as there is none.
 #[component]
-fn Figure(
-    source: RwSignal<String>,
-    at: RwSignal<usize>,
-    key: Option<String>,
-    choose: Option<Callback<(usize, u32)>>,
-) -> impl IntoView {
+fn Figure(drawn: Drawn) -> impl IntoView {
     let store = store();
-    let name = format!("figure {}", store.number());
-    let key = StoredValue::new(key);
-    let f = Followed::new(source.into(), Signal::derive(move || key.get_value()));
+    let Drawn { source, at, key, choose, .. } = drawn.clone();
+    let f = Followed::new(source.into(), Signal::stored(key));
     let image = NodeRef::<html::Img>::new();
     // What shows large follows the text, and goes with it.
-    let mine = {
-        let name = name.clone();
-        move || store.viewing.with_untracked(|v| v.as_ref().is_some_and(|v| v.name == name))
-    };
-    let shows = mine.clone();
+    let mine = drawn.clone();
     Effect::new(move |before: Option<()>| {
         let now = (source.get(), at.get());
-        if before.is_some() && shows() {
+        if before.is_some() && mine.shows(store) {
             store.viewing.update(|v| {
                 if let Some(v) = v {
                     (v.source, v.at) = now;
@@ -359,23 +383,14 @@ fn Figure(
             });
         }
     });
+    let mine = drawn.clone();
     on_cleanup(move || {
         // Unless the form that opens goes on with it.
-        if store.aim.with_untracked(Option::is_none) && mine() {
+        if store.aim.with_untracked(Option::is_none) && mine.shows(store) {
             store.viewing.set(None);
         }
     });
     let click = move |e: ev::MouseEvent| {
-        let Some(choose) = choose else {
-            let open = store.viewing.with_untracked(|v| v.as_ref().is_some_and(|v| v.name == name));
-            return store.viewing.set((!open).then(|| Viewing {
-                name: name.clone(),
-                source: source.get_untracked(),
-                key: key.get_value(),
-                at: at.get_untracked(),
-                line: None,
-            }));
-        };
         // A key that presses the button means no place of the picture.
         let line = image.get_untracked().filter(|_| e.detail() > 0).and_then(|img| {
             let r = img.get_bounding_client_rect();
@@ -388,7 +403,7 @@ fn Figure(
             })
             .flatten()
         });
-        choose.run((at.get_untracked(), line.unwrap_or(1)));
+        drawn.press(store, line.unwrap_or(1));
     };
     let click = StoredValue::new_local(click);
     let any = Memo::new(move |_| f.picture(|_| ()).is_some());
@@ -511,7 +526,8 @@ impl Sketched {
             match held.get().filter(|(_, _, source)| shows(source)) {
                 Some((at, line, source)) => {
                     let key = e.shown.with(|s| s.artifact().map(str::to_string));
-                    store.viewing.set(Some(Viewing { name: format!("{name}{at}"), source, key, at, line: Some(line) }));
+                    let name = format!("{name}{at}");
+                    store.viewing.set(Some(Viewing { name, source, key, at, line: Some(line), cited: None }));
                 }
                 None => leave(),
             }
@@ -834,12 +850,31 @@ fn Large() -> impl IntoView {
         let [y, h] = [p.y, p.height].map(|n| n / s.h * 100.0);
         view! { <i class=class style=format!("left:{x:.3}%;top:{y:.3}%;width:{w:.3}%;height:{h:.3}%")></i> }
     };
+    let cited = Memo::new(move |_| viewing.with(|v| v.cited.clone()));
     let says = move || {
         if editing {
-            return "Click a text in it to go to its line.".to_string();
+            return "Click a text in it to go to its line.".into_any();
         }
-        let named = store.index.with(|ix| key.with(|k| ix.get(k.as_deref()?).map(|a| format!("{} {}", a.id, a.title))));
-        named.unwrap_or_default()
+        let home = match cited.get() {
+            Some(at) => at.home,
+            None => key.get().map(route::Shown::Artifact).unwrap_or_default(),
+        };
+        let name = store.index.with(|ix| match &home {
+            route::Shown::Artifact(k) => ix.get(k).map(|a| format!("{} {}", a.id, a.title)),
+            route::Shown::Section(n) => Some(ix.section(n).map_or(&ix.spec.title, |s| &s.title).clone()),
+            _ => None,
+        });
+        let name = phrase(&name.unwrap_or_default());
+        match cited.get() {
+            Some(at) => view! {
+                "In "
+                <button type="button" class="link" title="Go to where it stands" on:click=move |_| store.land(&at)>
+                    {name}
+                </button>
+            }
+            .into_any(),
+            None => name,
+        }
     };
     let edit = move |_| {
         if let Some(key) = key.get_untracked() {
@@ -944,6 +979,7 @@ fn Large() -> impl IntoView {
                     })
             }}
             {move || f.unable().map(|why| view! { <p class="stops note">{phrase(&why)}</p> })}
+            {move || cited.get().map(|at| view! { <p class="stops caption">{phrase(&at.caption)}</p> })}
         </section>
     }
 }

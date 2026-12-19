@@ -61,6 +61,15 @@ const DROP_SEVERAL: &[(&str, usize)] = &[
     ("reqdiaglink", 2),
 ];
 
+/// The content of a float without its own captions.
+fn without_captions(inner: &str) -> String {
+    let mut out = inner.to_string();
+    for c in captions(inner).0.iter().rev() {
+        out.replace_range(c.span.clone(), "");
+    }
+    out
+}
+
 /// The floats, which a drawing often stands in.
 pub const FLOATS: &[&str] = &["figure", "figure*", "table", "table*"];
 
@@ -82,13 +91,33 @@ pub const MODEL_MACROS: &[(&str, usize)] = &[
     ("reqexpect", 3),
 ];
 
+/// What stands in a text for a reference to a label.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reference {
+    /// Where it leads: a path in the specification, or an address, which
+    /// starts with `#`.
+    pub target: String,
+    pub words: String,
+    /// What `\autoref` puts before the words.
+    pub kind: &'static str,
+}
+
+/// Where the word that opens a caption leads, in a Markdown that keeps the
+/// labels: no text but a caption has such a link.
+pub const CAPTION: &str = "#caption";
+
 pub struct Converter<'a> {
     /// The path of the file being written, relative to the specification.
     pub from: String,
     /// The path of an artifact's file, by its identifier.
     pub artifact_path: &'a dyn Fn(&str) -> Option<String>,
-    /// The path and title of the section that holds a label.
-    pub label_section: &'a dyn Fn(&str) -> Option<(String, String)>,
+    /// How a reference to a label reads. One to a label that is none of the
+    /// specification's reads as the label does.
+    pub label: &'a dyn Fn(&str) -> Option<Reference>,
+    /// Whether captions are marked as such, with a link to `CAPTION`.
+    pub mark_captions: bool,
+    /// Whether the text is the words of a link, which holds no other.
+    pub linked: bool,
     /// The identifier and title for `\reqid` and `\reqdesc`.
     pub reqid: Option<(String, String)>,
     pub place: String,
@@ -117,6 +146,7 @@ fn unescape_code(text: &str) -> String {
                     "textless" => out.push('<'),
                     "textgreater" => out.push('>'),
                     "textbar" => out.push('|'),
+                    "dots" | "ldots" | "textellipsis" => out.push('…'),
                     "allowbreak" | "-" | "/" | "," => {}
                     "\\" => out.push(' '),
                     other => {
@@ -138,6 +168,20 @@ fn unescape_code(text: &str) -> String {
         let c = text[i..].chars().next().expect("char");
         out.push(if c == '~' { ' ' } else { c });
         i += c.len_utf8();
+    }
+    out
+}
+
+/// Plain text as Markdown. What is between grave accents is code in both.
+pub fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut code = false;
+    for c in text.chars() {
+        code ^= c == '`';
+        if !code && "\\*_[]<>~$".contains(c) {
+            out.push('\\');
+        }
+        out.push(c);
     }
     out
 }
@@ -190,17 +234,27 @@ fn guard_start(par: String) -> String {
     }
 }
 
-/// The position after the star and the `n` arguments of a macro, each with
-/// the optional ones before it. The macro's name ends at `i`.
-pub fn after_arguments(text: &str, i: usize, n: usize) -> usize {
+/// The arguments in braces of a macro that takes `n` of them, after a star and
+/// each with the optional ones before it, and the position after them. The
+/// macro's name ends at `i`.
+pub fn arguments_at(text: &str, i: usize, n: usize) -> (Vec<&str>, usize) {
     let mut end = i + usize::from(text[i..].starts_with('*'));
+    let mut out = Vec::with_capacity(n);
     for _ in 0..n {
         while let Some((_, e)) = latex::opt_arg(text, end) {
             end = e;
         }
-        end = latex::arg(text, end).map(|(_, e)| e).unwrap_or(end);
+        if let Some((a, e)) = latex::arg(text, end) {
+            out.push(a);
+            end = e;
+        }
     }
-    end
+    (out, end)
+}
+
+/// The position after the arguments of a macro whose name ends at `i`.
+pub fn after_arguments(text: &str, i: usize, n: usize) -> usize {
+    arguments_at(text, i, n).1
 }
 
 /// How many arguments a macro takes, if `table` holds it.
@@ -255,16 +309,14 @@ pub fn drawings(text: &str) -> Vec<Drawing> {
         let Some((name, after)) = latex::macro_at(&masked, at) else { break };
         i = after;
         let end = if name == "begin" {
-            let environment = latex::arg(&masked, after)
-                .and_then(|(env, _)| latex::environment(&masked, at, env).map(|(_, _, end)| (env, end)));
-            match environment {
-                Some((env, end)) if LOSS_ENVS.contains(&env) || FLOATS.contains(&env) => Some(end),
-                Some(("verbatim", end)) => {
-                    i = end;
-                    None
-                }
-                _ => None,
+            let holds = |env: &str| env == "verbatim" || LOSS_ENVS.contains(&env) || FLOATS.contains(&env);
+            let env = latex::arg(&masked, after).map(|(env, _)| env).filter(|env| holds(env));
+            let end = env.and_then(|env| latex::environment(&masked, at, env)).map(|(_, _, end)| end);
+            if let (Some("verbatim"), Some(end)) = (env, end) {
+                i = end;
+                continue;
             }
+            end
         } else {
             (name == "includegraphics").then(|| after_arguments(&masked, after, 1))
         };
@@ -272,6 +324,85 @@ pub fn drawings(text: &str) -> Vec<Drawing> {
             let source = kept_source(&latex::strip_comments(&text[at..end]));
             out.push(Drawing { span: at..end, source });
             i = end;
+        }
+    }
+    out
+}
+
+/// A figure or a table in a text, or a long table that has a caption.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Float {
+    pub span: Range<usize>,
+    /// Where its own captions stand, as the Markdown shows them.
+    pub captions: Vec<Range<usize>>,
+    /// Its parts with captions of their own, such as a `subfigure`.
+    pub parts: Vec<Range<usize>>,
+}
+
+/// A caption: the macro with its arguments, and its words.
+struct Caption {
+    span: Range<usize>,
+    words: Range<usize>,
+}
+
+impl Caption {
+    fn says(&self, text: &str) -> bool {
+        !normalize(&text[self.words.clone()]).is_empty()
+    }
+}
+
+/// Tables that run over pages, which take a caption themselves.
+const LONG_TABLES: &[&str] = &["longtable", "xltabular"];
+
+/// The captions in the content of a float that are its own, and its parts
+/// that have theirs.
+fn captions(text: &str) -> (Vec<Caption>, Vec<Range<usize>>) {
+    let (mut own, mut parts) = (Vec::new(), Vec::new());
+    let mut i = 0;
+    while let Some(at) = text[i..].find('\\').map(|p| p + i) {
+        let Some((name, after)) = latex::macro_at(text, at) else { break };
+        i = after;
+        match name {
+            "begin" => {
+                let part = latex::arg(text, after).filter(|(env, _)| env.starts_with("sub"));
+                if let Some((.., end)) = part.and_then(|(env, _)| latex::environment(text, at, env)) {
+                    parts.push(at..end);
+                    i = end;
+                }
+            }
+            "caption" => {
+                let start = after + usize::from(text[after..].starts_with('*'));
+                let start = latex::opt_arg(text, start).map_or(start, |(_, e)| e);
+                if let Some((words, end)) = latex::arg(text, start) {
+                    own.push(Caption { span: at..end, words: end - 1 - words.len()..end - 1 });
+                    i = end;
+                }
+            }
+            _ => {}
+        }
+    }
+    (own, parts)
+}
+
+/// The floats of a text, in the order in which its Markdown has them.
+pub fn floats(text: &str) -> Vec<Float> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while let Some(at) = text[i..].find("\\begin").map(|p| p + i) {
+        i = at + "\\begin".len();
+        let holds = |env: &str| env == "verbatim" || FLOATS.contains(&env) || LONG_TABLES.contains(&env);
+        let Some((env, _)) = latex::arg(text, i).filter(|(env, _)| holds(env)) else { continue };
+        let Some((start, close, end)) = latex::environment(text, at, env) else { continue };
+        i = end;
+        if env != "verbatim" {
+            let (own, parts) = captions(&text[start..close]);
+            let in_text = |r: &Range<usize>| start + r.start..start + r.end;
+            let says = |c: &&Caption| c.says(&text[start..close]);
+            out.push(Float {
+                span: at..end,
+                captions: own.iter().filter(says).map(|c| in_text(&c.span)).collect(),
+                parts: parts.iter().map(in_text).collect(),
+            });
         }
     }
     out
@@ -297,6 +428,27 @@ pub fn first_paragraph(body: &str) -> Range<usize> {
 }
 
 impl<'a> Converter<'a> {
+    /// One for the file at `from`, whose text is no artifact's.
+    pub fn new(
+        from: String,
+        artifact_path: &'a dyn Fn(&str) -> Option<String>,
+        label: &'a dyn Fn(&str) -> Option<Reference>,
+    ) -> Converter<'a> {
+        Converter {
+            from,
+            artifact_path,
+            label,
+            mark_captions: false,
+            linked: false,
+            reqid: None,
+            place: String::new(),
+            file: String::new(),
+            base_line: 1,
+            losses: Vec::new(),
+            unknown: BTreeSet::new(),
+        }
+    }
+
     /// How many arguments a macro takes, if it is kept as LaTeX here.
     fn kept(&self, name: &str) -> Option<usize> {
         arguments(LOSS_MACROS, name).filter(|_| self.reqid.is_none() || !DROP_IN_ARTIFACT.contains(&name))
@@ -411,9 +563,11 @@ impl<'a> Converter<'a> {
         };
         match env {
             "itemize" | "enumerate" | "description" => self.list(env, inner, line),
-            "tabular" | "tabular*" | "tabularx" | "xltabular" | "longtable" => {
-                self.table(env, inner, None, line)
+            _ if LONG_TABLES.contains(&env) => {
+                let table = self.table(env, &without_captions(inner));
+                self.captioned(table, "Table", inner)
             }
+            "tabular" | "tabular*" | "tabularx" => self.table(env, inner),
             _ if FLOATS.contains(&env) => self.float(env, whole, inner, line),
             _ if LOSS_ENVS.contains(&env) => self.loss(line, &format!("{env} environment"), whole),
             "verbatim" => format!("```\n{}\n```", inner.trim_matches('\n')),
@@ -443,30 +597,22 @@ impl<'a> Converter<'a> {
     fn float(&mut self, env: &str, whole: &str, inner: &str, line: u32) -> String {
         let drawn = LOSS_ENVS.iter().any(|e| inner.contains(&format!("\\begin{{{e}}}")))
             || LOSS_MACROS.iter().any(|(m, _)| inner.contains(&format!("\\{m}")));
-        let caption = inner.find("\\caption").and_then(|p| {
-            let after = p + "\\caption".len();
-            let after = latex::opt_arg(inner, after).map(|(_, e)| e).unwrap_or(after);
-            latex::arg(inner, after).map(|(c, _)| c.to_string())
-        });
-        let kind = if env.starts_with("figure") { "Figure" } else { "Table" };
-        let caption_md = caption.map(|c| format!("*{kind}: {}*", normalize(&self.inline(&c, false))));
         let body = if drawn {
             self.loss(line, &format!("{env} drawn by TeX"), whole)
         } else {
-            let mut inner = inner.to_string();
-            if let Some(p) = inner.find("\\caption") {
-                let after = p + "\\caption".len();
-                let after = latex::opt_arg(&inner, after).map(|(_, e)| e).unwrap_or(after);
-                if let Some((_, end)) = latex::arg(&inner, after) {
-                    inner.replace_range(p..end, "");
-                }
-            }
-            self.blocks(&inner, line)
+            self.blocks(&without_captions(inner), line)
         };
-        match caption_md {
-            Some(c) => format!("{body}\n\n{c}"),
-            None => body,
+        self.captioned(body, if env.starts_with("figure") { "Figure" } else { "Table" }, inner)
+    }
+
+    /// A figure or a table with its captions below it.
+    fn captioned(&mut self, body: String, kind: &str, inner: &str) -> String {
+        let opens = if self.mark_captions { format!("[{kind}]({CAPTION})") } else { kind.to_string() };
+        let mut out = vec![body];
+        for c in captions(inner).0.iter().filter(|c| c.says(inner)) {
+            out.push(format!("*{opens}: {}*", normalize(&self.inline(&inner[c.words.clone()], false))));
         }
+        out.join("\n\n")
     }
 
     fn list(&mut self, env: &str, inner: &str, line: u32) -> String {
@@ -523,7 +669,7 @@ impl<'a> Converter<'a> {
         items.join("\n")
     }
 
-    fn table(&mut self, env: &str, inner: &str, caption: Option<String>, line: u32) -> String {
+    fn table(&mut self, env: &str, inner: &str) -> String {
         // Skip the width of tabularx and xltabular, then the column spec.
         let mut pos = 0;
         if matches!(env, "tabularx" | "xltabular" | "tabular*") {
@@ -577,6 +723,10 @@ impl<'a> Converter<'a> {
                     cells.push(String::new());
                 }
             }
+            // Such as one that held the caption and its label.
+            if cells.iter().all(String::is_empty) {
+                continue;
+            }
             rows.push(cells);
         }
         if rows.is_empty() {
@@ -592,12 +742,7 @@ impl<'a> Converter<'a> {
         for r in &rows[1..] {
             out.push(line_of(r));
         }
-        let _ = line;
-        let mut md = out.join("\n");
-        if let Some(c) = caption {
-            md.push_str(&format!("\n\n*Table: {c}*"));
-        }
-        md
+        out.join("\n")
     }
 
     /// Converts inline LaTeX. In plain mode, links become their words and
@@ -685,6 +830,15 @@ impl<'a> Converter<'a> {
         out
     }
 
+    /// A link, or its words alone where none can be.
+    fn link(&self, words: &str, target: &str, plain: bool) -> String {
+        match target {
+            _ if plain || self.linked => words.to_string(),
+            address if address.starts_with('#') => format!("[{words}]({address})"),
+            path => format!("[{words}]({})", relative(&self.from, path)),
+        }
+    }
+
     /// Converts one macro, and returns the position after it and its
     /// arguments.
     fn macro_(&mut self, name: &str, text: &str, after: usize, out: &mut String, plain: bool) -> usize {
@@ -756,7 +910,7 @@ impl<'a> Converter<'a> {
                     Some((id, e)) => {
                         let id = id.trim().to_string();
                         let words = display.unwrap_or_else(|| id.clone());
-                        match (plain, (self.artifact_path)(&id)) {
+                        match (plain || self.linked, (self.artifact_path)(&id)) {
                             (false, Some(path)) if words == id => {
                                 out.push_str(&format!("[{id}]({})", relative(&self.from, &path)));
                             }
@@ -786,28 +940,40 @@ impl<'a> Converter<'a> {
                 };
                 match one(i) {
                     Some((words, e)) => {
+                        let outer = std::mem::replace(&mut self.linked, true);
                         let words = normalize(&self.inline(&words, plain));
-                        match (plain, label.as_deref().and_then(|l| (self.label_section)(l))) {
-                            (false, Some((path, _))) => {
-                                out.push_str(&format!("[{words}]({})", relative(&self.from, &path)));
-                            }
-                            _ => out.push_str(&words),
+                        self.linked = outer;
+                        match label.as_deref().and_then(|l| (self.label)(l.trim())) {
+                            Some(r) => out.push_str(&self.link(&words, &r.target, plain)),
+                            None => out.push_str(&words),
                         }
                         e
                     }
                     None => i,
                 }
             }
-            "ref" | "pageref" | "autoref" | "cref" | "Cref" | "nameref" => match one(after) {
-                Some((label, e)) => {
-                    match (self.label_section)(label.trim()) {
-                        Some((_, title)) => out.push_str(&title),
-                        None => out.push_str(label.trim()),
+            "ref" | "pageref" | "autoref" | "cref" | "Cref" | "nameref" => {
+                // With a star, LaTeX makes no link of it.
+                match one(after + usize::from(text[after..].starts_with('*'))) {
+                    Some((label, e)) => {
+                        let label = label.trim();
+                        let r = (self.label)(label);
+                        if let Some(r) = r.as_ref().filter(|r| !r.kind.is_empty()) {
+                            match name {
+                                "autoref" | "Cref" => out.push_str(&format!("{} ", r.kind)),
+                                "cref" => out.push_str(&format!("{} ", r.kind.to_lowercase())),
+                                _ => {}
+                            }
+                        }
+                        match r {
+                            Some(r) => out.push_str(&self.link(&r.words, &r.target, plain)),
+                            None => out.push_str(label),
+                        }
+                        e
                     }
-                    e
+                    None => after,
                 }
-                None => after,
-            },
+            }
             "cite" => match one(after) {
                 Some((k, e)) => {
                     out.push_str(&format!("[{k}]"));
@@ -885,6 +1051,19 @@ impl<'a> Converter<'a> {
                 None => after,
             },
             "caption" => wrap(self, out, "*", "*", after),
+            "captionof" => {
+                let Some((kind, e)) = one(after + usize::from(text[after..].starts_with('*'))) else { return after };
+                let e = latex::opt_arg(text, e).map_or(e, |(_, e)| e);
+                let kind = if kind.contains("table") { "Table" } else { "Figure" };
+                match one(e) {
+                    Some((words, e)) => {
+                        let words = normalize(&self.inline(&words, plain));
+                        out.push_str(&if plain { words } else { format!("*{kind}: {words}*") });
+                        e
+                    }
+                    None => e,
+                }
+            }
             "textregistered" => symbol(out, "®", text, after),
             "texttrademark" => symbol(out, "™", text, after),
             "textcopyright" | "copyright" => symbol(out, "©", text, after),
@@ -1014,25 +1193,25 @@ mod tests {
         conv_in(text, None).0
     }
 
+    fn path(id: &str) -> Option<String> {
+        let k = reqman_core::Ident::parse(id).ok()?.key;
+        Some(reqman_core::format::artifact_path(&k))
+    }
+
+    fn label(l: &str) -> Option<Reference> {
+        let (target, words, kind) = match l {
+            "sec:x" => ("sections/x.md", "“X”", "Section"),
+            "fig:a" => ("#label/fig:a", "fig:a", "Figure"),
+            _ => return None,
+        };
+        Some(Reference { target: target.to_string(), words: words.to_string(), kind })
+    }
+
     /// The Markdown, what was lost on the way, and the macros unknown.
     fn conv_in(text: &str, artifact: Option<(&str, &str)>) -> (String, Vec<Loss>, BTreeSet<String>) {
-        let paths = |id: &str| -> Option<String> {
-            let k = reqman_core::Ident::parse(id).ok()?.key;
-            Some(reqman_core::format::artifact_path(&k))
-        };
-        let labels = |l: &str| -> Option<(String, String)> {
-            (l == "sec:x").then(|| ("sections/x.md".to_string(), "X".to_string()))
-        };
         let mut c = Converter {
-            from: "sections/intro.md".into(),
-            artifact_path: &paths,
-            label_section: &labels,
             reqid: artifact.map(|(id, title)| (id.to_string(), title.to_string())),
-            place: "section intro".into(),
-            file: "a.tex".into(),
-            base_line: 1,
-            losses: vec![],
-            unknown: BTreeSet::new(),
+            ..Converter::new("sections/intro.md".into(), &path, &label)
         };
         (c.blocks(&latex::strip_comments(text), 1), c.losses, c.unknown)
     }
@@ -1089,20 +1268,45 @@ mod tests {
     }
 
     #[test]
+    fn a_reference_says_what_the_label_stands_at() {
+        assert_eq!(conv("Section~\\ref{sec:x}, \\autoref{sec:x}, \\cref{sec:x}."), "Section [“X”](x.md), Section [“X”](x.md), section [“X”](x.md).");
+        assert_eq!(conv("Figures~\\ref*{ fig:a } and~\\pageref{fig:a}"), "Figures [fig:a](#label/fig:a) and [fig:a](#label/fig:a)");
+        // Labels that nothing sets stay what they are.
+        assert_eq!(conv("\\ref{fig:no} or \\Cref{fig:no} or \\hyperref[fig:no]{there}"), "fig:no or fig:no or there");
+        // A link holds no other.
+        assert_eq!(
+            conv("\\hyperref[fig:a]{Figure~\\ref{sec:x} of \\emph{\\reqref{ABC-X-01}}}"),
+            "[Figure “X” of *ABC-X-01*](#label/fig:a)"
+        );
+        assert_eq!(Converter::new(String::new(), &path, &label).inline("See~\\autoref{fig:a}", true), "See Figure fig:a");
+    }
+
+    #[test]
+    fn captions_stand_below_what_they_are_for() {
+        let mut c = Converter { mark_captions: true, ..Converter::new("sections/x.md".into(), &path, &label) };
+        let picture = "\\begin{tikzpicture}\\end{tikzpicture}";
+        let mut marked = |text: &str| c.blocks(text, 1);
+        // Each part of a figure has its own, which is none of the figure's.
+        let md = marked(&format!(
+            "\\begin{{figure}}\\captionsetup{{width=3cm}}\\begin{{subfigure}}{{3cm}}{picture}\\caption{{One}}\\end{{subfigure}}\
+             \\caption[Two]{{Both \\emph{{of}}\nthem}}\\end{{figure}}"
+        ));
+        assert!(md.ends_with("\n```\n\n*[Figure](#caption): Both *of* them*"), "{md}");
+        assert_eq!(
+            marked("\\begin{table}\\caption*{A}\\caption{}\\begin{tabular}{l}x\\end{tabular}\\caption{B}\\end{table}"),
+            "| x |\n| --- |\n\n*[Table](#caption): A*\n\n*[Table](#caption): B*"
+        );
+        // A table that runs over pages has its caption in a row.
+        let long = "\\begin{xltabular}{\\textwidth}{ll}\n\\caption{Long}\\label{t}\\\\\n\\hline A & B \\\\ \\endfirsthead\nx & y\\\\\n\\end{xltabular}";
+        assert_eq!(marked(long), "| A | B |\n| --- | --- |\n| x | y |\n\n*[Table](#caption): Long*");
+        assert_eq!(conv("\\begin{center}\\captionof{table}[S]{Loose}\\end{center}"), "*Table: Loose*");
+        let found = floats(&format!("{long} \\begin{{verbatim}}{long}\\end{{verbatim}}\\begin{{figure}}\\end{{figure}}"));
+        assert_eq!(found.iter().map(|f| f.captions.len()).collect::<Vec<_>>(), [1, 0]);
+    }
+
+    #[test]
     fn drawings_are_kept_and_reported() {
-        let paths = |_: &str| None;
-        let labels = |_: &str| None;
-        let mut c = Converter {
-            from: "sections/x.md".into(),
-            artifact_path: &paths,
-            label_section: &labels,
-            reqid: None,
-            place: "section x".into(),
-            file: "a.tex".into(),
-            base_line: 1,
-            losses: vec![],
-            unknown: BTreeSet::new(),
-        };
+        let mut c = Converter::new("sections/x.md".into(), &path, &label);
         let md = c.blocks("Text.\n\n\\begin{figure}\n\\begin{tikzpicture}\\draw (0,0);\\end{tikzpicture}\n\\caption{A drawing}\n\\end{figure}", 1);
         assert!(md.contains("```latex"), "{md}");
         assert!(md.contains("*Figure: A drawing*"), "{md}");

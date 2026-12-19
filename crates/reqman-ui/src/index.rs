@@ -3,7 +3,7 @@
 // IMP-UI.INDEX-01: satisfy SDS-EDIT.CLIENTINDEX-01 partial: the project index, the attribute form, the link editor and the body editor; the index also holds the texts, to search them, and the checker runs in the editor's local server, not in a worker
 
 use crate::marks::Mark;
-use reqman_api::{Artifact, Change, Link, Severity, Spec, TypeInfo};
+use reqman_api::{Artifact, Change, Field, Link, Problem, Severity, Spec, TypeInfo};
 use std::collections::{BTreeMap, HashMap};
 
 /// A specification with what leads from one part of it to another. Artifacts
@@ -129,6 +129,42 @@ impl Index {
 
     pub fn kind_at(&self, kind: &str) -> usize {
         self.spec.kinds.iter().position(|k| k.name == kind).unwrap_or(self.spec.kinds.len())
+    }
+
+    /// The rule that a relationship breaks, given its source and which of the
+    /// source's it is.
+    pub fn breach(&self, source: usize, link: usize) -> Option<&Problem> {
+        let here = |p: &&Problem| p.field == Field::Relationship(link) && p.severity != Severity::Open;
+        self.artifact(source).problems.iter().find(here)
+    }
+
+    /// A text in pieces, each with the artifact that it names, if it is the
+    /// identifier of one, at whatever version.
+    pub fn named(&self, text: &str) -> Vec<(String, Option<usize>)> {
+        let within = |c: char| c.is_alphanumeric() || matches!(c, '-' | '.' | '_');
+        let of = |word: &str| {
+            let (key, version) = word.rsplit_once('-')?;
+            let counts = !version.is_empty() && version.bytes().all(|b| b.is_ascii_digit());
+            self.find(if counts { key } else { word })
+        };
+        let mut out: Vec<(String, Option<usize>)> = Vec::new();
+        let mut add = |piece: &str, names: Option<usize>| match out.last_mut() {
+            Some((t, None)) if names.is_none() => t.push_str(piece),
+            _ if piece.is_empty() => {}
+            _ => out.push((piece.to_string(), names)),
+        };
+        let mut rest = text;
+        while let Some(start) = rest.find(within) {
+            let end = rest[start..].find(|c| !within(c)).map_or(rest.len(), |e| start + e);
+            // A full stop after it is the sentence's.
+            let word = rest[start..end].trim_end_matches(['.', '-']);
+            add(&rest[..start], None);
+            add(word, of(word));
+            add(&rest[start + word.len()..end], None);
+            rest = &rest[end..];
+        }
+        add(rest, None);
+        out
     }
 
     /// Whether an artifact carries a mark.
@@ -408,6 +444,49 @@ pub(crate) mod tests {
         assert_eq!(of("Words", "  "), "Words");
         assert_eq!(of("", "x"), "");
         assert_eq!(of("İstanbul and more", "MORE"), "İstanbul and [more]");
+    }
+
+    #[test]
+    fn a_text_names_artifacts_at_any_version() {
+        let ix = sample();
+        let of = |text: &str| -> String {
+            let piece = |(t, at): (String, Option<usize>)| match at {
+                Some(i) => format!("[{t}={}]", ix.artifact(i).title),
+                None => t,
+            };
+            ix.named(text).into_iter().map(piece).collect()
+        };
+        assert_eq!(
+            of(
+                "satisfy relationship to NEED-HEAT.LIMIT-01, an earlier version; the current one is NEED-HEAT.LIMIT-02."
+            ),
+            "satisfy relationship to [NEED-HEAT.LIMIT-01=Heat limit], an earlier version; the current one is \
+             [NEED-HEAT.LIMIT-02=Heat limit]."
+        );
+        assert_eq!(
+            of("DES-POWER.CELL → (DES-HEAT.PUMP-01)"),
+            "[DES-POWER.CELL=Cell stack] → ([DES-HEAT.PUMP-01=Coolant pump])"
+        );
+        // What only holds a name is not one, nor is what no artifact has.
+        for plain in ["MY-DES-POWER.CELL-01", "DES-POWER.CELLS-01", "NEED-GONE-01 – none…", "-", "", "a--b. ..", "é-01"]
+        {
+            assert_eq!(of(plain), plain);
+        }
+    }
+
+    #[test]
+    fn a_relationship_has_the_problem_that_names_it() {
+        let mut spec = sample().spec;
+        let problem =
+            |field, severity| Problem { field, severity, message: format!("{field:?}"), ..Default::default() };
+        spec.artifacts[3].problems = vec![
+            problem(Field::Title, Severity::Breach),
+            problem(Field::Relationship(0), Severity::Open),
+            problem(Field::Relationship(1), Severity::Blocking),
+        ];
+        let ix = Index::new(spec);
+        assert_eq!(ix.breach(3, 1).unwrap().message, "Relationship(1)");
+        assert_eq!((ix.breach(3, 0), ix.breach(4, 0)), (None, None));
     }
 
     #[test]

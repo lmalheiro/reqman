@@ -197,6 +197,34 @@ pub fn roles_allowed(kind: RelKind, source: Role, target: Role) -> bool {
     }
 }
 
+/// What a relationship says that joins two roles as its kind cannot: which
+/// one it is, and what can join them instead.
+fn roles_refused(kind: RelKind, source: Role, target: &Ident, role: Role) -> String {
+    // A copy, or a conflict, says nothing of how the two relate.
+    let instead: Vec<&str> = RelKind::ALL
+        .into_iter()
+        .filter(|k| !matches!(k, RelKind::Copies | RelKind::ConflictsWith) && roles_allowed(*k, source, role))
+        .map(RelKind::verb)
+        .collect();
+    let instead = match instead.as_slice() {
+        [others @ .., last] if !others.is_empty() => format!("{} or {last}", others.join(", ")),
+        one => one.concat(),
+    };
+    let mut says = format!(
+        "{} {target}, {} {}: {} {} can {instead} one, not {} it",
+        kind.outgoing_label(),
+        role.article(),
+        role.name(),
+        source.article(),
+        source.name(),
+        kind.verb()
+    );
+    if roles_allowed(kind, role, source) {
+        says.push_str(&format!("; the {} can {} the {}", role.name(), kind.verb(), source.name()));
+    }
+    says
+}
+
 /// Whether an obligation of `a` is met (FRE-MODEL.MET-01): a relationship of
 /// its kind targets the artifact, at its version, from a source that is not
 /// deprecated and is of the type, or is the artifact, that the obligation
@@ -278,21 +306,28 @@ fn count_word(text: &str, word: &str) -> usize {
         .count()
 }
 
-/// Whether a statement follows an EARS pattern, by its keywords and their
-/// order (FRE-CHECK.MECHANICAL-01).
-pub fn follows_ears(statement: &str) -> bool {
-    let s = statement.trim_start();
-    let before_shall = match s.find(" shall ") {
-        Some(i) => &s[..i],
-        None => return false,
+/// Each place where a text holds a word, with the words beside it.
+fn around_word(text: &str, word: &str) -> Vec<String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let at = words.iter().enumerate().filter(|(_, w)| count_word(w, word) > 0);
+    at.map(|(i, _)| words[i.saturating_sub(1)..words.len().min(i + 2)].join(" "))
+        .map(|w| format!("“{}”", w.trim_matches([',', ';', ':', '.'])))
+        .collect()
+}
+
+/// What keeps a statement from following an EARS pattern, by its keywords and
+/// their order (FRE-CHECK.MECHANICAL-01).
+pub fn misses_ears(statement: &str) -> Option<String> {
+    let s = statement.split_whitespace().collect::<Vec<_>>().join(" ");
+    let Some((before, _)) = s.split_once(" shall ") else {
+        return Some("no `shall` stands between a subject and what it does".to_string());
     };
-    if s.starts_with("IF ") {
-        return before_shall.contains("THEN ");
-    }
-    if s.starts_with("WHEN ") || s.starts_with("WHILE ") || s.starts_with("WHERE ") {
-        return before_shall.contains(',');
-    }
-    true
+    let opening = ["IF", "WHEN", "WHILE", "WHERE"].into_iter().find(|k| s.starts_with(&format!("{k} ")))?;
+    let (has, lacks) = match opening {
+        "IF" => (before.contains("THEN "), "no THEN follows"),
+        _ => (before.contains(','), "no comma ends that clause"),
+    };
+    (!has).then(|| format!("the statement opens with {opening}, and {lacks} before `shall`"))
 }
 
 /// The cycles of deriveReqt and refine relationships, each once, as the keys
@@ -471,12 +506,7 @@ pub fn check(input: &Input) -> Report {
                         "structure.roles",
                         place.clone(),
                         format!("{} {} {}", a.id, r.kind, r.target),
-                        format!(
-                            "a {} relationship from a {} to a {} is not one the table of relationship kinds allows",
-                            r.kind,
-                            rs.name(),
-                            rt.name()
-                        ),
+                        roles_refused(r.kind, rs, &r.target, rt),
                     ));
                 }
             }
@@ -510,14 +540,14 @@ pub fn check(input: &Input) -> Report {
         }
 
         for ob in &a.obligations {
-            let kind_ok = RelKind::parse(&ob.kind).is_some();
-            if !kind_ok {
+            let kind = RelKind::parse(&ob.kind);
+            if kind.is_none() {
                 ds.extend(Diagnostic::new(
                     p,
                     "model.meetable",
                     place.clone(),
                     ob.words(),
-                    format!("`{}` is no relationship kind of the model", ob.kind),
+                    format!("the obligation `{}`: the model has no such kind of relationship", ob.words()),
                 ));
             }
             match &ob.target {
@@ -526,7 +556,7 @@ pub fn check(input: &Input) -> Report {
                     "model.meetable",
                     place.clone(),
                     ob.words(),
-                    format!("the project declares no type {prefix}"),
+                    format!("the obligation `{}`: the project declares no type {prefix}", ob.words()),
                 )),
                 ObTarget::Artifact(id) => match st.get(&id.key) {
                     None if !a.is_deprecated() => plan.entry(id.clone()).or_default().push(Expectation {
@@ -539,10 +569,10 @@ pub fn check(input: &Input) -> Report {
                 },
                 _ => {}
             }
-            if kind_ok && !a.is_deprecated() && !obligation_met(st, &markers, a, ob) {
+            if let Some(kind) = kind.filter(|_| !a.is_deprecated() && !obligation_met(st, &markers, a, ob)) {
                 let message = match &ob.target {
-                    ObTarget::Type(prefix) => format!("no {prefix} {} it", RelKind::parse(&ob.kind).map(|k| k.name()).unwrap_or("")),
-                    ObTarget::Artifact(id) => format!("{id} does not {} it", ob.kind),
+                    ObTarget::Type(prefix) => format!("no {prefix} {} it", kind.outgoing_label()),
+                    ObTarget::Artifact(id) => format!("{id} does not {} it", kind.verb()),
                 };
                 ds.extend(Diagnostic::new(p, "coverage.unmet", place.clone(), ob.words(), message));
             }
@@ -577,26 +607,26 @@ pub fn check(input: &Input) -> Report {
             ));
         }
 
-        if a.title.chars().count() > p.rules.title_limit {
+        let length = a.title.chars().count();
+        if length > p.rules.title_limit {
             ds.extend(Diagnostic::new(
                 p,
                 "writing.title-length",
                 place.clone(),
                 a.title.clone(),
-                format!("the title is longer than {} characters", p.rules.title_limit),
+                format!("the title has {length} characters, and the limit is {}", p.rules.title_limit),
             ));
         }
         if role == Some(Role::Requirement) && !a.is_deprecated() {
             let statement = a.statement();
             let shalls = count_word(statement, "shall");
             if shalls != 1 {
-                ds.extend(Diagnostic::new(
-                    p,
-                    "writing.shall",
-                    place.clone(),
-                    excerpt(statement, 80),
-                    format!("the statement holds `shall` {shalls} times"),
-                ));
+                let text = crate::render::markdown_to_text(statement);
+                let message = match shalls {
+                    0 => format!("the statement holds no `shall`: “{}”", excerpt(&text, 80)),
+                    n => format!("the statement holds `shall` {n} times: {}", around_word(&text, "shall").join(", ")),
+                };
+                ds.extend(Diagnostic::new(p, "writing.shall", place.clone(), excerpt(statement, 80), message));
             }
             for term in &p.rules.vague_terms {
                 if holds_term(statement, term) {
@@ -620,14 +650,8 @@ pub fn check(input: &Input) -> Report {
                     ));
                 }
             }
-            if shalls >= 1 && !follows_ears(statement) {
-                ds.extend(Diagnostic::new(
-                    p,
-                    "writing.ears",
-                    place.clone(),
-                    excerpt(statement, 60),
-                    "the statement follows no EARS pattern of the Conventions",
-                ));
+            if let Some(lack) = misses_ears(statement).filter(|_| shalls >= 1) {
+                ds.extend(Diagnostic::new(p, "writing.ears", place.clone(), excerpt(statement, 60), lack));
             }
         }
     }
@@ -1038,11 +1062,50 @@ mod tests {
 
     #[test]
     fn ears_patterns() {
-        assert!(follows_ears("reqman shall keep the lines."));
-        assert!(follows_ears("WHEN a user asks, reqman shall answer."));
-        assert!(follows_ears("IF the check fails, THEN reqman shall report it."));
-        assert!(!follows_ears("IF the check fails reqman shall report it."));
-        assert!(!follows_ears("WHEN a user asks reqman shall answer."));
+        assert_eq!(misses_ears("reqman shall keep the lines."), None);
+        assert_eq!(misses_ears("WHEN a user asks,\nreqman shall\nanswer."), None);
+        assert_eq!(misses_ears("IF the check fails, THEN reqman shall report it."), None);
+        assert_eq!(
+            misses_ears("IF the check fails reqman shall report it.").unwrap(),
+            "the statement opens with IF, and no THEN follows before `shall`"
+        );
+        assert_eq!(
+            misses_ears("WHEN a user asks reqman shall answer.").unwrap(),
+            "the statement opens with WHEN, and no comma ends that clause before `shall`"
+        );
+    }
+
+    #[test]
+    fn a_word_shows_with_those_beside_it() {
+        let of = |text| around_word(text, "shall").join(", ");
+        assert_eq!(of("IF it fails, THEN reqman shall\nstop, and it shall, at once, say so."), "“reqman shall stop”, “it shall, at”");
+        assert_eq!(of("Shall it? It shall."), "“Shall it?”, “It shall”");
+        assert_eq!(of("It shallows."), "");
+    }
+
+    #[test]
+    fn a_relationship_refused_says_what_can_stand() {
+        use RelKind::*;
+        use Role::*;
+        let says = |kind, source, role| roles_refused(kind, source, &Ident::parse("ABC-X-01").unwrap(), role);
+        assert_eq!(
+            says(Refine, Design, Decision),
+            "refines ABC-X-01, a decision: a design can satisfy or trace to one, not refine it"
+        );
+        assert_eq!(
+            says(Refine, Decision, Decision),
+            "refines ABC-X-01, a decision: a decision can trace to one, not refine it"
+        );
+        assert_eq!(
+            says(DeriveReqt, Implementation, Requirement),
+            "derives from ABC-X-01, a requirement: an implementation can refine, satisfy or trace to one, not derive from it"
+        );
+        // One that points the wrong way.
+        assert_eq!(
+            says(Satisfy, Requirement, Decision),
+            "satisfies ABC-X-01, a decision: a requirement can derive from or trace to one, not satisfy it; \
+             the decision can satisfy the requirement"
+        );
     }
 
     #[test]

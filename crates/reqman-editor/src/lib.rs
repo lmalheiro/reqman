@@ -9,3 +9,4 @@ pub mod drawing;
 pub mod problems;
 pub mod server;
 pub mod session;
+pub mod text;
