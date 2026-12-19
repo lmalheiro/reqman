@@ -5,6 +5,7 @@
 //! so that the tests run natively. The modules of the page draw it, listen
 //! to the user and talk to the editor's server.
 
+pub mod drawing;
 pub mod index;
 pub mod marks;
 pub mod route;

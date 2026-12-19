@@ -19,6 +19,7 @@ extern "C" {
         text: &str,
         label: &str,
         changed: &Closure<dyn FnMut(String)>,
+        moved: &Closure<dyn FnMut(u32)>,
         offer: &Closure<dyn FnMut(String) -> js_sys::Array>,
     ) -> TextEditor;
 
@@ -44,6 +45,7 @@ extern "C" {
 struct Running {
     editor: TextEditor,
     _changed: Closure<dyn FnMut(String)>,
+    _moved: Closure<dyn FnMut(u32)>,
     _offer: Closure<dyn FnMut(String) -> js_sys::Array>,
 }
 
@@ -66,8 +68,13 @@ pub fn BodyEditor(
     #[prop(into)] problems: Signal<Vec<Passage>>,
     /// A passage to show and select.
     reveal: RwSignal<Option<(usize, usize)>>,
+    /// The line that the cursor is in, counted from 1, as long as the user is
+    /// at the text.
+    cursor: RwSignal<Option<u32>>,
     /// Whether the user starts typing here.
     start: bool,
+    /// More of the toolbar.
+    children: Children,
 ) -> impl IntoView {
     let store = store();
     let parent = NodeRef::<html::Div>::new();
@@ -81,7 +88,16 @@ pub fn BodyEditor(
     };
     Effect::new(move || {
         let Some(div) = parent.get() else { return };
-        let changed = Closure::<dyn FnMut(String)>::new(move |text: String| editing.draft.update(|d| d.body = text));
+        let changed = Closure::<dyn FnMut(String)>::new(move |text: String| {
+            // At once, since the lines that were checked are others now.
+            editing.stale.set(true);
+            editing.draft.update(|d| d.body = text);
+        });
+        let moved = Closure::<dyn FnMut(u32)>::new(move |line: u32| {
+            if cursor.with_untracked(|c| *c != Some(line)) {
+                cursor.set(Some(line));
+            }
+        });
         let offer = Closure::<dyn FnMut(String) -> js_sys::Array>::new(move |text: String| {
             let ix = store.now();
             ix.offer(&text)
@@ -99,12 +115,13 @@ pub fn BodyEditor(
             &editing.draft.with_untracked(|d| d.body.clone()),
             "Text, in LaTeX",
             &changed,
+            &moved,
             &offer,
         );
         if start {
             editor.focus();
         }
-        running.set_value(Some(Running { editor, _changed: changed, _offer: offer }));
+        running.set_value(Some(Running { editor, _changed: changed, _moved: moved, _offer: offer }));
     });
     on_cleanup(move || {
         running.try_update_value(Option::take);
@@ -169,6 +186,7 @@ pub fn BodyEditor(
                     "Reference"
                 </button>
                 <span class="spacer"></span>
+                {children()}
                 <span class="quiet">"LaTeX"</span>
             </div>
             <div node_ref=parent class="code"></div>

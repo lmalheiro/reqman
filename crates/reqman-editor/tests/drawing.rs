@@ -1,0 +1,120 @@
+//! Drawings as LaTeX itself draws them. Where a machine has no LaTeX, or no
+//! `pdftocairo`, these tests check nothing.
+
+use reqman_api::{Drawing, Picture};
+use reqman_editor::drawing::{Document, Drawings};
+use std::process::{Command, Stdio};
+
+/// The document that the drawings belong to, or none if this machine cannot
+/// draw.
+fn document(preamble: &str) -> Option<(tempfile::TempDir, Document)> {
+    for program in ["pdflatex", "pdftocairo"] {
+        let runs = Command::new(program).arg("-v").stdout(Stdio::null()).stderr(Stdio::null()).status();
+        if runs.is_err() {
+            eprintln!("Not checked: {program} is not on this machine.");
+            return None;
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let document =
+        Document { preamble: preamble.to_string(), directory: dir.path().to_path_buf(), ..Default::default() };
+    Some((dir, document))
+}
+
+fn picture(drawing: Drawing) -> Picture {
+    match drawing {
+        Drawing::Picture(p) => p,
+        other => panic!("{other:?}"),
+    }
+}
+
+const PLAIN: &str = "\\documentclass{article}\n";
+
+const FIGURE: &str = "\\begin{figure}[h]
+  \\centering
+  \\begin{picture}(120,60)
+    \\put(10,40){\\mbox{Alpha}}
+    \\put(60,10){%
+      \\mbox{Beta}}
+  \\end{picture}
+  \\caption{Two words}
+\\end{figure}";
+
+#[test]
+fn a_picture_is_as_large_as_the_drawing_and_knows_its_lines() {
+    let Some((_dir, document)) = document(PLAIN) else { return };
+    let drawings = Drawings::new();
+    let p = picture(drawings.draw(&document, FIGURE));
+    // The points of TeX, with two more on every side.
+    let px = |points: f64| points * 96.0 / 72.27;
+    assert!((p.width - px(124.0)).abs() < 1.0 && (p.height - px(64.0)).abs() < 1.0, "{} by {}", p.width, p.height);
+    assert!(p.svg.contains("<svg"));
+    let lines: Vec<u32> = p.parts.iter().map(|p| p.line).collect();
+    assert_eq!(lines, [4, 6], "{:?}", p.parts);
+    assert!((p.parts[0].x - px(12.0)).abs() < 1.0, "{:?}", p.parts);
+    assert!((p.parts[1].x - px(62.0)).abs() < 1.0, "{:?}", p.parts);
+    assert!(p.parts[0].y < p.parts[1].y, "{:?}", p.parts);
+    // The same drawing again is the same picture.
+    assert_eq!(picture(drawings.draw(&document, FIGURE)), p);
+}
+
+#[test]
+fn an_error_is_named_where_it_stands() {
+    let Some((_dir, mut document)) = document(PLAIN) else { return };
+    let drawings = Drawings::new();
+    let wrong = FIGURE.replace("Beta", "\\reqid");
+    let stopped = Drawing::Stopped { message: "LaTeX does not know `\\reqid`".into(), line: Some(6) };
+    assert_eq!(drawings.draw(&document, &wrong), stopped);
+    // The artifact gives it a meaning.
+    document.names = Some(("ABC-X-01".into(), "A \\emph{title}".into()));
+    picture(drawings.draw(&document, &wrong));
+    picture(drawings.draw(&document, &FIGURE.replace("Beta", "\\reqdesc")));
+}
+
+#[test]
+fn what_the_preamble_reads_counts_as_it_is_now() {
+    let Some((dir, mut document)) = document(&format!("{PLAIN}\\usepackage{{words}}\n")) else { return };
+    let drawings = Drawings::new();
+    let source = "\\begin{picture}(120,60)\\put(10,10){\\mbox{\\word}}\\end{picture}";
+    let Drawing::Unable(message) = drawings.draw(&document, source) else { panic!("a picture of nothing") };
+    assert!(message.starts_with("LaTeX stops in the document's preamble, before the drawing: "), "{message}");
+    assert!(message.contains("words.sty"), "{message}");
+
+    // Beside the main file, and then in a directory of packages.
+    std::fs::write(dir.path().join("words.sty"), "\\newcommand{\\word}{Alpha}").unwrap();
+    document.preamble.push_str("% There now.\n");
+    let alpha = picture(drawings.draw(&document, source));
+    std::fs::write(dir.path().join("words.sty"), "\\newcommand{\\word}{Gamma rays}").unwrap();
+    let gamma = picture(drawings.draw(&document, source));
+    assert!(gamma.parts[0].width > 1.5 * alpha.parts[0].width, "{:?} {:?}", alpha.parts, gamma.parts);
+
+    let packages = dir.path().join("packages");
+    std::fs::create_dir(&packages).unwrap();
+    std::fs::rename(dir.path().join("words.sty"), packages.join("words.sty")).unwrap();
+    document.packages.push(packages);
+    assert_eq!(picture(drawings.draw(&document, source)).parts, gamma.parts);
+}
+
+#[test]
+fn text_with_accents_is_drawn_in_outlines() {
+    let Some((_dir, document)) = document(&format!("{PLAIN}\\usepackage[T1]{{fontenc}}\n")) else { return };
+    let source = "\\begin{picture}(90,20)\\put(0,5){\\mbox{D\\'ej\\`a vu}}\\end{picture}";
+    // Without better fonts these come as bitmaps, whose thin strokes a
+    // browser drops. Every installation of LaTeX holds some that stand in.
+    assert!(!picture(Drawings::new().draw(&document, source)).svg.contains("<image"));
+}
+
+#[test]
+fn nothing_runs_other_programs_or_stays_behind() {
+    let Some((dir, document)) = document(PLAIN) else { return };
+    let drawings = Drawings::new();
+    let made = dir.path().join("made");
+    let source = format!("\\begin{{picture}}(9,9)\\immediate\\write18{{touch {}}}\\end{{picture}}", made.display());
+    picture(drawings.draw(&document, &source));
+    assert!(!made.exists());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    // Without an end LaTeX would go on for ever.
+    drawings.stop();
+    let endless = "\\begin{picture}(9,9)\\def\\a{\\a}\\a\\end{picture}";
+    assert!(matches!(drawings.draw(&document, endless), Drawing::Stopped { line: None, .. }));
+}

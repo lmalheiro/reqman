@@ -6,6 +6,7 @@ mod body;
 mod choices;
 mod dialogs;
 mod draw;
+mod drawing;
 mod editor;
 mod graph;
 mod icons;
@@ -270,6 +271,8 @@ fn shortcut(store: Store, e: &ev::KeyboardEvent) {
             }
             if store.picking.with_untracked(Option::is_some) {
                 store.stop_picking();
+            } else if store.viewing.with_untracked(Option::is_some) && !e.default_prevented() {
+                store.close_drawing();
             } else if !typing() && editing().is_none() {
                 store.set_shown(Shown::Nothing);
             } else {

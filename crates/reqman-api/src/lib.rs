@@ -306,6 +306,62 @@ pub struct Checked {
     /// and the files that hold them.
     pub references: usize,
     pub files: usize,
+    /// The drawings of the body, in the order in which `html` holds them.
+    pub sketches: Vec<Sketch>,
+}
+
+/// A drawing in a body, as LaTeX. The HTML of a text holds it in a `pre` of
+/// the class `drawing`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Sketch {
+    /// The LaTeX without its comments. Each of its lines is one of the body.
+    pub source: String,
+    /// The line of the body where it starts, counted from 1.
+    pub line: u32,
+}
+
+/// Asks for the picture of a drawing.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Draw {
+    pub source: String,
+    /// The key of the artifact that holds it, if one does.
+    pub key: Option<String>,
+}
+
+/// What became of a drawing.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Drawing {
+    Picture(Picture),
+    /// LaTeX stopped at an error in it, on this line of its source, counted
+    /// from 1.
+    Stopped {
+        message: String,
+        line: Option<u32>,
+    },
+    /// No drawing can be had, for a reason that lies outside this one, such
+    /// as a machine without LaTeX.
+    Unable(String),
+}
+
+/// A drawing as LaTeX draws it. Its sizes and places are in pixels of CSS.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Picture {
+    pub svg: String,
+    pub width: f64,
+    pub height: f64,
+    /// Its texts.
+    pub parts: Vec<Part>,
+}
+
+/// A text in a picture, and the line of the source that it comes from,
+/// counted from 1.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Part {
+    pub line: u32,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
 }
 
 impl Checked {

@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Fixture, NEEDS};
+use common::{Fixture, MAIN, NEEDS};
 use reqman_api as api;
 use reqman_editor::server::Server;
 use std::io::{Read, Write};
@@ -149,4 +149,20 @@ fn what_is_no_request_changes_nothing() {
     assert_eq!(s.get("/api/artifact/..%2F..%2Fsecret").0, 409);
     assert_eq!(s.get("/api/section/nothing").0, 409);
     assert_eq!(f.read("doc/needs.tex"), NEEDS);
+}
+
+#[test]
+fn a_drawing_that_cannot_be_had_says_why() {
+    let f = Fixture::new();
+    let without = MAIN.replace("\\usepackage{reqman}", "\\usepackage{reqman}\\usepackage{nothing-of-this-name}");
+    f.write("doc/main.tex", &without);
+    let s = Running::new(&f);
+    let source = "\\begin{picture}(9,9)\\end{picture}".to_string();
+    let (status, answer) = s.post("/api/drawing", &api::Draw { source, key: Some("NEED-STORE.KEEP".into()) });
+    assert_eq!(status, 200);
+    let api::Drawing::Unable(reason) = read(&answer) else { panic!("{answer}") };
+    let known = ["LaTeX stops in the document's preamble, before the drawing: ", "Drawings need LaTeX: "];
+    assert!(known.iter().any(|k| reason.starts_with(k)), "{reason}");
+    assert_eq!(s.ask("POST /api/drawing", Some(&s.key), "{}").0, 400);
+    assert_eq!(s.ask("POST /api/drawing", None, "{}").0, 403);
 }

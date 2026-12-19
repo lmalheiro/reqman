@@ -7,6 +7,7 @@
 //! and, where the edit alters the artifact, its next version and every
 //! reference to it.
 
+use crate::drawing;
 use crate::problems::{self, Placed};
 use reqman_api as api;
 use reqman_core::check::{self, Diagnostic, Input, Report};
@@ -17,7 +18,7 @@ use reqman_core::model::{AgentsConfig, ObTarget, Placement, RelKind, RulesConfig
 use reqman_core::{State, edits, format, render};
 use reqman_git::Repo;
 use reqman_import::source::{self, Found, Layout, Parts, Statement};
-use reqman_import::{Imported, Options};
+use reqman_import::{Imported, Options, convert, latex};
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -57,6 +58,8 @@ struct Sources {
     imported: Imported,
     citations: Vec<Citation>,
     report: Vec<Diagnostic>,
+    /// The directories that hold LaTeX packages.
+    packages: Vec<PathBuf>,
 }
 
 impl Sources {
@@ -107,6 +110,14 @@ struct Applied {
     warnings: Vec<api::Problem>,
 }
 
+impl Applied {
+    /// The artifact's text as readers see it.
+    fn html(&self) -> Option<String> {
+        let (st, key) = (&self.imported.state, &self.ident.key);
+        st.get(key).map(|a| html(&a.body, &format::artifact_path(key), st))
+    }
+}
+
 pub type Answer<T> = Result<T, api::Refusal>;
 
 fn refuse(message: impl Into<String>) -> api::Refusal {
@@ -125,7 +136,7 @@ fn words(latex: &str) -> api::Words {
     }
 }
 
-fn latex(words: &api::Words) -> String {
+fn in_latex(words: &api::Words) -> String {
     let text = words.text.trim();
     if words.latex { text.to_string() } else { source::escape(text) }
 }
@@ -561,7 +572,7 @@ impl Session {
                             _ => None,
                         })
                         .collect(),
-                    prose: s.body.split("\n\n").filter(|b| !b.trim().is_empty()).count() > children.len(),
+                    prose: blocks(&s.body).iter().filter(|b| !b.trim().is_empty()).count() > children.len(),
                     open: place.is_some_and(|p| ends.get(&p.file).is_some_and(|e| e.contains_key(&p.line))),
                 }
             })
@@ -657,7 +668,7 @@ impl Session {
             key: key.to_string(),
             draft: draft_of(&key, &found.parts),
             stamp: stamp(&self.now.files[path][found.span.clone()]),
-            html: render::markdown_to_html(&a.body, &format::artifact_path(&key), st),
+            html: html(&a.body, &format::artifact_path(&key), st),
             citations: self.now.citations.iter().filter(|c| c.cited.key == key).map(citation).collect(),
             difference: before.flatten().filter(|b| edits::altered(b, a)).map(|b| api::Difference {
                 from: b.id.to_string(),
@@ -675,8 +686,8 @@ impl Session {
         let st = self.now.state();
         let s = st.sections.get(name).ok_or_else(|| refuse(format!("no section {name}")))?;
         let from = format::section_path(name);
-        let mut html = String::new();
-        for block in s.body.split("\n\n") {
+        let mut text = String::new();
+        for block in blocks(&s.body) {
             let links = format::find_links(block);
             let placed = match links.as_slice() {
                 [l] if l.start == 0 && l.end == block.trim_end().len() => {
@@ -687,7 +698,7 @@ impl Session {
             match placed {
                 Some(format::FileKind::Artifact(k)) => {
                     let a = st.get(&k);
-                    html.push_str(&format!(
+                    text.push_str(&format!(
                         "<a class=\"place artifact\" href=\"#{k}\"><b>{}</b> {}</a>",
                         a.map(|a| a.id.to_string()).unwrap_or_else(|| k.to_string()),
                         render::escape_html(a.map(|a| a.title.as_str()).unwrap_or_default())
@@ -695,19 +706,19 @@ impl Session {
                 }
                 Some(format::FileKind::Section(n)) => {
                     let title = st.sections.get(&n).map(|s| s.title.as_str()).unwrap_or(&n);
-                    html.push_str(&format!(
+                    text.push_str(&format!(
                         "<a class=\"place\" href=\"#section-{n}\">{}</a>",
                         render::escape_html(title)
                     ));
                 }
-                _ => html.push_str(&render::markdown_to_html(block, &from, st)),
+                _ => text.push_str(&html(block, &from, st)),
             }
         }
         let place = self.now.imported.section_places.get(name);
         Ok(api::SectionText {
             name: name.to_string(),
             title: s.title.clone(),
-            html,
+            html: text,
             file: place.map(|p| p.file.clone()).unwrap_or_default(),
             line: place.map(|p| p.line).unwrap_or_default(),
         })
@@ -722,17 +733,26 @@ impl Session {
             }
             None => None,
         };
-        let applied = match self.apply(draft, key.as_ref(), old.map(|(p, f)| (p.as_str(), f)))? {
+        let old = old.map(|(path, found)| (path.as_str(), found));
+        let sketches = convert::drawings(&draft.body)
+            .into_iter()
+            .map(|d| api::Sketch { line: latex::line_at(&draft.body, d.span.start, 1), source: d.source })
+            .collect();
+        let applied = match self.apply(draft, key.as_ref(), old)? {
             Ok(a) => a,
             Err(errors) => {
+                let reads = errors.iter().all(|e| e.field != api::Field::Body);
                 return Ok(api::Checked {
                     id: old.map(|(_, f)| f.parts.id.clone()).unwrap_or_default(),
+                    html: reads.then(|| self.read_alone(draft, key.as_ref(), old)).flatten(),
                     problems: errors,
+                    sketches,
                     ..Default::default()
                 });
             }
         };
         let st = &applied.imported.state;
+        let html = applied.html();
         let (new, settled) = problems::compare(&self.now.report, &applied.report);
         let mut here = applied.warnings;
         let mut elsewhere = Vec::new();
@@ -746,16 +766,54 @@ impl Session {
         }
         here.sort_by_key(|p| p.severity);
         elsewhere.sort_by_key(|p| p.severity);
-        let path = format::artifact_path(&applied.ident.key);
         Ok(api::Checked {
-            html: st.get(&applied.ident.key).map(|a| render::markdown_to_html(&a.body, &path, st)),
+            html,
             id: applied.ident.to_string(),
             problems: here,
             elsewhere,
             settled,
             references: applied.references,
             files: applied.referring,
+            sketches,
         })
+    }
+
+    /// How the text of a draft reads that cannot be written yet because of its
+    /// other fields.
+    fn read_alone(&self, draft: &api::Draft, key: Option<&Key>, old: Option<(&str, &Found)>) -> Option<String> {
+        let mut alone = match (key, old) {
+            (Some(key), Some((_, found))) => draft_of(key, &found.parts),
+            // It takes the place of the new artifact, under a name that none has.
+            _ => api::Draft {
+                prefix: self.now.state().project.types.first()?.prefix.clone(),
+                subid: "READ.ALONE".to_string(),
+                title: api::Words { text: "New".to_string(), latex: false },
+                status: "draft".to_string(),
+                place: draft.place.clone(),
+                ..Default::default()
+            },
+        };
+        alone.body = draft.body.clone();
+        self.apply(&alone, key, old).ok()?.ok()?.html()
+    }
+
+    /// Whether the specification holds a drawing.
+    pub fn draws(&self) -> bool {
+        self.now.files.values().any(|text| !convert::drawings(text).is_empty())
+    }
+
+    /// What LaTeX needs of the document to draw one of its drawings, which
+    /// stands in this artifact.
+    pub fn drawn_in(&self, key: Option<&str>) -> drawing::Document {
+        let main = &self.now.files[&self.main];
+        let end = source::mask_comments(main).find("\\begin{document}").unwrap_or(main.len());
+        let found = key.and_then(|k| self.now.found.get(&Key::parse(k).ok()?));
+        drawing::Document {
+            preamble: main[..end].to_string(),
+            directory: self.root.join(&self.main).parent().unwrap_or(&self.root).to_path_buf(),
+            packages: self.now.packages.clone(),
+            names: found.map(|(_, f)| (f.parts.id.clone(), f.parts.title.clone())),
+        }
     }
 
     /// The parts that a draft gives an artifact, with what stands in the way
@@ -770,7 +828,7 @@ impl Session {
         let successor = |id: &Ident| st.get(&id.key).map(|a| a.id.clone()).filter(|now| id.version < now.version);
         let follow = |text: &str| source::rename(text, &successor).0;
         let short = |w: &api::Words, field: Field, error: &mut dyn FnMut(Field, String)| -> String {
-            let text = latex(w);
+            let text = in_latex(w);
             if source::mask_comments(&text) != text {
                 error(field, "write `\\%` for a percent sign: alone, `%` hides the rest of the line".into());
             }
@@ -1149,6 +1207,39 @@ impl Session {
     }
 }
 
+/// The blocks of a text in Markdown. One with a fence around it may hold
+/// empty lines.
+fn blocks(text: &str) -> Vec<&str> {
+    let mut out: Vec<&str> = Vec::new();
+    let (mut start, mut at, mut fenced) = (0, 0, false);
+    for part in text.split("\n\n") {
+        let fences = part.lines().filter(|l| l.trim_start().starts_with("```")).count();
+        fenced ^= fences % 2 == 1;
+        at += part.len();
+        if !fenced {
+            out.push(&text[start..at]);
+            start = at + 2;
+        }
+        at += 2;
+    }
+    out.extend(text.get(start..).filter(|rest| fenced && !rest.is_empty()));
+    out
+}
+
+/// A text as readers see it, with its drawings marked as such.
+fn html(text: &str, from: &str, st: &State) -> String {
+    const KEPT: &str = "<pre><code class=\"language-latex\">";
+    let html = render::markdown_to_html(text, from, st);
+    let mut kept = html.split(KEPT);
+    let mut out = kept.next().unwrap_or_default().to_string();
+    for block in kept {
+        let source = block.split("</code>").next().unwrap_or_default();
+        out.push_str(if convert::drawable(source) { "<pre class=\"drawing\"><code>" } else { KEPT });
+        out.push_str(block);
+    }
+    out
+}
+
 fn citation(c: &Citation) -> api::Citation {
     api::Citation {
         file: c.file.clone(),
@@ -1222,8 +1313,14 @@ fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result
     let found = locate(&files)?;
     let layout = Layout::of(found.values().map(|(path, f)| (files[path].as_str(), f)));
     let state = &imported.state;
+    let listed = list(&repo.cloned(), root)?;
+    let packages: BTreeSet<PathBuf> = listed
+        .iter()
+        .filter(|f| [".sty", ".cls", ".def", ".tikz"].iter().any(|end| f.ends_with(end)))
+        .filter_map(|f| Some(root.join(f).parent()?.to_path_buf()))
+        .collect();
     let mut code: Vec<(String, Vec<u8>)> = Vec::new();
-    for f in list(&repo.cloned(), root)? {
+    for f in listed {
         if !reqman_code::excluded(&f, &config.converted, state)
             && !files.contains_key(&f)
             && let Ok(bytes) = std::fs::read(root.join(&f))
@@ -1232,7 +1329,15 @@ fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result
         }
     }
     let citations = reqman_code::scan(code.iter().map(|(p, b)| (p.as_str(), b.as_slice())), &config.converted, state);
-    Ok(Sources { files, found, layout, imported, citations, report: Vec::new() })
+    Ok(Sources {
+        files,
+        found,
+        layout,
+        imported,
+        citations,
+        report: Vec::new(),
+        packages: packages.into_iter().collect(),
+    })
 }
 
 /// Replaces a file whole: a reader sees the old text or the new one.

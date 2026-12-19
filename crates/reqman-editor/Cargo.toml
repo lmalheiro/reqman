@@ -9,6 +9,7 @@ rust-version = "1.88"
 
 [dependencies]
 clap = { workspace = true }
+ctrlc = { workspace = true }
 getrandom = { workspace = true }
 reqman-api = { workspace = true }
 reqman-code = { workspace = true }
@@ -19,10 +20,8 @@ reqman-ops = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
+tempfile = { workspace = true }
 tiny_http = { workspace = true }
 
 [build-dependencies]
 wasm-bindgen-cli-support = { workspace = true }
-
-[dev-dependencies]
-tempfile = { workspace = true }

@@ -650,7 +650,10 @@ impl Camera {
 
     /// Zooms, and keeps what shows at `p` there.
     pub fn zoomed(&self, p: Point, factor: f64) -> Camera {
-        let zoom = (self.zoom * factor).clamp(FARTHEST, NEAREST);
+        self.zoomed_to(p, (self.zoom * factor).clamp(FARTHEST, NEAREST))
+    }
+
+    pub fn zoomed_to(&self, p: Point, zoom: f64) -> Camera {
         let under = self.under(p);
         Camera { x: p.x - under.x * zoom, y: p.y - under.y * zoom, zoom }
     }
@@ -688,8 +691,13 @@ impl Camera {
 
     /// Moves the least that brings a node into the window.
     pub fn revealing(&self, node: &Node, window: Size, margin: f64) -> Camera {
-        let c = self.show(node.at);
-        let (w, h) = (node.size.w * self.zoom / 2.0 + margin, node.size.h * self.zoom / 2.0 + margin);
+        self.reaching(node.at, node.size, window, margin)
+    }
+
+    /// Moves the least that brings what is around a point into the window.
+    pub fn reaching(&self, at: Point, size: Size, window: Size, margin: f64) -> Camera {
+        let c = self.show(at);
+        let (w, h) = (size.w * self.zoom / 2.0 + margin, size.h * self.zoom / 2.0 + margin);
         let shift = |at: f64, half: f64, room: f64| {
             if 2.0 * half > room { room / 2.0 - at } else { at.clamp(half, room - half) - at }
         };

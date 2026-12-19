@@ -683,3 +683,98 @@ fn sections_are_read_with_what_they_place() {
     assert!(text.html.contains("<a class=\"place artifact\" href=\"#NEED-STORE.KEEP\">"), "{}", text.html);
     assert!(s.section("nowhere").is_err());
 }
+
+/// A drawing as an author writes it, with a comment, an empty line and what
+/// HTML escapes, and as the editor keeps it.
+const DRAWING: &str = "\\begin{figure}
+  \\begin{picture}(40,20) % large enough
+    \\put(0,0){A < \\reqid}
+
+  \\end{picture}
+  \\caption{A thing}
+\\end{figure}";
+const DRAWN: &str = "\\begin{figure}
+  \\begin{picture}(40,20) %
+    \\put(0,0){A < \\reqid}
+
+  \\end{picture}
+  \\caption{A thing}
+\\end{figure}";
+
+/// The HTML that holds it.
+fn drawn() -> String {
+    format!("<pre class=\"drawing\"><code>{}\n</code></pre>", DRAWN.replace('<', "&lt;"))
+}
+
+#[test]
+fn drawings_are_found_in_every_text() {
+    let f = Fixture::new();
+    assert!(!f.open().draws());
+    let body = "The tool shall keep 100\\,\\% of the\nthings it is given.";
+    f.write(
+        "doc/needs.tex",
+        &NEEDS.replace(body, &format!("{body}\n\n{DRAWING}")).replace(
+            "Nothing here yet.",
+            &format!("See:\n{DRAWING}\n\n\\localreqdiagram{{d}}{{NEED-FIND.WORD-01}}{{Find}}"),
+        ),
+    );
+    let s = f.open();
+    assert!(s.draws());
+    let doc = s.document("NEED-STORE.KEEP").unwrap();
+    assert!(doc.html.contains(&drawn()), "{}", doc.html);
+    let checked = s.check(&doc.draft).unwrap();
+    assert_eq!(checked.sketches, [api::Sketch { source: DRAWN.into(), line: 4 }]);
+    assert_eq!(checked.html, Some(doc.html));
+    // What the toolchain's own macros show comes from the whole document.
+    let section = s.section("needs.empty").unwrap().html;
+    assert!(section.contains(&drawn()) && section.matches("class=\"drawing\"").count() == 1, "{section}");
+    assert!(section.contains("<code class=\"language-latex\">\\localreqdiagram"), "{section}");
+
+    let document = s.drawn_in(Some("NEED-STORE.KEEP"));
+    assert!(document.preamble.ends_with("\\title{Fixture Specification}\n"), "{}", document.preamble);
+    assert_eq!(document.directory, f.path().canonicalize().unwrap().join("doc"));
+    assert_eq!(document.names, Some(("NEED-STORE.KEEP-01".into(), "Keep things".into())));
+    for key in [None, Some("NEED-STORE.NONE"), Some("nothing")] {
+        assert_eq!(s.drawn_in(key).names, None);
+    }
+}
+
+#[test]
+fn the_directories_with_packages_are_known() {
+    let f = Fixture::new();
+    f.write("tex/one/one.sty", "");
+    f.write("tex/one/two.cls", "");
+    f.write("tex/three.tikz", "");
+    f.write("tex/four/notes.txt", "");
+    let root = f.path().canonicalize().unwrap();
+    assert_eq!(f.open().drawn_in(None).packages, [root.join("tex"), root.join("tex/one")]);
+}
+
+#[test]
+fn a_draft_that_cannot_be_written_yet_reads_all_the_same() {
+    let f = Fixture::new();
+    let s = f.open();
+    let mut draft = api::Draft {
+        prefix: "NEED".into(),
+        body: format!("It shall.\n\n{DRAWING}"),
+        status: "draft".into(),
+        place: Some(Place::In("needs.search".into())),
+        ..Default::default()
+    };
+    let checked = s.check(&draft).unwrap();
+    assert!(checked.problems.iter().any(|p| p.field == Field::Title), "{:?}", checked.problems);
+    assert!(checked.html.unwrap().contains(&drawn()));
+    assert_eq!(checked.sketches.len(), 1);
+    // What LaTeX cannot read has no HTML, and its drawings are known still.
+    draft.body.push_str("\n\n\\begin{itemize}");
+    let checked = s.check(&draft).unwrap();
+    assert!(checked.problems.iter().any(|p| p.field == Field::Body), "{:?}", checked.problems);
+    assert_eq!((checked.html, checked.sketches.len()), (None, 1));
+
+    let mut draft = s.document("NEED-FIND.WORD").unwrap().draft;
+    draft.title.text = String::new();
+    draft.body = "It shall find \\emph{each} thing.".into();
+    let checked = s.check(&draft).unwrap();
+    assert!(checked.html.unwrap().contains("<em>each</em>"));
+    assert_eq!(checked.id, "NEED-FIND.WORD-01");
+}

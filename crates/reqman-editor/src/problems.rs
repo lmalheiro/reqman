@@ -128,7 +128,7 @@ fn round(d: &Diagnostic, from: Option<&Key>) -> Option<String> {
 }
 
 /// A message that opens with a capital letter, unless it opens with a name.
-fn sentence(message: &str) -> String {
+pub fn sentence(message: &str) -> String {
     let first = message.split(' ').next().unwrap_or("");
     let word = first.chars().all(|c| c.is_lowercase() || c == ',');
     let mut chars = message.chars();

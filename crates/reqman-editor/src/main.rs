@@ -5,6 +5,7 @@ use reqman_editor::server::Server;
 use reqman_editor::session::Session;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
+use std::time::Duration;
 
 /// Edits a specification written with reqman.sty, in a window: forms and
 /// text for each artifact, beside a graph to move through them.
@@ -53,6 +54,15 @@ fn run(args: &Args) -> Result<(), String> {
     {
         println!("No browser opened ({e}): open the address yourself.");
     }
+    // The server ends by itself, so that nothing of it stays behind. If
+    // something keeps it, the program ends all the same.
+    let stopped = server.clone();
+    ctrlc::set_handler(move || {
+        stopped.stop();
+        std::thread::sleep(Duration::from_secs(3));
+        std::process::exit(1);
+    })
+    .map_err(|e| format!("cannot wait for Ctrl+C: {e}"))?;
     server.run();
     Ok(())
 }

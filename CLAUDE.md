@@ -138,6 +138,12 @@ source in memory (`reqman-import/src/source.rs`), imports the result, runs the c
 saving writes the same texts to the files. `reqman-layout` computes the positions of the graph,
 which the page draws on a canvas (`page/draw.rs`).
 
+A drawing in a body is LaTeX, and LaTeX draws it (`reqman-editor/src/drawing.rs`): the main file's
+preamble is dumped once into a format, each drawing is one `pdflatex` run from it on a page as large
+as the drawing, `pdftocairo` makes the SVG, and SyncTeX gives the source line of each text in it. The
+page (`reqman-ui/src/page/drawing.rs`) asks for a drawing by its source, keeps the answers, and shows
+the picture in the text and large in the place of the graph.
+
 - `crates/reqman-editor/build.rs` builds the page: it runs cargo again for `reqman-ui`, into
   `target/ui`, and writes the bindings. `wasm-bindgen` and `wasm-bindgen-cli-support` must therefore be
   pinned to one version in `Cargo.toml`. With `REQMAN_UI_DIST=<dir>` the server reads the page's files
@@ -154,6 +160,16 @@ which the page draws on a canvas (`page/draw.rs`).
 - Whether an edit makes a new version is the core's rule (`edits::versions`), counted from the
   merge base with the main branch. An update of a reference is no alteration.
 - Positions in texts are UTF-16 units in `reqman-api`, and bytes everywhere else.
+- The source of a drawing is its name between the page and the server, so it must come out the same
+  from the files and from a draft: `convert::drawings` and the Markdown both take it from
+  `kept_source`, which drops comments, the indentation around it and the spaces at line ends, and
+  keeps each line in its place. Errors, clicks and the cursor count lines in it.
+- The n-th `pre.drawing` in a text's HTML is the n-th entry of `Checked::sketches`. What the
+  toolchain's own macros draw (`\localreqdiagram` and the like) needs the whole document, and stays
+  code (`convert::drawable`).
+- Nothing of LaTeX's work stays in the project: it runs in a temporary directory, without shell
+  escape. A machine without LaTeX keeps everything else of the editor (`Drawing::Unable`). The tests in
+  `reqman-editor/tests/drawing.rs` run LaTeX and check nothing where it is missing, as on CI.
 - A type's colour follows the order of the `\reqmantype` declarations (`--t0` to `--t8` in
   `assets/style.css`, checked for colour-blind readers in that order). Text never takes it, and a mark
   always has a shape and a word beside its colour (FRE-VIEW.NOCOLOUR-01).

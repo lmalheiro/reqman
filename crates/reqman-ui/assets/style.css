@@ -27,6 +27,8 @@
   --code-macro: #1c5fb0;
   --code-text: #8a4b08;
   --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px rgb(0 0 0 / .13);
+  /* LaTeX draws in black on white. */
+  --ink-of-drawings: none;
 
   /* The types, in the order of their declarations. */
   --t0: #257de0;
@@ -69,6 +71,9 @@
   --code-macro: #7db5f5;
   --code-text: #e0a35c;
   --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 10px 28px rgb(0 0 0 / .5);
+  /* Light on dark, with every hue as it was. White becomes --surface, so
+     that what a drawing fills with white does not show as a box. */
+  --ink-of-drawings: invert(.902) hue-rotate(180deg);
 
   --t0: #338ced;
   --t1: #e76624;
@@ -401,6 +406,26 @@ div.tip li { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
 .listing button { font-weight: 550; }
 .listing .note { padding: 8px 12px 20px; }
 
+/* A drawing in the place of the graph. */
+.viewer { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--stage); }
+.viewer header { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 14px; }
+.viewer .tool.wide { min-width: 54px; font-variant-numeric: tabular-nums; }
+.viewer .window { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+.viewer .window:focus-visible { outline-offset: -2px; }
+.viewer .window.finds { cursor: pointer; }
+.viewer .window.grabbed { cursor: grabbing; }
+.viewer .waits { margin-top: 18vh; }
+.paper { position: absolute; }
+.paper::before { content: ""; position: absolute; inset: -14px; border-radius: 6px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.paper img { position: relative; display: block; width: 100%; height: 100%; }
+/* The texts of the line at the cursor, and the one under the pointer. */
+.paper i { position: absolute; border-radius: 2px; pointer-events: none; }
+.paper .here { background: color-mix(in srgb, var(--match-line) 22%, transparent); outline: 2px solid var(--match-line); outline-offset: 2px; }
+.paper .over { outline: 1.5px dashed var(--ink-3); outline-offset: 2px; }
+.stops { display: block; width: 100%; padding: 9px 14px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--warning) 14%, var(--surface)); }
+button.stops:hover { text-decoration: underline; text-underline-offset: 3px; }
+.stops.note { background: var(--surface); color: var(--ink-2); }
+
 /* The pane on the right, to read. */
 .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .head { padding: 8px 12px 12px 18px; border-bottom: 1px solid var(--line); }
@@ -431,6 +456,22 @@ div.tip li { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
 .prose a.place:hover { background: var(--hover); text-decoration: none; }
 .prose a.place + a.place { margin-top: 5px; }
 .prose h1, .prose h2, .prose h3, .prose h4 { font-size: 1.05em; font-weight: 650; }
+.prose pre { margin-bottom: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; line-height: 1.5; overflow: auto; scrollbar-width: thin; }
+.prose pre code { padding: 0; background: none; }
+
+/* Drawings. In a text they are as large as on paper, where that fits. */
+.drawing { margin: 1.1em 0; }
+.drawing .picture { display: block; max-width: 100%; margin: 0 auto; border-radius: 4px; cursor: zoom-in; }
+.drawing .picture:hover { outline: 1px solid var(--line-2); outline-offset: 7px; }
+.drawing img { display: block; max-width: 100%; height: auto; }
+.drawing img, .paper img { filter: var(--ink-of-drawings); }
+.drawing .note { font-size: 13px; }
+.drawing pre { margin-top: 6px; }
+.prose .caption { margin-top: -.3em; text-align: center; font-size: 13px; color: var(--ink-2); text-wrap: balance; }
+.waits { color: var(--ink-3); text-align: center; }
+.trouble { display: flex; gap: 8px; }
+.trouble .mark { height: 1.5em; }
+.drawing .trouble { margin-top: 12px; padding: 6px 10px; border-radius: 7px; font-size: 13px; background: color-mix(in srgb, var(--warning) 14%, var(--surface)); }
 
 .kind-row { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 3px 0; }
 .kind-row .label { color: var(--ink-3); padding-top: 2px; }
@@ -473,17 +514,22 @@ textarea.field { display: block; resize: none; line-height: 1.5; overflow: hidde
 .words .length { position: absolute; right: 9px; top: 7px; padding-left: 8px; background: var(--field); font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .words .length.over { color: var(--critical); font-weight: 600; }
 .words input.field { padding-right: 58px; }
-.text-panes { display: grid; gap: 10px; }
-@container (min-width: 780px) { .text-panes { grid-template-columns: 1fr 1fr; } }
+/* No wider than the pane, however long a line of code in them is. */
+.text-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@container (min-width: 780px) { .text-panes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .body-editor { display: flex; flex-direction: column; border: 1px solid var(--line-2); border-radius: 9px; background: var(--field); overflow: hidden; }
 .body-editor:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .body-editor .bar { display: flex; align-items: center; gap: 1px; padding: 3px 10px 3px 4px; border-bottom: 1px solid var(--line); background: var(--surface); }
-.body-editor .bar .quiet { font-size: 11.5px; }
+.body-editor .bar .quiet { margin-left: 8px; font-size: 11.5px; }
 .body-editor .code { display: flex; min-height: 132px; max-height: 62vh; overflow: hidden; }
-.body-editor .cm-editor { flex: 1; min-width: 0; }
+/* Brought into view, it comes with its toolbar. */
+.body-editor .cm-editor { flex: 1; min-width: 0; scroll-margin: 50px 0 14px; }
 .preview { position: relative; min-height: 120px; padding: 30px 16px 18px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }
 .preview .corner { position: absolute; top: 9px; left: 16px; font-size: 11.5px; color: var(--ink-3); }
 .preview .prose code { background: var(--surface); }
+.preview .prose pre code { background: none; }
+.preview .picture { padding: 12px; background: var(--surface); cursor: pointer; }
+.preview .picture:hover { outline-offset: 0; }
 .form section { margin-top: 24px; scroll-margin: 12px; }
 .link-row { display: grid; grid-template-columns: 138px minmax(0, 1fr) auto; gap: 7px; align-items: start; margin-bottom: 7px; }
 .link-row:has(.state) { grid-template-columns: 138px minmax(0, 1fr) auto auto; }
@@ -528,6 +574,11 @@ textarea.field { display: block; resize: none; line-height: 1.5; overflow: hidde
 .notice { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--raised); box-shadow: var(--shadow); }
 .notice > .icon { color: var(--good); }
 .notice.bad { border-color: var(--critical); }
+
+/* Only where LaTeX takes a while. */
+.waits { animation: appear .2s .35s both; }
+.old img { opacity: .4; transition: opacity .2s .5s; }
+@keyframes appear { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: no-preference) {
   .section .fold .icon { transition: transform .12s; }

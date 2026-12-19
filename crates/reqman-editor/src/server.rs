@@ -5,6 +5,7 @@
 //! page of the browser, and no other user who does not know it, reads or
 //! writes the specification through it.
 
+use crate::drawing::Drawings;
 use crate::session::{Answer, Session};
 use reqman_api as api;
 use serde::Serialize;
@@ -30,12 +31,14 @@ const FILES: &[(&str, &str, &[u8])] = &[
 /// server reads them there at each request, instead of its own.
 const ELSEWHERE: &str = "REQMAN_UI_DIST";
 
-/// What the page may load: its own files, and nothing from elsewhere.
+/// What the page may load: its own files, the pictures that it makes of the
+/// drawings, and nothing from elsewhere.
 const POLICY: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; \
-                      img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'";
+                      img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'";
 
-/// How many requests are answered at a time. The session answers one.
-const WORKERS: usize = 4;
+/// How many requests are answered at a time. The session answers one, and
+/// some may wait for LaTeX.
+const WORKERS: usize = 8;
 
 /// More than any draft takes.
 const LARGEST: u64 = 8 * 1024 * 1024;
@@ -43,6 +46,7 @@ const LARGEST: u64 = 8 * 1024 * 1024;
 pub struct Server {
     http: tiny_http::Server,
     session: Mutex<Session>,
+    drawings: Drawings,
     key: String,
     port: u16,
     files: Option<PathBuf>,
@@ -59,6 +63,7 @@ impl Server {
         Ok(Arc::new(Server {
             http,
             session: Mutex::new(session),
+            drawings: Drawings::new(),
             key: bytes.iter().map(|b| format!("{b:02x}")).collect(),
             port,
             files: std::env::var_os(ELSEWHERE).map(PathBuf::from),
@@ -72,6 +77,14 @@ impl Server {
 
     /// Answers requests until `stop`.
     pub fn run(self: &Arc<Server>) {
+        // LaTeX takes longest over its first drawing, so it starts now.
+        let server = self.clone();
+        let ahead = std::thread::spawn(move || {
+            let document = Some(server.session()).filter(|s| s.draws()).map(|s| s.drawn_in(None));
+            if let Some(document) = document {
+                server.drawings.prepare(&document);
+            }
+        });
         let workers: Vec<_> = (0..WORKERS)
             .map(|_| {
                 let server = self.clone();
@@ -82,12 +95,14 @@ impl Server {
                 })
             })
             .collect();
-        for w in workers {
+        for w in workers.into_iter().chain([ahead]) {
             let _ = w.join();
         }
+        self.drawings.clear();
     }
 
     pub fn stop(&self) {
+        self.drawings.stop();
         for _ in 0..WORKERS {
             self.http.unblock();
         }
@@ -147,6 +162,11 @@ impl Server {
             }
             (Method::Get, "artifact") => reply(self.session().document(rest)),
             (Method::Get, "section") => reply(self.session().section(rest)),
+            (Method::Post, "drawing") => with(request, |d: api::Draw| {
+                // LaTeX takes its time, and the session is free meanwhile.
+                let document = self.session().drawn_in(d.key.as_deref());
+                Ok(self.drawings.draw(&document, &d.source))
+            }),
             (Method::Post, "check") => with(request, |d: api::Draft| self.session().check(&d)),
             (Method::Post, "save") => with(request, |d: api::Save| self.session().save(&d)),
             (Method::Post, "delete") => with(request, |d: api::Delete| self.session().delete(&d)),

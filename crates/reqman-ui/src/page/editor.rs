@@ -5,11 +5,13 @@
 // IMP-UI.FORMS-01: satisfy FDS-EDIT.VALIDATE-02 partial: the forms, each breach at its field with the rule it breaches, and those that the edit brings in elsewhere; the rules run in the editor's local server, not yet in a worker of the page
 
 use super::body::BodyEditor;
+use super::drawing::{DrawingButton, Sketched};
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::picker::ArtifactField;
 use super::reader::Prose;
 use super::store::{Dialog, Editing, Picking, store};
 use super::{artifact_name, count, phrase};
+use crate::drawing;
 use crate::marks::Mark;
 use crate::route::Shown;
 use crate::starts;
@@ -30,6 +32,7 @@ pub fn Editor(editing: Editing) -> impl IntoView {
     let shown = e.shown.get_untracked();
     let is_new = matches!(shown, Shown::New(_));
     let reveal = RwSignal::new(None);
+    let sketched = Sketched::new(e, reveal);
     // Nothing is missing from a new artifact before the user starts it.
     let blank = Memo::new(move |_| is_new && !e.changed());
 
@@ -63,11 +66,17 @@ pub fn Editor(editing: Editing) -> impl IntoView {
         now.or_else(|| before.cloned()).unwrap_or_else(|| e.was.with(|w| w.html.clone()))
     });
     let passages = Signal::derive(move || {
+        let body = e.draft.with_untracked(|d| d.body.clone());
+        let stopped = sketched.stopped.get().into_iter().filter_map(|s| {
+            let (from, to) = drawing::passage(&body, s.line)?;
+            Some((from, to, false, format!("Not drawn: {}", s.message)))
+        });
         checked()
             .problems
             .iter()
             .filter(|p| p.field == Field::Body && p.severity != Severity::Open)
             .filter_map(|p| p.span.map(|(from, to)| (from, to, p.severity == Severity::Error, p.message.clone())))
+            .chain(stopped)
             .collect::<Vec<_>>()
     });
     // A relationship drawn on the graph shows in the form. Otherwise the user
@@ -117,6 +126,7 @@ pub fn Editor(editing: Editing) -> impl IntoView {
         }
     };
     let close = shown.clone();
+    let key = shown.artifact().map(str::to_string);
     view! {
         <header class="head">
             <div class="line">
@@ -182,10 +192,12 @@ pub fn Editor(editing: Editing) -> impl IntoView {
             <div class="row-field">
                 <span class="label">"Text"</span>
                 <div class="text-panes">
-                    <BodyEditor editing=e problems=passages reveal start=!is_new && !drawn />
+                    <BodyEditor editing=e problems=passages reveal cursor=sketched.cursor start=!is_new && !drawn>
+                        <DrawingButton sketched />
+                    </BodyEditor>
                     <div class="preview">
                         <span class="corner">"As it reads"</span>
-                        <Prose html />
+                        <Prose html key choose=sketched.choose />
                     </div>
                 </div>
                 <Problems e fields=vec![Field::Body] reveal=reveal />
@@ -213,13 +225,19 @@ pub fn Editor(editing: Editing) -> impl IntoView {
                     }
                 })}
         </div>
-        <Effects e is_new blank />
+        <Effects e is_new blank stopped=Signal::derive(move || sketched.stopped.with(Vec::len)) />
     }
 }
 
 /// What saving would do, or what stands in its way.
 #[component]
-fn Effects(e: Editing, is_new: bool, blank: Memo<bool>) -> impl IntoView {
+fn Effects(
+    e: Editing,
+    is_new: bool,
+    blank: Memo<bool>,
+    /// How many of its drawings LaTeX cannot draw.
+    stopped: Signal<usize>,
+) -> impl IntoView {
     let store = store();
     let words = move || {
         let Some(c) = e.checked.get() else { return view! { <span class="quiet">"Checking…"</span> }.into_any() };
@@ -268,8 +286,12 @@ fn Effects(e: Editing, is_new: bool, blank: Memo<bool>) -> impl IntoView {
         if c.settled > 0 {
             says.push(format!("{} settled", count(c.settled, "problem", "problems")));
         }
+        let stopped = stopped.get();
+        if stopped > 0 {
+            says.push(count(stopped, "drawing that LaTeX cannot draw", "drawings that LaTeX cannot draw"));
+        }
         view! {
-            {(new > 0).then(|| view! { <MarkIcon mark=Mark::Breach /> })}
+            {(new + stopped > 0).then(|| view! { <MarkIcon mark=Mark::Breach /> })}
             <span>{says.join(" · ")}</span>
         }
         .into_any()
@@ -319,11 +341,21 @@ fn Naming(e: Editing, is_new: bool) -> impl IntoView {
             }
         });
     };
+    let section = Memo::new(move |_| {
+        let place = e.draft.with(|d| d.place.clone());
+        store.index.with(|ix| match place {
+            Some(Place::After(k)) => ix.get(&k).map(|a| a.section.clone()),
+            Some(Place::In(s)) => Some(s),
+            None => None,
+        })
+    });
     let places = Signal::derive(move || {
+        let here = section.get();
         store.index.with(|ix| {
             let mut out: Vec<(String, String)> = Vec::new();
             for s in &ix.spec.sections {
-                if s.open {
+                // One that takes no more at its end may still hold the place.
+                if s.open || here.as_ref() == Some(&s.name) {
                     out.push((
                         format!("in:{}", s.name),
                         format!("{}{}", "\u{2003}".repeat(s.depth.saturating_sub(1)), s.title.replace('`', "")),
@@ -331,14 +363,6 @@ fn Naming(e: Editing, is_new: bool) -> impl IntoView {
                 }
             }
             out
-        })
-    });
-    let section = Memo::new(move |_| {
-        let place = e.draft.with(|d| d.place.clone());
-        store.index.with(|ix| match place {
-            Some(Place::After(k)) => ix.get(&k).map(|a| a.section.clone()),
-            Some(Place::In(s)) => Some(s),
-            None => None,
         })
     });
     let after = Signal::derive(move || {

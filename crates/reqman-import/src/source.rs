@@ -1313,6 +1313,7 @@ Text.\n\
             "\\begin{align*} a_1 &= b^2 \\end{align*} and \\[ a_1 \\] and \\(b_1\\)",
             "\\begin{longtable}{ll} a & b \\end{longtable}",
             "\\begin{figure}\\begin{tikzpicture}\\node (a_b) {x}; & ^\\end{tikzpicture}\\end{figure}",
+            "\\begin{tikzcd} a & b \\end{tikzcd}",
         ];
         for body in none {
             assert_eq!(lint(body), vec![], "{body}");
@@ -1323,8 +1324,8 @@ Text.\n\
             [("write `\\_`, unless `\\citep` reads `_` in its own way".to_string(), false)]
         );
         assert_eq!(
-            doubts("\\begin{tikzcd} a & b \\end{tikzcd}"),
-            [("write `\\&`, unless `tikzcd` reads `&` in its own way".to_string(), false)]
+            doubts("\\begin{bytefield}{8} a & b \\end{bytefield}"),
+            [("write `\\&`, unless `bytefield` reads `&` in its own way".to_string(), false)]
         );
     }
 

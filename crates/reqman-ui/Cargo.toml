@@ -24,9 +24,12 @@ leptos = { workspace = true }
 wasm-bindgen = { workspace = true }
 wasm-bindgen-futures = { workspace = true }
 web-sys = { workspace = true, features = [
+    "Blob",
+    "BlobPropertyBag",
     "CanvasRenderingContext2d",
     "Clipboard",
     "DomRect",
+    "FocusOptions",
     "Headers",
     "History",
     "HtmlCanvasElement",
@@ -45,4 +48,5 @@ web-sys = { workspace = true, features = [
     "ScrollLogicalPosition",
     "Storage",
     "TextMetrics",
+    "Url",
 ] }

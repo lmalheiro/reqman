@@ -133,7 +133,7 @@ fn Modal(dialog: Dialog) -> impl IntoView {
                 ("Ctrl S", "Save"),
                 ("N", "New artifact"),
                 ("[  ]", "The artifact before or after, in the document"),
-                ("+  −  0", "Zoom the graph, or fit it to the window"),
+                ("+  −  0", "Zoom the graph or a drawing, or fit it to the window"),
                 ("Esc", "Close what is open"),
                 ("Alt ←  Alt →", "Back and forward, as in any page"),
             ];
@@ -143,6 +143,10 @@ fn Modal(dialog: Dialog) -> impl IntoView {
                 ("Right click", "What can be done with an artifact"),
                 ("Drag the knob", "Draw a relationship, from the left side of a card to another card"),
                 ("Drag  Wheel", "Move the graph, and zoom it"),
+            ];
+            let drawings = [
+                ("Click", "Open it large; while you edit, go to the line that draws what you click"),
+                ("Drag  Wheel", "Move it, and zoom it"),
             ];
             let list = |entries: &[(&'static str, &'static str)]| {
                 let entry = |&(how, what): &(&'static str, &'static str)| {
@@ -167,6 +171,8 @@ fn Modal(dialog: Dialog) -> impl IntoView {
                 {list(&keys)}
                 <h3>"On the graph"</h3>
                 {list(&mouse)}
+                <h3>"On a drawing"</h3>
+                {list(&drawings)}
                 <div class="line end">
                     <button class="button main" autofocus on:click=move |_| close()>
                         "Close"

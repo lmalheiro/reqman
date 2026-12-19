@@ -6,7 +6,7 @@
 // Colours and fonts are the page's own, through its CSS variables, so the
 // editor follows the page's theme by itself.
 
-import {Decoration, EditorView, MatchDecorator, ViewPlugin, drawSelection, dropCursor, highlightSpecialChars, keymap, placeholder} from "@codemirror/view"
+import {Decoration, EditorView, MatchDecorator, ViewPlugin, drawSelection, dropCursor, highlightActiveLine, highlightSpecialChars, keymap, placeholder} from "@codemirror/view"
 import {Annotation, EditorSelection, EditorState} from "@codemirror/state"
 import {defaultKeymap, history, historyKeymap} from "@codemirror/commands"
 import {HighlightStyle, StreamLanguage, bracketMatching, indentUnit, syntaxHighlighting} from "@codemirror/language"
@@ -27,6 +27,9 @@ const theme = EditorView.theme({
     backgroundColor: "var(--selection)",
   },
   ".cm-selectionMatch": {backgroundColor: "var(--match)"},
+  // The selection lies under it.
+  ".cm-activeLine": {backgroundColor: "transparent"},
+  "&.cm-focused .cm-activeLine": {backgroundColor: "color-mix(in srgb, var(--ink) 5%, transparent)"},
   ".cm-placeholder": {color: "var(--ink-3)"},
   "&.cm-focused .cm-matchingBracket": {backgroundColor: "var(--match)", outline: "none"},
   ".cm-lintRange-error": {backgroundImage: "none", textDecoration: "underline wavy var(--critical) 1px", textUnderlineOffset: "3px"},
@@ -153,7 +156,9 @@ function phrase(message) {
 }
 
 export class TextEditor {
-  constructor(parent, text, label, changed, offer) {
+  /// `changed` takes each new text, and `moved` the line that the cursor is
+  /// in, counted from 1, while the text has the focus.
+  constructor(parent, text, label, changed, moved, offer) {
     this.view = new EditorView({
       parent,
       state: EditorState.create({
@@ -169,6 +174,7 @@ export class TextEditor {
           StreamLanguage.define(stex),
           syntaxHighlighting(highlight),
           unspelled,
+          highlightActiveLine(),
           bracketMatching(),
           closeBrackets(),
           highlightSelectionMatches(),
@@ -186,6 +192,9 @@ export class TextEditor {
           EditorView.contentAttributes.of({"aria-label": label, spellcheck: "true", autocorrect: "off"}),
           EditorView.updateListener.of(u => {
             if (u.docChanged && !u.transactions.some(t => t.annotation(fromOutside))) changed(u.state.doc.toString())
+            if (u.view.hasFocus && (u.docChanged || u.selectionSet || u.focusChanged)) {
+              moved(u.state.doc.lineAt(u.state.selection.main.head).number)
+            }
           }),
           theme,
         ],
@@ -257,10 +266,19 @@ export class TextEditor {
     startCompletion(this.view)
   }
 
-  /// Shows and selects a passage.
+  /// Shows and selects a passage, amid the text around it unless it is in
+  /// view already.
   show(from, to) {
+    this.view.dom.scrollIntoView({block: "nearest"})
     const end = this.view.state.doc.length
-    this.view.dispatch({selection: {anchor: Math.min(from, end), head: Math.min(to, end)}, scrollIntoView: true})
+    const anchor = Math.min(from, end)
+    const at = this.view.coordsAtPos(anchor)
+    const shows = y => this.view.contentDOM.contains(document.elementFromPoint(at.left + 1, y))
+    const seen = at && shows(at.top + 1) && shows(at.bottom - 1)
+    this.view.dispatch({
+      selection: {anchor, head: Math.min(to, end)},
+      effects: seen ? [] : EditorView.scrollIntoView(anchor, {y: "center"}),
+    })
     this.view.focus()
   }
 

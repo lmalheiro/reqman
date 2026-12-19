@@ -1,6 +1,7 @@
 //! What the page knows, and what its user can do: one set of signals that
 //! every part of the page reads, and the actions that change them.
 
+use super::drawing::Drawings;
 use super::net::{self, Failure};
 use crate::index::{Index, Match};
 use crate::marks::Mark;
@@ -48,6 +49,17 @@ pub struct Store {
     /// nothing is chosen.
     added: StoredValue<Option<Picking>>,
     pub saving: RwSignal<bool>,
+
+    pub drawings: Drawings,
+    /// The drawing that shows in the place of the graph.
+    pub viewing: RwSignal<Option<Viewing>>,
+    /// The line of that drawing that the user chose in its picture.
+    pub chosen: RwSignal<Option<u32>>,
+    /// Whether a drawing shows there as soon as the cursor is in its source,
+    /// in the form that is open.
+    pub beside: RwSignal<bool>,
+    /// Which drawing of its text the cursor goes to in the form that opens.
+    pub aim: RwSignal<Option<usize>>,
 
     /// The artifact whose choices are open, and where.
     pub menu: RwSignal<Option<Menu>>,
@@ -130,6 +142,19 @@ impl Editing {
 pub struct Picking {
     pub shown: Shown,
     pub field: Field,
+}
+
+/// A drawing that shows large.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Viewing {
+    /// Names the drawing, whatever its source says now.
+    pub name: String,
+    pub source: String,
+    /// The artifact that holds it, and which drawing of its text it is.
+    pub key: Option<String>,
+    pub at: usize,
+    /// The line of it that the cursor is in, while it is edited.
+    pub line: Option<u32>,
 }
 
 /// An artifact, and the point of the page where its choices open.
@@ -238,6 +263,11 @@ impl Store {
             picking: RwSignal::new(None),
             added: StoredValue::new(None),
             saving: RwSignal::new(false),
+            drawings: Drawings::new(),
+            viewing: RwSignal::new(None),
+            chosen: RwSignal::new(None),
+            beside: RwSignal::new(true),
+            aim: RwSignal::new(None),
             menu: RwSignal::new(None),
             related: RwSignal::new(None),
             dialog: RwSignal::new(None),
@@ -276,7 +306,7 @@ impl Store {
         self.index.get_untracked()
     }
 
-    fn number(self) -> u32 {
+    pub fn number(self) -> u32 {
         self.numbers.update_value(|n| *n += 1);
         self.numbers.get_value()
     }
@@ -541,6 +571,21 @@ impl Store {
         self.edit_with(key, |_| {});
     }
 
+    /// Opens an artifact for editing, with the cursor at one of its drawings.
+    pub fn edit_drawing(self, key: &str, at: usize) {
+        self.aim.set(Some(at));
+        self.beside.set(true);
+        self.edit(key);
+    }
+
+    /// Gives its place back to the graph.
+    pub fn close_drawing(self) {
+        if self.viewing.with_untracked(|v| v.as_ref().is_some_and(|v| v.line.is_some())) {
+            self.beside.set(false);
+        }
+        self.viewing.set(None);
+    }
+
     /// Opens an artifact for editing, with a change made to it already.
     pub fn edit_with(self, key: &str, change: impl FnOnce(&mut Draft) + 'static) {
         let key = key.to_string();
@@ -554,6 +599,8 @@ impl Store {
                 }
                 self.stop_picking();
                 self.show(&key);
+            } else {
+                self.aim.set(None);
             }
         });
     }

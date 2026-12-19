@@ -3,6 +3,7 @@
 
 // IMP-UI.READER-01: satisfy FRE-VIEW.DETAIL-01
 
+use super::drawing::Figures;
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::net;
 use super::store::{Dialog, Store, store};
@@ -12,6 +13,7 @@ use crate::marks::Mark;
 use crate::route::{Scope, Shown};
 use crate::starts;
 use leptos::ev;
+use leptos::html;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use reqman_api::{Artifact, Change, Document, Problem, SectionText, Severity};
@@ -27,10 +29,37 @@ fn link_at(target: Option<web_sys::EventTarget>) -> Option<(web_sys::Element, St
 }
 
 /// Text that the server rendered. Its links lead to other artifacts and
-/// sections, which the graph follows.
+/// sections, which the graph follows, and a picture stands for each of its
+/// drawings.
 #[component]
-pub fn Prose(#[prop(into)] html: Signal<String>, #[prop(default = "prose")] class: &'static str) -> impl IntoView {
+pub fn Prose(
+    #[prop(into)] html: Signal<String>,
+    #[prop(default = "prose")] class: &'static str,
+    /// The artifact whose text it is.
+    #[prop(optional_no_strip)]
+    key: Option<String>,
+    /// What a click on a drawing does, given which it is and the line of it.
+    #[prop(optional)]
+    choose: Option<Callback<(usize, u32)>>,
+) -> impl IntoView {
     let store = store();
+    let text = NodeRef::<html::Div>::new();
+    let figures = StoredValue::new_local(Figures::new(key, choose));
+    Effect::new(move |before: Option<String>| {
+        let now = html.get();
+        let Some(div) = text.get() else { return before.unwrap_or_default() };
+        if before.as_ref() != Some(&now)
+            && let Ok(fresh) = document().create_element("div")
+        {
+            fresh.set_inner_html(&now);
+            figures.update_value(|f| f.place(&fresh));
+            div.set_text_content(None);
+            while let Some(child) = fresh.first_child() {
+                let _ = div.append_child(&child);
+            }
+        }
+        now
+    });
     let click = move |e: ev::MouseEvent| {
         let Some((_, href)) = link_at(e.target()) else { return };
         e.prevent_default();
@@ -52,8 +81,8 @@ pub fn Prose(#[prop(into)] html: Signal<String>, #[prop(default = "prose")] clas
     };
     view! {
         <div
+            node_ref=text
             class=class
-            inner_html=move || html.get()
             on:click=click
             on:mouseover=over
             on:mouseleave=move |_| store.hover.set(None)
@@ -105,8 +134,9 @@ pub fn Reader(key: String) -> impl IntoView {
             view! {
                 <Head i />
                 <div class="scroll pad">
-                    {notes(&ix, a)} <Prose html /> {relationships(store, &ix, i)} {coverage(store, &ix, a)}
-                    {problems(a)} {move || document.get().map(|d| extras(&store.index.get(), &d))} <p class="source">
+                    {notes(&ix, a)} <Prose html key=Some(a.key.clone()) /> {relationships(store, &ix, i)}
+                    {coverage(store, &ix, a)} {problems(a)}
+                    {move || document.get().map(|d| extras(&store.index.get(), &d))} <p class="source">
                         <a href=source_link(&ix, &a.file, a.line) title="Open in Visual Studio Code">
                             <Icon name="file" />
                             {format!("{}:{}", a.file, a.line)}

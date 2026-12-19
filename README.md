@@ -64,8 +64,9 @@ repository root:
 cargo run --release -p reqman-editor
 ```
 
-It needs `git` and the Rust toolchain that `rust-toolchain.toml` pins, and
-neither LaTeX nor Node. The first build takes a few minutes.
+It needs `git` and the Rust toolchain that `rust-toolchain.toml` pins, and not
+Node. LaTeX is needed only to show diagrams. The first build takes a few
+minutes.
 
 - **The graph** shows the domains, the artifacts of one domain, those around
   one artifact, or all of them. Click an artifact to open it, and
@@ -79,6 +80,11 @@ neither LaTeX nor Node. The first build takes a few minutes.
   references that follow it. A relationship's other end is chosen from a
   list or clicked on the graph, and a relationship can also be drawn from
   one card to another.
+- **Diagrams** show in the text as LaTeX draws them in the PDF, sequence
+  diagrams and other TikZ pictures among them. Click one to see it large.
+  While you edit, the diagram at the cursor stays beside its code and follows
+  what you type. An error shows on its line, and a click on a message in the
+  picture leads to the line that writes it.
 - **Saving** writes the `.tex` files in `docs/`, and changes only the lines
   that the edit concerns. It can be undone. The editor commits nothing:
   `git diff` shows what it wrote. It never changes source code: code that
@@ -87,6 +93,11 @@ neither LaTeX nor Node. The first build takes a few minutes.
 The text between the artifacts can be read in the editor, but is edited in
 the `.tex` files; the editor notices when they change. It does not build the
 PDF and does not regenerate `spec/`.
+
+To draw diagrams, the editor runs `pdflatex`, with the packages that the
+document loads, and `pdftocairo` (in `poppler-utils`). Without them it shows a
+diagram's code and says what is missing; everything else works. LaTeX runs
+without shell escape, so a document cannot start other programs through it.
 
 The server behind the page answers only this machine, and only a page that
 holds the key in the address that the program prints.

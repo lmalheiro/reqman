@@ -5,6 +5,7 @@
 //! that reads and writes the sources, and a front end, `reqman-ui`, that it
 //! shows in the browser. Nothing leaves the machine.
 
+pub mod drawing;
 pub mod problems;
 pub mod server;
 pub mod session;

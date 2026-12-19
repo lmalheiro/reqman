@@ -21,7 +21,9 @@ pub struct Loss {
 
 /// Environments and macros that only TeX can draw, kept as LaTeX. A macro
 /// comes with the number of its arguments in braces.
-pub(crate) const LOSS_ENVS: &[&str] = &["tikzpicture", "sequencediagram", "sdblock"];
+pub const LOSS_ENVS: &[&str] = &[
+    "tikzpicture", "sequencediagram", "sdblock", "pgfpicture", "tikzcd", "circuitikz", "forest", "picture",
+];
 const LOSS_MACROS: &[(&str, usize)] = &[
     ("includereqstereotypes", 0),
     ("reqoverviewdiagram", 0),
@@ -58,6 +60,9 @@ const DROP_SEVERAL: &[(&str, usize)] = &[
     ("setcounter", 2),
     ("reqdiaglink", 2),
 ];
+
+/// The floats, which a drawing often stands in.
+pub const FLOATS: &[&str] = &["figure", "figure*", "table", "table*"];
 
 /// Macros that draw an artifact among its neighbours. In an artifact they are
 /// dropped, as the predecessor's post-processor does: reqman draws that
@@ -187,7 +192,7 @@ fn guard_start(par: String) -> String {
 
 /// The position after the star and the `n` arguments of a macro, each with
 /// the optional ones before it. The macro's name ends at `i`.
-fn after_arguments(text: &str, i: usize, n: usize) -> usize {
+pub fn after_arguments(text: &str, i: usize, n: usize) -> usize {
     let mut end = i + usize::from(text[i..].starts_with('*'));
     for _ in 0..n {
         while let Some((_, e)) = latex::opt_arg(text, end) {
@@ -201,6 +206,75 @@ fn after_arguments(text: &str, i: usize, n: usize) -> usize {
 /// How many arguments a macro takes, if `table` holds it.
 fn arguments(table: &[(&str, usize)], name: &str) -> Option<usize> {
     table.iter().find(|(m, _)| *m == name).map(|(_, n)| *n)
+}
+
+/// What is kept of a construct: its LaTeX without the comments, the
+/// indentation of the text around it and the spaces at the ends of its lines,
+/// none of which says anything. Each line stays in its place.
+fn kept_source(stripped: &str) -> String {
+    let text = stripped.replace(JOIN, "%");
+    let mut lines = text.trim().split('\n').map(str::trim_end);
+    let mut out = lines.next().unwrap_or_default().to_string();
+    let indent = |l: &str| l.len() - l.trim_start_matches([' ', '\t']).len();
+    let common = lines.clone().filter(|l| !l.trim().is_empty()).map(indent).min().unwrap_or(0);
+    for l in lines {
+        out.push('\n');
+        out.push_str(l.get(common..).unwrap_or_default());
+    }
+    out
+}
+
+/// Whether LaTeX, given this much of the sources alone, can draw it. What the
+/// toolchain's own macros show comes from the rest of the document.
+pub fn drawable(source: &str) -> bool {
+    let shows = |m: &str| {
+        let holds = |(p, _)| !source[p + 1 + m.len()..].starts_with(|c: char| c.is_ascii_alphabetic());
+        source.match_indices(&format!("\\{m}")).any(holds)
+    };
+    let (pictures, reports): (Vec<_>, Vec<_>) = LOSS_MACROS.iter().partition(|(m, _)| *m == "includegraphics");
+    let drawn = LOSS_ENVS.iter().any(|e| source.contains(&format!("\\begin{{{e}}}")));
+    (drawn || pictures.iter().any(|(m, _)| shows(m))) && !reports.iter().any(|(m, _)| shows(m))
+}
+
+/// A drawing in a text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Drawing {
+    pub span: Range<usize>,
+    /// Its LaTeX as the Markdown keeps it. A line of it is the same line of
+    /// the span.
+    pub source: String,
+}
+
+/// The drawings of a text, in the order in which its Markdown keeps them.
+pub fn drawings(text: &str) -> Vec<Drawing> {
+    // At the same length, so that each place is the text's own.
+    let masked = source::mask_comments(text);
+    let mut out = Vec::new();
+    let mut i = 0;
+    while let Some(at) = masked[i..].find('\\').map(|p| p + i) {
+        let Some((name, after)) = latex::macro_at(&masked, at) else { break };
+        i = after;
+        let end = if name == "begin" {
+            let environment = latex::arg(&masked, after)
+                .and_then(|(env, _)| latex::environment(&masked, at, env).map(|(_, _, end)| (env, end)));
+            match environment {
+                Some((env, end)) if LOSS_ENVS.contains(&env) || FLOATS.contains(&env) => Some(end),
+                Some(("verbatim", end)) => {
+                    i = end;
+                    None
+                }
+                _ => None,
+            }
+        } else {
+            (name == "includegraphics").then(|| after_arguments(&masked, after, 1))
+        };
+        if let Some(end) = end.filter(|&end| drawable(&masked[at..end])) {
+            let source = kept_source(&latex::strip_comments(&text[at..end]));
+            out.push(Drawing { span: at..end, source });
+            i = end;
+        }
+    }
+    out
 }
 
 /// The paragraph of an artifact's body that its readers see first.
@@ -236,8 +310,7 @@ impl<'a> Converter<'a> {
             construct: construct.to_string(),
             kept: "the LaTeX source, without its comments, in a fenced block marked as LaTeX".to_string(),
         });
-        let original = original.replace(JOIN, "%").trim().to_string();
-        format!("```latex\n{original}\n```")
+        format!("```latex\n{}\n```", kept_source(original))
     }
 
     /// Converts block-level LaTeX: paragraphs, lists, tables, floats.
@@ -333,7 +406,7 @@ impl<'a> Converter<'a> {
     fn environment(&mut self, env: &str, whole: &str, inner: &str, line: u32) -> String {
         // The placement of a float, as in \begin{table}[tb].
         let inner = match (env, latex::opt_arg(inner, 0)) {
-            ("table" | "table*" | "figure" | "figure*", Some((_, e))) => &inner[e..],
+            (float, Some((_, e))) if FLOATS.contains(&float) => &inner[e..],
             _ => inner,
         };
         match env {
@@ -341,7 +414,7 @@ impl<'a> Converter<'a> {
             "tabular" | "tabular*" | "tabularx" | "xltabular" | "longtable" => {
                 self.table(env, inner, None, line)
             }
-            "table" | "table*" | "figure" | "figure*" => self.float(env, whole, inner, line),
+            _ if FLOATS.contains(&env) => self.float(env, whole, inner, line),
             _ if LOSS_ENVS.contains(&env) => self.loss(line, &format!("{env} environment"), whole),
             "verbatim" => format!("```\n{}\n```", inner.trim_matches('\n')),
             "equation" | "equation*" | "align" | "align*" | "displaymath" => {
@@ -1035,5 +1108,67 @@ mod tests {
         assert!(md.contains("*Figure: A drawing*"), "{md}");
         assert_eq!(c.losses.len(), 1);
         assert_eq!(c.losses[0].line, 3);
+    }
+
+    #[test]
+    fn a_drawing_is_the_same_wherever_it_is_read() {
+        let figure = "\\begin{figure}[H] % here\n  \\centering\n  % \\begin{tikzpicture}\n  \\begin{tikzpicture}\n    \
+                      \\node {50\\,\\%}; % half\n\n    \\draw (0,0);\n  \\end{tikzpicture}\n  \\caption{Half}\n\\end{figure}";
+        let kept = "\\begin{figure}[H] %\n  \\centering\n  %\n  \\begin{tikzpicture}\n    \\node {50\\,\\%}; %\n\n    \
+                    \\draw (0,0);\n  \\end{tikzpicture}\n  \\caption{Half}\n\\end{figure}";
+        assert_eq!(drawings(figure), [Drawing { span: 0..figure.len(), source: kept.to_string() }]);
+        // Neither where a file has it, nor the spaces that end its lines, make
+        // another drawing of it.
+        let indented = format!("It shall.\n\n    {}\n", figure.replace('\n', "  \n    "));
+        let found = drawings(&format!("{indented}\nMore."));
+        assert_eq!(found.iter().map(|d| d.source.as_str()).collect::<Vec<_>>(), [kept]);
+        assert_eq!(latex::line_at(&indented, found[0].span.start, 1), 3);
+        assert_eq!(kept.lines().count(), indented[found[0].span.clone()].lines().count());
+    }
+
+    /// The LaTeX that a Markdown text keeps, without what indents it there.
+    fn fenced(md: &str) -> Vec<String> {
+        let mut out: Vec<Vec<&str>> = vec![];
+        let mut inside = None;
+        for line in md.lines() {
+            match inside {
+                None => {
+                    inside = line.find("```latex");
+                    out.extend(inside.map(|_| vec![]));
+                }
+                Some(_) if line.trim() == "```" => inside = None,
+                Some(indent) => out.last_mut().unwrap().push(line.get(indent..).unwrap_or_default()),
+            }
+        }
+        out.iter().map(|lines| lines.join("\n")).collect()
+    }
+
+    #[test]
+    fn the_drawings_are_those_that_the_markdown_keeps() {
+        let picture = "\\begin{tikzpicture}\n\\node {a};\n\\end{tikzpicture}";
+        let table = "\\begin{table}\n\\begin{tabular}{l}a\\end{tabular}\n\\end{table}";
+        let body = format!(
+            "One: {picture}\n\n\\begin{{itemize}}\n\\item {picture}\n\\end{{itemize}}\n\n{table}\n\n\
+             \\begin{{figure}}\\includegraphics[width=3cm]{{b}}\\end{{figure}}\n\n% {picture}\n\n\
+             \\begin{{figure}}\\localreqdiagram{{d}}{{ABC-X-01}}{{X}}\\end{{figure}}\n\n\\includegraphics*[scale=2][a]{{c}}."
+        );
+        let (md, ..) = conv_in(&body, None);
+        let kept: Vec<String> = fenced(&md).into_iter().filter(|s| drawable(s)).collect();
+        let found = drawings(&body);
+        assert_eq!(found.iter().map(|d| d.source.as_str()).collect::<Vec<_>>(), kept);
+        assert_eq!(kept.len(), 4, "{md}");
+        for d in found {
+            assert_eq!(body[d.span.clone()], d.source);
+        }
+    }
+
+    #[test]
+    fn latex_alone_draws_what_names_no_other_part_of_the_document() {
+        assert!(drawable("\\begin{sequencediagram}\\end{sequencediagram}"));
+        assert!(drawable("\\begin{figure}\\includegraphics{a}\\end{figure}"));
+        assert!(!drawable("\\includegraphicsof{a}"));
+        assert!(!drawable("\\reqoverviewdiagram"));
+        assert!(!drawable("\\begin{figure}\\includegraphics{a}\\localreqdiagram{d}{\\reqid}{A}\\end{figure}"));
+        assert!(!drawable("\\begin{table}\\begin{tabular}{l}a\\end{tabular}\\end{table}"));
     }
 }
