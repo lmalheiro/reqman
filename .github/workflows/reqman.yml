@@ -1,8 +1,8 @@
 # Continuous integration of reqman's code and specification
-# (HLR-CHECK.CI-01, HLR-TEST.API-01): the tests, the core library built for
-# WebAssembly (SDS-ARCH.CRATES-01), and reqman's check of the specification,
-# which on a pull request counts only the breaches the change brings in
-# (ADR-CHECK.CI-02).
+# (HLR-CHECK.CI-01, HLR-TEST.API-01): the tests, which build the editor and
+# its page, the core library built for WebAssembly (SDS-ARCH.CRATES-01), and
+# reqman's check of the specification, which on a pull request counts only the
+# breaches the change brings in (ADR-CHECK.CI-02).
 name: reqman
 
 on:
@@ -20,9 +20,7 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
       - name: Build the core library for WebAssembly
-        run: |
-          rustup target add wasm32-unknown-unknown
-          cargo build -p reqman-core --target wasm32-unknown-unknown --locked
+        run: cargo build -p reqman-core --target wasm32-unknown-unknown --locked
       - name: Check the specification
         if: hashFiles('spec/reqman.toml') != ''
         run: |

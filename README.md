@@ -25,6 +25,9 @@ specification of the tool that is to succeed it.
   through an MCP server, and publishes it as HTML.
   [`docs/bootstrap-implementation-2026-12-06.md`](docs/bootstrap-implementation-2026-12-06.md)
   evaluates it against the bootstrap release.
+- **The editor.** `reqman-editor`, also in `crates/`, edits the LaTeX
+  sources of the specification in forms, beside a graph of its artifacts:
+  see [Editing the specification](#editing-the-specification).
 
 ## Repository layout
 
@@ -39,7 +42,7 @@ specification of the tool that is to succeed it.
 | `docs/hlr-audit-2026-12-01.md` | An audit of the first draft's high-level requirements, since applied. |
 | `docs/bootstrap-audit-2026-12-04.md` | An audit of the bootstrap release's artifacts below its high-level requirements, since applied. |
 | `docs/bootstrap-implementation-2026-12-06.md` | An evaluation of the initial implementation against the bootstrap release. |
-| `crates/` | The Rust workspace of reqman: `reqman-core` (the model and its rules, without input or output), `reqman-import`, `reqman-git`, `reqman-code`, `reqman-publish`, `reqman-ops`, `reqman-mcp` and `reqman-cli` (the `reqman` program). |
+| `crates/` | The Rust workspace of reqman: `reqman-core` (the model and its rules, without input or output), `reqman-import`, `reqman-git`, `reqman-code`, `reqman-publish`, `reqman-ops`, `reqman-mcp` and `reqman-cli` (the `reqman` program). The editor is `reqman-editor` (the program and its local server), `reqman-ui` (its page, in WebAssembly), `reqman-layout` (the layout of the graph) and `reqman-api` (what the page and the server exchange). |
 | `spec/` | This specification in reqman's text format, generated from the LaTeX sources by `reqman import`. |
 | `.github/workflows/reqman.yml` | Continuous integration: the tests, the core built for WebAssembly, and `reqman check`. |
 | `skills/` | Three agent skills for requirements: `req-writing`, `req-checking` and `reqman-context`. |
@@ -50,6 +53,43 @@ specification of the tool that is to succeed it.
 - TeX Live, with `latexmk`, `pdflatex` and `pgf-umlsd` (in `texlive-pictures`)
 - Graphviz (`dot`)
 - Python 3, with `jinja2`
+
+## Editing the specification
+
+`reqman-editor` opens the specification in your browser: a graph of its
+artifacts, and the artifact that you read or edit beside it. From the
+repository root:
+
+```bash
+cargo run --release -p reqman-editor
+```
+
+It needs `git` and the Rust toolchain that `rust-toolchain.toml` pins, and
+neither LaTeX nor Node. The first build takes a few minutes.
+
+- **The graph** shows the domains, the artifacts of one domain, those around
+  one artifact, or all of them. Click an artifact to open it, and
+  double-click it to centre the graph on it. Types, relationship kinds and
+  marks (new, altered, uncovered and so on) can be filtered, and a search
+  steps through its matches on the graph.
+- **The form** holds the title, the status, the text with a preview, the
+  relationships and the coverage obligations. The model rules run at each
+  change: a breach shows at the field that holds it, and the foot of the
+  form says what saving would do, such as the next version and the
+  references that follow it. A relationship's other end is chosen from a
+  list or clicked on the graph, and a relationship can also be drawn from
+  one card to another.
+- **Saving** writes the `.tex` files in `docs/`, and changes only the lines
+  that the edit concerns. It can be undone. The editor commits nothing:
+  `git diff` shows what it wrote. It never changes source code: code that
+  cites the version before is named in the form.
+
+The text between the artifacts can be read in the editor, but is edited in
+the `.tex` files; the editor notices when they change. It does not build the
+PDF and does not regenerate `spec/`.
+
+The server behind the page answers only this machine, and only a page that
+holds the key in the address that the program prints.
 
 ## Building and running reqman
 

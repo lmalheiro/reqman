@@ -1,0 +1,185 @@
+//! Where the user is: what the graph shows and what is open beside it. It is
+//! written in the page's address, so that the browser's back and forward
+//! buttons move through it, and an address leads back to the same place.
+
+use std::fmt;
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Route {
+    pub scope: Scope,
+    pub show: Shown,
+}
+
+/// What the graph shows.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub enum Scope {
+    /// The domains, and how many relationships join them.
+    #[default]
+    Domains,
+    Domain(String),
+    /// An artifact and those that its relationships lead to.
+    Around(Around),
+    Everything,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Around {
+    pub key: String,
+    pub depth: u32,
+    pub direction: Direction,
+}
+
+/// Which way to follow relationships from an artifact.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Direction {
+    /// To the artifacts that it points at: what it derives from.
+    Up,
+    /// To the artifacts that point at it: what derives from it.
+    Down,
+    #[default]
+    Both,
+}
+
+/// What is open beside the graph.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub enum Shown {
+    #[default]
+    Nothing,
+    Artifact(String),
+    /// An artifact that is not in the files yet, by its number.
+    New(u32),
+    Section(String),
+    /// The relationships between two domains.
+    Between(String, String),
+}
+
+/// How far the graph around an artifact reaches unless the user says
+/// otherwise. At 2, half of the artifacts of reqman's own specification have
+/// 8 or fewer around them.
+pub const DEPTH: u32 = 2;
+pub const DEEPEST: u32 = 9;
+
+impl Around {
+    pub fn new(key: &str) -> Around {
+        Around { key: key.to_string(), depth: DEPTH, direction: Direction::Both }
+    }
+}
+
+impl Direction {
+    pub fn name(self) -> &'static str {
+        match self {
+            Direction::Up => "up",
+            Direction::Down => "down",
+            Direction::Both => "both",
+        }
+    }
+}
+
+impl Shown {
+    pub fn artifact(&self) -> Option<&str> {
+        match self {
+            Shown::Artifact(k) => Some(k),
+            _ => None,
+        }
+    }
+}
+
+impl Route {
+    /// The place that the fragment of an address names. What it does not
+    /// name, or names badly, is as at the start.
+    pub fn parse(fragment: &str) -> Route {
+        let mut out = Route::default();
+        let part = |name: &str| {
+            fragment
+                .trim_start_matches('#')
+                .split('&')
+                .find_map(|p| p.strip_prefix(name)?.strip_prefix('='))
+                .filter(|v| !v.is_empty())
+        };
+        if let Some(d) = part("domain") {
+            out.scope = Scope::Domain(d.to_string());
+        } else if let Some(key) = part("around") {
+            out.scope = Scope::Around(Around {
+                key: key.to_string(),
+                depth: part("depth").and_then(|d| d.parse().ok()).unwrap_or(DEPTH).clamp(1, DEEPEST),
+                direction: match part("way") {
+                    Some("up") => Direction::Up,
+                    Some("down") => Direction::Down,
+                    _ => Direction::Both,
+                },
+            });
+        } else if part("scope") == Some("all") {
+            out.scope = Scope::Everything;
+        }
+        if let Some(key) = part("show") {
+            out.show = Shown::Artifact(key.to_string());
+        } else if let Some(n) = part("new").and_then(|n| n.parse().ok()) {
+            out.show = Shown::New(n);
+        } else if let Some(name) = part("section") {
+            out.show = Shown::Section(name.to_string());
+        } else if let Some((a, b)) = part("between").and_then(|p| p.split_once('+')) {
+            out.show = Shown::Between(a.to_string(), b.to_string());
+        }
+        out
+    }
+}
+
+impl fmt::Display for Route {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.scope {
+            Scope::Domains => write!(f, "scope=domains")?,
+            Scope::Domain(d) => write!(f, "domain={d}")?,
+            Scope::Around(a) => {
+                write!(f, "around={}&depth={}", a.key, a.depth)?;
+                if a.direction != Direction::Both {
+                    write!(f, "&way={}", a.direction.name())?;
+                }
+            }
+            Scope::Everything => write!(f, "scope=all")?,
+        }
+        match &self.show {
+            Shown::Nothing => Ok(()),
+            Shown::Artifact(k) => write!(f, "&show={k}"),
+            Shown::New(n) => write!(f, "&new={n}"),
+            Shown::Section(s) => write!(f, "&section={s}"),
+            Shown::Between(a, b) => write!(f, "&between={a}+{b}"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_address_leads_back_to_its_place() {
+        let scopes = [
+            Scope::Domains,
+            Scope::Domain("POWER".into()),
+            Scope::Around(Around::new("NEED-POWER.START")),
+            Scope::Around(Around { key: "NEED-POWER.START".into(), depth: 4, direction: Direction::Up }),
+            Scope::Everything,
+        ];
+        let shown = [
+            Shown::Nothing,
+            Shown::Artifact("DES-POWER.CELL".into()),
+            Shown::New(3),
+            Shown::Section("need-power".into()),
+            Shown::Between("HEAT".into(), "POWER".into()),
+        ];
+        for scope in &scopes {
+            for show in &shown {
+                let route = Route { scope: scope.clone(), show: show.clone() };
+                assert_eq!(Route::parse(&format!("#{route}")), route);
+            }
+        }
+    }
+
+    #[test]
+    fn a_bad_address_leads_to_the_start() {
+        assert_eq!(Route::parse(""), Route::default());
+        assert_eq!(Route::parse("#around=&depth=x&show="), Route::default());
+        let Scope::Around(a) = Route::parse("#around=NEED-A.B&depth=99&way=sideways").scope else { panic!() };
+        assert_eq!((a.depth, a.direction), (DEEPEST, Direction::Both));
+    }
+}

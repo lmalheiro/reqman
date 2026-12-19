@@ -29,7 +29,8 @@ The repository has five parts:
   the stakeholder has not settled yet.
 - `crates/`: the initial implementation of reqman itself, a Rust workspace (see "The Rust
   implementation" below). `docs/bootstrap-implementation-2026-12-06.md` evaluates it against the
-  bootstrap release.
+  bootstrap release. It includes `reqman-editor`, which edits the LaTeX sources of the
+  specification beside a graph of its artifacts (see "The editor" below).
 - `spec/`: this specification converted to reqman's own text format by `reqman import`. The LaTeX
   sources stay the master: regenerate `spec/` rather than editing it (command below).
 - `skills/`: three Claude skills (`req-writing`, `req-checking`, `reqman-context`). They are meant to
@@ -45,8 +46,8 @@ copyright headers of the Python scripts, and examples in the skills' worked exam
 
 Dependencies are `latexmk` and `pdflatex` (TeX Live, plus `pgf-umlsd` from texlive-pictures),
 Graphviz `dot`, and `python3` with `jinja2`; for the Rust implementation, the toolchain that
-`rust-toolchain.toml` pins, and `git`. The LaTeX toolchain has no tests; the Rust workspace has
-`cargo test`.
+`rust-toolchain.toml` pins, and `git`; `npm` only to bundle CodeMirror again. The LaTeX toolchain has
+no tests; the Rust workspace has `cargo test`.
 
 ```bash
 # Build the PDF. Run from docs/. latexmk reruns pdflatex and the post-processor until the output is stable.
@@ -86,6 +87,14 @@ cargo build -p reqman-core --target wasm32-unknown-unknown   # the core must sta
 ./target/release/reqman show FRE-MODEL.GRAMMAR-02 --depth 1
 ./target/release/reqman impact HLR-MODEL.IDENTIFIER-01 --depth 2
 ./target/release/reqman publish --out target/specification.html
+
+# The editor, in the browser. It writes docs/*.tex: try a change to it on a copy of the repository.
+cargo run --release -p reqman-editor               # or [PATH] [--port N] [--no-browser]
+cargo test -p reqman-editor -p reqman-import -p reqman-ui -p reqman-layout
+cargo clippy -p reqman-ui --target wasm32-unknown-unknown   # src/page/ compiles for this target only
+cargo fmt -p reqman-api -p reqman-editor -p reqman-layout -p reqman-ui   # only these crates
+cd crates/reqman-ui && leptosfmt src               # then the view! macros (cargo install leptosfmt)
+cd crates/reqman-ui/codemirror && npm ci --ignore-scripts && npm run build   # after editing index.js
 ```
 
 To check a change to the toolchain, rebuild the PDF. Then read the `reqman-report:` lines in the
@@ -102,7 +111,8 @@ times and record identifiers in. It must keep building for `wasm32-unknown-unkno
 crates are `reqman-import` (LaTeX to Markdown), `reqman-git` (runs the `git` program),
 `reqman-code` (the citation scan), `reqman-publish` (HTML, and PDF through a Chromium if one is
 installed), `reqman-ops` (the operations that both the commands and the MCP server call),
-`reqman-mcp` and `reqman-cli` (the `reqman` binary). There is no service, store or client yet.
+`reqman-mcp` and `reqman-cli` (the `reqman` binary). There is no service or store yet, and the editor
+is the first client.
 
 These rules are easy to break:
 
@@ -117,6 +127,34 @@ These rules are easy to break:
   `tests/data/`.
 - When a cited artifact takes a new version, update the markers that cite it: a stale citation
   blocks `reqman check`.
+
+### The editor
+
+`reqman-editor` is a program with a local HTTP server (`server.rs`) over one open specification
+(`session.rs`). Its page, `reqman-ui`, is Leptos compiled to WebAssembly. They exchange the types of
+`reqman-api` as JSON. An edit goes this way: the page sends a draft; the session rewrites the LaTeX
+source in memory (`reqman-import/src/source.rs`), imports the result, runs the checks of
+`reqman-core` on it and answers with the breaches, the next version and the references that follow;
+saving writes the same texts to the files. `reqman-layout` computes the positions of the graph,
+which the page draws on a canvas (`page/draw.rs`).
+
+- `crates/reqman-editor/build.rs` builds the page: it runs cargo again for `reqman-ui`, into
+  `target/ui`, and writes the bindings. `wasm-bindgen` and `wasm-bindgen-cli-support` must therefore be
+  pinned to one version in `Cargo.toml`. With `REQMAN_UI_DIST=<dir>` the server reads the page's files
+  from a directory instead.
+- In `reqman-ui`, whatever needs no browser (the index, addresses, filters, scenes, new drafts) stays
+  outside `src/page/`, so that its tests run natively. `src/page/` exists for `wasm32` only: a plain
+  `cargo check` does not compile it.
+- An edit changes only the lines it concerns, an unchanged draft writes nothing, and undoing gives the
+  bytes back. `crates/reqman-import/tests/sources.rs` holds `source.rs` to this over the whole
+  specification.
+- Whether an edit makes a new version is the core's rule (`edits::versions`), counted from the
+  merge base with the main branch. An update of a reference is no alteration.
+- Positions in texts are UTF-16 units in `reqman-api`, and bytes everywhere else.
+- A type's colour follows the order of the `\reqmantype` declarations (`--t0` to `--t8` in
+  `assets/style.css`, checked for colour-blind readers in that order). Text never takes it, and a mark
+  always has a shape and a word beside its colour (FRE-VIEW.NOCOLOUR-01).
+- `assets/codemirror.js` is generated from `codemirror/`. Do not edit it.
 
 ## Build pipeline (spans reqman.sty, latexmkrc and reqman-report.py)
 

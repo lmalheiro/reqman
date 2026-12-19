@@ -1,0 +1,348 @@
+//! What the front end of reqman's editor and its server exchange, as JSON.
+//!
+//! The front end holds an index of the whole specification, and asks for the
+//! text of one artifact at a time. Places in a text are counted in UTF-16
+//! units, as a browser counts them.
+
+use serde::{Deserialize, Serialize};
+
+/// The header that each request of the front end carries. A page of another
+/// origin cannot send it without the server's leave.
+pub const HEADER: &str = "X-Reqman-Editor";
+
+/// The index of a specification.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Spec {
+    /// Goes up each time the server reads other files than before.
+    pub revision: u64,
+    pub title: String,
+    /// The main file, relative to `root`.
+    pub main: String,
+    /// The repository's directory on this machine.
+    pub root: String,
+    /// What versions and changes are counted from, if there is an earlier
+    /// state.
+    pub base: Option<String>,
+    /// Why the files as they are now cannot be read, if they cannot. The
+    /// index then shows the last ones that could.
+    pub trouble: Option<String>,
+    pub types: Vec<TypeInfo>,
+    pub kinds: Vec<KindInfo>,
+    pub statuses: Vec<String>,
+    pub stereotypes: Vec<String>,
+    pub title_limit: usize,
+    /// In document order.
+    pub sections: Vec<SectionInfo>,
+    /// In document order.
+    pub artifacts: Vec<Artifact>,
+    /// Artifacts of the base that the specification no longer holds.
+    pub removed: Vec<Named>,
+    /// Breaches that lie outside the artifacts, such as in the code.
+    pub problems: Vec<Problem>,
+    /// The last edit saved, if it can be undone, and the last one undone, in
+    /// words such as “the edit of ABC-X.Y-01”.
+    pub undo: Option<String>,
+    pub redo: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TypeInfo {
+    pub prefix: String,
+    /// The words that open its description, such as "Use Case".
+    pub name: String,
+    pub description: String,
+    pub stereotype: String,
+    pub role: String,
+    /// Whether its artifacts need no coverage obligation.
+    pub terminal: bool,
+}
+
+/// A kind of relationship, read from either end.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct KindInfo {
+    pub name: String,
+    pub outgoing: String,
+    pub incoming: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SectionInfo {
+    pub name: String,
+    pub title: String,
+    /// 1 for a chapter.
+    pub depth: usize,
+    /// The keys of the artifacts that it places itself.
+    pub artifacts: Vec<String>,
+    /// Whether it holds text of its own.
+    pub prose: bool,
+    /// Whether an artifact can be added to it.
+    pub open: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Named {
+    pub id: String,
+    pub title: String,
+}
+
+/// An artifact of the index.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Artifact {
+    /// The identifier without its version: what stays when it is altered.
+    pub key: String,
+    pub id: String,
+    pub prefix: String,
+    pub domain: String,
+    pub title: String,
+    pub status: String,
+    pub stereotype: String,
+    /// The name of the section that places it.
+    pub section: String,
+    pub file: String,
+    pub line: u32,
+    pub links: Vec<Link>,
+    pub obligations: Vec<Obligation>,
+    /// The terminal marker's reason.
+    pub terminal: Option<String>,
+    /// The body as plain text, for searching.
+    pub text: String,
+    pub change: Change,
+    /// The alterations of other artifacts that this one may have to follow.
+    pub affected_by: Vec<String>,
+    pub problems: Vec<Problem>,
+    /// How many places of the code cite it.
+    pub citations: usize,
+}
+
+/// A relationship, kept by its source.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Link {
+    pub kind: String,
+    /// The target's key, whether or not the specification holds it.
+    pub to: String,
+    /// The target as the source names it.
+    pub id: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Obligation {
+    pub kind: String,
+    /// A type's prefix, or an artifact's identifier.
+    pub target: String,
+    /// Whether `target` is a type.
+    pub of_type: bool,
+    pub note: Option<String>,
+    pub met: bool,
+}
+
+/// How an artifact differs from the base.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Change {
+    #[default]
+    None,
+    /// The base does not hold it.
+    New,
+    /// Its title or its body says something else: it takes a new version.
+    Altered,
+    /// Its status, relationships or obligations changed.
+    Edited,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Severity {
+    /// The document would not build: an edit that brings it is not saved.
+    Error,
+    /// A breach that continuous integration refuses.
+    Blocking,
+    /// Any other breach.
+    #[default]
+    Breach,
+    /// Work still to do, such as an obligation not met yet.
+    Open,
+}
+
+/// The part of an artifact that a problem concerns.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Field {
+    Identifier,
+    Title,
+    Status,
+    Body,
+    /// The relationship at this position.
+    Relationship(usize),
+    Relationships,
+    /// The obligation at this position.
+    Obligation(usize),
+    Obligations,
+    Terminal,
+    #[default]
+    Whole,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Problem {
+    pub rule: String,
+    /// What the rule asks for, in a few words.
+    pub summary: String,
+    pub severity: Severity,
+    pub field: Field,
+    pub message: String,
+    /// The passage of the body that it concerns.
+    pub span: Option<(usize, usize)>,
+    /// The artifact, the section or the file, where it is not plain from the
+    /// context.
+    pub place: String,
+    /// Whether the draft brings it in.
+    pub new: bool,
+}
+
+/// A short text that is plain, or that holds LaTeX that plain text cannot
+/// say.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Words {
+    pub text: String,
+    pub latex: bool,
+}
+
+impl Words {
+    pub fn plain(text: impl Into<String>) -> Words {
+        Words { text: text.into(), latex: false }
+    }
+}
+
+/// An artifact as it is edited.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Draft {
+    /// The key it has in the files, or none for a new artifact.
+    pub key: Option<String>,
+    pub prefix: String,
+    pub subid: String,
+    pub title: Words,
+    pub status: String,
+    pub stereotype: String,
+    pub relationships: Vec<Link>,
+    pub obligations: Vec<DraftObligation>,
+    pub terminal: Option<Words>,
+    /// In LaTeX.
+    pub body: String,
+    /// Where a new artifact goes.
+    pub place: Option<Place>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DraftObligation {
+    pub kind: String,
+    pub target: String,
+    pub of_type: bool,
+    pub note: Words,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Place {
+    /// After the artifact of this key.
+    After(String),
+    /// At the end of this section.
+    In(String),
+}
+
+/// An artifact in full, for reading and to start a draft from.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Document {
+    pub key: String,
+    /// What the files say.
+    pub draft: Draft,
+    /// Names the text that `draft` was read from. A save names it, so that
+    /// the server notices an artifact that changed meanwhile.
+    pub stamp: String,
+    pub html: String,
+    pub citations: Vec<Citation>,
+    /// The title and the body against those of the base, where they differ.
+    pub difference: Option<Difference>,
+    /// Whether the key may still change: the base does not hold it.
+    pub renamable: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Difference {
+    pub from: String,
+    /// The text with removed passages in `del` and added ones in `ins`.
+    pub html: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Citation {
+    pub file: String,
+    pub line: u32,
+    /// The identifier that the code cites, with its version.
+    pub cited: String,
+    /// For an implementation marker: its identifier, its kind and its note.
+    pub marker: Option<String>,
+    pub note: Option<String>,
+}
+
+/// A section's own text.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SectionText {
+    pub name: String,
+    pub title: String,
+    pub html: String,
+    pub file: String,
+    pub line: u32,
+}
+
+/// What a draft would do, if it were saved.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Checked {
+    /// The body as readers see it. None while an error stands in the way.
+    pub html: Option<String>,
+    /// The identifier that the artifact would have.
+    pub id: String,
+    pub problems: Vec<Problem>,
+    /// Problems that it brings to other artifacts, to sections, or to code.
+    pub elsewhere: Vec<Problem>,
+    /// How many problems it settles, here and elsewhere.
+    pub settled: usize,
+    /// References to it in the sources that would follow its new version,
+    /// and the files that hold them.
+    pub references: usize,
+    pub files: usize,
+}
+
+impl Checked {
+    /// Whether the draft can be saved.
+    pub fn saves(&self) -> bool {
+        self.problems.iter().all(|p| p.severity != Severity::Error)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Save {
+    pub draft: Draft,
+    /// Empty for a new artifact.
+    pub stamp: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Saved {
+    pub spec: Spec,
+    /// The artifact that it was about, if it still exists.
+    pub key: Option<String>,
+    /// What was done, in a sentence.
+    pub message: String,
+    /// Whether an undo would take it back.
+    pub undoable: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Delete {
+    pub key: String,
+    pub stamp: String,
+}
+
+/// Why a request was refused.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Refusal {
+    pub message: String,
+    /// The artifact as the files have it now, where it changed meanwhile.
+    pub current: Option<Box<Document>>,
+}

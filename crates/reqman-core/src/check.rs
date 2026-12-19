@@ -797,7 +797,7 @@ pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnosti
     for (key, h) in &head.artifacts {
         match base.get(key) {
             Some(b) => {
-                let altered = b.title != h.title || b.body.trim_end() != h.body.trim_end();
+                let altered = crate::edits::altered(b, h);
                 if altered && h.id.version != b.id.version + 1 {
                     ds.extend(Diagnostic::new(
                         p,

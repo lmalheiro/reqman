@@ -51,7 +51,7 @@ pub fn alterations(before: &State, after: &State) -> Vec<Alteration> {
                 after: None,
             }),
             Some(a) => {
-                if a.title != b.title || a.body.trim_end() != b.body.trim_end() {
+                if crate::edits::altered(b, a) {
                     out.push(Alteration {
                         kind: AlterationKind::Altered,
                         before: b.id.clone(),

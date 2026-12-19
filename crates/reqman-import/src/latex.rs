@@ -49,6 +49,21 @@ pub fn line_at(text: &str, offset: usize, base: u32) -> u32 {
     base + text[..offset.min(text.len())].bytes().filter(|&b| b == b'\n').count() as u32
 }
 
+/// Where each line of a text starts, to find the line of any offset.
+pub struct Lines(Vec<usize>);
+
+impl Lines {
+    pub fn new(text: &str) -> Lines {
+        let ends = text.bytes().enumerate().filter(|(_, b)| *b == b'\n').map(|(i, _)| i + 1);
+        Lines(std::iter::once(0).chain(ends).collect())
+    }
+
+    /// The line of an offset, counted from 1.
+    pub fn at(&self, offset: usize) -> u32 {
+        self.0.partition_point(|&start| start <= offset) as u32
+    }
+}
+
 fn skip_space(text: &str, mut i: usize) -> usize {
     let bytes = text.as_bytes();
     while i < bytes.len() && (bytes[i].is_ascii_whitespace() || bytes[i] == JOIN as u8) {
@@ -211,6 +226,15 @@ mod tests {
     fn comments_keep_lines() {
         let t = strip_comments("a % note\nb \\% c\n% whole\nd");
         assert_eq!(t, format!("a {JOIN}\nb \\% c\n{JOIN}\nd"));
+    }
+
+    #[test]
+    fn lines_are_found_by_offset() {
+        let t = "ab\n\ncd\n";
+        let lines = Lines::new(t);
+        for i in 0..=t.len() {
+            assert_eq!(lines.at(i), line_at(t, i, 1), "{i}");
+        }
     }
 
     #[test]

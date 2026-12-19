@@ -1,0 +1,888 @@
+//! What the page knows, and what its user can do: one set of signals that
+//! every part of the page reads, and the actions that change them.
+
+use super::net::{self, Failure};
+use crate::index::{Index, Match};
+use crate::marks::Mark;
+use crate::route::{Around, DEPTH, Direction, Route, Scope, Shown};
+use crate::starts;
+use crate::view::{self, Domains, Filter, View};
+use leptos::prelude::*;
+use leptos::task::spawn_local;
+use reqman_api::{Checked, Delete, Document, Draft, Field, Link, Refusal, Save, Saved, Spec};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::sync::Arc;
+use std::time::Duration;
+use wasm_bindgen::JsValue;
+
+#[derive(Clone, Copy)]
+pub struct Store {
+    /// The specification as the files have it.
+    pub index: RwSignal<Arc<Index>>,
+    /// Whether the server has sent it yet.
+    pub loaded: RwSignal<bool>,
+    /// Why the server does not answer, if it does not.
+    pub away: RwSignal<Option<String>>,
+
+    pub route: RwSignal<Route>,
+    pub scope: Memo<Scope>,
+    pub shown: Memo<Shown>,
+    pub filter: RwSignal<Filter>,
+    /// The artifacts whose neighbours the user added to the graph.
+    pub expanded: RwSignal<BTreeSet<String>>,
+    /// What the graph shows.
+    pub view: Memo<Shape>,
+    /// How the last graph around an artifact reached.
+    reach: StoredValue<(u32, Direction)>,
+
+    pub query: RwSignal<String>,
+    pub matches: Memo<Arc<Vec<Match>>>,
+    /// The artifact or the domain under the pointer, here or in a list.
+    pub hover: RwSignal<Option<String>>,
+
+    pub drafts: RwSignal<Vec<Editing>>,
+    /// What the next artifact that the user chooses is for.
+    pub picking: RwSignal<Option<Picking>>,
+    /// The choice for which a relationship was added. It goes again if
+    /// nothing is chosen.
+    added: StoredValue<Option<Picking>>,
+    pub saving: RwSignal<bool>,
+
+    /// The artifact whose choices are open, and where.
+    pub menu: RwSignal<Option<Menu>>,
+    /// The artifact whose relationships the form should bring into view.
+    pub related: RwSignal<Option<Shown>>,
+    pub dialog: RwSignal<Option<Dialog>>,
+    pub notices: RwSignal<Vec<Notice>>,
+    pub tab: RwSignal<Tab>,
+    pub theme: RwSignal<Theme>,
+    /// Whether the system asks for a dark page.
+    system_dark: RwSignal<bool>,
+    /// Goes up when the graph should fit the window again.
+    pub fit: RwSignal<u32>,
+
+    /// The owner of what outlives the part of the page that made it.
+    owner: StoredValue<Owner>,
+    numbers: StoredValue<u32>,
+}
+
+/// What the graph shows, of either sort.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Shape {
+    Domains(Arc<Domains>),
+    Artifacts(Arc<View>),
+}
+
+impl Shape {
+    /// How many artifacts of each type the scope holds.
+    pub fn types(&self) -> &[usize] {
+        match self {
+            Shape::Domains(d) => &d.types,
+            Shape::Artifacts(v) => &v.types,
+        }
+    }
+}
+
+/// An artifact open for editing.
+#[derive(Clone, Copy)]
+pub struct Editing {
+    /// Where it shows: the artifact, or a new one.
+    pub shown: RwSignal<Shown>,
+    /// What the files held when the edit started.
+    pub was: RwSignal<Document>,
+    pub draft: RwSignal<Draft>,
+    /// What the server last said of the draft, and whether the draft changed
+    /// since it was asked.
+    pub checked: RwSignal<Option<Checked>>,
+    pub stale: RwSignal<bool>,
+}
+
+impl Editing {
+    pub fn is(&self, shown: &Shown) -> bool {
+        self.shown.with_untracked(|s| s == shown)
+    }
+
+    pub fn changed(&self) -> bool {
+        self.draft.with(|d| self.was.with(|w| w.draft != *d))
+    }
+
+    pub fn changed_now(&self) -> bool {
+        self.draft.with_untracked(|d| self.was.with_untracked(|w| w.draft != *d))
+    }
+
+    /// How a list names it.
+    pub fn name(&self) -> String {
+        match (self.shown.get(), self.was.with(|w| w.draft.prefix.clone())) {
+            (Shown::Artifact(k), _) => k,
+            _ => self.draft.with(|d| match (d.prefix.as_str(), d.subid.as_str()) {
+                ("", _) => "New artifact".to_string(),
+                (p, "") => format!("New {p}"),
+                (p, s) => format!("{p}-{s}"),
+            }),
+        }
+    }
+}
+
+/// The field that waits for an artifact to be chosen on the graph, or in any
+/// list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Picking {
+    pub shown: Shown,
+    pub field: Field,
+}
+
+/// An artifact, and the point of the page where its choices open.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Menu {
+    pub key: String,
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Dialog {
+    Delete(String),
+    /// The artifact changed in its file while it was edited.
+    Conflict {
+        shown: Shown,
+        message: String,
+        current: Box<Document>,
+    },
+    Discard(Shown),
+    Keys,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Notice {
+    pub id: u32,
+    pub text: String,
+    pub bad: bool,
+    /// Whether it offers to undo what it says.
+    pub undo: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tab {
+    Sections,
+    Changes,
+    Problems,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Theme {
+    System,
+    Light,
+    Dark,
+}
+
+/// A draft as the browser keeps it, for a page that was closed.
+#[derive(Serialize, Deserialize)]
+struct Kept {
+    key: Option<String>,
+    was: Document,
+    draft: Draft,
+}
+
+const THEME: &str = "reqman-theme";
+
+pub fn local_storage() -> Option<web_sys::Storage> {
+    window().local_storage().ok().flatten()
+}
+
+pub fn kept(name: &str) -> Option<String> {
+    local_storage()?.get_item(name).ok().flatten()
+}
+
+pub fn keep(name: &str, value: &str) {
+    if let Some(s) = local_storage() {
+        let _ = s.set_item(name, value);
+    }
+}
+
+pub fn store() -> Store {
+    expect_context::<Store>()
+}
+
+impl Store {
+    pub fn new() -> Store {
+        let index = RwSignal::new(Arc::new(Index::default()));
+        let route = RwSignal::new(Route::parse(&location().hash().unwrap_or_default()));
+        let scope = Memo::new(move |_| route.with(|r| r.scope.clone()));
+        let shown = Memo::new(move |_| route.with(|r| r.show.clone()));
+        let filter = RwSignal::new(Filter::default());
+        let expanded = RwSignal::new(BTreeSet::new());
+        let query = RwSignal::new(String::new());
+        let dark = window().match_media("(prefers-color-scheme: dark)").ok().flatten();
+        let store = Store {
+            index,
+            loaded: RwSignal::new(false),
+            away: RwSignal::new(None),
+            route,
+            scope,
+            shown,
+            filter,
+            expanded,
+            view: Memo::new(move |_| {
+                let ix = index.get();
+                filter.with(|f| match scope.get() {
+                    Scope::Domains => Shape::Domains(Arc::new(view::domains(&ix, f))),
+                    scope => Shape::Artifacts(Arc::new(view::select(&ix, &scope, f, &expanded.get()))),
+                })
+            }),
+            reach: StoredValue::new((DEPTH, Direction::Both)),
+            query,
+            matches: Memo::new(move |_| Arc::new(query.with(|q| index.with(|ix| ix.search(q))))),
+            hover: RwSignal::new(None),
+            drafts: RwSignal::new(Vec::new()),
+            picking: RwSignal::new(None),
+            added: StoredValue::new(None),
+            saving: RwSignal::new(false),
+            menu: RwSignal::new(None),
+            related: RwSignal::new(None),
+            dialog: RwSignal::new(None),
+            notices: RwSignal::new(Vec::new()),
+            tab: RwSignal::new(Tab::Sections),
+            theme: RwSignal::new(match kept(THEME).as_deref() {
+                Some("light") => Theme::Light,
+                Some("dark") => Theme::Dark,
+                _ => Theme::System,
+            }),
+            system_dark: RwSignal::new(dark.is_some_and(|m| m.matches())),
+            fit: RwSignal::new(0),
+            owner: StoredValue::new(Owner::current().unwrap_or_default()),
+            numbers: StoredValue::new(0),
+        };
+        Effect::new(move || {
+            let name = if store.dark() { "dark" } else { "light" };
+            if let Some(e) = document().document_element() {
+                let _ = e.set_attribute("data-theme", name);
+            }
+        });
+        // An edit that changed nothing ends when the user turns elsewhere.
+        Effect::new(move || {
+            let shown = store.shown.get();
+            let idle = |e: &Editing| {
+                !e.is(&shown) && !e.changed_now() && matches!(e.shown.get_untracked(), Shown::Artifact(_))
+            };
+            if store.drafts.with_untracked(|d| d.iter().any(idle)) {
+                store.drafts.update(|d| d.retain(|e| !idle(e)));
+            }
+        });
+        store
+    }
+
+    pub fn now(self) -> Arc<Index> {
+        self.index.get_untracked()
+    }
+
+    fn number(self) -> u32 {
+        self.numbers.update_value(|n| *n += 1);
+        self.numbers.get_value()
+    }
+
+    // The theme.
+
+    pub fn dark(self) -> bool {
+        match self.theme.get() {
+            Theme::System => self.system_dark.get(),
+            t => t == Theme::Dark,
+        }
+    }
+
+    pub fn system_turned(self, dark: bool) {
+        self.system_dark.set(dark);
+    }
+
+    pub fn turn_theme(self) {
+        let theme = if self.dark() { Theme::Light } else { Theme::Dark };
+        keep(THEME, if theme == Theme::Dark { "dark" } else { "light" });
+        self.theme.set(theme);
+    }
+
+    // Where the user is.
+
+    /// Goes to a place, and leaves the last one to the browser's back button.
+    pub fn go(self, route: Route) {
+        self.turn_to(route, true);
+    }
+
+    /// Goes to a place in the last one's stead.
+    pub fn replace(self, route: Route) {
+        self.turn_to(route, false);
+    }
+
+    fn turn_to(self, route: Route, push: bool) {
+        if self.route.with_untracked(|r| *r == route) {
+            return;
+        }
+        let address = format!("#{route}");
+        if let Ok(h) = window().history() {
+            let _ = if push {
+                h.push_state_with_url(&JsValue::NULL, "", Some(&address))
+            } else {
+                h.replace_state_with_url(&JsValue::NULL, "", Some(&address))
+            };
+        }
+        self.arrive(route);
+    }
+
+    /// Follows the address that the browser went to.
+    pub fn follow_address(self) {
+        self.arrive(Route::parse(&location().hash().unwrap_or_default()));
+    }
+
+    fn arrive(self, route: Route) {
+        if let Scope::Around(a) = &route.scope {
+            self.reach.set_value((a.depth, a.direction));
+        }
+        if self.route.with_untracked(|r| r.scope != route.scope) && !self.expanded.with_untracked(BTreeSet::is_empty) {
+            self.expanded.set(BTreeSet::new());
+        }
+        if self.route.with_untracked(|r| *r != route) {
+            self.route.set(route);
+        }
+    }
+
+    pub fn set_scope(self, scope: Scope) {
+        let show = self.shown.get_untracked();
+        self.go(Route { scope, show });
+    }
+
+    /// Opens something beside the graph.
+    pub fn set_shown(self, show: Shown) {
+        let scope = self.scope.get_untracked();
+        self.go(Route { scope, show });
+    }
+
+    /// Whether the graph shows an artifact.
+    pub fn holds(self, key: &str) -> bool {
+        let Some(i) = self.now().find(key) else { return false };
+        self.view.with(|v| match v {
+            Shape::Domains(_) => false,
+            Shape::Artifacts(v) => v.nodes.binary_search_by_key(&i, |n| n.artifact).is_ok(),
+        })
+    }
+
+    /// Opens an artifact beside the graph, and turns the graph to it if it
+    /// shows another part of the specification. Where a field waits for an
+    /// artifact, it takes this one instead.
+    pub fn show(self, key: &str) {
+        if self.pick(key) {
+            return;
+        }
+        let mut route = self.route.get_untracked();
+        route.show = Shown::Artifact(key.to_string());
+        if let (Some(a), false) = (self.now().get(key), untrack(|| self.holds(key))) {
+            route.scope = match route.scope {
+                Scope::Around(around) => Scope::Around(Around { key: key.to_string(), ..around }),
+                Scope::Everything => Scope::Everything,
+                _ => Scope::Domain(a.domain.clone()),
+            };
+        }
+        self.go(route);
+    }
+
+    /// Turns the graph to an artifact and those around it.
+    pub fn focus(self, key: &str) {
+        let (depth, direction) = self.reach.get_value();
+        self.go(Route {
+            scope: Scope::Around(Around { key: key.to_string(), depth, direction }),
+            show: match self.shown.get_untracked() {
+                // What is being edited stays open.
+                s @ Shown::New(_) => s,
+                _ => Shown::Artifact(key.to_string()),
+            },
+        });
+    }
+
+    /// Adds the neighbours of an artifact to the graph, or takes them away.
+    pub fn expand(self, key: &str) {
+        self.expanded.update(|e| {
+            if !e.remove(key) {
+                e.insert(key.to_string());
+            }
+        });
+    }
+
+    /// Goes to the next artifact that the search found, or to the one before.
+    pub fn step_match(self, forward: bool) {
+        let ix = self.now();
+        let found = self.matches.get_untracked();
+        if found.is_empty() {
+            return;
+        }
+        let here = self.shown.get_untracked();
+        let at = here.artifact().and_then(|k| ix.find(k)).and_then(|i| found.iter().position(|m| m.artifact == i));
+        let next = match (at, forward) {
+            (Some(i), true) => (i + 1) % found.len(),
+            (Some(i), false) => (i + found.len() - 1) % found.len(),
+            (None, _) => 0,
+        };
+        self.show(&ix.artifact(found[next].artifact).key);
+    }
+
+    /// Lets the filters through what hides an artifact.
+    pub fn unhide(self, key: &str) {
+        let Some(prefix) = self.now().get(key).map(|a| a.prefix.clone()) else { return };
+        self.filter.update(|f| {
+            f.types.remove(&prefix);
+            f.mark = None;
+        });
+        if !untrack(|| self.holds(key)) {
+            self.focus(key);
+        }
+    }
+
+    pub fn set_mark(self, mark: Option<Mark>) {
+        self.filter.update(|f| f.mark = mark);
+    }
+
+    // What the server knows.
+
+    pub fn load(self) {
+        spawn_local(async move {
+            match net::get::<Spec>("spec").await {
+                Ok(spec) => self.take(spec),
+                Err(e) => self.lost(e),
+            }
+        });
+    }
+
+    pub fn reload(self) {
+        spawn_local(async move {
+            match net::get::<Spec>("spec/fresh").await {
+                Ok(spec) => {
+                    self.take(spec);
+                    self.notify("The files were read again.");
+                }
+                Err(e) => self.lost(e),
+            }
+        });
+    }
+
+    /// Asks whether the files changed, and takes what they say now.
+    pub fn poll(self) {
+        if document().hidden() || self.saving.get_untracked() {
+            return;
+        }
+        spawn_local(async move {
+            match net::get::<u64>("revision").await {
+                Ok(r) => {
+                    self.away.set(None);
+                    if r != self.index.with_untracked(|ix| ix.spec.revision) {
+                        self.load();
+                    }
+                }
+                Err(e) => self.lost(e),
+            }
+        });
+    }
+
+    fn lost(self, e: Failure) {
+        if self.away.with_untracked(Option::is_none) {
+            self.away.set(Some(e.message()));
+        }
+    }
+
+    fn take(self, spec: Spec) {
+        self.away.set(None);
+        document().set_title(&format!("{} · reqman", spec.title));
+        self.index.set(Arc::new(Index::new(spec)));
+        if !self.loaded.get_untracked() {
+            self.loaded.set(true);
+            self.restore();
+        }
+    }
+
+    // Edits.
+
+    pub fn editing(self, shown: &Shown) -> Option<Editing> {
+        self.drafts.with(|d| d.iter().find(|e| e.is(shown)).copied())
+    }
+
+    fn open(self, shown: Shown, was: Document, draft: Draft) -> Editing {
+        let e = self.owner.with_value(|o| {
+            o.with(|| Editing {
+                shown: RwSignal::new(shown.clone()),
+                was: RwSignal::new(was),
+                draft: RwSignal::new(draft),
+                checked: RwSignal::new(None),
+                stale: RwSignal::new(true),
+            })
+        });
+        self.drafts.update(|d| {
+            d.retain(|e| !e.is(&shown));
+            d.push(e);
+        });
+        e
+    }
+
+    /// The edit of an artifact, opened if it is not.
+    async fn opened(self, key: &str) -> Option<Editing> {
+        let shown = Shown::Artifact(key.to_string());
+        if let Some(e) = untrack(|| self.editing(&shown)) {
+            return Some(e);
+        }
+        match net::get::<Document>(&format!("artifact/{key}")).await {
+            Ok(doc) => {
+                let draft = doc.draft.clone();
+                Some(self.open(shown, doc, draft))
+            }
+            Err(e) => {
+                self.failed(&e);
+                None
+            }
+        }
+    }
+
+    /// Opens an artifact for editing.
+    pub fn edit(self, key: &str) {
+        self.edit_with(key, |_| {});
+    }
+
+    /// Opens an artifact for editing, with a change made to it already.
+    pub fn edit_with(self, key: &str, change: impl FnOnce(&mut Draft) + 'static) {
+        let key = key.to_string();
+        self.menu.set(None);
+        spawn_local(async move {
+            if let Some(e) = self.opened(&key).await {
+                let mut draft = e.draft.get_untracked();
+                change(&mut draft);
+                if e.draft.with_untracked(|d| *d != draft) {
+                    e.draft.set(draft);
+                }
+                self.stop_picking();
+                self.show(&key);
+            }
+        });
+    }
+
+    /// Joins two artifacts as those of their types usually are: opens the one
+    /// that points at the other, with the relationship in its draft.
+    pub fn relate(self, a: &str, b: &str) {
+        let ix = self.now();
+        let (Some(a), Some(b)) = (ix.get(a), ix.get(b)) else { return };
+        let (from, kind, to) = starts::usual_link(&ix, a, b);
+        let held = |l: &Link, kind: &str, to: &str| l.kind == kind && l.to == to;
+        if from.links.iter().any(|l| held(l, &kind, &to.key)) {
+            self.notify(&format!("{} {} {} already.", from.id, ix.kind_label(&kind, false), to.id));
+            return self.show(&from.key);
+        }
+        let link = Link { kind, to: to.key.clone(), id: to.id.clone() };
+        self.related.set(Some(Shown::Artifact(from.key.clone())));
+        self.edit_with(&from.key, move |d| {
+            if !d.relationships.iter().any(|l| held(l, &link.kind, &link.to)) {
+                d.relationships.push(link);
+            }
+        });
+    }
+
+    /// Opens an artifact with a relationship that waits for what it points
+    /// at, to be chosen on the graph or in a list.
+    pub fn relate_to(self, key: &str) {
+        let key = key.to_string();
+        self.menu.set(None);
+        spawn_local(async move {
+            let Some(e) = self.opened(&key).await else { return };
+            self.stop_picking();
+            let ix = self.now();
+            let mut at = 0;
+            e.draft.update(|d| {
+                at = d.relationships.len();
+                let kind = starts::usual_kind(&ix, &d.prefix).or_else(|| ix.spec.kinds.first().map(|k| k.name.clone()));
+                d.relationships.push(Link { kind: kind.unwrap_or_default(), ..Default::default() });
+            });
+            let shown = Shown::Artifact(key.clone());
+            self.related.set(Some(shown.clone()));
+            self.show(&key);
+            let picking = Picking { shown, field: Field::Relationship(at) };
+            self.added.set_value(Some(picking.clone()));
+            self.picking.set(Some(picking));
+        });
+    }
+
+    /// Ends the choice of an artifact without one.
+    pub fn stop_picking(self) {
+        let Some(p) = self.picking.get_untracked() else { return };
+        self.picking.set(None);
+        if self.added.get_value().as_ref() != Some(&p) {
+            return;
+        }
+        if let (Some(e), Field::Relationship(i)) = (untrack(|| self.editing(&p.shown)), p.field)
+            && e.draft.with_untracked(|d| d.relationships.get(i).is_some_and(|l| l.id.is_empty()))
+        {
+            e.draft.update(|d| {
+                d.relationships.remove(i);
+            });
+        }
+    }
+
+    pub fn copy(self, text: &str) {
+        let _ = window().navigator().clipboard().write_text(text);
+        self.notify(&format!("Copied {text}"));
+    }
+
+    /// Starts an artifact that the files do not hold.
+    pub fn start(self, draft: Draft) {
+        let shown = Shown::New(self.number());
+        let was = Document { draft: draft.clone(), renamable: true, ..Default::default() };
+        self.open(shown.clone(), was, draft);
+        self.set_shown(shown);
+    }
+
+    /// Starts an artifact of the type and the domain at hand.
+    pub fn start_blank(self) {
+        let ix = self.now();
+        let here =
+            self.shown.get_untracked().artifact().and_then(|k| ix.get(k)).map(|a| (a.prefix.clone(), a.domain.clone()));
+        let (prefix, domain) = here.unwrap_or_else(|| {
+            let first = ix.spec.types.first().map(|t| t.prefix.clone()).unwrap_or_default();
+            match self.scope.get_untracked() {
+                Scope::Domain(d) => (first, d),
+                _ => (first, String::new()),
+            }
+        });
+        let subid = if domain.is_empty() { domain } else { domain + "." };
+        self.start(starts::blank(&ix, &prefix, &subid));
+    }
+
+    /// Ends an edit, and forgets it.
+    pub fn discard(self, shown: &Shown) {
+        self.stop_picking();
+        self.drafts.update(|d| d.retain(|e| !e.is(shown)));
+        self.keep_drafts();
+        if matches!(shown, Shown::New(_)) && self.shown.with_untracked(|s| s == shown) {
+            self.replace(Route { scope: self.scope.get_untracked(), show: Shown::Nothing });
+        }
+    }
+
+    /// Ends an edit, after a question if that loses anything.
+    pub fn close(self, e: Editing) {
+        let shown = e.shown.get_untracked();
+        if e.changed_now() {
+            self.dialog.set(Some(Dialog::Discard(shown)));
+        } else {
+            self.discard(&shown);
+        }
+    }
+
+    pub fn save(self, e: Editing) {
+        if self.saving.get_untracked() {
+            return;
+        }
+        if !e.changed_now() && matches!(e.shown.get_untracked(), Shown::Artifact(_)) {
+            return self.notify("Nothing is changed yet.");
+        }
+        self.saving.set(true);
+        self.picking.set(None);
+        spawn_local(async move {
+            let shown = e.shown.get_untracked();
+            let save = Save { draft: e.draft.get_untracked(), stamp: e.was.with_untracked(|w| w.stamp.clone()) };
+            match net::post::<_, Saved>("save", &save).await {
+                Ok(saved) => {
+                    // What was typed while the server wrote starts the next
+                    // edit.
+                    let more = e.draft.with_untracked(|d| *d != save.draft).then(|| e.draft.get_untracked());
+                    self.drafts.update(|d| d.retain(|e| !e.is(&shown)));
+                    let key = saved.key.clone();
+                    self.took(saved);
+                    if let (Some(draft), Some(key)) = (more, key) {
+                        self.edit_with(&key, move |d| *d = Draft { key: d.key.clone(), ..draft });
+                    }
+                    self.keep_drafts();
+                }
+                Err(Failure::Refused(Refusal { message, current: Some(current) })) => {
+                    self.dialog.set(Some(Dialog::Conflict { shown, message, current }))
+                }
+                Err(e) => self.failed(&e),
+            }
+            self.saving.set(false);
+        });
+    }
+
+    pub fn delete(self, key: &str) {
+        let key = key.to_string();
+        self.saving.set(true);
+        spawn_local(async move {
+            let done = async {
+                let doc = net::get::<Document>(&format!("artifact/{key}")).await?;
+                net::post::<_, Saved>("delete", &Delete { key: key.clone(), stamp: doc.stamp }).await
+            };
+            match done.await {
+                Ok(saved) => {
+                    self.drafts.update(|d| d.retain(|e| !e.is(&Shown::Artifact(key.clone()))));
+                    self.keep_drafts();
+                    self.took(saved);
+                }
+                Err(e) => self.failed(&e),
+            }
+            self.saving.set(false);
+        });
+    }
+
+    /// Undoes the last save, or redoes the last one undone.
+    pub fn step_back(self, redo: bool) {
+        if self.saving.get_untracked() {
+            return;
+        }
+        self.saving.set(true);
+        spawn_local(async move {
+            match net::post::<_, Saved>(if redo { "redo" } else { "undo" }, &()).await {
+                Ok(saved) => self.took(saved),
+                Err(e) => self.failed(&e),
+            }
+            self.saving.set(false);
+        });
+    }
+
+    /// Takes what the files say after a save, and shows what it was about.
+    fn took(self, saved: Saved) {
+        self.take(saved.spec);
+        self.say(saved.message, false, saved.undoable);
+        match saved.key {
+            Some(key) => self.show(&key),
+            None => {
+                let gone = self.shown.with_untracked(|s| s.artifact().is_some_and(|k| self.now().find(k).is_none()));
+                let mut route = self.route.get_untracked();
+                if gone {
+                    route.show = Shown::Nothing;
+                }
+                if let Scope::Around(a) = &route.scope
+                    && self.now().find(&a.key).is_none()
+                {
+                    route.scope = match a.key.split(['-', '.']).nth(1).filter(|d| self.now().domain(d).is_some()) {
+                        Some(d) => Scope::Domain(d.to_string()),
+                        None => Scope::Domains,
+                    };
+                }
+                self.replace(route);
+            }
+        }
+    }
+
+    /// Asks what a draft would do. The answer to an older draft is dropped.
+    pub fn check(self, e: Editing) {
+        let draft = e.draft.get_untracked();
+        spawn_local(async move {
+            match net::post::<_, Checked>("check", &draft).await {
+                Ok(c) => {
+                    if e.draft.try_with_untracked(|d| *d == draft) == Some(true) {
+                        e.checked.set(Some(c));
+                        e.stale.set(false);
+                    }
+                }
+                Err(Failure::Away) => self.lost(Failure::Away),
+                Err(f) => self.failed(&f),
+            }
+        });
+    }
+
+    /// The place in the browser where the drafts of this specification are
+    /// kept.
+    fn shelf(self) -> String {
+        self.index.with_untracked(|ix| format!("reqman-drafts:{}/{}", ix.spec.root, ix.spec.main))
+    }
+
+    pub fn keep_drafts(self) {
+        let kept: Vec<Kept> = self.drafts.with_untracked(|d| {
+            d.iter()
+                .filter(|e| e.changed_now() || matches!(e.shown.get_untracked(), Shown::New(_)))
+                .map(|e| Kept {
+                    key: e.shown.get_untracked().artifact().map(str::to_string),
+                    was: e.was.get_untracked(),
+                    draft: e.draft.get_untracked(),
+                })
+                .collect()
+        });
+        if let Some(s) = local_storage() {
+            let _ = match serde_json::to_string(&kept) {
+                Ok(text) if !kept.is_empty() => s.set_item(&self.shelf(), &text),
+                _ => s.remove_item(&self.shelf()),
+            };
+        }
+    }
+
+    /// Opens the drafts that the browser kept when the page was last closed.
+    fn restore(self) {
+        let kept: Vec<Kept> = kept(&self.shelf()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let mut opened = 0;
+        for k in kept {
+            let shown = match k.key {
+                Some(key) if self.now().find(&key).is_some() => Shown::Artifact(key),
+                // Its artifact is gone: it can only become a new one.
+                Some(_) | None => Shown::New(self.number()),
+            };
+            let mut draft = k.draft;
+            if matches!(shown, Shown::New(_)) {
+                draft.key = None;
+            }
+            self.open(shown, k.was, draft);
+            opened += 1;
+        }
+        if opened > 0 {
+            self.notify(&format!(
+                "{} from before {} still open.",
+                super::count(opened, "unsaved edit", "unsaved edits"),
+                if opened == 1 { "is" } else { "are" }
+            ));
+        }
+        // A new artifact that the address names may have gone.
+        if let s @ Shown::New(_) = self.shown.get_untracked()
+            && untrack(|| self.editing(&s)).is_none()
+        {
+            self.replace(Route { scope: self.scope.get_untracked(), show: Shown::Nothing });
+        }
+    }
+
+    /// Gives an artifact to the field that waits for one, if one does.
+    pub fn pick(self, key: &str) -> bool {
+        let Some(p) = self.picking.get_untracked() else { return false };
+        let Some(id) = self.now().get(key).map(|a| a.id.clone()) else { return false };
+        self.picking.set(None);
+        let Some(e) = untrack(|| self.editing(&p.shown)) else { return false };
+        let key = key.to_string();
+        e.draft.update(|d| match p.field {
+            Field::Relationship(i) => {
+                if let Some(l) = d.relationships.get_mut(i) {
+                    l.id = id;
+                    l.to = key;
+                }
+            }
+            Field::Obligation(i) => {
+                if let Some(o) = d.obligations.get_mut(i) {
+                    o.target = id;
+                }
+            }
+            _ => {}
+        });
+        if self.shown.with_untracked(|s| *s != p.shown) {
+            self.set_shown(p.shown);
+        }
+        true
+    }
+
+    // What the page tells the user.
+
+    fn say(self, text: String, bad: bool, undo: bool) {
+        let id = self.number();
+        // What went well last takes the place of what did before.
+        self.notices.update(|n| {
+            n.retain(|n| n.bad && (!bad || n.text != text));
+            n.push(Notice { id, text, bad, undo });
+        });
+        set_timeout(move || self.dismiss(id), Duration::from_secs(if bad { 14 } else { 7 }));
+    }
+
+    pub fn dismiss(self, id: u32) {
+        self.notices.update(|n| n.retain(|n| n.id != id));
+    }
+
+    pub fn notify(self, text: &str) {
+        self.say(text.to_string(), false, false);
+    }
+
+    pub fn failed(self, e: &Failure) {
+        self.say(e.message(), true, false);
+    }
+}

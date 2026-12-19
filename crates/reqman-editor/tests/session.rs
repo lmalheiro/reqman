@@ -1,0 +1,467 @@
+//! The editor's work on LaTeX sources, in a small repository of its own.
+
+// IMP-TEST.EDITCHECK-01: satisfy TC-EDIT.VALIDATE-02 partial: steps 1 and 2, on what the editor's local server answers; the page itself has no automatic test yet
+
+mod common;
+
+use common::{DESIGNS, Fixture, NEEDS};
+use reqman_api::{self as api, Change, Field, Place, Severity};
+use reqman_editor::session::Session;
+
+/// Edits an artifact and saves it.
+fn edit(s: &mut Session, key: &str, f: impl FnOnce(&mut api::Draft)) -> api::Saved {
+    let doc = s.document(key).unwrap();
+    let mut draft = doc.draft;
+    f(&mut draft);
+    s.save(&api::Save { draft, stamp: doc.stamp }).unwrap_or_else(|e| panic!("{}", e.message))
+}
+
+fn artifact<'a>(spec: &'a api::Spec, key: &str) -> &'a api::Artifact {
+    spec.artifacts.iter().find(|a| a.key == key).unwrap_or_else(|| panic!("no {key}"))
+}
+
+#[test]
+fn the_index_holds_the_specification() {
+    let f = Fixture::new();
+    let s = f.open();
+    let spec = s.spec();
+    assert_eq!(spec.main, "doc/main.tex");
+    assert_eq!(spec.title, "Fixture: Specification");
+    assert!(spec.base.as_deref().unwrap().starts_with("main at "));
+    let keys: Vec<&str> = spec.artifacts.iter().map(|a| a.key.as_str()).collect();
+    assert_eq!(keys, ["NEED-STORE.KEEP", "NEED-FIND.WORD", "DES-STORE.FILE", "CHK-STORE.FILE"]);
+    let sections: Vec<(&str, usize, bool, bool)> =
+        spec.sections.iter().map(|s| (s.title.as_str(), s.depth, s.open, s.prose)).collect();
+    assert_eq!(
+        sections,
+        [
+            ("Needs", 1, false, false),
+            ("Storage", 2, true, true),
+            ("Search", 2, true, false),
+            ("Empty", 2, true, true),
+            ("Designs", 1, false, false),
+            ("Store", 2, true, false),
+        ]
+    );
+    let need = artifact(&spec, "NEED-STORE.KEEP");
+    assert_eq!((need.file.as_str(), need.line, need.domain.as_str()), ("doc/needs.tex", 6, "STORE"));
+    assert_eq!(need.text, "The tool shall keep 100 % of the things it is given.");
+    assert_eq!(need.obligations.iter().map(|o| o.met).collect::<Vec<_>>(), [false, true]);
+    assert_eq!(need.change, Change::None);
+    let design = artifact(&spec, "DES-STORE.FILE");
+    assert_eq!(design.citations, 1);
+    assert!(design.obligations.iter().all(|o| o.met), "the marker and the test case meet them");
+    let unmet = &need.problems[0];
+    assert_eq!(
+        (unmet.rule.as_str(), unmet.severity, unmet.field),
+        ("coverage.unmet", Severity::Open, Field::Obligation(0))
+    );
+}
+
+#[test]
+fn a_save_that_changes_nothing_offers_no_undo() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    assert!(edit(&mut s, "NEED-STORE.KEEP", |d| d.status = "accepted".into()).undoable);
+    // The space at the end of a text says nothing.
+    let saved = edit(&mut s, "NEED-FIND.WORD", |d| d.body.push_str(" \n"));
+    assert_eq!((saved.key.as_deref(), saved.undoable), (Some("NEED-FIND.WORD"), false));
+    assert_eq!(saved.message, "NEED-FIND.WORD-01 is as the files have it already.");
+    assert_eq!(saved.spec.undo.as_deref(), Some("the edit of NEED-STORE.KEEP-01"));
+}
+
+#[test]
+fn a_status_changes_nothing_but_itself_and_undoing_gives_the_bytes_back() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let saved = edit(&mut s, "NEED-STORE.KEEP", |d| d.status = "accepted".into());
+    assert_eq!(saved.message, "Saved NEED-STORE.KEEP-01.");
+    assert_eq!(f.read("doc/needs.tex"), NEEDS.replacen("[draft]", "[accepted]", 1));
+    assert_eq!(artifact(&saved.spec, "NEED-STORE.KEEP").change, Change::Edited);
+    assert_eq!(f.read("doc/designs.tex"), DESIGNS);
+    let undone = s.step_back(false).unwrap();
+    assert_eq!(undone.message, "Undid the edit of NEED-STORE.KEEP-01.");
+    assert_eq!(undone.key.as_deref(), Some("NEED-STORE.KEEP"));
+    assert_eq!(f.read("doc/needs.tex"), NEEDS);
+    assert_eq!(undone.spec.undo, None);
+    s.step_back(true).unwrap();
+    assert_eq!(f.read("doc/needs.tex"), NEEDS.replacen("[draft]", "[accepted]", 1));
+    assert!(s.step_back(true).is_err());
+}
+
+#[test]
+fn an_alteration_takes_the_next_version_once_and_references_follow() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let doc = s.document("NEED-STORE.KEEP").unwrap();
+    let mut draft = doc.draft.clone();
+    draft.body = draft.body.replace("things it is given", "things someone gives it");
+    let checked = s.check(&draft).unwrap();
+    assert_eq!(checked.id, "NEED-STORE.KEEP-02");
+    assert_eq!((checked.references, checked.files), (3, 2));
+    assert!(checked.html.unwrap().contains("things someone gives it"));
+    assert_eq!(f.read("doc/needs.tex"), NEEDS, "a check writes nothing");
+
+    let saved = s.save(&api::Save { draft, stamp: doc.stamp }).unwrap();
+    assert_eq!(
+        saved.message,
+        "Saved NEED-STORE.KEEP-02, which was NEED-STORE.KEEP-01. 3 references in 2 files follow."
+    );
+    assert_eq!(
+        f.read("doc/needs.tex"),
+        NEEDS
+            .replace("NEED-STORE.KEEP-01", "NEED-STORE.KEEP-02")
+            .replace("things it is given", "things someone gives it")
+    );
+    assert_eq!(f.read("doc/designs.tex"), DESIGNS.replace("NEED-STORE.KEEP-01", "NEED-STORE.KEEP-02"));
+    // The design cites it and has to be looked at, but says what it said.
+    let design = artifact(&saved.spec, "DES-STORE.FILE");
+    assert_eq!((design.id.as_str(), design.change), ("DES-STORE.FILE-01", Change::None));
+    assert_eq!(design.affected_by, ["NEED-STORE.KEEP-02 changed"]);
+    assert_eq!(artifact(&saved.spec, "NEED-STORE.KEEP").change, Change::Altered);
+    let doc = s.document("NEED-STORE.KEEP").unwrap();
+    let difference = doc.difference.unwrap();
+    assert_eq!(difference.from, "NEED-STORE.KEEP-01");
+    assert!(difference.html.contains("<del>") && difference.html.contains("<ins>"), "{}", difference.html);
+
+    // A second alteration stays at version 02, and an undone one goes back.
+    let saved = edit(&mut s, "NEED-STORE.KEEP", |d| d.title = api::Words::plain("Keep all things"));
+    assert_eq!(saved.message, "Saved NEED-STORE.KEEP-02.");
+    edit(&mut s, "NEED-STORE.KEEP", |d| {
+        d.title = api::Words::plain("Keep things");
+        d.body = "The tool shall keep 100\\,\\% of the\nthings it is given.".into();
+    });
+    assert_eq!(f.read("doc/needs.tex"), NEEDS);
+    assert_eq!(f.read("doc/designs.tex"), DESIGNS);
+}
+
+#[test]
+fn a_long_line_is_written_as_long_as_the_sources_keep_theirs() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let long = "The tool shall find things by any word that their names, their descriptions or their labels hold.";
+    let folded = "The tool shall find things by any word that their names, their descriptions or\ntheir labels hold.\n";
+    edit(&mut s, "NEED-FIND.WORD", |d| d.body = long.into());
+    let written = f.read("doc/needs.tex");
+    assert!(written.contains(folded), "{written}");
+    // To LaTeX the two say the same, so the same text in one line is no edit.
+    let again = edit(&mut s, "NEED-FIND.WORD", |d| d.body = long.into());
+    assert_eq!(artifact(&again.spec, "NEED-FIND.WORD").id, "NEED-FIND.WORD-02");
+    assert_eq!(f.read("doc/needs.tex"), written);
+}
+
+#[test]
+fn code_that_cites_an_earlier_version_is_named_before_the_save() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let mut draft = s.document("DES-STORE.FILE").unwrap().draft;
+    draft.body.push_str("\n\nIt is written at once.");
+    let checked = s.check(&draft).unwrap();
+    assert_eq!(checked.id, "DES-STORE.FILE-02");
+    let code: Vec<(&str, &str)> = checked.elsewhere.iter().map(|p| (p.rule.as_str(), p.place.as_str())).collect();
+    assert_eq!(code, [("code.stale-citation", "src/lib.rs:1")]);
+    // The marker no longer satisfies it, at this version.
+    assert!(checked.problems.iter().any(|p| p.new && p.rule == "coverage.unmet" && p.field == Field::Obligation(0)));
+    assert!(checked.saves());
+    let saved = edit(&mut s, "DES-STORE.FILE", |d| d.body = draft.body.clone());
+    assert_eq!(saved.spec.problems.iter().filter(|p| p.rule == "code.stale-citation").count(), 1);
+    assert_eq!(
+        f.read("src/lib.rs").lines().next(),
+        Some("// IMPL-STORE-01: satisfy DES-STORE.FILE-01 the file"),
+        "the code is not the editor's"
+    );
+}
+
+#[test]
+fn problems_lie_at_the_field_or_the_passage_they_concern() {
+    let f = Fixture::new();
+    let s = f.open();
+    let mut draft = s.document("NEED-FIND.WORD").unwrap().draft;
+    draft.title = api::Words::plain("A title that takes more room than a card of the graph has");
+    draft.body = "The tool shall find things as\nappropriate, see \\reqref{DES-STORE.GONE-01}.".into();
+    draft.relationships = vec![
+        api::Link { kind: "satisfy".into(), to: String::new(), id: "NEED-STORE.KEEP-01".into() },
+        api::Link { kind: "deriveReqt".into(), to: String::new(), id: "NEED-STORE.KEEP-02".into() },
+    ];
+    draft.obligations.push(api::DraftObligation {
+        kind: "refine".into(),
+        target: "USE".into(),
+        of_type: true,
+        note: Default::default(),
+    });
+    let checked = s.check(&draft).unwrap();
+    let at = |rule: &str| -> Vec<(Field, Option<(usize, usize)>)> {
+        checked.problems.iter().filter(|p| p.rule == rule).map(|p| (p.field, p.span)).collect()
+    };
+    assert_eq!(at("writing.title-length"), [(Field::Title, None)]);
+    assert_eq!(at("structure.roles"), [(Field::Relationship(0), None)]);
+    let here = |words: &str| draft.body.find(words).map(|p| (p, p + words.len()));
+    assert_eq!(at("model.dangling"), [(Field::Body, here("DES-STORE.GONE-01")), (Field::Relationship(1), None)]);
+    assert_eq!(at("coverage.unmet"), [(Field::Obligation(1), None), (Field::Obligation(0), None)]);
+    assert!(at("writing.escape").contains(&(Field::Body, here("as\nappropriate"))), "{:?}", checked.problems);
+    let new: Vec<&str> = checked.problems.iter().filter(|p| !p.new).map(|p| p.rule.as_str()).collect();
+    assert_eq!(new, ["coverage.unmet"], "only the obligation that was there before");
+    assert!(checked.saves());
+}
+
+#[test]
+fn what_an_edit_breaks_through_other_artifacts_names_them() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let link = |kind: &str, id: &str| api::Link { kind: kind.into(), to: String::new(), id: id.into() };
+    let fast = api::Draft {
+        prefix: "NEED".into(),
+        subid: "FIND.FAST".into(),
+        title: api::Words::plain("Find things at once"),
+        status: "draft".into(),
+        stereotype: "stakeholderRequirement".into(),
+        body: "The tool shall find things within 1 s.".into(),
+        place: Some(Place::After("NEED-FIND.WORD".into())),
+        ..Default::default()
+    };
+    s.save(&api::Save { draft: fast, stamp: String::new() }).unwrap();
+
+    // The only relationship of the artifact that it points at.
+    edit(&mut s, "DES-STORE.FILE", |d| d.relationships.push(link("satisfy", "NEED-FIND.FAST-01")));
+    let mut draft = s.document("DES-STORE.FILE").unwrap().draft;
+    draft.relationships.pop();
+    let checked = s.check(&draft).unwrap();
+    let others: Vec<(&str, &str)> = checked.elsewhere.iter().map(|p| (p.rule.as_str(), p.place.as_str())).collect();
+    assert_eq!(others, [("structure.orphan", "NEED-FIND.FAST-01")]);
+
+    // A cycle through two others.
+    edit(&mut s, "NEED-FIND.WORD", |d| d.relationships.push(link("deriveReqt", "NEED-STORE.KEEP-01")));
+    edit(&mut s, "NEED-FIND.FAST", |d| d.relationships.push(link("deriveReqt", "NEED-FIND.WORD-01")));
+    let mut draft = s.document("NEED-STORE.KEEP").unwrap().draft;
+    draft.relationships.push(link("deriveReqt", "NEED-FIND.FAST-01"));
+    let checked = s.check(&draft).unwrap();
+    let cycle = checked.problems.iter().find(|p| p.rule == "structure.cycle").unwrap();
+    assert_eq!((cycle.field, cycle.new, cycle.severity), (Field::Relationship(0), true, Severity::Blocking));
+    assert!(
+        cycle.message.ends_with(": NEED-STORE.KEEP-01 → NEED-FIND.FAST-01 → NEED-FIND.WORD-01 → NEED-STORE.KEEP-01"),
+        "{}",
+        cycle.message
+    );
+}
+
+#[test]
+fn what_would_break_the_document_is_not_written() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let doc = s.document("NEED-FIND.WORD").unwrap();
+    let broken = |change: &dyn Fn(&mut api::Draft)| {
+        let mut draft = doc.draft.clone();
+        change(&mut draft);
+        draft
+    };
+    let cases: Vec<(api::Draft, Field)> = vec![
+        (broken(&|d| d.body.push_str(" \\textbf{open")), Field::Body),
+        (broken(&|d| d.body.push_str("\n\\end{requirement}")), Field::Body),
+        (broken(&|d| d.title = api::Words::plain(" ")), Field::Title),
+        (broken(&|d| d.title = api::Words { text: "5% of \\emph{it}".into(), latex: true }), Field::Title),
+        (
+            broken(&|d| d.relationships.push(api::Link { kind: "refine".into(), ..Default::default() })),
+            Field::Relationship(0),
+        ),
+        (broken(&|d| d.subid = "STORE.KEEP".into()), Field::Identifier),
+        (broken(&|d| d.subid = "FIND.OTHER".into()), Field::Identifier),
+    ];
+    for (draft, field) in cases {
+        let checked = s.check(&draft).unwrap();
+        assert!(!checked.saves());
+        assert!(
+            checked.problems.iter().any(|p| p.severity == Severity::Error && p.field == field),
+            "{field:?}: {:?}",
+            checked.problems
+        );
+        assert!(s.save(&api::Save { draft, stamp: doc.stamp.clone() }).is_err());
+    }
+    assert_eq!(f.read("doc/needs.tex"), NEEDS);
+}
+
+#[test]
+fn characters_that_latex_lacks_are_named_where_they_stand() {
+    let f = Fixture::new();
+    let s = f.open();
+    let mut draft = s.document("NEED-STORE.KEEP").unwrap().draft;
+    draft.title = api::Words::plain("Keep “notes” ✓");
+    draft.body.push_str(" It takes ≤ 5 µs.");
+    draft.obligations[0].note = api::Words::plain("a → b ✗");
+    let checked = s.check(&draft).unwrap();
+    let found = |field: Field| {
+        let here = checked.problems.iter().filter(|p| p.field == field && p.message.starts_with("LaTeX does not know"));
+        here.map(|p| (p.severity, p.span)).collect::<Vec<_>>()
+    };
+    let at = draft.body.encode_utf16().position(|u| u == '≤' as u16).unwrap();
+    assert_eq!(found(Field::Title), [(Severity::Breach, None)]);
+    assert_eq!(found(Field::Body), [(Severity::Breach, Some((at, at + 1)))]);
+    assert_eq!(found(Field::Obligation(0)), [(Severity::Breach, None)]);
+    // The project may have taught LaTeX more characters.
+    assert!(checked.saves());
+
+    draft.body.push_str(" \\emhp{Here} \\begin{poem}a\\end{poem}");
+    let checked = s.check(&draft).unwrap();
+    let units: Vec<u16> = draft.body.encode_utf16().collect();
+    let unknown = checked.problems.iter().filter(|p| p.message.starts_with("reqman does not know"));
+    let passages: Vec<String> =
+        unknown.filter_map(|p| p.span).map(|(a, b)| String::from_utf16_lossy(&units[a..b])).collect();
+    assert_eq!(passages, ["\\emhp", "{poem}"]);
+}
+
+#[test]
+fn plain_words_are_written_as_latex() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    edit(&mut s, "NEED-STORE.KEEP", |d| {
+        d.title = api::Words::plain("R&D: ≥ 5 % of ~/a_b^2");
+        d.obligations[0].note = api::Words::plain("50 % #1");
+    });
+    let text = f.read("doc/needs.tex");
+    assert!(text.contains("{R\\&D: $\\geq$ 5 \\% of \\textasciitilde{}/a\\_b\\textasciicircum{}2}"), "{text}");
+    assert!(text.contains("{50 \\% \\#1}"), "{text}");
+    assert_eq!(s.document("NEED-STORE.KEEP").unwrap().draft.title, api::Words::plain("R&D: ≥ 5 % of ~/a_b^2"));
+    assert_eq!(artifact(&s.spec(), "NEED-STORE.KEEP").title, "R&D: ≥ 5 % of ~/a_b^2");
+}
+
+#[test]
+fn an_artifact_is_added_renamed_and_deleted() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let mut draft = api::Draft {
+        prefix: "USE".into(),
+        subid: "STORE.KEEP".into(),
+        title: api::Words::plain("Someone keeps a thing"),
+        status: "draft".into(),
+        stereotype: "useCase".into(),
+        body: "Someone keeps a thing.".into(),
+        relationships: vec![api::Link { kind: "refine".into(), to: String::new(), id: "NEED-STORE.KEEP-01".into() }],
+        obligations: vec![api::DraftObligation {
+            kind: "verify".into(),
+            target: "CHK".into(),
+            of_type: true,
+            note: Default::default(),
+        }],
+        place: Some(Place::After("NEED-STORE.KEEP".into())),
+        ..Default::default()
+    };
+    for outside in ["store keep", "STORE-KEEP", "STORE.", ""] {
+        let checked = s.check(&api::Draft { subid: outside.into(), ..draft.clone() }).unwrap();
+        let refused = checked.problems.iter().find(|p| p.severity == Severity::Error).unwrap();
+        assert_eq!(refused.field, Field::Identifier, "{outside:?}: {}", refused.message);
+    }
+    let checked = s.check(&draft).unwrap();
+    assert_eq!((checked.id.as_str(), checked.settled), ("USE-STORE.KEEP-01", 1), "it meets the need's obligation");
+    let saved = s.save(&api::Save { draft: draft.clone(), stamp: String::new() }).unwrap();
+    assert_eq!((saved.message.as_str(), saved.key.as_deref()), ("Added USE-STORE.KEEP-01.", Some("USE-STORE.KEEP")));
+    let added = "\\begin{requirement}{USE-STORE.KEEP-01}[draft][useCase]{Someone keeps a thing}\n\
+                 Someone keeps a thing.\n\n\\refine{NEED-STORE.KEEP-01}\n\\reqcover{verify}{CHK}\n\\end{requirement}\n\n";
+    assert_eq!(
+        f.read("doc/needs.tex"),
+        NEEDS.replace("% ---- what comes next", &format!("{added}% ---- what comes next"))
+    );
+    assert_eq!(artifact(&saved.spec, "USE-STORE.KEEP").change, Change::New);
+    assert!(s.save(&api::Save { draft: draft.clone(), stamp: String::new() }).is_err(), "a second one of that name");
+
+    // A new artifact may still take another name; references follow.
+    let doc = s.document("USE-STORE.KEEP").unwrap();
+    assert!(doc.renamable);
+    let saved = edit(&mut s, "USE-STORE.KEEP", |d| d.subid = "STORE.PUT".into());
+    assert_eq!(saved.key.as_deref(), Some("USE-STORE.PUT"));
+    let text = f.read("doc/needs.tex");
+    assert!(text.contains("\\reqexpect{refine}{USE-STORE.PUT-01}") && !text.contains("USE-STORE.KEEP"), "{text}");
+
+    // It goes, unless something still refers to it.
+    let stamp = s.document("NEED-STORE.KEEP").unwrap().stamp;
+    let refused = s.delete(&api::Delete { key: "NEED-STORE.KEEP".into(), stamp }).unwrap_err();
+    assert!(
+        refused.message.contains("USE-STORE.PUT-01") && refused.message.contains("deprecated"),
+        "{}",
+        refused.message
+    );
+    let stamp = s.document("USE-STORE.PUT").unwrap().stamp;
+    let deleted = s.delete(&api::Delete { key: "USE-STORE.PUT".into(), stamp }).unwrap();
+    assert_eq!((deleted.message.as_str(), deleted.key), ("Deleted USE-STORE.PUT-01.", None));
+    for _ in 0..3 {
+        s.step_back(false).unwrap();
+    }
+    assert_eq!(f.read("doc/needs.tex"), NEEDS);
+
+    // Into a section that holds none yet.
+    draft.place = Some(Place::In("needs.empty".into()));
+    s.save(&api::Save { draft: draft.clone(), stamp: String::new() }).unwrap();
+    assert!(f.read("doc/needs.tex").starts_with(NEEDS.trim_end()));
+    assert_eq!(artifact(&s.spec(), "USE-STORE.KEEP").section, "needs.empty");
+    draft.place = Some(Place::In("needs".into()));
+    draft.subid = "STORE.OTHER".into();
+    assert!(s.save(&api::Save { draft, stamp: String::new() }).is_err(), "the chapter's text is in other files");
+}
+
+#[test]
+fn an_artifact_added_again_keeps_counting_its_versions() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let doc = s.document("CHK-STORE.FILE").unwrap();
+    let place = Some(Place::After("DES-STORE.FILE".into()));
+    s.delete(&api::Delete { key: "CHK-STORE.FILE".into(), stamp: doc.stamp }).unwrap();
+    let same = api::Draft { key: None, place, ..doc.draft };
+    let other = api::Draft { body: "Keep a thing, and read the file again.".into(), ..same.clone() };
+    let saved = s.save(&api::Save { draft: other, stamp: String::new() }).unwrap();
+    assert_eq!(saved.message, "Added CHK-STORE.FILE-02.");
+    s.step_back(false).unwrap();
+    let saved = s.save(&api::Save { draft: same, stamp: String::new() }).unwrap();
+    assert_eq!(saved.message, "Added CHK-STORE.FILE-01.");
+    assert_eq!(f.read("doc/designs.tex"), DESIGNS);
+}
+
+#[test]
+fn changes_made_outside_are_noticed() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let doc = s.document("NEED-STORE.KEEP").unwrap();
+    assert!(!s.refresh());
+    // Elsewhere in the file: the draft still applies.
+    f.write("doc/needs.tex", &NEEDS.replace("Nothing here yet.", "Still nothing here."));
+    assert!(s.refresh());
+    let mut draft = doc.draft.clone();
+    draft.status = "proposed".into();
+    s.save(&api::Save { draft: draft.clone(), stamp: doc.stamp.clone() }).unwrap();
+    let text = f.read("doc/needs.tex");
+    assert!(text.contains("Still nothing here.") && text.contains("[proposed]"));
+
+    // In the artifact itself: the save is refused, with what is there now.
+    f.write("doc/needs.tex", &text.replace("The tool shall keep", "The tool must keep"));
+    let refused = s.save(&api::Save { draft: draft.clone(), stamp: doc.stamp }).unwrap_err();
+    let current = refused.current.unwrap();
+    assert!(current.draft.body.starts_with("The tool must keep"));
+    assert!(s.step_back(false).is_err(), "the last edit is no longer the last change");
+    s.save(&api::Save { draft, stamp: current.stamp }).unwrap();
+    assert!(f.read("doc/needs.tex").contains("The tool shall keep"));
+
+    // A file that cannot be read: what could be read stays in view.
+    let text = f.read("doc/needs.tex");
+    f.write("doc/needs.tex", &text.replace("\\end{requirement}\n\n% ----", "\n% ----"));
+    assert!(s.refresh());
+    assert!(s.trouble().is_some());
+    assert_eq!(s.spec().artifacts.len(), 4);
+    let doc = s.document("DES-STORE.FILE").unwrap();
+    assert!(s.save(&api::Save { draft: doc.draft, stamp: doc.stamp }).is_err());
+    f.write("doc/needs.tex", &text);
+    assert!(s.refresh());
+    assert!(s.trouble().is_none());
+}
+
+#[test]
+fn sections_are_read_with_what_they_place() {
+    let f = Fixture::new();
+    let s = f.open();
+    let text = s.section("needs.storage").unwrap();
+    assert_eq!(text.title, "Storage");
+    assert!(
+        text.html
+            .contains("<a class=\"artifact\" href=\"#NEED-STORE.KEEP\" title=\"Keep things\">NEED-STORE.KEEP-01</a>"),
+        "{}",
+        text.html
+    );
+    assert!(text.html.contains("<a class=\"place artifact\" href=\"#NEED-STORE.KEEP\">"), "{}", text.html);
+    assert!(s.section("nowhere").is_err());
+}

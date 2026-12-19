@@ -4,6 +4,7 @@
 //! (FRE-INTEROP.LOSSLOCATE-02, FRE-INTEROP.LOSSORIGINAL-02).
 
 use crate::latex::{self, JOIN};
+use crate::source;
 use std::collections::BTreeSet;
 
 /// A construct that the import could not express, and kept as LaTeX.
@@ -86,6 +87,7 @@ fn unescape_code(text: &str) -> String {
                     "_" | "#" | "%" | "&" | "$" | "{" | "}" | "~" | "^" => out.push_str(name),
                     "textbackslash" => out.push('\\'),
                     "textasciitilde" => out.push('~'),
+                    "textasciicircum" => out.push('^'),
                     "textless" => out.push('<'),
                     "textgreater" => out.push('>'),
                     "textbar" => out.push('|'),
@@ -489,10 +491,11 @@ impl<'a> Converter<'a> {
                         .map(|p| p + i + open);
                     match close {
                         Some(cl) => {
-                            let delim = if display { "$$" } else { "$" };
-                            out.push_str(delim);
-                            out.push_str(&text[i + open..cl]);
-                            out.push_str(delim);
+                            let formula = &text[i..cl + open];
+                            match source::symbol(formula) {
+                                Some(c) => out.push(c),
+                                None => out.push_str(formula),
+                            }
                             i = cl + open;
                         }
                         None => {
@@ -735,6 +738,7 @@ impl<'a> Converter<'a> {
             "TeX" => symbol(out, "TeX", text, after),
             "textbackslash" => symbol(out, if plain { "\\" } else { "\\\\" }, text, after),
             "textasciitilde" => symbol(out, "~", text, after),
+            "textasciicircum" => symbol(out, "^", text, after),
             "textless" => symbol(out, if plain { "<" } else { "\\<" }, text, after),
             "textgreater" => symbol(out, if plain { ">" } else { "\\>" }, text, after),
             "textbar" => symbol(out, "|", text, after),

@@ -1,0 +1,421 @@
+//! The index of the specification, as the front end looks things up in it.
+
+// IMP-UI.INDEX-01: satisfy SDS-EDIT.CLIENTINDEX-01 partial: the project index, the attribute form, the link editor and the body editor; the index also holds the texts, to search them, and the checker runs in the editor's local server, not in a worker
+
+use crate::marks::Mark;
+use reqman_api::{Artifact, Change, Link, Severity, Spec, TypeInfo};
+use std::collections::{BTreeMap, HashMap};
+
+/// A specification with what leads from one part of it to another. Artifacts
+/// are named by their positions in `spec.artifacts`.
+#[derive(Debug, Default, PartialEq)]
+pub struct Index {
+    pub spec: Spec,
+    by_key: HashMap<String, usize>,
+    /// For each artifact, the relationships that point at it: their sources,
+    /// with the positions among the sources' links.
+    incoming: Vec<Vec<(usize, usize)>>,
+    sections: HashMap<String, usize>,
+    types: HashMap<String, usize>,
+    pub domains: Vec<Domain>,
+    /// The identifier, the title and the text in small letters, to search.
+    small: Vec<(String, String, String)>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Domain {
+    pub name: String,
+    /// The title of the section that holds its first artifacts, if that
+    /// section is the domain's alone.
+    pub title: String,
+    pub artifacts: Vec<usize>,
+}
+
+/// An artifact that a search found.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Match {
+    pub artifact: usize,
+    /// The passage that holds the words, where neither the identifier nor
+    /// the title does.
+    pub passage: Option<String>,
+}
+
+impl Index {
+    pub fn new(spec: Spec) -> Index {
+        let by_key: HashMap<String, usize> =
+            spec.artifacts.iter().enumerate().map(|(i, a)| (a.key.clone(), i)).collect();
+        let mut incoming = vec![Vec::new(); spec.artifacts.len()];
+        for (i, a) in spec.artifacts.iter().enumerate() {
+            for (l, link) in a.links.iter().enumerate() {
+                if let Some(&t) = by_key.get(&link.to) {
+                    incoming[t].push((i, l));
+                }
+            }
+        }
+        let sections: HashMap<String, usize> =
+            spec.sections.iter().enumerate().map(|(i, s)| (s.name.clone(), i)).collect();
+        let mut domains: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+        for (i, a) in spec.artifacts.iter().enumerate() {
+            domains.entry(&a.domain).or_default().push(i);
+        }
+        let domains = domains
+            .into_iter()
+            .map(|(name, artifacts)| {
+                let home = sections.get(&spec.artifacts[artifacts[0]].section).map(|&s| &spec.sections[s]);
+                let own = home.filter(|s| {
+                    s.artifacts.iter().all(|k| by_key.get(k).is_some_and(|&i| spec.artifacts[i].domain == name))
+                });
+                Domain { name: name.to_string(), title: own.map(|s| s.title.clone()).unwrap_or_default(), artifacts }
+            })
+            .collect();
+        Index {
+            small: spec
+                .artifacts
+                .iter()
+                .map(|a| (a.id.to_lowercase(), a.title.to_lowercase(), a.text.to_lowercase()))
+                .collect(),
+            types: spec.types.iter().enumerate().map(|(i, t)| (t.prefix.clone(), i)).collect(),
+            by_key,
+            incoming,
+            sections,
+            domains,
+            spec,
+        }
+    }
+
+    pub fn artifact(&self, i: usize) -> &Artifact {
+        &self.spec.artifacts[i]
+    }
+
+    pub fn find(&self, key: &str) -> Option<usize> {
+        self.by_key.get(key).copied()
+    }
+
+    pub fn get(&self, key: &str) -> Option<&Artifact> {
+        self.find(key).map(|i| self.artifact(i))
+    }
+
+    pub fn incoming(&self, i: usize) -> &[(usize, usize)] {
+        &self.incoming[i]
+    }
+
+    pub fn section(&self, name: &str) -> Option<&reqman_api::SectionInfo> {
+        self.sections.get(name).map(|&i| &self.spec.sections[i])
+    }
+
+    pub fn domain(&self, name: &str) -> Option<usize> {
+        self.domains.iter().position(|d| d.name == name)
+    }
+
+    /// The position of a type in the order of their declarations, which
+    /// gives its colour. None for a type that is not declared.
+    pub fn type_at(&self, prefix: &str) -> Option<usize> {
+        self.types.get(prefix).copied()
+    }
+
+    pub fn type_info(&self, prefix: &str) -> Option<&TypeInfo> {
+        self.type_at(prefix).map(|i| &self.spec.types[i])
+    }
+
+    /// The words for a kind of relationship, read from its source or from
+    /// its target.
+    pub fn kind_label<'a>(&'a self, kind: &'a str, incoming: bool) -> &'a str {
+        match self.spec.kinds.iter().find(|k| k.name == kind) {
+            Some(k) if incoming => &k.incoming,
+            Some(k) => &k.outgoing,
+            None => kind,
+        }
+    }
+
+    pub fn kind_at(&self, kind: &str) -> usize {
+        self.spec.kinds.iter().position(|k| k.name == kind).unwrap_or(self.spec.kinds.len())
+    }
+
+    /// Whether an artifact carries a mark.
+    pub fn marked(&self, i: usize, mark: &Mark) -> bool {
+        let a = self.artifact(i);
+        match mark {
+            Mark::Breach => a.problems.iter().any(|p| p.severity != Severity::Open),
+            Mark::Unmet => a.obligations.iter().any(|o| !o.met),
+            Mark::New => a.change == Change::New,
+            Mark::Altered => a.change == Change::Altered,
+            Mark::Edited => a.change == Change::Edited,
+            Mark::Affected => !a.affected_by.is_empty(),
+            Mark::Conflict => {
+                let conflicts = |l: &Link| l.kind == "conflictsWith";
+                a.links.iter().any(conflicts)
+                    || self.incoming[i].iter().any(|&(s, l)| conflicts(&self.artifact(s).links[l]))
+            }
+            Mark::Status(s) => a.status == *s,
+        }
+    }
+
+    /// The marks that an artifact carries, its status apart.
+    pub fn marks(&self, i: usize) -> Vec<Mark> {
+        Mark::SHOWN.iter().filter(|m| self.marked(i, m)).cloned().collect()
+    }
+
+    /// The artifacts whose identifier or title holds the text, letter case
+    /// aside: those that open with it first, then the others, then those that
+    /// hold its words apart. All of them in document order if it is empty.
+    pub fn offer(&self, text: &str) -> Vec<usize> {
+        let text = text.trim().to_lowercase();
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let mut found: Vec<(u8, usize)> = self
+            .small
+            .iter()
+            .enumerate()
+            .filter_map(|(i, (id, title, _))| {
+                let subid = id.split_once('-').map(|(_, s)| s).unwrap_or(id);
+                let name = subid.split_once('.').map(|(_, s)| s).unwrap_or(subid);
+                let rank = if id.starts_with(&text) || subid.starts_with(&text) || name.starts_with(&text) {
+                    0
+                } else if title.starts_with(&text) {
+                    1
+                } else if id.contains(&text) || title.contains(&text) {
+                    2
+                } else if words.iter().all(|w| id.contains(w) || title.contains(w)) {
+                    3
+                } else {
+                    return None;
+                };
+                Some((rank, i))
+            })
+            .collect();
+        found.sort();
+        found.into_iter().map(|(_, i)| i).collect()
+    }
+
+    /// What a search finds: the artifacts that `offer` gives, then those
+    /// whose text holds the words.
+    pub fn search(&self, text: &str) -> Vec<Match> {
+        let text = text.trim().to_lowercase();
+        if text.is_empty() {
+            return Vec::new();
+        }
+        let named = self.offer(&text);
+        let mut seen = vec![false; self.small.len()];
+        let mut out: Vec<Match> = named
+            .into_iter()
+            .map(|i| {
+                seen[i] = true;
+                Match { artifact: i, passage: None }
+            })
+            .collect();
+        let words: Vec<&str> = text.split_whitespace().collect();
+        for (i, (id, title, body)) in self.small.iter().enumerate() {
+            if seen[i] || !words.iter().all(|w| body.contains(w) || title.contains(w) || id.contains(w)) {
+                continue;
+            }
+            let at = body.find(&text).or_else(|| words.iter().filter_map(|w| body.find(w)).min());
+            out.push(Match { artifact: i, passage: at.map(|at| passage(&self.artifact(i).text, body, at)) });
+        }
+        out
+    }
+
+    /// The artifact before or after one, in document order.
+    pub fn beside(&self, key: &str, after: bool) -> Option<&str> {
+        let i = self.find(key)?;
+        let j = if after { i + 1 } else { i.checked_sub(1)? };
+        self.spec.artifacts.get(j).map(|a| a.key.as_str())
+    }
+}
+
+/// A text in pieces, each with whether it is something that a search for
+/// `query` looks for: the whole of it, or else each of its words.
+pub fn marked(text: &str, query: &str) -> Vec<(String, bool)> {
+    let small = |t: &str| t.chars().map(|c| c.to_lowercase().collect::<String>()).collect::<Vec<_>>();
+    let (chars, lower) = (text.chars().collect::<Vec<_>>(), small(text));
+    let whole = small(query.trim());
+    let holds = |w: &[String], at: usize| !w.is_empty() && lower[at..].starts_with(w);
+    let mut sought = vec![whole];
+    if !(0..lower.len()).any(|i| holds(&sought[0], i)) {
+        sought = query.split_whitespace().map(small).collect();
+        sought.sort_by_key(|w| std::cmp::Reverse(w.len()));
+    }
+    let mut out: Vec<(String, bool)> = Vec::new();
+    let mut add = |piece: &[char], found: bool| match out.last_mut() {
+        Some((t, f)) if *f == found => t.extend(piece),
+        _ => out.push((piece.iter().collect(), found)),
+    };
+    let mut i = 0;
+    while i < chars.len() {
+        let n = sought.iter().find(|w| holds(w, i)).map(Vec::len);
+        add(&chars[i..i + n.unwrap_or(1)], n.is_some());
+        i += n.unwrap_or(1);
+    }
+    out
+}
+
+/// Some words of `text` around a place found in `small`, the same text in
+/// small letters.
+fn passage(text: &str, small: &str, at: usize) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    // Counted in characters, since a small letter may take more bytes than
+    // its capital. The few that become two characters move the place a
+    // little.
+    let at = small[..at].chars().count().min(chars.len());
+    let mut start = at.saturating_sub(36);
+    while start > 0 && start < at && !chars[start - 1].is_whitespace() {
+        start += 1;
+    }
+    let words: String = chars[start..].iter().take(130).collect();
+    let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+    if start > 0 { format!("…{words}") } else { words }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use reqman_api::{KindInfo, Obligation, SectionInfo};
+
+    /// A small specification: needs, designs that satisfy them, and tests.
+    pub fn sample() -> Index {
+        let artifact = |id: &str, title: &str, links: &[(&str, &str)]| {
+            let key = id.rsplit_once('-').unwrap().0;
+            let (prefix, subid) = key.split_once('-').unwrap();
+            Artifact {
+                key: key.to_string(),
+                id: id.to_string(),
+                prefix: prefix.to_string(),
+                domain: subid.split('.').next().unwrap().to_string(),
+                title: title.to_string(),
+                status: "draft".to_string(),
+                section: format!("{}-{}", prefix.to_lowercase(), subid.split('.').next().unwrap().to_lowercase()),
+                links: links
+                    .iter()
+                    .map(|(kind, to)| Link {
+                        kind: kind.to_string(),
+                        to: to.rsplit_once('-').unwrap().0.to_string(),
+                        id: to.to_string(),
+                    })
+                    .collect(),
+                text: format!("The text of {title}, which says more than its name."),
+                ..Default::default()
+            }
+        };
+        let mut artifacts = vec![
+            artifact("NEED-POWER.START-01", "Cold start", &[]),
+            artifact("NEED-POWER.STOP-01", "Clean stop", &[]),
+            artifact("NEED-HEAT.LIMIT-02", "Heat limit", &[("trace", "NEED-POWER.START-01")]),
+            artifact(
+                "DES-POWER.CELL-01",
+                "Cell stack",
+                &[("satisfy", "NEED-POWER.START-01"), ("satisfy", "NEED-HEAT.LIMIT-02")],
+            ),
+            artifact("DES-HEAT.PUMP-01", "Coolant pump", &[("satisfy", "NEED-HEAT.LIMIT-02")]),
+            artifact(
+                "TEST-POWER.START-01",
+                "Start at –20 °C",
+                &[("verify", "NEED-POWER.START-01"), ("verify", "DES-POWER.CELL-01")],
+            ),
+        ];
+        artifacts[1].obligations.push(Obligation {
+            kind: "satisfy".into(),
+            target: "DES".into(),
+            of_type: true,
+            ..Default::default()
+        });
+        artifacts[4].change = Change::New;
+        let kind = |name: &str, outgoing: &str, incoming: &str| KindInfo {
+            name: name.into(),
+            outgoing: outgoing.into(),
+            incoming: incoming.into(),
+        };
+        let ty = |prefix: &str, terminal| TypeInfo {
+            prefix: prefix.into(),
+            name: prefix.to_lowercase(),
+            terminal,
+            ..Default::default()
+        };
+        let section = |name: &str, title: &str, keys: &[&str]| SectionInfo {
+            name: name.into(),
+            title: title.into(),
+            depth: 2,
+            artifacts: keys.iter().map(|k| k.to_string()).collect(),
+            ..Default::default()
+        };
+        Index::new(Spec {
+            types: vec![ty("NEED", false), ty("DES", false), ty("TEST", true)],
+            kinds: vec![
+                kind("satisfy", "satisfies", "satisfied by"),
+                kind("verify", "verifies", "verified by"),
+                kind("trace", "traces to", "traced by"),
+            ],
+            sections: vec![
+                section("need-power", "Power", &["NEED-POWER.START", "NEED-POWER.STOP"]),
+                section("need-heat", "Heat", &["NEED-HEAT.LIMIT", "DES-POWER.CELL"]),
+            ],
+            artifacts,
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn links_are_read_from_both_ends() {
+        let ix = sample();
+        let start = ix.find("NEED-POWER.START").unwrap();
+        let from: Vec<&str> = ix.incoming(start).iter().map(|&(s, _)| ix.artifact(s).key.as_str()).collect();
+        assert_eq!(from, ["NEED-HEAT.LIMIT", "DES-POWER.CELL", "TEST-POWER.START"]);
+        assert_eq!(ix.kind_label("satisfy", true), "satisfied by");
+        assert_eq!(ix.kind_label("satisfy", false), "satisfies");
+        assert_eq!(ix.type_at("DES"), Some(1));
+        assert_eq!(ix.type_at("IDEA"), None);
+        assert_eq!(ix.beside("NEED-POWER.STOP", true), Some("NEED-HEAT.LIMIT"));
+        assert_eq!(ix.beside("NEED-POWER.START", false), None);
+    }
+
+    #[test]
+    fn domains_take_the_title_of_a_section_of_their_own() {
+        let ix = sample();
+        let names: Vec<(&str, &str, usize)> =
+            ix.domains.iter().map(|d| (d.name.as_str(), d.title.as_str(), d.artifacts.len())).collect();
+        assert_eq!(names, [("HEAT", "", 2), ("POWER", "Power", 4)]);
+    }
+
+    #[test]
+    fn a_search_looks_at_names_first_and_then_at_texts() {
+        let ix = sample();
+        let keys =
+            |found: Vec<usize>| -> Vec<String> { found.into_iter().map(|i| ix.artifact(i).key.clone()).collect() };
+        assert_eq!(keys(ix.offer("start")), ["NEED-POWER.START", "TEST-POWER.START"]);
+        assert_eq!(keys(ix.offer("stack")), ["DES-POWER.CELL"]);
+        assert_eq!(keys(ix.offer("stack des")), ["DES-POWER.CELL"]);
+        assert_eq!(ix.offer("").len(), 6);
+        let found = ix.search("says MORE");
+        assert_eq!(found.len(), 6);
+        assert!(found[0].passage.as_deref().unwrap().contains("which says more"), "{found:?}");
+        assert_eq!(ix.search("cold")[0].passage, None);
+        assert!(ix.search("  ").is_empty());
+        // Letters whose small forms are longer.
+        let text = format!("{} word", "İ".repeat(60));
+        let small = text.to_lowercase();
+        assert!(passage(&text, &small, small.find("word").unwrap()).len() < text.len() + 4);
+    }
+
+    #[test]
+    fn a_search_marks_what_it_found() {
+        let of = |text: &str, query: &str| {
+            marked(text, query).into_iter().map(|(t, f)| if f { format!("[{t}]") } else { t }).collect::<String>()
+        };
+        assert_eq!(
+            of("What each Offered artifact shows", " offered  artifact "),
+            "What each [Offered] [artifact] shows"
+        );
+        assert_eq!(of("What each offered artifact shows", "offered Artifact"), "What each [offered artifact] shows");
+        assert_eq!(of("One artifact", "artifact one"), "[One] [artifact]");
+        assert_eq!(of("Nothing", "else"), "Nothing");
+        assert_eq!(of("Words", "  "), "Words");
+        assert_eq!(of("", "x"), "");
+        assert_eq!(of("İstanbul and more", "MORE"), "İstanbul and [more]");
+    }
+
+    #[test]
+    fn marks_say_what_stands_out() {
+        let ix = sample();
+        assert_eq!(ix.marks(1), [Mark::Unmet]);
+        assert_eq!(ix.marks(4), [Mark::New]);
+        assert!(ix.marked(0, &Mark::Status("draft".into())));
+        assert!(ix.marks(0).is_empty());
+    }
+}

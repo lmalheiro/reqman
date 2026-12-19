@@ -23,3 +23,6 @@ __pycache__/
 
 # Rust build output
 /target/
+
+# What npm installs to bundle CodeMirror
+node_modules/

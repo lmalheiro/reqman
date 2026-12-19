@@ -1,0 +1,28 @@
+[package]
+name = "reqman-editor"
+description = "The editor of reqman specifications: forms, text and a graph, over the LaTeX sources."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+# What Leptos asks for.
+rust-version = "1.88"
+
+[dependencies]
+clap = { workspace = true }
+getrandom = { workspace = true }
+reqman-api = { workspace = true }
+reqman-code = { workspace = true }
+reqman-core = { workspace = true }
+reqman-git = { workspace = true }
+reqman-import = { workspace = true }
+reqman-ops = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tiny_http = { workspace = true }
+
+[build-dependencies]
+wasm-bindgen-cli-support = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

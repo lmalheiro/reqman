@@ -13,8 +13,10 @@ rust-version = "1.85"
 repository = "https://github.com/lmalheiro/reqman"
 
 [workspace.dependencies]
+reqman-api = { path = "crates/reqman-api" }
 reqman-core = { path = "crates/reqman-core" }
 reqman-import = { path = "crates/reqman-import" }
+reqman-layout = { path = "crates/reqman-layout" }
 reqman-git = { path = "crates/reqman-git" }
 reqman-code = { path = "crates/reqman-code" }
 reqman-publish = { path = "crates/reqman-publish" }
@@ -30,6 +32,24 @@ similar = "2"
 clap = { version = "4", features = ["derive"] }
 anyhow = "1"
 tempfile = "3"
+tiny_http = "0.12"
+getrandom = "0.4"
+leptos = { version = "0.8.23", features = ["csr"] }
+# The library that the front end is built with and the one that writes its
+# bindings must be of one version.
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-cli-support = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = "0.3"
 
 [profile.dev.package."*"]
 opt-level = 1
+
+# The front end as it is released: small, since a browser loads it.
+[profile.ui]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

@@ -1,0 +1,4 @@
+# The layout of the editor's crates: cargo fmt -p reqman-api -p reqman-editor
+# -p reqman-layout -p reqman-ui. The older crates are laid out by hand.
+max_width = 120
+use_small_heuristics = "Max"

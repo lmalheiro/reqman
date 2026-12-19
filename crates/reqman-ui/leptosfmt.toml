@@ -1,0 +1,6 @@
+# The layout of the views: cargo fmt -p reqman-ui, then leptosfmt src in this
+# directory (cargo install leptosfmt).
+max_width = 120
+tab_spaces = 4
+closing_tag_style = "Preserve"
+macro_names = ["view"]

@@ -1,0 +1,10 @@
+[package]
+name = "reqman-api"
+description = "What the front end of reqman's editor and its server exchange."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { workspace = true }

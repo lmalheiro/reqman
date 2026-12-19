@@ -1,0 +1,9 @@
+[package]
+name = "reqman-layout"
+description = "Layered layout of graphs of artifacts, without input or output."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]

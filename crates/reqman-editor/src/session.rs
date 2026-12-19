@@ -1,0 +1,1204 @@
+//! A specification open in the editor: its LaTeX sources, what they say, and
+//! the edits made to them.
+//!
+//! The LaTeX is the master copy, so every edit is written there. The session
+//! reads the sources as the import does, applies a draft to them in memory to
+//! check it, and writes the files when it is saved: the artifact's new text,
+//! and, where the edit alters the artifact, its next version and every
+//! reference to it.
+
+use crate::problems::{self, Placed};
+use reqman_api as api;
+use reqman_core::check::{self, Diagnostic, Input, Report};
+use reqman_core::cite::Citation;
+use reqman_core::ident::{Ident, Key, without_versions};
+use reqman_core::marks::{self, AlterationKind};
+use reqman_core::model::{AgentsConfig, ObTarget, Placement, RelKind, RulesConfig, SourceConfig, Status};
+use reqman_core::{State, edits, format, render};
+use reqman_git::Repo;
+use reqman_import::source::{self, Found, Parts, Statement};
+use reqman_import::{Imported, Options};
+use sha2::{Digest, Sha256};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+/// The files of a specification, by their paths from the repository's root.
+type Files = BTreeMap<String, String>;
+
+/// What the project file sets, if the repository holds one, and otherwise
+/// the defaults.
+struct Config {
+    options: Options,
+    rules: RulesConfig,
+    source: SourceConfig,
+    agents: AgentsConfig,
+    /// The directory of the converted specification, which the scan of the
+    /// code leaves out.
+    converted: String,
+}
+
+/// The state that versions and changes are counted from: where the current
+/// branch left the main line.
+struct Base {
+    label: String,
+    state: State,
+}
+
+/// The sources at one moment, and what they say.
+struct Sources {
+    files: Files,
+    /// Where each artifact's environment stands, with its file.
+    found: HashMap<Key, (String, Found)>,
+    imported: Imported,
+    citations: Vec<Citation>,
+    report: Vec<Diagnostic>,
+}
+
+impl Sources {
+    fn state(&self) -> &State {
+        &self.imported.state
+    }
+}
+
+/// An edit that was written, as the texts of its files before and after.
+struct Step {
+    label: String,
+    key: String,
+    before: Files,
+    after: Files,
+}
+
+/// Where a watched file stood: its time and its length, if it exists.
+type Seen = BTreeMap<PathBuf, Option<(SystemTime, u64)>>;
+
+pub struct Session {
+    root: PathBuf,
+    main: String,
+    repo: Option<Repo>,
+    config: Config,
+    base: Option<Base>,
+    now: Sources,
+    seen: Seen,
+    revision: u64,
+    /// Why the files as they are now cannot be read. The last ones that
+    /// could stay in view.
+    trouble: Option<String>,
+    undo: Vec<Step>,
+    redo: Vec<Step>,
+}
+
+/// A draft applied to the sources, in memory.
+struct Applied {
+    /// The files that it changes.
+    files: Files,
+    imported: Imported,
+    report: Vec<Diagnostic>,
+    ident: Ident,
+    /// The identifier it had, where it takes another.
+    was: Option<Ident>,
+    references: usize,
+    referring: usize,
+    warnings: Vec<api::Problem>,
+}
+
+pub type Answer<T> = Result<T, api::Refusal>;
+
+fn refuse(message: impl Into<String>) -> api::Refusal {
+    api::Refusal { message: message.into(), current: None }
+}
+
+fn parse_key(key: &str) -> Answer<Key> {
+    Key::parse(key).map_err(|e| refuse(format!("{key}: {e}")))
+}
+
+/// LaTeX as words: plain if plain text can say the same.
+fn words(latex: &str) -> api::Words {
+    match source::unescape(latex) {
+        Some(text) => api::Words { text, latex: false },
+        None => api::Words { text: latex.to_string(), latex: true },
+    }
+}
+
+fn latex(words: &api::Words) -> String {
+    let text = words.text.trim();
+    if words.latex { text.to_string() } else { source::escape(text) }
+}
+
+/// Names an environment's text, whatever the versions of the artifacts it
+/// cites: an update of a reference is no one's edit to lose.
+fn stamp(text: &str) -> String {
+    let digest = Sha256::digest(without_versions(text).as_bytes());
+    digest[..12].iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    if n == 1 { format!("1 {one}") } else { format!("{n} {many}") }
+}
+
+impl Config {
+    fn read(root: &Path, main: &str) -> Config {
+        let dir = main.rsplit_once('/').map(|(d, _)| format!("{d}/"));
+        let mut config = Config {
+            options: Options { project_id: String::new(), exclude: dir.into_iter().collect(), agents: Vec::new() },
+            rules: RulesConfig::default(),
+            source: SourceConfig::default(),
+            agents: AgentsConfig::default(),
+            converted: String::new(),
+        };
+        config.source.exclude = config.options.exclude.clone();
+        config.source.test_name = Some("{prefix}_{subid}_{version}".to_string());
+        let project = reqman_ops::Workspace::open(root, None).ok().and_then(|w| {
+            let text = std::fs::read_to_string(w.spec_path().join(format::PROJECT_FILE)).ok()?;
+            Some((w.spec_dir.clone(), format::parse_project(&text).ok()?))
+        });
+        if let Some((dir, project)) = project {
+            config.options.project_id = project.project.id;
+            config.rules = project.rules;
+            config.source = project.source;
+            config.agents = project.agents;
+            config.converted = dir;
+        }
+        config
+    }
+
+    fn import(&self, main: &str, read: &dyn Fn(&str) -> Result<String, String>) -> Result<Imported, String> {
+        let mut imported = reqman_import::import(main, read, &self.options)?;
+        let project = &mut imported.state.project;
+        project.rules = self.rules.clone();
+        project.source = self.source.clone();
+        project.agents = self.agents.clone();
+        Ok(imported)
+    }
+}
+
+/// The main file of the specification: the one that declares its types.
+fn find_main(root: &Path, files: &[String]) -> Result<String, String> {
+    let mut mains: Vec<&String> = files
+        .iter()
+        .filter(|f| f.ends_with(".tex"))
+        .filter(|f| {
+            let text = std::fs::read_to_string(root.join(f)).unwrap_or_default();
+            let text = source::mask_comments(&text);
+            text.contains("\\begin{document}") && text.contains("\\reqmantype")
+        })
+        .collect();
+    mains.sort_by_key(|f| (f.matches('/').count(), f.to_string()));
+    mains.first().map(|f| f.to_string()).ok_or_else(|| {
+        format!(
+            "no LaTeX file under {} declares the types of a specification with \\reqmantype: name its main file",
+            root.display()
+        )
+    })
+}
+
+/// The files under a directory that is in no repository.
+fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for e in entries.flatten() {
+        let (path, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
+        if name.starts_with('.') || name == "target" || name == "node_modules" {
+            continue;
+        }
+        if path.is_dir() {
+            walk(&path, root, out);
+        } else if let Ok(p) = path.strip_prefix(root) {
+            out.push(p.to_string_lossy().replace('\\', "/"));
+        }
+    }
+}
+
+fn seen(paths: impl Iterator<Item = PathBuf>) -> Seen {
+    paths
+        .map(|p| {
+            let at = std::fs::metadata(&p).ok().and_then(|m| Some((m.modified().ok()?, m.len())));
+            (p, at)
+        })
+        .collect()
+}
+
+/// The environments of the files, by their artifacts' keys.
+fn locate(files: &Files) -> Result<HashMap<Key, (String, Found)>, String> {
+    let mut out = HashMap::new();
+    for (path, text) in files {
+        for f in source::find(text).map_err(|e| format!("{path}, {e}"))? {
+            let id = Ident::parse(&f.parts.id).map_err(|e| format!("{path}, line {}: {}: {e}", f.line, f.parts.id))?;
+            out.insert(id.key, (path.clone(), f));
+        }
+    }
+    Ok(out)
+}
+
+impl Session {
+    /// Opens the specification whose main file is `main`, or the one that the
+    /// repository around `start` holds.
+    pub fn open(start: &Path, main: Option<&Path>) -> Result<Session, String> {
+        let start = std::fs::canonicalize(start).map_err(|e| format!("{}: {e}", start.display()))?;
+        let main = match main {
+            Some(m) => {
+                let m = if m.is_absolute() { m.to_path_buf() } else { start.join(m) };
+                Some(std::fs::canonicalize(&m).map_err(|e| format!("{}: {e}", m.display()))?)
+            }
+            None => None,
+        };
+        let around = main.as_deref().and_then(Path::parent).unwrap_or(&start).to_path_buf();
+        let repo = Repo::discover(&around).ok();
+        let root = repo.as_ref().and_then(|r| std::fs::canonicalize(&r.root).ok()).unwrap_or(around);
+        let main = match main {
+            Some(m) => m
+                .strip_prefix(&root)
+                .map_err(|_| format!("{} is not under {}", m.display(), root.display()))?
+                .to_string_lossy()
+                .replace('\\', "/"),
+            None => find_main(&root, &list(&repo, &root)?)?,
+        };
+        let config = Config::read(&root, &main);
+        let now = read(&root, &main, &config, repo.as_ref())?;
+        let mut session = Session {
+            root,
+            main,
+            repo,
+            config,
+            base: None,
+            now,
+            seen: Seen::new(),
+            revision: 1,
+            trouble: None,
+            undo: Vec::new(),
+            redo: Vec::new(),
+        };
+        session.settle();
+        Ok(session)
+    }
+
+    pub fn title(&self) -> &str {
+        &self.now.state().project.project.name
+    }
+
+    pub fn main(&self) -> &str {
+        &self.main
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Finds the base again, checks against it, and notes where the files
+    /// stand.
+    fn settle(&mut self) {
+        self.base = self.find_base();
+        self.now.report = self.diagnose(self.now.state(), &self.now.citations);
+        self.seen = seen(self.watched().into_iter());
+    }
+
+    /// The files whose changes matter: the sources, and the logs of the
+    /// branches that the base depends on.
+    fn watched(&self) -> Vec<PathBuf> {
+        let mut out: Vec<PathBuf> = self.now.files.keys().map(|f| self.root.join(f)).collect();
+        if self.repo.is_some() {
+            let logs = self.root.join(".git/logs");
+            out.push(logs.join("HEAD"));
+            out.push(logs.join("refs/remotes/origin/main"));
+        }
+        out
+    }
+
+    fn find_base(&self) -> Option<Base> {
+        let repo = self.repo.as_ref()?;
+        let branch = &self.now.state().project.project.main_branch;
+        let names = [
+            (format!("refs/remotes/origin/{branch}"), format!("origin/{branch}")),
+            (branch.clone(), branch.clone()),
+            ("HEAD".to_string(), "HEAD".to_string()),
+        ];
+        let (name, label) = names.into_iter().find(|(r, _)| repo.exists(r))?;
+        let commit = repo.merge_base("HEAD", &name).ok()?;
+        let read = |path: &str| -> Result<String, String> {
+            let path = path.to_string();
+            let mut files = repo.read_at(&commit, std::slice::from_ref(&path))?;
+            let bytes = files.remove(&path).ok_or_else(|| format!("{path} is not in {commit}"))?;
+            Ok(String::from_utf8_lossy(&bytes).into_owned())
+        };
+        let state = self.config.import(&self.main, &read).ok()?.state;
+        Some(Base { label: format!("{label} at {}", &commit[..commit.len().min(7)]), state })
+    }
+
+    /// Every check of a state, and its comparison with the base.
+    fn diagnose(&self, state: &State, citations: &[Citation]) -> Vec<Diagnostic> {
+        let report: Report =
+            check::check(&Input { state, label: "the sources".to_string(), format: &[], citations, marks: &[] });
+        let mut out = report.diagnostics;
+        if let Some(base) = &self.base {
+            out.extend(check::compare(&base.state, state, &Default::default()));
+        }
+        out
+    }
+
+    /// Reads the files again if another program changed them. Says whether
+    /// what they say is new.
+    pub fn refresh(&mut self) -> bool {
+        let now = seen(self.seen.keys().cloned());
+        if now == self.seen {
+            return false;
+        }
+        self.reload()
+    }
+
+    /// Reads everything again, the code's citations included.
+    pub fn reload(&mut self) -> bool {
+        let before = self.trouble.take();
+        match read(&self.root, &self.main, &self.config, self.repo.as_ref()) {
+            Ok(now) => {
+                let same = now.files == self.now.files && now.citations == self.now.citations;
+                let base = self.base.as_ref().map(|b| b.label.clone());
+                self.now = now;
+                self.settle();
+                if same && before.is_none() && base == self.base.as_ref().map(|b| b.label.clone()) {
+                    return false;
+                }
+            }
+            Err(e) => {
+                self.seen = seen(self.watched().into_iter());
+                let same = before.as_ref() == Some(&e);
+                self.trouble = Some(e);
+                if same {
+                    return false;
+                }
+            }
+        }
+        self.revision += 1;
+        true
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub fn trouble(&self) -> Option<&str> {
+        self.trouble.as_deref()
+    }
+
+    /// The index of the specification.
+    pub fn spec(&self) -> api::Spec {
+        let st = self.now.state();
+        let mut by_artifact: HashMap<String, Vec<api::Problem>> = HashMap::new();
+        let mut others = Vec::new();
+        for d in &self.now.report {
+            let parts = problems::artifact_of(d).and_then(|k| Some((k.clone(), &self.now.found.get(&k)?.1.parts)));
+            match parts {
+                Some((key, parts)) => {
+                    by_artifact.entry(key.to_string()).or_default().push(problems::of(d, Placed::In(parts), st))
+                }
+                None => others.push(problems::of(d, Placed::Elsewhere, st)),
+            }
+        }
+        let mut affected: HashMap<Key, Vec<String>> = HashMap::new();
+        let mut removed = Vec::new();
+        if let Some(base) = &self.base {
+            let alterations = marks::alterations(&base.state, st);
+            let altered: BTreeSet<&Key> =
+                alterations.iter().filter(|a| a.kind == AlterationKind::Altered).map(|a| &a.before.key).collect();
+            for a in &alterations {
+                let what = match (a.kind, &a.after) {
+                    (AlterationKind::Altered, Some(after)) => format!("{after} changed"),
+                    (AlterationKind::Deprecated, Some(after)) => format!("{after} was deprecated"),
+                    _ => format!("{} was removed", a.before),
+                };
+                if a.kind == AlterationKind::Removed {
+                    let title = base.state.get(&a.before.key).map(|x| x.title.clone()).unwrap_or_default();
+                    removed.push(api::Named { id: a.before.to_string(), title });
+                }
+                for (dep, _) in base.state.dependents(&a.before.key) {
+                    if !altered.contains(&dep) && st.get(&dep).is_some_and(|d| !d.is_deprecated()) {
+                        affected.entry(dep).or_default().push(what.clone());
+                    }
+                }
+            }
+        }
+        let mut cited: HashMap<&Key, usize> = HashMap::new();
+        for c in &self.now.citations {
+            *cited.entry(&c.cited.key).or_default() += 1;
+        }
+        let unmet: BTreeSet<(&Key, usize)> = self.unmet(st);
+        let artifacts = st
+            .artifacts_in_order()
+            .into_iter()
+            .map(|a| {
+                let key = a.key();
+                let place = self.now.imported.artifact_places.get(key);
+                api::Artifact {
+                    key: key.to_string(),
+                    id: a.id.to_string(),
+                    prefix: key.prefix.clone(),
+                    domain: key.domain().to_string(),
+                    title: a.title.clone(),
+                    status: a.status.name().to_string(),
+                    stereotype: st.stereotype_of(a),
+                    section: st.section_of(key).map(|s| s.name.clone()).unwrap_or_default(),
+                    file: place.map(|p| p.file.clone()).unwrap_or_default(),
+                    line: place.map(|p| p.line).unwrap_or_default(),
+                    links: a
+                        .relationships
+                        .iter()
+                        .map(|r| api::Link {
+                            kind: r.kind.name().to_string(),
+                            to: r.target.key.to_string(),
+                            id: r.target.to_string(),
+                        })
+                        .collect(),
+                    obligations: a
+                        .obligations
+                        .iter()
+                        .enumerate()
+                        .map(|(i, o)| api::Obligation {
+                            kind: o.kind.clone(),
+                            target: o.target.to_string(),
+                            of_type: matches!(o.target, ObTarget::Type(_)),
+                            note: o.note.clone(),
+                            met: !unmet.contains(&(key, i)),
+                        })
+                        .collect(),
+                    terminal: a.terminal.clone(),
+                    text: render::markdown_to_text(&a.body),
+                    change: self.change(key),
+                    affected_by: affected.remove(key).unwrap_or_default(),
+                    problems: by_artifact.remove(&key.to_string()).unwrap_or_default(),
+                    citations: cited.get(key).copied().unwrap_or_default(),
+                }
+            })
+            .collect();
+
+        let ends: HashMap<&String, BTreeMap<u32, usize>> =
+            self.now.files.iter().map(|(p, t)| (p, source::section_ends(t))).collect();
+        let sections = st
+            .sections_in_order()
+            .into_iter()
+            .filter(|(_, s)| s.name != "index")
+            .map(|(depth, s)| {
+                let children = st.children(&s.name);
+                let place = self.now.imported.section_places.get(&s.name);
+                api::SectionInfo {
+                    name: s.name.clone(),
+                    title: s.title.clone(),
+                    depth,
+                    artifacts: children
+                        .iter()
+                        .filter_map(|p| match p {
+                            Placement::Artifact(k) => Some(k.to_string()),
+                            _ => None,
+                        })
+                        .collect(),
+                    prose: s.body.split("\n\n").filter(|b| !b.trim().is_empty()).count() > children.len(),
+                    open: place.is_some_and(|p| ends.get(&p.file).is_some_and(|e| e.contains_key(&p.line))),
+                }
+            })
+            .collect();
+        let mut stereotypes: BTreeSet<String> = st.project.types.iter().map(|t| t.stereotype.clone()).collect();
+        stereotypes.extend(st.artifacts.values().map(|a| st.stereotype_of(a)));
+        api::Spec {
+            revision: self.revision,
+            title: self.title().to_string(),
+            main: self.main.clone(),
+            root: self.root.to_string_lossy().into_owned(),
+            base: self.base.as_ref().map(|b| b.label.clone()),
+            trouble: self.trouble.clone(),
+            types: st
+                .project
+                .types
+                .iter()
+                .map(|t| api::TypeInfo {
+                    prefix: t.prefix.clone(),
+                    name: t.description.split(':').next().unwrap_or(&t.prefix).trim().to_string(),
+                    description: t.description.clone(),
+                    stereotype: t.stereotype.clone(),
+                    role: t.role.name().to_string(),
+                    terminal: t.terminal,
+                })
+                .collect(),
+            kinds: RelKind::ALL
+                .iter()
+                .map(|k| api::KindInfo {
+                    name: k.name().to_string(),
+                    outgoing: k.outgoing_label().to_string(),
+                    incoming: k.incoming_label().to_string(),
+                })
+                .collect(),
+            statuses: Status::ALL.iter().map(|s| s.name().to_string()).collect(),
+            stereotypes: stereotypes.into_iter().collect(),
+            title_limit: st.project.rules.title_limit,
+            sections,
+            artifacts,
+            removed,
+            problems: others,
+            undo: self.undo.last().map(|s| s.label.clone()),
+            redo: self.redo.last().map(|s| s.label.clone()),
+        }
+    }
+
+    /// The obligations that nothing meets yet, by artifact and position.
+    fn unmet<'a>(&self, st: &'a State) -> BTreeSet<(&'a Key, usize)> {
+        let mut markers: HashMap<Key, Vec<&Citation>> = HashMap::new();
+        for c in self.now.citations.iter().filter(|c| c.marker.is_some()) {
+            markers.entry(c.cited.key.clone()).or_default().push(c);
+        }
+        st.artifacts
+            .iter()
+            .flat_map(|(k, a)| a.obligations.iter().enumerate().map(move |(i, o)| (k, a, i, o)))
+            .filter(|(_, a, _, o)| !check::obligation_met(st, &markers, a, o))
+            .map(|(k, _, i, _)| (k, i))
+            .collect()
+    }
+
+    fn change(&self, key: &Key) -> api::Change {
+        let Some(base) = &self.base else {
+            return api::Change::None;
+        };
+        let (Some(now), before) = (self.now.state().get(key), base.state.get(key)) else {
+            return api::Change::None;
+        };
+        match before {
+            None => api::Change::New,
+            Some(b) if edits::altered(b, now) => api::Change::Altered,
+            Some(b) => {
+                let links = |a: &reqman_core::model::Artifact| -> Vec<String> {
+                    let mut v: Vec<String> =
+                        a.relationships.iter().map(|r| format!("{} {}", r.kind, r.target.key)).collect();
+                    v.extend(a.obligations.iter().map(|o| format!("{} {:?}", without_versions(&o.words()), o.note)));
+                    v.push(format!("{:?} {:?} {}", a.terminal, a.stereotype, a.status));
+                    v
+                };
+                if links(b) == links(now) { api::Change::None } else { api::Change::Edited }
+            }
+        }
+    }
+
+    /// An artifact as its source writes it, and as readers see it.
+    pub fn document(&self, key: &str) -> Answer<api::Document> {
+        let key = parse_key(key)?;
+        let gone = || refuse(format!("the specification no longer holds {key}"));
+        let (path, found) = self.now.found.get(&key).ok_or_else(gone)?;
+        let st = self.now.state();
+        let a = st.get(&key).ok_or_else(gone)?;
+        let before = self.base.as_ref().map(|b| b.state.get(&key));
+        Ok(api::Document {
+            key: key.to_string(),
+            draft: draft_of(&key, &found.parts),
+            stamp: stamp(&self.now.files[path][found.span.clone()]),
+            html: render::markdown_to_html(&a.body, &format::artifact_path(&key), st),
+            citations: self.now.citations.iter().filter(|c| c.cited.key == key).map(citation).collect(),
+            difference: before.flatten().filter(|b| edits::altered(b, a)).map(|b| api::Difference {
+                from: b.id.to_string(),
+                html: problems::difference(
+                    &format!("{}\n\n{}", b.title, render::markdown_to_text(&b.body)),
+                    &format!("{}\n\n{}", a.title, render::markdown_to_text(&a.body)),
+                ),
+            }),
+            renamable: before == Some(None),
+        })
+    }
+
+    /// A section's own text, with the artifacts it places as links.
+    pub fn section(&self, name: &str) -> Answer<api::SectionText> {
+        let st = self.now.state();
+        let s = st.sections.get(name).ok_or_else(|| refuse(format!("no section {name}")))?;
+        let from = format::section_path(name);
+        let mut html = String::new();
+        for block in s.body.split("\n\n") {
+            let links = format::find_links(block);
+            let placed = match links.as_slice() {
+                [l] if l.start == 0 && l.end == block.trim_end().len() => {
+                    format::resolve_link(&from, &l.target).map(|p| format::classify(&p))
+                }
+                _ => None,
+            };
+            match placed {
+                Some(format::FileKind::Artifact(k)) => {
+                    let a = st.get(&k);
+                    html.push_str(&format!(
+                        "<a class=\"place artifact\" href=\"#{k}\"><b>{}</b> {}</a>",
+                        a.map(|a| a.id.to_string()).unwrap_or_else(|| k.to_string()),
+                        render::escape_html(a.map(|a| a.title.as_str()).unwrap_or_default())
+                    ));
+                }
+                Some(format::FileKind::Section(n)) => {
+                    let title = st.sections.get(&n).map(|s| s.title.as_str()).unwrap_or(&n);
+                    html.push_str(&format!(
+                        "<a class=\"place\" href=\"#section-{n}\">{}</a>",
+                        render::escape_html(title)
+                    ));
+                }
+                _ => html.push_str(&render::markdown_to_html(block, &from, st)),
+            }
+        }
+        let place = self.now.imported.section_places.get(name);
+        Ok(api::SectionText {
+            name: name.to_string(),
+            title: s.title.clone(),
+            html,
+            file: place.map(|p| p.file.clone()).unwrap_or_default(),
+            line: place.map(|p| p.line).unwrap_or_default(),
+        })
+    }
+
+    /// What a draft would do, were it saved now.
+    pub fn check(&self, draft: &api::Draft) -> Answer<api::Checked> {
+        let key = draft.key.as_deref().map(parse_key).transpose()?;
+        let old = match &key {
+            Some(k) => {
+                Some(self.now.found.get(k).ok_or_else(|| refuse(format!("the specification no longer holds {k}")))?)
+            }
+            None => None,
+        };
+        let applied = match self.apply(draft, key.as_ref(), old.map(|(p, f)| (p.as_str(), f)))? {
+            Ok(a) => a,
+            Err(errors) => {
+                return Ok(api::Checked {
+                    id: old.map(|(_, f)| f.parts.id.clone()).unwrap_or_default(),
+                    problems: errors,
+                    ..Default::default()
+                });
+            }
+        };
+        let st = &applied.imported.state;
+        let (new, settled) = problems::compare(&self.now.report, &applied.report);
+        let mut here = applied.warnings;
+        let mut elsewhere = Vec::new();
+        let parts = self.parts_of(draft, old.map(|(_, f)| &f.parts)).0;
+        for (d, new) in applied.report.iter().zip(new) {
+            if problems::concerns(d, &applied.ident.key) {
+                here.push(api::Problem { new, ..problems::of(d, Placed::Of(&applied.ident.key, &parts), st) });
+            } else if new {
+                elsewhere.push(api::Problem { new, ..problems::of(d, Placed::Elsewhere, st) });
+            }
+        }
+        here.sort_by_key(|p| p.severity);
+        elsewhere.sort_by_key(|p| p.severity);
+        let path = format::artifact_path(&applied.ident.key);
+        Ok(api::Checked {
+            html: st.get(&applied.ident.key).map(|a| render::markdown_to_html(&a.body, &path, st)),
+            id: applied.ident.to_string(),
+            problems: here,
+            elsewhere,
+            settled,
+            references: applied.references,
+            files: applied.referring,
+        })
+    }
+
+    /// The parts that a draft gives an artifact, with what stands in the way
+    /// of writing them.
+    fn parts_of(&self, draft: &api::Draft, old: Option<&Parts>) -> (Parts, Vec<api::Problem>) {
+        use api::Field;
+        let st = self.now.state();
+        let mut errors = Vec::new();
+        let mut error = |field: Field, message: String| errors.push(problems::error(field, message));
+        // References follow the artifacts they name, also those that took
+        // another version while the draft was open.
+        let successor = |id: &Ident| st.get(&id.key).map(|a| a.id.clone()).filter(|now| id.version < now.version);
+        let follow = |text: &str| source::rename(text, &successor).0;
+        let short = |w: &api::Words, field: Field, error: &mut dyn FnMut(Field, String)| -> String {
+            let text = latex(w);
+            for l in source::lint(&text).into_iter().filter(|l| l.breaks) {
+                error(field, l.message);
+            }
+            if source::mask_comments(&text) != text {
+                error(field, "write `\\%` for a percent sign: alone, `%` hides the rest of the line".into());
+            }
+            follow(&text)
+        };
+
+        if draft.title.text.trim().is_empty() {
+            error(Field::Title, "give the artifact a title".into());
+        }
+        let title = match old {
+            Some(o) if words(&o.title) == draft.title => o.title.clone(),
+            _ => short(&draft.title, Field::Title, &mut error),
+        };
+        if Status::parse(&draft.status).is_none() {
+            error(Field::Status, format!("“{}” is no status", draft.status));
+        }
+        let mut statements = Vec::new();
+        for (i, r) in draft.relationships.iter().enumerate() {
+            let field = Field::Relationship(i);
+            if r.id.trim().is_empty() {
+                error(field, "choose the artifact that the relationship points at".into());
+            } else if let Err(e) = Ident::parse(r.id.trim()) {
+                error(field, format!("{}: {e}", r.id.trim()));
+            } else if RelKind::parse(&r.kind).is_none() {
+                error(field, format!("“{}” is no kind of relationship", r.kind));
+            }
+            statements.push(Statement::Relationship { kind: r.kind.clone(), target: follow(r.id.trim()) });
+        }
+        for (i, o) in draft.obligations.iter().enumerate() {
+            let field = Field::Obligation(i);
+            let target = o.target.trim();
+            if o.of_type {
+                if !st.project.declares(target) {
+                    error(field, "choose the type of the artifacts that would meet it".into());
+                }
+                statements.push(Statement::Cover { kind: o.kind.clone(), prefix: target.to_string() });
+                continue;
+            }
+            if target.is_empty() {
+                error(field, "name the artifact that would meet it".into());
+            } else if let Err(e) = Ident::parse(target) {
+                error(field, format!("{target}: {e}"));
+            }
+            let same = old.and_then(|p| {
+                p.statements.iter().find_map(|s| match s {
+                    Statement::Expect { note, .. } if words(note) == o.note => Some(note.clone()),
+                    _ => None,
+                })
+            });
+            statements.push(Statement::Expect {
+                kind: o.kind.clone(),
+                target: follow(target),
+                note: same.unwrap_or_else(|| short(&o.note, field, &mut error)),
+            });
+        }
+        if let Some(reason) = &draft.terminal {
+            statements.push(Statement::Terminal { reason: short(reason, Field::Terminal, &mut error) });
+        }
+        let parts = Parts {
+            id: String::new(),
+            status: draft.status.clone(),
+            stereotype: draft.stereotype.trim().to_string(),
+            title,
+            body: follow(draft.body.trim()),
+            statements,
+        };
+        for l in source::lint(&parts.body).into_iter().filter(|l| l.breaks) {
+            errors.push(api::Problem {
+                span: Some(problems::units(&parts.body, l.span)),
+                ..problems::error(Field::Body, l.message)
+            });
+        }
+        (parts, errors)
+    }
+
+    /// Applies a draft in memory: the artifact's text, its version, and the
+    /// references to it. The errors are those that keep the draft from being
+    /// written.
+    fn apply(
+        &self,
+        draft: &api::Draft,
+        key: Option<&Key>,
+        old: Option<(&str, &Found)>,
+    ) -> Answer<Result<Applied, Vec<api::Problem>>> {
+        let st = self.now.state();
+        let (mut parts, mut errors) = self.parts_of(draft, old.map(|(_, f)| &f.parts));
+        let wanted = format!("{}-{}", draft.prefix.trim(), draft.subid.trim());
+        let wanted = match Key::parse(&wanted) {
+            Ok(k) if Some(&k) != key && st.get(&k).is_some() => {
+                errors.push(problems::error(api::Field::Identifier, format!("{k} exists already")));
+                None
+            }
+            Ok(k) if Some(&k) != key && key.is_some_and(|old| !self.renamable(old)) => {
+                errors.push(problems::error(
+                    api::Field::Identifier,
+                    "an artifact keeps its type and its name: add another, and deprecate this one".into(),
+                ));
+                None
+            }
+            Ok(k) => Some(k),
+            Err(_) if draft.subid.trim().is_empty() => {
+                errors.push(problems::error(
+                    api::Field::Identifier,
+                    "name the artifact: its domain, a dot and a word, such as MODEL.HISTORY".into(),
+                ));
+                None
+            }
+            Err(e) => {
+                errors.push(problems::error(api::Field::Identifier, format!("{wanted}: {e}")));
+                None
+            }
+        };
+        let (Some(wanted), true) = (wanted, errors.is_empty()) else {
+            return Ok(Err(errors));
+        };
+
+        // The artifact's own text. What it holds is checked as the user typed
+        // it, and written with lines as long as the sources keep theirs.
+        let folded = |parts: &Parts, old: &str| Parts { body: source::fold(&parts.body, old), ..parts.clone() };
+        let mut files = Files::new();
+        let (home, current) = match old {
+            Some((path, found)) => {
+                let id = Ident::parse(&found.parts.id).map_err(|e| refuse(format!("{}: {e}", found.parts.id)))?;
+                parts.id = wanted.with_version(id.version).to_string();
+                files.insert(
+                    path.to_string(),
+                    source::rewrite(&self.now.files[path], found, &folded(&parts, &found.parts.body)),
+                );
+                (path.to_string(), id)
+            }
+            None => {
+                let id = wanted.with_version(1);
+                parts.id = id.to_string();
+                let (path, at) = self.place(draft.place.as_ref())?;
+                files.insert(path.clone(), source::insert(&self.now.files[&path], at, &folded(&parts, "")));
+                (path, id)
+            }
+        };
+        let mut imported = self.import(&files)?;
+
+        // Its version, and the references to it.
+        let mut ident = wanted.with_version(current.version);
+        if let Some(base) = &self.base
+            && let Some((_, to)) =
+                edits::versions(&base.state, &imported.state).into_iter().find(|(from, _)| from.key == wanted)
+        {
+            ident = to;
+        }
+        let was = (old.is_some() && ident != current).then(|| current.clone());
+        let (mut references, mut referring) = (0, 0);
+        if was.is_some() || ident.to_string() != parts.id {
+            let successor = |id: &Ident| (*id == current || id.to_string() == parts.id).then(|| ident.clone());
+            for (path, text) in &self.now.files {
+                let text = files.get(path).unwrap_or(text);
+                let (renamed, n) = source::rename(text, &successor);
+                if renamed != *text {
+                    // The artifact's own identifier is no reference.
+                    let n = n - usize::from(*path == home);
+                    references += n;
+                    referring += usize::from(n > 0);
+                    files.insert(path.clone(), renamed);
+                }
+            }
+            imported = self.import(&files)?;
+        }
+        files.retain(|p, t| self.now.files.get(p) != Some(t));
+        let report = self.diagnose(&imported.state, &self.now.citations);
+
+        // What LaTeX may stop at, or read in another way than it looks.
+        let obligations = parts.statements.iter().filter(|s| !matches!(s, Statement::Relationship { .. }));
+        let short = obligations.enumerate().filter_map(|(i, s)| match s {
+            Statement::Expect { note, .. } => Some((api::Field::Obligation(i), note)),
+            Statement::Terminal { reason } => Some((api::Field::Terminal, reason)),
+            _ => None,
+        });
+        let texts = [(api::Field::Body, &parts.body), (api::Field::Title, &parts.title)].into_iter().chain(short);
+        let mut warnings: Vec<api::Problem> = texts
+            .flat_map(|(field, text)| source::lint(text).into_iter().map(move |l| (field, text, l)))
+            .map(|(field, text, l)| api::Problem {
+                severity: api::Severity::Breach,
+                span: (field == api::Field::Body).then(|| problems::units(text, l.span)),
+                ..problems::error(field, l.message)
+            })
+            .collect();
+        for name in imported.unknown.difference(&self.now.imported.unknown) {
+            let (what, passage) = match name.strip_prefix("environment ") {
+                Some(env) => (format!("the environment `{env}`"), format!("{{{env}}}")),
+                None => (format!("`{name}`"), name.clone()),
+            };
+            warnings.push(api::Problem {
+                severity: api::Severity::Breach,
+                span: parts.body.find(&passage).map(|p| problems::units(&parts.body, p..p + passage.len())),
+                new: true,
+                ..problems::error(
+                    api::Field::Body,
+                    format!(
+                        "reqman does not know {what}. Unless LaTeX does, the PDF will not build, and elsewhere \
+                         readers see only the text it holds"
+                    ),
+                )
+            });
+        }
+        Ok(Ok(Applied { files, imported, report, ident, was, references, referring, warnings }))
+    }
+
+    /// Whether an artifact may take another key: the base does not hold it.
+    fn renamable(&self, key: &Key) -> bool {
+        self.base.as_ref().is_some_and(|b| b.state.get(key).is_none())
+    }
+
+    fn import(&self, changed: &Files) -> Answer<Imported> {
+        let read = |path: &str| {
+            changed
+                .get(path)
+                .or_else(|| self.now.files.get(path))
+                .cloned()
+                .ok_or_else(|| format!("{path}: no such file"))
+        };
+        self.config.import(&self.main, &read).map_err(refuse)
+    }
+
+    /// The file and the position where a new artifact goes.
+    fn place(&self, place: Option<&api::Place>) -> Answer<(String, usize)> {
+        match place {
+            Some(api::Place::After(key)) => {
+                let (path, found) = self
+                    .now
+                    .found
+                    .get(&parse_key(key)?)
+                    .ok_or_else(|| refuse(format!("the specification no longer holds {key}")))?;
+                Ok((path.clone(), found.span.end))
+            }
+            Some(api::Place::In(name)) => {
+                let closed = || refuse(format!("an artifact cannot be added to the section {name}"));
+                let place = self.now.imported.section_places.get(name).ok_or_else(closed)?;
+                let text = self.now.files.get(&place.file).ok_or_else(closed)?;
+                let at = source::section_ends(text).get(&place.line).copied().ok_or_else(closed)?;
+                Ok((place.file.clone(), at))
+            }
+            None => Err(refuse("choose where the artifact goes")),
+        }
+    }
+
+    /// Refuses an edit while the files on the disk cannot be read, or where
+    /// the artifact is no longer what the edit started from.
+    fn ready(&mut self, key: Option<&Key>, from: &str) -> Answer<()> {
+        self.refresh();
+        if let Some(t) = &self.trouble {
+            return Err(refuse(format!("the files cannot be read as they are now: {t}")));
+        }
+        let Some(key) = key else { return Ok(()) };
+        let document = self.document(&key.to_string())?;
+        if document.stamp != from {
+            return Err(api::Refusal {
+                message: format!(
+                    "{} changed in its file since you started to edit it",
+                    document.draft.key.as_deref().unwrap_or_default()
+                ),
+                current: Some(Box::new(document)),
+            });
+        }
+        Ok(())
+    }
+
+    /// Writes a draft to the files.
+    pub fn save(&mut self, save: &api::Save) -> Answer<api::Saved> {
+        let key = save.draft.key.as_deref().map(parse_key).transpose()?;
+        self.ready(key.as_ref(), &save.stamp)?;
+        let old = key.as_ref().and_then(|k| self.now.found.get(k));
+        let applied = match self.apply(&save.draft, key.as_ref(), old.map(|(p, f)| (p.as_str(), f)))? {
+            Ok(a) => a,
+            Err(errors) => return Err(refuse(errors.into_iter().map(|e| e.message).collect::<Vec<_>>().join("; "))),
+        };
+        let id = applied.ident.to_string();
+        let (mut message, label) = match (&applied.was, old.is_some()) {
+            (_, false) => (format!("Added {id}"), format!("the addition of {id}")),
+            (Some(was), true) => (format!("Saved {id}, which was {was}"), format!("the edit that made {id}")),
+            (None, true) => (format!("Saved {id}"), format!("the edit of {id}")),
+        };
+        if applied.references > 0 {
+            message.push_str(&format!(
+                ". {} in {} {}",
+                plural(applied.references, "reference", "references"),
+                plural(applied.referring, "file", "files"),
+                if applied.references == 1 { "follows" } else { "follow" }
+            ));
+        }
+        let key = applied.ident.key.to_string();
+        if applied.files.is_empty() {
+            return Ok(self.saved(&key, format!("{id} is as the files have it already."), false));
+        }
+        self.write(label, &key, applied.files)?;
+        Ok(self.saved(&key, message + ".", true))
+    }
+
+    /// Takes an artifact out of the files, if nothing refers to it.
+    pub fn delete(&mut self, delete: &api::Delete) -> Answer<api::Saved> {
+        let key = parse_key(&delete.key)?;
+        self.ready(Some(&key), &delete.stamp)?;
+        let (path, found) = &self.now.found[&key];
+        let mut text = self.now.files[path].clone();
+        text = source::remove(&text, found);
+        let files = Files::from([(path.clone(), text)]);
+        let imported = self.import(&files)?;
+        let report = self.diagnose(&imported.state, &self.now.citations);
+        let (new, _) = problems::compare(&self.now.report, &report);
+        let mut users: Vec<String> = report
+            .iter()
+            .zip(new)
+            .filter(|(d, new)| {
+                *new && matches!(d.rule.as_str(), "model.dangling" | "code.unknown-citation")
+                    && d.words.starts_with(&format!("{key}-"))
+            })
+            .map(|(d, _)| problems::place(d))
+            .collect();
+        users.dedup();
+        if !users.is_empty() {
+            let more = users.len().saturating_sub(5);
+            users.truncate(5);
+            let rest = if more > 0 { format!(" and {more} more") } else { String::new() };
+            return Err(refuse(format!(
+                "{} is still referred to, by {}{rest}. Change them first, or give it the status “deprecated” instead.",
+                found.parts.id,
+                users.join(", ")
+            )));
+        }
+        let (id, key) = (found.parts.id.clone(), key.to_string());
+        self.write(format!("the deletion of {id}"), &key, files)?;
+        Ok(self.saved(&key, format!("Deleted {id}."), true))
+    }
+
+    fn saved(&self, key: &str, message: String, undoable: bool) -> api::Saved {
+        let held = Key::parse(key).is_ok_and(|k| self.now.state().get(&k).is_some());
+        api::Saved { spec: self.spec(), key: held.then(|| key.to_string()), message, undoable }
+    }
+
+    /// Writes files, and keeps what they said to undo it.
+    fn write(&mut self, label: String, key: &str, files: Files) -> Answer<()> {
+        let before: Files = files.keys().map(|p| (p.clone(), self.now.files[p].clone())).collect();
+        self.put(&before, &files)?;
+        self.undo.push(Step { label, key: key.to_string(), before, after: files });
+        self.redo.clear();
+        self.read_back()
+    }
+
+    fn read_back(&mut self) -> Answer<()> {
+        self.reload();
+        match &self.trouble {
+            Some(t) => Err(refuse(format!("the files were written, but cannot be read back: {t}"))),
+            None => Ok(()),
+        }
+    }
+
+    /// Replaces texts on the disk, all of them or none.
+    fn put(&self, from: &Files, to: &Files) -> Answer<()> {
+        for (path, text) in from {
+            let on_disk = std::fs::read_to_string(self.root.join(path)).map_err(|e| refuse(format!("{path}: {e}")))?;
+            if on_disk != *text {
+                return Err(refuse(format!("{path} changed on the disk meanwhile")));
+            }
+        }
+        let mut done = Vec::new();
+        for (path, text) in to {
+            if let Err(e) = replace(&self.root.join(path), text) {
+                for path in done {
+                    let _ = replace(&self.root.join(path), &from[path]);
+                }
+                return Err(refuse(format!("{path}: {e}")));
+            }
+            done.push(path);
+        }
+        Ok(())
+    }
+
+    /// Undoes the last edit written, or redoes the last one undone.
+    pub fn step_back(&mut self, redo: bool) -> Answer<api::Saved> {
+        self.refresh();
+        let stack = if redo { &mut self.redo } else { &mut self.undo };
+        let Some(step) = stack.pop() else {
+            return Err(refuse(if redo { "nothing to redo" } else { "nothing to undo" }));
+        };
+        let (from, to) = if redo { (&step.before, &step.after) } else { (&step.after, &step.before) };
+        if let Err(e) = self.put(from, to) {
+            return Err(refuse(format!(
+                "{}, so this edit can no longer be {}",
+                e.message,
+                if redo { "redone" } else { "undone" }
+            )));
+        }
+        let message = format!("{} {}.", if redo { "Redid" } else { "Undid" }, step.label);
+        let key = step.key.clone();
+        if redo {
+            self.undo.push(step)
+        } else {
+            self.redo.push(step)
+        };
+        self.read_back()?;
+        Ok(self.saved(&key, message, false))
+    }
+}
+
+fn citation(c: &Citation) -> api::Citation {
+    api::Citation {
+        file: c.file.clone(),
+        line: c.line,
+        cited: c.cited.to_string(),
+        marker: c.marker.as_ref().map(|m| format!("{} {}", m.id, m.rel.outgoing_label())),
+        note: c.marker.as_ref().and_then(|m| m.note.clone()),
+    }
+}
+
+/// A draft that says what the source says.
+fn draft_of(key: &Key, parts: &Parts) -> api::Draft {
+    let mut draft = api::Draft {
+        key: Some(key.to_string()),
+        prefix: key.prefix.clone(),
+        subid: key.subid.clone(),
+        title: words(&parts.title),
+        status: if parts.status.is_empty() { "draft".to_string() } else { parts.status.clone() },
+        stereotype: parts.stereotype.clone(),
+        body: parts.body.clone(),
+        ..Default::default()
+    };
+    for s in &parts.statements {
+        match s {
+            Statement::Relationship { kind, target } => draft.relationships.push(api::Link {
+                kind: kind.clone(),
+                to: Ident::parse(target).map(|i| i.key.to_string()).unwrap_or_default(),
+                id: target.clone(),
+            }),
+            Statement::Cover { kind, prefix } => draft.obligations.push(api::DraftObligation {
+                kind: kind.clone(),
+                target: prefix.clone(),
+                of_type: true,
+                note: api::Words::default(),
+            }),
+            Statement::Expect { kind, target, note } => draft.obligations.push(api::DraftObligation {
+                kind: kind.clone(),
+                target: target.clone(),
+                of_type: false,
+                note: words(note),
+            }),
+            Statement::Terminal { reason } => draft.terminal = Some(words(reason)),
+        }
+    }
+    draft
+}
+
+/// The files of the repository, or of the directory where there is none.
+fn list(repo: &Option<Repo>, root: &Path) -> Result<Vec<String>, String> {
+    match repo {
+        Some(r) => r.working_files(),
+        None => {
+            let mut out = Vec::new();
+            walk(root, root, &mut out);
+            out.sort();
+            Ok(out)
+        }
+    }
+}
+
+/// Reads the sources from the disk, with the citations in the code.
+fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result<Sources, String> {
+    let files = RefCell::new(Files::new());
+    let from_disk = |path: &str| {
+        let text = std::fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
+        files.borrow_mut().insert(path.to_string(), text.clone());
+        Ok(text)
+    };
+    let imported = config.import(main, &from_disk)?;
+    let files = files.into_inner();
+    let found = locate(&files)?;
+    let state = &imported.state;
+    let mut code: Vec<(String, Vec<u8>)> = Vec::new();
+    for f in list(&repo.cloned(), root)? {
+        if !reqman_code::excluded(&f, &config.converted, state)
+            && !files.contains_key(&f)
+            && let Ok(bytes) = std::fs::read(root.join(&f))
+        {
+            code.push((f, bytes));
+        }
+    }
+    let citations = reqman_code::scan(code.iter().map(|(p, b)| (p.as_str(), b.as_slice())), &config.converted, state);
+    Ok(Sources { files, found, imported, citations, report: Vec::new() })
+}
+
+/// Replaces a file whole: a reader sees the old text or the new one.
+fn replace(path: &Path, text: &str) -> std::io::Result<()> {
+    let path = &std::fs::canonicalize(path)?;
+    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let beside = path.with_file_name(format!(".{name}.reqman"));
+    std::fs::write(&beside, text)?;
+    let moved = std::fs::metadata(path)
+        .and_then(|m| std::fs::set_permissions(&beside, m.permissions()))
+        .and_then(|()| std::fs::rename(&beside, path));
+    if moved.is_err() {
+        let _ = std::fs::remove_file(&beside);
+    }
+    moved
+}

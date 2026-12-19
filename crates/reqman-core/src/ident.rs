@@ -249,6 +249,20 @@ pub fn find_idents(text: &str) -> Vec<Found> {
     found
 }
 
+/// `text` with each identifier in it reduced to its key, so that two texts
+/// that cite the same artifacts at other versions read alike.
+pub fn without_versions(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0;
+    for f in find_idents(text) {
+        out.push_str(&text[last..f.start]);
+        out.push_str(&f.ident.key.to_string());
+        last = f.end;
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,5 +292,6 @@ mod tests {
             .map(|f| f.ident.to_string())
             .collect();
         assert_eq!(found, vec!["ABC-X.Y-01", "ABC-Z-02"]);
+        assert_eq!(without_versions("(ABC-Z-02), ABC-Q-11."), "(ABC-Z), ABC-Q.");
     }
 }

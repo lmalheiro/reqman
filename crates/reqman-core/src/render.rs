@@ -301,8 +301,24 @@ pub fn context(
     })
 }
 
-/// Markdown to HTML, with each link to an artifact's file or a section's file
-/// turned into a link to its anchor in the document (FRE-VIEW.DOCLINKS-01).
+/// Text as it stands in HTML, in an element or in a quoted attribute.
+pub fn escape_html(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Markdown written in the file at `from`, as HTML. A link to an artifact's
+/// file becomes a link to `#KEY`, with the artifact's title as its tip, and
+/// one to a section's file a link to `#section-NAME`.
 pub fn markdown_to_html(md: &str, from: &str, state: &State) -> String {
     use pulldown_cmark::{CowStr, Event, Options, Parser, Tag};
     let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH;
@@ -312,28 +328,95 @@ pub fn markdown_to_html(md: &str, from: &str, state: &State) -> String {
             dest_url,
             title,
             id,
-        }) => {
-            let dest = match format::resolve_link(from, &dest_url).map(|p| format::classify(&p)) {
-                Some(FileKind::Artifact(key)) => {
-                    let anchor = state
-                        .get(&key)
-                        .map(|a| a.id.key.to_string())
-                        .unwrap_or_else(|| key.to_string());
-                    CowStr::from(format!("#{anchor}"))
-                }
-                Some(FileKind::Section(name)) => CowStr::from(format!("#section-{name}")),
-                _ => dest_url,
-            };
-            Event::Start(Tag::Link {
+        }) => match format::resolve_link(from, &dest_url).map(|p| format::classify(&p)) {
+            // The end of the link closes the element that this opens.
+            Some(FileKind::Artifact(key)) => Event::InlineHtml(CowStr::from(match state.get(&key) {
+                Some(a) => format!("<a class=\"artifact\" href=\"#{key}\" title=\"{}\">", escape_html(&a.title)),
+                None => format!("<a class=\"artifact missing\" href=\"#{key}\" title=\"No such artifact\">"),
+            })),
+            Some(FileKind::Section(name)) => Event::Start(Tag::Link {
                 link_type,
-                dest_url: dest,
+                dest_url: CowStr::from(format!("#section-{name}")),
                 title,
                 id,
-            })
-        }
+            }),
+            _ => Event::Start(Tag::Link {
+                link_type,
+                dest_url,
+                title,
+                id,
+            }),
+        },
         other => other,
     });
     let mut html = String::new();
     pulldown_cmark::html::push_html(&mut html, parser);
     html
+}
+
+/// Markdown as plain text: a line for each paragraph, item and heading, and
+/// a blank line between blocks.
+pub fn markdown_to_text(md: &str) -> String {
+    use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+    let mut out = String::with_capacity(md.len());
+    let end_line = |out: &mut String, blank: bool| {
+        while out.ends_with(' ') {
+            out.pop();
+        }
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        if blank && !out.is_empty() && !out.ends_with("\n\n") {
+            out.push('\n');
+        }
+    };
+    let mut lists: Vec<Option<u64>> = Vec::new();
+    for event in Parser::new_ext(md, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH) {
+        match event {
+            Event::Text(t) | Event::Code(t) => out.push_str(&t),
+            Event::SoftBreak => out.push(' '),
+            Event::HardBreak => out.push('\n'),
+            Event::Start(Tag::List(first)) => {
+                end_line(&mut out, false);
+                lists.push(first);
+            }
+            Event::End(TagEnd::List(_)) => {
+                lists.pop();
+                end_line(&mut out, lists.is_empty());
+            }
+            Event::Start(Tag::Item) => {
+                end_line(&mut out, false);
+                out.push_str(&"  ".repeat(lists.len().saturating_sub(1)));
+                match lists.last_mut() {
+                    Some(Some(n)) => {
+                        out.push_str(&format!("{n}. "));
+                        *n += 1;
+                    }
+                    _ => out.push_str("• "),
+                }
+            }
+            Event::End(TagEnd::Item) => end_line(&mut out, false),
+            Event::End(TagEnd::TableCell) => out.push(' '),
+            Event::End(TagEnd::TableHead | TagEnd::TableRow) => end_line(&mut out, false),
+            Event::End(TagEnd::Paragraph) => end_line(&mut out, lists.is_empty()),
+            Event::End(TagEnd::Heading(_) | TagEnd::CodeBlock | TagEnd::Table) => end_line(&mut out, true),
+            _ => {}
+        }
+    }
+    out.trim_end().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn markdown_reads_as_plain_text() {
+        let md = "A **bold** `code` word, see [ABC-X-01](../ABC/X.md).\n\nNext\nline:\n\n1. one\n2. two\n   - *in*\n\nEnd \\< here.";
+        assert_eq!(
+            markdown_to_text(md),
+            "A bold code word, see ABC-X-01.\n\nNext line:\n\n1. one\n2. two\n  • in\n\nEnd < here."
+        );
+        assert_eq!(markdown_to_text(""), "");
+    }
 }

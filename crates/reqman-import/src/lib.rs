@@ -12,6 +12,7 @@
 
 pub mod convert;
 pub mod latex;
+pub mod source;
 
 use convert::{Converter, Loss, MODEL_MACROS};
 use reqman_core::format;
@@ -23,9 +24,20 @@ use reqman_core::model::{
 use reqman_core::State;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+/// A place in the sources: a file, by the path it was read with, and a line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub file: String,
+    pub line: u32,
+}
+
 /// What an import produced.
 pub struct Imported {
     pub state: State,
+    /// Where each artifact's environment begins.
+    pub artifact_places: BTreeMap<Key, Place>,
+    /// Where each section's heading stands. The root has none.
+    pub section_places: BTreeMap<String, Place>,
     pub losses: Vec<Loss>,
     /// Macros and environments that the mapping does not know, unwrapped to
     /// their text.
@@ -55,7 +67,9 @@ struct RawArtifact {
     obligations: Vec<(String, ObTarget, Option<String>)>,
     terminal: Option<String>,
     file: String,
+    /// The line of `\begin{requirement}`, and the one where the body starts.
     line: u32,
+    body_line: u32,
 }
 
 enum Part {
@@ -68,6 +82,7 @@ struct SectionBuilder {
     name: String,
     title: String,
     parts: Vec<Part>,
+    place: Option<Place>,
 }
 
 struct Importer<'r> {
@@ -129,7 +144,7 @@ const STRUCTURAL: &[&str] = &[
 ];
 
 impl<'r> Importer<'r> {
-    fn new_section(&mut self, title: &str, depth: usize) -> usize {
+    fn new_section(&mut self, title: &str, depth: usize, place: Place) -> usize {
         while self.stack.len() > depth {
             self.stack.pop();
         }
@@ -151,6 +166,7 @@ impl<'r> Importer<'r> {
             name: name.clone(),
             title: title.to_string(),
             parts: Vec::new(),
+            place: Some(place),
         });
         let index = self.sections.len() - 1;
         self.sections[parent].parts.push(Part::Section(name));
@@ -203,6 +219,8 @@ impl<'r> Importer<'r> {
 
     fn parse_text(&mut self, text: &str, file: &str, base_line: u32) -> Result<(), String> {
         let bytes = text.as_bytes();
+        let lines = latex::Lines::new(text);
+        let line_of = |offset: usize| base_line + lines.at(offset) - 1;
         let mut i = 0;
         let mut prose_start = 0;
         while i < bytes.len() {
@@ -220,8 +238,8 @@ impl<'r> Importer<'r> {
                 i = after.max(i + 1);
                 continue;
             }
-            self.add_prose(&text[prose_start..i], file, latex::line_at(text, prose_start, base_line));
-            let line = latex::line_at(text, i, base_line);
+            self.add_prose(&text[prose_start..i], file, line_of(prose_start));
+            let line = line_of(i);
             let mut end = after;
             match name {
                 "chapter" | "section" | "subsection" | "subsubsection" => {
@@ -240,7 +258,11 @@ impl<'r> Importer<'r> {
                     let (title, e) = latex::arg(text, end).ok_or_else(|| format!("{file}:{line}: \\{name} without a title"))?;
                     end = e;
                     let title = convert::normalize(&plain_title(title));
-                    let index = self.new_section(&title, depth);
+                    let place = Place {
+                        file: file.to_string(),
+                        line,
+                    };
+                    let index = self.new_section(&title, depth, place);
                     // A label right after the heading names the section.
                     let rest = &text[end..];
                     let skipped = rest.len() - rest.trim_start_matches(|c: char| c.is_whitespace() || c == latex::JOIN).len();
@@ -258,18 +280,19 @@ impl<'r> Importer<'r> {
                     self.parse_file(&path)?;
                 }
                 "begin" => {
-                    end = self.requirement(text, i, file, line)?;
+                    end = self.requirement(text, i, file, &line_of)?;
                 }
                 _ => {}
             }
             i = end;
             prose_start = end;
         }
-        self.add_prose(&text[prose_start..], file, latex::line_at(text, prose_start, base_line));
+        self.add_prose(&text[prose_start..], file, line_of(prose_start));
         Ok(())
     }
 
-    fn requirement(&mut self, text: &str, begin: usize, file: &str, line: u32) -> Result<usize, String> {
+    fn requirement(&mut self, text: &str, begin: usize, file: &str, line_of: &dyn Fn(usize) -> u32) -> Result<usize, String> {
+        let line = line_of(begin);
         let (content, content_end, after) = latex::environment(text, begin, "requirement")
             .ok_or_else(|| format!("{file}:{line}: a requirement that does not end"))?;
         let (id_text, mut pos) = latex::arg(text, content).ok_or_else(|| format!("{file}:{line}: a requirement without an identifier"))?;
@@ -284,7 +307,7 @@ impl<'r> Importer<'r> {
         let status = Status::parse(&status_text).ok_or_else(|| format!("{file}:{line}: {id}: unknown status {status_text}"))?;
         let stereotype = optional.get(1).cloned().filter(|s| !s.is_empty());
         let raw_body = &text[body_start..content_end];
-        let body_line = latex::line_at(text, body_start, 1) + line - latex::line_at(text, begin, 1);
+        let body_line = line_of(body_start);
         let (body, relationships, obligations, terminal) = extract_model(raw_body, &id, file, line)?;
         if self.artifacts.contains_key(&id.key) {
             return Err(format!("{file}:{line}: a second artifact {} (FRE-MODEL.UNIQUE-01)", id.key));
@@ -302,7 +325,8 @@ impl<'r> Importer<'r> {
                 obligations,
                 terminal,
                 file: file.to_string(),
-                line: body_line,
+                line,
+                body_line,
             },
         );
         self.order.push(key.clone());
@@ -430,6 +454,7 @@ pub fn import(
             name: "index".to_string(),
             title: String::new(),
             parts: Vec::new(),
+            place: None,
         }],
         stack: vec![0],
         names: BTreeSet::from(["index".to_string()]),
@@ -491,11 +516,6 @@ pub fn import(
     imp.parse_text(&body_owned, &main_name, body_line)?;
 
     // Pass two: convert, now that every label and artifact is known.
-    let artifact_paths: HashMap<String, String> = imp
-        .artifacts
-        .values()
-        .map(|a| (a.id.to_string(), format::artifact_path(&a.id.key)))
-        .collect();
     let section_paths: HashMap<usize, (String, String)> = imp
         .sections
         .iter()
@@ -503,7 +523,9 @@ pub fn import(
         .map(|(i, s)| (i, (format::section_path(&s.name), s.title.clone())))
         .collect();
     let labels = imp.labels.clone();
-    let path_of = |id: &str| artifact_paths.get(id).cloned();
+    // A reference is a link whatever it names, so that the checks find one to
+    // an earlier version, or to an artifact that does not exist.
+    let path_of = |id: &str| Ident::parse(id).ok().map(|i| format::artifact_path(&i.key));
     let label_of = |l: &str| labels.get(l).and_then(|i| section_paths.get(i).cloned());
     let mut losses = Vec::new();
     let mut unknown = BTreeSet::new();
@@ -519,11 +541,11 @@ pub fn import(
             reqid: Some((raw.id.to_string(), title.clone())),
             place: raw.id.to_string(),
             file: raw.file.clone(),
-            base_line: raw.line,
+            base_line: raw.body_line,
             losses: Vec::new(),
             unknown: BTreeSet::new(),
         };
-        let body = c.blocks(&raw.body, raw.line);
+        let body = c.blocks(&raw.body, raw.body_line);
         losses.extend(c.losses);
         unknown.extend(c.unknown);
         let ty = imp.types.iter().find(|t| t.prefix == raw.id.key.prefix);
@@ -637,8 +659,26 @@ pub fn import(
         },
     };
     let warnings = std::mem::take(&mut imp.warnings);
+    let artifact_places = imp
+        .artifacts
+        .iter()
+        .map(|(k, a)| {
+            let place = Place {
+                file: a.file.clone(),
+                line: a.line,
+            };
+            (k.clone(), place)
+        })
+        .collect();
+    let section_places = imp
+        .sections
+        .iter()
+        .filter_map(|s| Some((s.name.clone(), s.place.clone()?)))
+        .collect();
     Ok(Imported {
         state: State::new(project, artifacts, sections, Vec::new()),
+        artifact_places,
+        section_places,
         losses,
         unknown,
         warnings,
