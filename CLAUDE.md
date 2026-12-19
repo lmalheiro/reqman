@@ -149,6 +149,8 @@ These rules are easy to break:
 - `latexmkrc` adds `docs/tools/` to `TEXINPUTS`, so `\usepackage{reqman}` resolves from there.
 - Fragments that `reqman-report.py` generates are `\input` where `@` is not a letter. They must call
   `\reqbreakid`, never `\reqman@breakid`.
+- Titles, notes and reasons reach the CSVs as the source writes them (`\reqman@quote`), so they are
+  LaTeX already: `reqman-report.py` typesets them through `fmt_title`, which escapes nothing twice.
 - The Jinja2 templates in `reqman-report.py` use custom delimiters so that LaTeX braces don't clash:
   `(( ))` for variables, `(% %)` for blocks and `(# #)` for comments. They also use
   `StrictUndefined`.

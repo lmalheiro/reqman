@@ -177,6 +177,22 @@
   \immediate\write\@reqman@reqfile{\currentreqid,#1,#2,,}%
 }
 
+% \reqman@quote{text}
+% Sets \reqman@quoted to a CSV field that holds the text as the source has it:
+% a title, a note or a reason. Nothing in it is expanded, because a macro such
+% as \textasciitilde would reach the generated fragments in pieces that no
+% longer typeset. A quote in it is doubled, as CSV asks.
+\ExplSyntaxOn
+\str_new:N \reqman@quoted
+\cs_new_protected:Npn \reqman@quote #1
+  {
+    \str_set:Nn \reqman@quoted { #1 }
+    \str_replace_all:Nnn \reqman@quoted { " } { "" }
+    \str_put_left:Nn \reqman@quoted { " }
+    \str_put_right:Nn \reqman@quoted { " }
+  }
+\ExplSyntaxOff
+
 % \reqexpect{relation}{FULL-ID}{note}
 % Inside a requirement: forward-declare that a SPECIFIC artifact ID -- which
 % may not exist yet -- is expected to cover this requirement via <relation>,
@@ -191,7 +207,8 @@
 % before FULL-ID existed.
 \newcommand{\reqexpect}[3]{%
   \reqman@parse@id{#2}%
-  \immediate\write\@reqman@reqfile{\currentreqid,#1,,#2,"#3"}%
+  \reqman@quote{#3}%
+  \immediate\write\@reqman@reqfile{\currentreqid,#1,,#2,\reqman@quoted}%
 }
 
 % \reqterminal[reason]
@@ -201,7 +218,8 @@
 % Artifacts that neither state a \reqcover obligation nor are terminal (by
 % type flag or this marker) are listed as unaccounted in the tracing report.
 \NewDocumentCommand{\reqterminal}{O{}}{%
-  \immediate\write\@reqman@reqfile{\currentreqid,terminal,,,"#1"}%
+  \reqman@quote{#1}%
+  \immediate\write\@reqman@reqfile{\currentreqid,terminal,,,\reqman@quoted}%
 }
 
 % \reqmantype{PREFIX}{sysml-reqtype}{Human-readable description}[flags]
@@ -244,10 +262,11 @@
   \renewcommand{\currentreqid}{#2}%
   \global\reqman@diagfirsttrue%
   \def\@reqtype{#5}%
+  \reqman@quote{#3}%
   \ifx\@reqtype\@empty
-    \immediate\write\@reqman@artfile{#2,#1,requirement,"#3",#4}%
+    \immediate\write\@reqman@artfile{#2,#1,requirement,\reqman@quoted,#4}%
   \else
-    \immediate\write\@reqman@artfile{#2,#1,#5,"#3",#4}%
+    \immediate\write\@reqman@artfile{#2,#1,#5,\reqman@quoted,#4}%
   \fi
   \noindent
   \begin{minipage}{\linewidth}%

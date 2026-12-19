@@ -191,7 +191,7 @@ JINJA_ENV = jinja2.Environment(
     undefined=jinja2.StrictUndefined,
 )
 JINJA_ENV.filters["fmt_id"]    = lambda s: s.replace("_", r"\_")
-JINJA_ENV.filters["fmt_title"] = lambda s: s.replace("_", r"\_").replace("&", r"\&")
+JINJA_ENV.filters["fmt_title"] = lambda s: fmt_title(s)
 
 
 # ── Templates — one per generated file type ────────────────────────────────────
@@ -550,7 +550,11 @@ def fmt_id(raw_id):
 
 
 def fmt_title(raw):
-    return raw.replace("_", r"\_").replace("&", r"\&")
+    """A title or a note, ready to typeset. The .tex files escape what LaTeX
+    reads as its own, and may hold mathematics: both stay as they are. The
+    note of a code marker is plain text, so its "_" and "&" are escaped."""
+    return re.sub(r"\\.|\$[^$]*\$|([_&])",
+                  lambda m: "\\" + m[1] if m[1] else m[0], raw)
 
 
 
