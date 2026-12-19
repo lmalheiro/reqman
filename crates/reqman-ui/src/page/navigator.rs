@@ -230,7 +230,7 @@ fn words(text: &str, query: &str) -> AnyView {
 /// An artifact in a list.
 fn row(store: Store, ix: &Arc<Index>, i: usize, below: Option<AnyView>) -> AnyView {
     let a = ix.artifact(i);
-    titled(store, ix, i, a.title.clone().into_any(), a.id.clone().into_any(), below)
+    titled(store, ix, i, phrase(&a.title), a.id.clone().into_any(), below)
 }
 
 fn titled(store: Store, ix: &Arc<Index>, i: usize, title: AnyView, id: AnyView, below: Option<AnyView>) -> AnyView {
@@ -341,7 +341,7 @@ fn Sections() -> impl IntoView {
                             } else {
                                 view! { <Icon name="chevron" /> }.into_any()
                             }}
-                            <span class="grow">{s.title.clone()}</span>
+                            <span class="grow">{phrase(&s.title)}</span>
                         </button>
                         {(prose && !leaf)
                             .then(|| {
@@ -429,7 +429,9 @@ fn Changes() -> impl IntoView {
         view! {
             <p class="note">
                 {match (base, nothing) {
-                    (None, _) => "There is no earlier state to compare with.".to_string(),
+                    (None, _) => {
+                        "There is no earlier state to compare with, so no edit makes a new version.".to_string()
+                    }
                     (Some(b), true) => format!("Nothing differs from {b}."),
                     (Some(b), false) => format!("Since {b}"),
                 }}
@@ -474,7 +476,7 @@ fn Problems() -> impl IntoView {
         groups.sort_by(|a, b| a.0.cmp(&b.0).then(b.2.len().cmp(&a.2.len())));
         let breaches = groups.iter().any(|g| g.0 != Severity::Open);
         let heading = |s: Severity| match s {
-            Severity::Error | Severity::Blocking => "Refused by continuous integration",
+            Severity::Error | Severity::Blocking => "Refused by reqman check",
             Severity::Breach => "Breaches",
             Severity::Open => "Still to do",
         };

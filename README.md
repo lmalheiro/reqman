@@ -91,6 +91,29 @@ PDF and does not regenerate `spec/`.
 The server behind the page answers only this machine, and only a page that
 holds the key in the address that the program prints.
 
+### Opening another project's specification
+
+The editor opens any specification written with `reqman.sty`. Name a folder of
+its project, or its main `.tex` file:
+
+```bash
+cargo run --release -p reqman-editor -- /path/to/project
+```
+
+Once built, `target/release/reqman-editor` does the same from any folder.
+Without a path, it opens the specification of the project around the current
+folder. If a project holds several specifications, it opens one and prints the
+main files of the others. To have two open at once, start it twice.
+
+- **Versions** are counted from the project's main branch in Git. In a folder
+  without Git, the editor works, but an edit makes no new version.
+- **Rules** are reqman's defaults, unless the project holds a `reqman.toml`
+  that sets others. What a project breaches already does not keep you from
+  saving.
+- **Layout**: what an edit adds follows the way that project's sources are
+  written, such as their indentation and the order of their relationships and
+  obligations.
+
 ## Building and running reqman
 
 The workspace needs the Rust toolchain that `rust-toolchain.toml` pins, and

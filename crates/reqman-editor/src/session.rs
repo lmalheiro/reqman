@@ -16,7 +16,7 @@ use reqman_core::marks::{self, AlterationKind};
 use reqman_core::model::{AgentsConfig, ObTarget, Placement, RelKind, RulesConfig, SourceConfig, Status};
 use reqman_core::{State, edits, format, render};
 use reqman_git::Repo;
-use reqman_import::source::{self, Found, Parts, Statement};
+use reqman_import::source::{self, Found, Layout, Parts, Statement};
 use reqman_import::{Imported, Options};
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
@@ -37,6 +37,8 @@ struct Config {
     /// The directory of the converted specification, which the scan of the
     /// code leaves out.
     converted: String,
+    /// The main branch, if the project's file names it.
+    main_branch: Option<String>,
 }
 
 /// The state that versions and changes are counted from: where the current
@@ -51,6 +53,7 @@ struct Sources {
     files: Files,
     /// Where each artifact's environment stands, with its file.
     found: HashMap<Key, (String, Found)>,
+    layout: Layout,
     imported: Imported,
     citations: Vec<Citation>,
     report: Vec<Diagnostic>,
@@ -76,6 +79,7 @@ type Seen = BTreeMap<PathBuf, Option<(SystemTime, u64)>>;
 pub struct Session {
     root: PathBuf,
     main: String,
+    others: Vec<PathBuf>,
     repo: Option<Repo>,
     config: Config,
     base: Option<Base>,
@@ -126,6 +130,35 @@ fn latex(words: &api::Words) -> String {
     if words.latex { text.to_string() } else { source::escape(text) }
 }
 
+/// What LaTeX may stop at, or read in another way than it looks, in the texts
+/// of an artifact. What the source holds already is no error: its document
+/// may well build.
+fn stumbles(parts: &Parts, old: Option<&Parts>) -> Vec<api::Problem> {
+    fn lints(parts: &Parts) -> Vec<(api::Field, &str, source::Lint)> {
+        let obligations = parts.statements.iter().filter(|s| !matches!(s, Statement::Relationship { .. }));
+        let short = obligations.enumerate().filter_map(|(i, s)| match s {
+            Statement::Expect { note, .. } => Some((api::Field::Obligation(i), note.as_str())),
+            Statement::Terminal { reason } => Some((api::Field::Terminal, reason.as_str())),
+            _ => None,
+        });
+        let long = [(api::Field::Body, parts.body.as_str()), (api::Field::Title, parts.title.as_str())];
+        let texts = long.into_iter().chain(short);
+        texts.flat_map(|(field, text)| source::lint(text).into_iter().map(move |l| (field, text, l))).collect()
+    }
+    let passage = |text: &str, l: &source::Lint| (l.message.clone(), text[l.span.clone()].to_string());
+    let mut held: Vec<_> =
+        old.map(|o| lints(o).iter().map(|(_, text, l)| passage(text, l)).collect()).unwrap_or_default();
+    lints(parts)
+        .into_iter()
+        .map(|(field, text, l)| {
+            let before = held.iter().position(|h| *h == passage(text, &l)).map(|i| held.swap_remove(i)).is_some();
+            let severity = if l.breaks && !before { api::Severity::Error } else { api::Severity::Breach };
+            let span = (field == api::Field::Body).then(|| problems::units(text, l.span));
+            api::Problem { severity, span, new: !before, ..problems::error(field, l.message) }
+        })
+        .collect()
+}
+
 /// Names an environment's text, whatever the versions of the artifacts it
 /// cites: an update of a reference is no one's edit to lose.
 fn stamp(text: &str) -> String {
@@ -138,29 +171,31 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 }
 
 impl Config {
-    fn read(root: &Path, main: &str) -> Config {
-        let dir = main.rsplit_once('/').map(|(d, _)| format!("{d}/"));
+    fn read(root: &Path, main: &str) -> Result<Config, String> {
+        let documents = documents(root, main);
         let mut config = Config {
-            options: Options { project_id: String::new(), exclude: dir.into_iter().collect(), agents: Vec::new() },
+            options: Options { project_id: String::new(), exclude: documents.clone(), agents: Vec::new() },
             rules: RulesConfig::default(),
             source: SourceConfig::default(),
             agents: AgentsConfig::default(),
             converted: String::new(),
+            main_branch: None,
         };
-        config.source.exclude = config.options.exclude.clone();
         config.source.test_name = Some("{prefix}_{subid}_{version}".to_string());
-        let project = reqman_ops::Workspace::open(root, None).ok().and_then(|w| {
-            let text = std::fs::read_to_string(w.spec_path().join(format::PROJECT_FILE)).ok()?;
-            Some((w.spec_dir.clone(), format::parse_project(&text).ok()?))
-        });
-        if let Some((dir, project)) = project {
+        if let Ok(w) = reqman_ops::Workspace::open(root, None) {
+            let file = w.spec_path().join(format::PROJECT_FILE);
+            let wrong = |e: String| format!("{}: {e}", file.display());
+            let text = std::fs::read_to_string(&file).map_err(|e| wrong(e.to_string()))?;
+            let project = format::parse_project(&text).map_err(wrong)?;
             config.options.project_id = project.project.id;
             config.rules = project.rules;
             config.source = project.source;
             config.agents = project.agents;
-            config.converted = dir;
+            config.main_branch = Some(project.project.main_branch);
+            config.converted = w.spec_dir;
         }
-        config
+        config.source.exclude.extend(documents);
+        Ok(config)
     }
 
     fn import(&self, main: &str, read: &dyn Fn(&str) -> Result<String, String>) -> Result<Imported, String> {
@@ -173,8 +208,26 @@ impl Config {
     }
 }
 
-/// The main file of the specification: the one that declares its types.
-fn find_main(root: &Path, files: &[String]) -> Result<String, String> {
+/// The paths of the documents, whose identifiers are no citations in code: the
+/// directory of the main file, or, where that is the root, what LaTeX and the
+/// toolchain read and write there.
+fn documents(root: &Path, main: &str) -> Vec<String> {
+    const WRITTEN: [&str; 9] = ["-*.csv", "-*.json", ".html", ".aux", ".fdb_latexmk", ".fls", ".log", ".out", ".toc"];
+    if let Some((dir, _)) = main.rsplit_once('/') {
+        return vec![format!("{dir}/")];
+    }
+    let job = main.trim_end_matches(".tex");
+    let mut out = vec!["**/*.tex".to_string(), "**/*.sty".to_string()];
+    out.extend(WRITTEN.iter().map(|end| format!("{job}{end}")));
+    let text = source::mask_comments(&std::fs::read_to_string(root.join(main)).unwrap_or_default());
+    let dir = text.split_once("\\reqmanoutdir{").and_then(|(_, t)| t.split_once('}')).map(|(dir, _)| dir.trim());
+    out.extend(dir.filter(|d| !d.is_empty()).map(|d| format!("{}/", d.trim_end_matches('/'))));
+    out
+}
+
+/// The main file of each specification: one that declares its types. The
+/// first is the nearest to the root.
+fn find_mains(root: &Path, files: &[String]) -> Vec<String> {
     let mut mains: Vec<&String> = files
         .iter()
         .filter(|f| f.ends_with(".tex"))
@@ -185,12 +238,7 @@ fn find_main(root: &Path, files: &[String]) -> Result<String, String> {
         })
         .collect();
     mains.sort_by_key(|f| (f.matches('/').count(), f.to_string()));
-    mains.first().map(|f| f.to_string()).ok_or_else(|| {
-        format!(
-            "no LaTeX file under {} declares the types of a specification with \\reqmantype: name its main file",
-            root.display()
-        )
-    })
+    mains.into_iter().cloned().collect()
 }
 
 /// The files under a directory that is in no repository.
@@ -231,33 +279,45 @@ fn locate(files: &Files) -> Result<HashMap<Key, (String, Found)>, String> {
 }
 
 impl Session {
-    /// Opens the specification whose main file is `main`, or the one that the
-    /// repository around `start` holds.
+    /// Opens the specification whose main file is `main`, or else the first
+    /// one found in the repository around `start`, or under `start`.
     pub fn open(start: &Path, main: Option<&Path>) -> Result<Session, String> {
-        let start = std::fs::canonicalize(start).map_err(|e| format!("{}: {e}", start.display()))?;
-        let main = match main {
+        let real = |p: &Path| std::fs::canonicalize(p).map_err(|e| format!("{}: {e}", p.display()));
+        let repo_of = |dir: &Path| Repo::discover(dir).ok().and_then(|r| Some((real(&r.root).ok()?, r)));
+        let start = real(start)?;
+        let (main, around, others) = match main {
             Some(m) => {
-                let m = if m.is_absolute() { m.to_path_buf() } else { start.join(m) };
-                Some(std::fs::canonicalize(&m).map_err(|e| format!("{}: {e}", m.display()))?)
+                let main = real(&start.join(m))?;
+                let around = main.parent().unwrap_or(&start).to_path_buf();
+                (main, around, Vec::new())
             }
-            None => None,
+            None => {
+                let (around, repo) = repo_of(&start).map_or((start, None), |(root, r)| (root, Some(r)));
+                let mut mains = find_mains(&around, &list(&repo, &around)?).into_iter().map(|m| around.join(m));
+                let main = mains.next().ok_or_else(|| {
+                    format!(
+                        "no LaTeX file under {} declares the types of a specification with \\reqmantype: name its main file",
+                        around.display()
+                    )
+                })?;
+                let others = mains.collect();
+                (real(&main)?, around, others)
+            }
         };
-        let around = main.as_deref().and_then(Path::parent).unwrap_or(&start).to_path_buf();
-        let repo = Repo::discover(&around).ok();
-        let root = repo.as_ref().and_then(|r| std::fs::canonicalize(&r.root).ok()).unwrap_or(around);
-        let main = match main {
-            Some(m) => m
-                .strip_prefix(&root)
-                .map_err(|_| format!("{} is not under {}", m.display(), root.display()))?
-                .to_string_lossy()
-                .replace('\\', "/"),
-            None => find_main(&root, &list(&repo, &root)?)?,
-        };
-        let config = Config::read(&root, &main);
+        // A directory may hold several repositories. Only the specification's
+        // own knows its earlier versions.
+        let (root, repo) = main.parent().and_then(repo_of).map_or((around, None), |(root, r)| (root, Some(r)));
+        let main = main
+            .strip_prefix(&root)
+            .map_err(|_| format!("{} is not under {}", main.display(), root.display()))?
+            .to_string_lossy()
+            .replace('\\', "/");
+        let config = Config::read(&root, &main)?;
         let now = read(&root, &main, &config, repo.as_ref())?;
         let mut session = Session {
             root,
             main,
+            others,
             repo,
             config,
             base: None,
@@ -284,6 +344,11 @@ impl Session {
         &self.root
     }
 
+    /// The main files of the other specifications found with this one.
+    pub fn others(&self) -> &[PathBuf] {
+        &self.others
+    }
+
     /// Finds the base again, checks against it, and notes where the files
     /// stand.
     fn settle(&mut self) {
@@ -299,20 +364,27 @@ impl Session {
         if self.repo.is_some() {
             let logs = self.root.join(".git/logs");
             out.push(logs.join("HEAD"));
-            out.push(logs.join("refs/remotes/origin/main"));
+            out.extend(self.main_lines().iter().map(|(branch, _)| logs.join(branch)));
         }
         out
     }
 
+    /// The branches that may hold the main line, the likeliest first, by
+    /// reference and by name. Unless the project's file names the branch, it
+    /// is one of the two that a new repository starts with.
+    fn main_lines(&self) -> Vec<(String, String)> {
+        let names = match &self.config.main_branch {
+            Some(b) => vec![b.as_str()],
+            None => vec!["main", "master"],
+        };
+        let remote = names.iter().map(|b| (format!("refs/remotes/origin/{b}"), format!("origin/{b}")));
+        remote.chain(names.iter().map(|b| (format!("refs/heads/{b}"), b.to_string()))).collect()
+    }
+
     fn find_base(&self) -> Option<Base> {
         let repo = self.repo.as_ref()?;
-        let branch = &self.now.state().project.project.main_branch;
-        let names = [
-            (format!("refs/remotes/origin/{branch}"), format!("origin/{branch}")),
-            (branch.clone(), branch.clone()),
-            ("HEAD".to_string(), "HEAD".to_string()),
-        ];
-        let (name, label) = names.into_iter().find(|(r, _)| repo.exists(r))?;
+        let head = ("HEAD".to_string(), "HEAD".to_string());
+        let (name, label) = self.main_lines().into_iter().chain([head]).find(|(r, _)| repo.exists(r))?;
         let commit = repo.merge_base("HEAD", &name).ok()?;
         let read = |path: &str| -> Result<String, String> {
             let path = path.to_string();
@@ -699,9 +771,6 @@ impl Session {
         let follow = |text: &str| source::rename(text, &successor).0;
         let short = |w: &api::Words, field: Field, error: &mut dyn FnMut(Field, String)| -> String {
             let text = latex(w);
-            for l in source::lint(&text).into_iter().filter(|l| l.breaks) {
-                error(field, l.message);
-            }
             if source::mask_comments(&text) != text {
                 error(field, "write `\\%` for a percent sign: alone, `%` hides the rest of the line".into());
             }
@@ -768,12 +837,7 @@ impl Session {
             body: follow(draft.body.trim()),
             statements,
         };
-        for l in source::lint(&parts.body).into_iter().filter(|l| l.breaks) {
-            errors.push(api::Problem {
-                span: Some(problems::units(&parts.body, l.span)),
-                ..problems::error(Field::Body, l.message)
-            });
-        }
+        errors.extend(stumbles(&parts, old).into_iter().filter(|p| p.severity == api::Severity::Error));
         (parts, errors)
     }
 
@@ -818,25 +882,22 @@ impl Session {
             return Ok(Err(errors));
         };
 
-        // The artifact's own text. What it holds is checked as the user typed
-        // it, and written with lines as long as the sources keep theirs.
-        let folded = |parts: &Parts, old: &str| Parts { body: source::fold(&parts.body, old), ..parts.clone() };
+        // The artifact's own text.
         let mut files = Files::new();
         let (home, current) = match old {
             Some((path, found)) => {
                 let id = Ident::parse(&found.parts.id).map_err(|e| refuse(format!("{}: {e}", found.parts.id)))?;
                 parts.id = wanted.with_version(id.version).to_string();
-                files.insert(
-                    path.to_string(),
-                    source::rewrite(&self.now.files[path], found, &folded(&parts, &found.parts.body)),
-                );
+                let text = source::rewrite(&self.now.files[path], found, &parts, &self.now.layout);
+                files.insert(path.to_string(), text);
                 (path.to_string(), id)
             }
             None => {
                 let id = wanted.with_version(1);
                 parts.id = id.to_string();
                 let (path, at) = self.place(draft.place.as_ref())?;
-                files.insert(path.clone(), source::insert(&self.now.files[&path], at, &folded(&parts, "")));
+                let text = source::insert(&self.now.files[&path], at, &parts, &self.now.layout);
+                files.insert(path.clone(), text);
                 (path, id)
             }
         };
@@ -870,22 +931,7 @@ impl Session {
         files.retain(|p, t| self.now.files.get(p) != Some(t));
         let report = self.diagnose(&imported.state, &self.now.citations);
 
-        // What LaTeX may stop at, or read in another way than it looks.
-        let obligations = parts.statements.iter().filter(|s| !matches!(s, Statement::Relationship { .. }));
-        let short = obligations.enumerate().filter_map(|(i, s)| match s {
-            Statement::Expect { note, .. } => Some((api::Field::Obligation(i), note)),
-            Statement::Terminal { reason } => Some((api::Field::Terminal, reason)),
-            _ => None,
-        });
-        let texts = [(api::Field::Body, &parts.body), (api::Field::Title, &parts.title)].into_iter().chain(short);
-        let mut warnings: Vec<api::Problem> = texts
-            .flat_map(|(field, text)| source::lint(text).into_iter().map(move |l| (field, text, l)))
-            .map(|(field, text, l)| api::Problem {
-                severity: api::Severity::Breach,
-                span: (field == api::Field::Body).then(|| problems::units(text, l.span)),
-                ..problems::error(field, l.message)
-            })
-            .collect();
+        let mut warnings = stumbles(&parts, old.map(|(_, f)| &f.parts));
         for name in imported.unknown.difference(&self.now.imported.unknown) {
             let (what, passage) = match name.strip_prefix("environment ") {
                 Some(env) => (format!("the environment `{env}`"), format!("{{{env}}}")),
@@ -1174,6 +1220,7 @@ fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result
     let imported = config.import(main, &from_disk)?;
     let files = files.into_inner();
     let found = locate(&files)?;
+    let layout = Layout::of(found.values().map(|(path, f)| (files[path].as_str(), f)));
     let state = &imported.state;
     let mut code: Vec<(String, Vec<u8>)> = Vec::new();
     for f in list(&repo.cloned(), root)? {
@@ -1185,7 +1232,7 @@ fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result
         }
     }
     let citations = reqman_code::scan(code.iter().map(|(p, b)| (p.as_str(), b.as_slice())), &config.converted, state);
-    Ok(Sources { files, found, imported, citations, report: Vec::new() })
+    Ok(Sources { files, found, layout, imported, citations, report: Vec::new() })
 }
 
 /// Replaces a file whole: a reader sees the old text or the new one.

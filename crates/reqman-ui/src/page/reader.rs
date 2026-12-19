@@ -188,7 +188,7 @@ fn Head(i: usize) -> impl IntoView {
                 {step(beside(true), "down", "The next one in the document (])")}
                 <Close />
             </div>
-            <h2>{a.title.clone()}</h2>
+            <h2>{phrase(&a.title)}</h2>
             <div class="line">
                 <button class="id" title="Copy the identifier" on:click=move |_| store.copy(&id)>
                     {a.id.clone()}
@@ -502,8 +502,7 @@ pub fn SectionReader(name: String) -> impl IntoView {
             }
         });
     });
-    let title =
-        move || store.index.with(|ix| name.with_value(|n| ix.section(n).map(|s| s.title.clone()).unwrap_or_default()));
+    let title = move || store.index.with(|ix| name.with_value(|n| ix.section(n).map(|s| phrase(&s.title))));
     let html = Signal::derive(move || text.with(|t| t.as_ref().map(|t| t.html.clone()).unwrap_or_default()));
     view! {
         <header class="head">

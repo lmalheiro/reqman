@@ -49,7 +49,7 @@ fn count(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-/// A message, whose passages in backticks are code.
+/// A message or a title, whose passages in backticks are code.
 fn phrase(text: &str) -> AnyView {
     let parts: Vec<&str> = text.split('`').collect();
     // A backtick without its pair stands for itself.
@@ -71,7 +71,7 @@ fn artifact_chip(ix: &Arc<Index>, key: &str) -> AnyView {
                 <Swatch at=ix.type_at(&a.prefix) />
                 <b>{a.id.clone()}</b>
                 " "
-                {a.title.clone()}
+                {phrase(&a.title)}
             </span>
         }
         .into_any(),

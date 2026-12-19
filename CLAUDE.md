@@ -148,6 +148,9 @@ which the page draws on a canvas (`page/draw.rs`).
 - An edit changes only the lines it concerns, an unchanged draft writes nothing, and undoing gives the
   bytes back. `crates/reqman-import/tests/sources.rs` holds `source.rs` to this over the whole
   specification.
+- The editor opens other projects' specifications too. What an edit adds follows their way of writing
+  (`Layout` in `source.rs`), and nothing that their sources hold already may keep an edit from being
+  saved (`stumbles` in `session.rs`): `source::lint` claims an error only for what it knows.
 - Whether an edit makes a new version is the core's rule (`edits::versions`), counted from the
   merge base with the main branch. An update of a reference is no alteration.
 - Positions in texts are UTF-16 units in `reqman-api`, and bytes everywhere else.

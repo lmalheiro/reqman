@@ -335,6 +335,16 @@ impl<'r> Importer<'r> {
     }
 }
 
+/// The title of the document in one line. What follows a line break is its
+/// subtitle.
+fn document_title(latex_text: &str) -> String {
+    let text = plain_title(latex_text);
+    let mut lines = text.split(latex::BREAK).map(convert::normalize).filter(|l| !l.is_empty());
+    let title = lines.next().unwrap_or_default();
+    let subtitle = lines.collect::<Vec<_>>().join(" ");
+    if subtitle.is_empty() { title } else { format!("{title}: {subtitle}") }
+}
+
 /// Titles hold few macros: they are converted to plain text.
 fn plain_title(latex_text: &str) -> String {
     let paths = |_: &str| None;
@@ -493,8 +503,7 @@ pub fn import(
         .find(|&p| !text[p + "\\title".len()..].starts_with(|c: char| c.is_ascii_alphabetic()));
     if let Some(p) = title_at {
         if let Some((t, _)) = latex::arg(&text, p + "\\title".len()) {
-            let t = convert::normalize(&plain_title(t));
-            imp.title = t.replacen(" Specification", ": Specification", 1);
+            imp.title = document_title(t);
         }
     }
     let body_start = doc_start + "\\begin{document}".len();
@@ -683,4 +692,20 @@ pub fn import(
         unknown,
         warnings,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_title_is_one_line_without_its_footnotes() {
+        let title = |text: &str| document_title(&latex::strip_comments(text));
+        assert_eq!(title("Requirement Manager%\n  \\\\[0.4em]\\large Specification"), "Requirement Manager: Specification");
+        assert_eq!(
+            title("A Cache\\textsuperscript{\\textregistered}%\n  \\thanks{\\emph{Cache} is a trademark.}\\\\\\large Requirements"),
+            "A Cache®: Requirements"
+        );
+        assert_eq!(title("Notes"), "Notes");
+    }
 }

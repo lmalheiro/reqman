@@ -152,7 +152,7 @@ pub enum Change {
 pub enum Severity {
     /// The document would not build: an edit that brings it is not saved.
     Error,
-    /// A breach that continuous integration refuses.
+    /// A breach that `reqman check` refuses.
     Blocking,
     /// Any other breach.
     #[default]

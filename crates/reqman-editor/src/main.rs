@@ -11,8 +11,9 @@ use std::process::{Command, ExitCode, Stdio};
 #[derive(Parser)]
 #[command(name = "reqman-editor", version)]
 struct Args {
-    /// The specification's main LaTeX file, or a directory of its repository.
-    /// By default, the specification around the current directory.
+    /// The specification's main LaTeX file, or a directory of its repository,
+    /// of this project or any other. By default, the specification around the
+    /// current directory.
     path: Option<PathBuf>,
     /// The port of the local server that the window talks to.
     #[arg(long, default_value_t = 7313)]
@@ -40,6 +41,10 @@ fn run(args: &Args) -> Result<(), String> {
         None => Session::open(here, None)?,
     };
     println!("{}\n{}", session.title(), session.root().join(session.main()).display());
+    if !session.others().is_empty() {
+        println!("\nThere are more specifications here. To open another, name its main file:");
+        session.others().iter().for_each(|o| println!("{}", o.display()));
+    }
     let server = Server::new(session, args.port)?;
     let address = server.address();
     println!("\nThe editor is at {address}\nIt runs until you stop this program, with Ctrl+C.");

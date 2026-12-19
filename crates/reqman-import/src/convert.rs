@@ -6,6 +6,7 @@
 use crate::latex::{self, JOIN};
 use crate::source;
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 /// A construct that the import could not express, and kept as LaTeX.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,15 +19,17 @@ pub struct Loss {
     pub kept: String,
 }
 
-/// Environments and macros that only TeX can draw, kept as LaTeX.
-const LOSS_ENVS: &[&str] = &["tikzpicture", "sequencediagram", "sdblock"];
-const LOSS_MACROS: &[&str] = &[
-    "includereqstereotypes",
-    "reqoverviewdiagram",
-    "includetracingreport",
-    "localreqdiagram",
-    "localreqdiagrams",
-    "includegraphics",
+/// Environments and macros that only TeX can draw, kept as LaTeX. A macro
+/// comes with the number of its arguments in braces.
+pub(crate) const LOSS_ENVS: &[&str] = &["tikzpicture", "sequencediagram", "sdblock"];
+const LOSS_MACROS: &[(&str, usize)] = &[
+    ("includereqstereotypes", 0),
+    ("reqoverviewdiagram", 0),
+    ("includetracingreport", 0),
+    ("reqdiagram", 2),
+    ("localreqdiagram", 3),
+    ("localreqdiagrams", 4),
+    ("includegraphics", 1),
 ];
 
 /// Macros dropped with no argument.
@@ -37,11 +40,29 @@ const DROP_BARE: &[&str] = &[
     "arraybackslash", "newline", "linebreak", "allowbreak", "smallskip", "medskip", "bigskip",
     "protect", "relax", "nobreak", "clearpage", "newpage", "endhead", "endfirsthead", "endfoot",
     "endlastfoot", "strut", "leavevmode", "maketitle", "appendix", "par", "hfill", "vfill",
-    "quad", "qquad", "displaystyle",
+    "quad", "qquad", "displaystyle", "sloppy", "fussy", "begingroup", "endgroup",
 ];
 
 /// Macros dropped with one argument.
-const DROP_ONE: &[&str] = &["label", "vspace", "hspace", "phantom", "addvspace", "cline", "pagenumbering", "thispagestyle", "pagestyle"];
+const DROP_ONE: &[&str] = &[
+    "label", "vspace", "hspace", "phantom", "addvspace", "cline", "pagenumbering", "thispagestyle", "pagestyle", "thanks",
+];
+
+/// Macros dropped with several arguments, and how many they take in braces.
+const DROP_SEVERAL: &[(&str, usize)] = &[
+    ("newcommand", 2),
+    ("renewcommand", 2),
+    ("providecommand", 2),
+    ("setlength", 2),
+    ("addtolength", 2),
+    ("setcounter", 2),
+    ("reqdiaglink", 2),
+];
+
+/// Macros that draw an artifact among its neighbours. In an artifact they are
+/// dropped, as the predecessor's post-processor does: reqman draws that
+/// diagram itself.
+const DROP_IN_ARTIFACT: &[&str] = &["localreqdiagram", "localreqdiagrams"];
 
 /// The macros that `reqman.sty` reads as relationships and obligations.
 pub const MODEL_MACROS: &[(&str, usize)] = &[
@@ -164,7 +185,49 @@ fn guard_start(par: String) -> String {
     }
 }
 
+/// The position after the star and the `n` arguments of a macro, each with
+/// the optional ones before it. The macro's name ends at `i`.
+fn after_arguments(text: &str, i: usize, n: usize) -> usize {
+    let mut end = i + usize::from(text[i..].starts_with('*'));
+    for _ in 0..n {
+        while let Some((_, e)) = latex::opt_arg(text, end) {
+            end = e;
+        }
+        end = latex::arg(text, end).map(|(_, e)| e).unwrap_or(end);
+    }
+    end
+}
+
+/// How many arguments a macro takes, if `table` holds it.
+fn arguments(table: &[(&str, usize)], name: &str) -> Option<usize> {
+    table.iter().find(|(m, _)| *m == name).map(|(_, n)| *n)
+}
+
+/// The paragraph of an artifact's body that its readers see first.
+pub fn first_paragraph(body: &str) -> Range<usize> {
+    let mut at = 0;
+    for paragraph in body.split("\n\n") {
+        let text = paragraph.trim();
+        let seen = match latex::macro_at(text, 0) {
+            Some((name, after)) if DROP_IN_ARTIFACT.contains(&name) => {
+                after_arguments(text, after, arguments(LOSS_MACROS, name).unwrap_or(0)) < text.len()
+            }
+            _ => !text.is_empty(),
+        };
+        if seen {
+            return at..at + paragraph.len();
+        }
+        at += paragraph.len() + 2;
+    }
+    0..body.len()
+}
+
 impl<'a> Converter<'a> {
+    /// How many arguments a macro takes, if it is kept as LaTeX here.
+    fn kept(&self, name: &str) -> Option<usize> {
+        arguments(LOSS_MACROS, name).filter(|_| self.reqid.is_none() || !DROP_IN_ARTIFACT.contains(&name))
+    }
+
     fn loss(&mut self, offset_line: u32, construct: &str, original: &str) -> String {
         self.losses.push(Loss {
             place: self.place.clone(),
@@ -227,12 +290,9 @@ impl<'a> Converter<'a> {
                         }
                     }
                 }
-                if LOSS_MACROS.contains(&name) {
+                if let Some(n) = self.kept(name) {
                     flush(self, &mut buf, &mut out);
-                    let mut end = after;
-                    while let Some((_, e)) = latex::opt_arg(text, end).or_else(|| latex::arg(text, end)) {
-                        end = e;
-                    }
+                    let end = after_arguments(text, after, n);
                     out.push(self.loss(line, &format!("\\{name}"), &text[i..end]));
                     i = end;
                     continue;
@@ -309,7 +369,7 @@ impl<'a> Converter<'a> {
 
     fn float(&mut self, env: &str, whole: &str, inner: &str, line: u32) -> String {
         let drawn = LOSS_ENVS.iter().any(|e| inner.contains(&format!("\\begin{{{e}}}")))
-            || LOSS_MACROS.iter().any(|m| inner.contains(&format!("\\{m}")));
+            || LOSS_MACROS.iter().any(|(m, _)| inner.contains(&format!("\\{m}")));
         let caption = inner.find("\\caption").and_then(|p| {
             let after = p + "\\caption".len();
             let after = latex::opt_arg(inner, after).map(|(_, e)| e).unwrap_or(after);
@@ -720,6 +780,29 @@ impl<'a> Converter<'a> {
                 }
                 e
             }
+            "rfcsec" => {
+                // \rfcsec{number}{section}[gloss]: a section on the RFC Editor's site.
+                let Some((rfc, section, end)) = one(after).and_then(|(r, e)| one(e).map(|(s, e)| (r, s, e))) else {
+                    return after;
+                };
+                let (rfc, section) = (rfc.trim(), section.trim());
+                let words = format!("RFC {rfc} Section {section}");
+                if plain {
+                    out.push_str(&words);
+                } else {
+                    out.push_str(&format!(
+                        "[{words}](https://www.rfc-editor.org/rfc/rfc{rfc}.html#section-{section})"
+                    ));
+                }
+                match latex::opt_arg(text, end) {
+                    Some((gloss, e)) => {
+                        let gloss = normalize(&self.inline(gloss, plain));
+                        out.push_str(&format!(" ({gloss})"));
+                        e
+                    }
+                    None => end,
+                }
+            }
             "footnote" => match one(after) {
                 Some((a, e)) => {
                     let inner = normalize(&self.inline(&a, plain));
@@ -810,25 +893,21 @@ impl<'a> Converter<'a> {
                 let e = latex::opt_arg(text, after).map(|(_, e)| e).unwrap_or(after);
                 one(e).map(|(_, e)| e).unwrap_or(e)
             }
-            _ if MODEL_MACROS.iter().any(|(m, _)| *m == name) => {
-                let n = MODEL_MACROS.iter().find(|(m, _)| *m == name).map(|(_, n)| *n).unwrap_or(1);
-                let mut e = after;
-                for _ in 0..n {
-                    e = one(e).map(|(_, x)| x).unwrap_or(e);
-                }
-                e
+            _ if arguments(MODEL_MACROS, name).or(arguments(DROP_SEVERAL, name)).is_some() => {
+                let n = arguments(MODEL_MACROS, name).or(arguments(DROP_SEVERAL, name)).unwrap_or(0);
+                after_arguments(text, after, n)
             }
             "reqterminal" => latex::opt_arg(text, after).map(|(_, e)| e).unwrap_or(after),
-            _ if LOSS_MACROS.contains(&name) => {
+            _ if self.kept(name).is_some() => {
                 let line = self.base_line;
-                let mut end = after;
-                while let Some((_, e)) = latex::opt_arg(text, end).or_else(|| latex::arg(text, end)) {
-                    end = e;
-                }
+                let end = after_arguments(text, after, self.kept(name).unwrap_or(0));
                 let start = after - name.len() - 1;
                 let kept = self.loss(line, &format!("\\{name}"), &text[start..end]);
                 out.push_str(&format!("\n\n{kept}\n\n"));
                 end
+            }
+            _ if DROP_IN_ARTIFACT.contains(&name) => {
+                after_arguments(text, after, arguments(LOSS_MACROS, name).unwrap_or(0))
             }
             other => {
                 self.unknown.insert(format!("\\{other}"));
@@ -859,6 +938,11 @@ mod tests {
     use super::*;
 
     fn conv(text: &str) -> String {
+        conv_in(text, None).0
+    }
+
+    /// The Markdown, what was lost on the way, and the macros unknown.
+    fn conv_in(text: &str, artifact: Option<(&str, &str)>) -> (String, Vec<Loss>, BTreeSet<String>) {
         let paths = |id: &str| -> Option<String> {
             let k = reqman_core::Ident::parse(id).ok()?.key;
             Some(reqman_core::format::artifact_path(&k))
@@ -870,14 +954,46 @@ mod tests {
             from: "sections/intro.md".into(),
             artifact_path: &paths,
             label_section: &labels,
-            reqid: None,
+            reqid: artifact.map(|(id, title)| (id.to_string(), title.to_string())),
             place: "section intro".into(),
             file: "a.tex".into(),
             base_line: 1,
             losses: vec![],
             unknown: BTreeSet::new(),
         };
-        c.blocks(&latex::strip_comments(text), 1)
+        (c.blocks(&latex::strip_comments(text), 1), c.losses, c.unknown)
+    }
+
+    #[test]
+    fn the_diagrams_of_an_artifact_are_left_to_reqman() {
+        let body = "\\localreqdiagram*[0.5\\textwidth]{d1}{\\reqid}{\\reqdesc}\n\n  The thing shall {work} \
+                    [always].\n\n  \\reqdiaglink{overview}{\\textit{View the overview.}}";
+        let (md, losses, unknown) = conv_in(body, Some(("ABC-X-01", "Thing")));
+        assert_eq!(md, "The thing shall work [always].");
+        assert!(losses.is_empty() && unknown.is_empty(), "{losses:?} {unknown:?}");
+        // In a section, only its author knows what one shows.
+        let (md, losses, _) = conv_in("See:\n\n\\localreqdiagram{d2}{ABC-X-01; ABC-Y-01}{Two}\n\n{Done}.", None);
+        assert_eq!(md, "See:\n\n```latex\n\\localreqdiagram{d2}{ABC-X-01; ABC-Y-01}{Two}\n```\n\nDone.");
+        assert_eq!(losses.len(), 1);
+    }
+
+    #[test]
+    fn the_first_paragraph_is_the_first_that_shows() {
+        let first = |body: &str| body[first_paragraph(body)].to_string();
+        assert_eq!(first("It shall.\n\nMore."), "It shall.");
+        assert_eq!(first("\\localreqdiagram*{d}{\\reqid}{Two\nlines}\n\nIt shall.\n\nMore."), "It shall.");
+        assert_eq!(first("\\localreqdiagram*{d}{\\reqid}{One} It shall."), "\\localreqdiagram*{d}{\\reqid}{One} It shall.");
+        assert_eq!(first(""), "");
+    }
+
+    #[test]
+    fn a_section_of_an_rfc_is_a_link() {
+        assert_eq!(
+            conv("By \\rfcsec{9111}{4.3.4}[freshening] and \\rfcsec{9110}{5.2}."),
+            "By [RFC 9111 Section 4.3.4](https://www.rfc-editor.org/rfc/rfc9111.html#section-4.3.4) (freshening) \
+             and [RFC 9110 Section 5.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.2)."
+        );
+        assert_eq!(conv("\\renewcommand{\\arraystretch}{1.3}\\newcommand{\\x}[1][a]{\\emph{#1}}Text."), "Text.");
     }
 
     #[test]

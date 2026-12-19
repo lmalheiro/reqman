@@ -8,6 +8,7 @@
 
 // IMP-IMPORT.SOURCE-01: trace FRE-INTEROP.STABLE-01 the same rule, kept for the LaTeX master: an edit rewrites only the parts it changes
 
+use crate::convert::LOSS_ENVS;
 use crate::latex;
 use reqman_core::ident::{Ident, find_idents};
 use std::collections::{BTreeMap, HashSet};
@@ -48,10 +49,31 @@ pub enum Statement {
     Terminal { reason: String },
 }
 
+/// What a statement is about. A requirement's source may hold the groups in
+/// any order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Group {
+    Relationships,
+    Obligations,
+    Terminal,
+}
+
 /// The relationship macros of `reqman.sty`.
 const RELATIONSHIPS: [&str; 7] = ["deriveReqt", "refine", "satisfy", "verify", "trace", "copies", "conflictsWith"];
 
 impl Statement {
+    fn group(&self) -> Group {
+        match self {
+            Statement::Relationship { .. } => Group::Relationships,
+            Statement::Cover { .. } | Statement::Expect { .. } => Group::Obligations,
+            Statement::Terminal { .. } => Group::Terminal,
+        }
+    }
+
+    fn relates(&self) -> bool {
+        self.group() == Group::Relationships
+    }
+
     pub fn latex(&self) -> String {
         match self {
             Statement::Relationship { kind, target } => format!("\\{kind}{{{target}}}"),
@@ -113,14 +135,18 @@ pub struct Parts {
     /// Empty when the environment gives none.
     pub stereotype: String,
     pub title: String,
-    /// The body without the statements that end it.
+    /// The body without the statements that end it, and without the space
+    /// that starts each of its lines.
     pub body: String,
+    /// Their order counts among those of one group only: the source decides
+    /// which group comes first.
     pub statements: Vec<Statement>,
 }
 
 impl Parts {
-    /// A whole environment, as this specification's sources lay it out.
-    pub fn latex(&self) -> String {
+    /// A whole environment.
+    pub fn latex(&self, layout: &Layout) -> String {
+        let lead = &layout.indent;
         let mut out = format!("\\begin{{requirement}}{{{}}}", self.id);
         if !self.status.is_empty() || !self.stereotype.is_empty() {
             let status = if self.status.is_empty() { "draft" } else { &self.status };
@@ -131,19 +157,75 @@ impl Parts {
         }
         out.push_str(&format!("{{{}}}\n", self.title));
         if !self.body.trim().is_empty() {
-            out.push_str(self.body.trim());
-            out.push('\n');
+            out.push_str(&format!("{lead}{}\n", indented(self.body.trim(), lead)));
         }
         if !self.statements.is_empty() {
-            out.push('\n');
-            for s in &self.statements {
-                out.push_str(&s.latex());
-                out.push('\n');
-            }
+            out.push_str(&format!("\n{lead}{}\n", block("", &[], &self.statements, lead, layout)));
         }
         out.push_str("\\end{requirement}");
         out
     }
+}
+
+/// How a specification lays out its requirements, so that what an edit adds
+/// looks like the rest. The default is how this specification does.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Layout {
+    /// The space that starts each line of an environment.
+    pub indent: String,
+    /// Whether the obligations come before the relationships.
+    pub obligations_first: bool,
+    /// Whether a blank line stands between the two.
+    pub apart: bool,
+    /// Whether a long statement takes several lines.
+    pub folded: bool,
+}
+
+impl Layout {
+    /// What most of the requirements do, each given with its file's text.
+    pub fn of<'a>(all: impl IntoIterator<Item = (&'a str, &'a Found)>) -> Layout {
+        let mut indents: BTreeMap<&str, usize> = BTreeMap::new();
+        let (mut first, mut apart, mut folded) = (0, 0, 0);
+        let vote = |yes: bool| if yes { 1 } else { -1 };
+        for (text, f) in all {
+            if let Some(i) = &f.indent {
+                *indents.entry(i).or_default() += 1;
+            }
+            for s in f.statements.iter().filter(|s| s.statement.latex().chars().count() > WIDTH) {
+                folded += vote(text[s.at.clone()].contains('\n'));
+            }
+            if let Some([a, b]) = f.statements.windows(2).find(|w| w[0].statement.relates() != w[1].statement.relates())
+            {
+                first += vote(b.statement.relates());
+                apart += vote(text[a.span.end..b.span.start].matches('\n').count() > 1);
+            }
+        }
+        Layout {
+            indent: indents.into_iter().max_by_key(|(_, n)| *n).map(|(i, _)| i.to_string()).unwrap_or_default(),
+            obligations_first: first > 0,
+            apart: apart > 0,
+            folded: folded > 0,
+        }
+    }
+
+    /// The groups of statements, in their order.
+    fn groups(&self) -> [Group; 3] {
+        if self.obligations_first {
+            [Group::Obligations, Group::Terminal, Group::Relationships]
+        } else {
+            [Group::Relationships, Group::Obligations, Group::Terminal]
+        }
+    }
+}
+
+/// A statement of the block that ends a body, with its place.
+#[derive(Clone, Debug)]
+struct Placed {
+    /// With the comments above it, and the one that ends its line.
+    span: Range<usize>,
+    /// The macro alone.
+    at: Range<usize>,
+    statement: Statement,
 }
 
 /// A requirement environment in a file, with the place of each of its parts.
@@ -158,9 +240,12 @@ pub struct Found {
     stereotype: Option<Range<usize>>,
     title: Range<usize>,
     body: Range<usize>,
-    /// Each statement of the block that ends the body, with the comments
-    /// written above it.
-    statements: Vec<(Range<usize>, Statement)>,
+    statements: Vec<Placed>,
+    /// The space that starts its lines. None if it has nothing but a header.
+    indent: Option<String>,
+    /// What `parts.body` leaves out at the start of each line after its
+    /// first.
+    lead: String,
     /// Statements written before the end of the body, which stay in it.
     pub scattered: bool,
 }
@@ -179,6 +264,27 @@ fn trimmed(text: &str, r: Range<usize>) -> Range<usize> {
     let lead = part.len() - part.trim_start().len();
     let len = part.trim().len();
     if len == 0 { r.start..r.start } else { r.start + lead..r.start + lead + len }
+}
+
+/// The space before `at` in its line, if nothing else stands there.
+fn line_start(text: &str, at: usize) -> Option<&str> {
+    let line = &text[text[..at].rfind('\n').map_or(0, |p| p + 1)..at];
+    line.trim().is_empty().then_some(line)
+}
+
+/// A text with `lead` before each of its lines but the first and the blank
+/// ones.
+fn indented(text: &str, lead: &str) -> String {
+    let lines = text.split('\n').enumerate();
+    let lines = lines.map(|(i, l)| if i == 0 || l.trim().is_empty() { l.to_string() } else { format!("{lead}{l}") });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+/// The text that `indented` makes into this one, if there is one.
+fn unindented(text: &str, lead: &str) -> Option<String> {
+    let lines = text.split('\n').enumerate();
+    let lines = lines.map(|(i, l)| if i == 0 || l.trim().is_empty() { Some(l) } else { l.strip_prefix(lead) });
+    Some(lines.collect::<Option<Vec<_>>>()?.join("\n"))
 }
 
 /// The requirement environments of a file, in their order.
@@ -229,15 +335,24 @@ pub fn find(text: &str) -> Result<Vec<Found>, String> {
             first -= 1;
             next = all[first].0.start;
         }
-        let mut statements: Vec<(Range<usize>, Statement)> = all.split_off(first);
-        // The comments above a statement belong to it, except above the first,
-        // where they may close the body.
-        for k in 1..statements.len() {
-            let gap = statements[k - 1].0.end..statements[k].0.start;
-            statements[k].0.start = trimmed(text, gap.start..statements[k].0.end).start;
+        // The comment that ends a statement's line belongs to it, and so do
+        // those above it, except above the first, where they may close the
+        // body.
+        let mut statements: Vec<Placed> = Vec::new();
+        for (at, statement) in all.split_off(first) {
+            let start = statements.last().map_or(at.start, |s: &Placed| trimmed(text, s.span.end..at.end).start);
+            let rest = text[at.end..].split('\n').next().unwrap_or("");
+            let end = at.end + if rest.trim_start().starts_with('%') { rest.trim_end().len() } else { 0 };
+            statements.push(Placed { span: start..end, at, statement });
         }
-        let block = statements.first().map(|(r, _)| r.start).unwrap_or(inner_end);
+        let block = statements.first().map_or(inner_end, |s| s.span.start);
         let body = trimmed(text, header_end..block);
+        let indent = line_start(text, statements.first().map_or(body.start, |s| s.span.start)).map(str::to_string);
+        let lead = line_start(text, body.start).unwrap_or("");
+        let (plain, lead) = match unindented(&text[body.clone()], lead) {
+            Some(plain) => (plain, lead.to_string()),
+            None => (text[body.clone()].to_string(), String::new()),
+        };
         let of = |r: &Range<usize>| text[r.clone()].trim().to_string();
         out.push(Found {
             parts: Parts {
@@ -245,8 +360,8 @@ pub fn find(text: &str) -> Result<Vec<Found>, String> {
                 status: optional.first().map(of).unwrap_or_default(),
                 stereotype: optional.get(1).map(of).unwrap_or_default(),
                 title: of(&title),
-                body: text[body.clone()].to_string(),
-                statements: statements.iter().map(|(_, s)| s.clone()).collect(),
+                body: plain,
+                statements: statements.iter().map(|s| s.statement.clone()).collect(),
             },
             line,
             span: start..end,
@@ -256,6 +371,8 @@ pub fn find(text: &str) -> Result<Vec<Found>, String> {
             title,
             body,
             statements,
+            indent,
+            lead,
             scattered: first > 0,
         });
         from = end;
@@ -263,9 +380,99 @@ pub fn find(text: &str) -> Result<Vec<Found>, String> {
     Ok(out)
 }
 
+/// For each of `new`, the one of `old` that it is, or whose place it takes.
+fn align(old: &[&Statement], new: &[&Statement]) -> Vec<Option<usize>> {
+    // How many can stay, from each place on.
+    let mut stay = vec![vec![0; new.len() + 1]; old.len() + 1];
+    for i in (0..old.len()).rev() {
+        for j in (0..new.len()).rev() {
+            stay[i][j] = if old[i] == new[j] { stay[i + 1][j + 1] + 1 } else { stay[i + 1][j].max(stay[i][j + 1]) };
+        }
+    }
+    let mut out = vec![None; new.len()];
+    let (mut i, mut j) = (0, 0);
+    while i < old.len() && j < new.len() {
+        if old[i] == new[j] || stay[i + 1][j + 1] == stay[i][j] {
+            out[j] = Some(i);
+            (i, j) = (i + 1, j + 1);
+        } else if stay[i + 1][j] == stay[i][j] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    out
+}
+
+/// The statements in the order of the source, each with the place of the one
+/// that it is, or that it replaces. One that is added follows those of its
+/// group.
+fn arrange<'a>(old: &[Placed], new: &'a [Statement], layout: &Layout) -> Vec<(Option<usize>, &'a Statement)> {
+    let groups = layout.groups();
+    let rank = |s: &Statement| groups.iter().position(|g| *g == s.group()).unwrap_or(0);
+    let mut out = Vec::new();
+    for group in 0..groups.len() {
+        let places: Vec<usize> = (0..old.len()).filter(|&i| rank(&old[i].statement) == group).collect();
+        let held: Vec<&Statement> = places.iter().map(|&i| &old[i].statement).collect();
+        let wanted: Vec<&Statement> = new.iter().filter(|s| rank(s) == group).collect();
+        // The old ones stand at the odd numbers. One that is added stands with
+        // the one that it follows or, where its group has none before it, ahead
+        // of the group's first or behind the groups that come earlier.
+        let mut at = match places.first() {
+            Some(first) => 2 * first,
+            None => old.iter().rposition(|s| rank(&s.statement) < group).map_or(0, |last| 2 * last + 1),
+        };
+        for (n, (s, kept)) in wanted.iter().zip(align(&held, &wanted)).enumerate() {
+            let place = kept.map(|k| places[k]);
+            at = place.map_or(at, |p| 2 * p + 1);
+            out.push(((at, group, n), place, *s));
+        }
+    }
+    out.sort_by_key(|(order, ..)| *order);
+    out.into_iter().map(|(_, place, s)| (place, s)).collect()
+}
+
+/// The block of statements that says `new` where `text` says `old`. Those that
+/// stay keep their bytes, and those that change the comments and the space
+/// around them.
+fn block(text: &str, old: &[Placed], new: &[Statement], lead: &str, layout: &Layout) -> String {
+    let written = |s: &Statement| match s.latex() {
+        // A note that comes from the source has its lines already.
+        l if layout.folded && !l.contains('\n') => indented(&fold(&l, "", lead), lead),
+        l => l,
+    };
+    let mut out = String::new();
+    let mut before: Option<&Statement> = None;
+    // The first of the old ones whose space above is not written yet.
+    let mut next = 1;
+    for (place, s) in arrange(old, new, layout) {
+        if let Some(before) = before {
+            // Where others went, the widest space that they leave.
+            let spaces = (next..place.map_or(next, |p| p + 1)).map(|i| &text[old[i - 1].span.end..old[i].span.start]);
+            match spaces.max_by_key(|s| s.matches('\n').count()) {
+                Some(space) => out.push_str(space),
+                None if layout.apart && before.relates() != s.relates() => out.push_str(&format!("\n\n{lead}")),
+                None => out.push_str(&format!("\n{lead}")),
+            }
+        }
+        match place.map(|p| &old[p]) {
+            Some(o) if o.statement == *s => out.push_str(&text[o.span.clone()]),
+            Some(o) => {
+                out.push_str(&text[o.span.start..o.at.start]);
+                out.push_str(&written(s));
+                out.push_str(&text[o.at.end..o.span.end]);
+            }
+            None => out.push_str(&written(s)),
+        }
+        next = place.map_or(next, |p| p + 1);
+        before = Some(s);
+    }
+    out
+}
+
 /// The file's text with one environment saying `parts`. A part that says what
 /// it said keeps its bytes, and so does each statement.
-pub fn rewrite(text: &str, found: &Found, parts: &Parts) -> String {
+pub fn rewrite(text: &str, found: &Found, parts: &Parts, layout: &Layout) -> String {
     let old = &found.parts;
     let mut edits: Vec<(Range<usize>, String)> = Vec::new();
     if parts.id != old.id {
@@ -290,42 +497,33 @@ pub fn rewrite(text: &str, found: &Found, parts: &Parts) -> String {
     if parts.title != old.title {
         edits.push((found.title.clone(), parts.title.clone()));
     }
-    let same_body = parts.body.trim() == old.body;
-    if !same_body || parts.statements != old.statements {
-        // The body and its statements are one piece, so that the space
-        // between them is settled here.
-        let header_end = found.title.end + 1;
-        let block = found.statements.first().map(|(r, _)| r.start);
-        let block_end = found.statements.last().map(|(r, _)| r.end);
-        let body = if same_body { &text[found.body.clone()] } else { parts.body.trim() };
-        let start = if found.body.is_empty() { header_end } else { found.body.start };
-        let end = block_end.unwrap_or(if found.body.is_empty() { header_end } else { found.body.end });
-        let mut piece = String::new();
-        if start == header_end {
-            piece.push('\n');
-        }
-        piece.push_str(body);
-        let mut unused: Vec<&(Range<usize>, Statement)> = found.statements.iter().collect();
-        let lines: Vec<String> = parts
-            .statements
-            .iter()
-            .map(|s| match unused.iter().position(|(_, u)| u == s) {
-                Some(i) => text[unused.remove(i).0.clone()].to_string(),
-                None => s.latex(),
-            })
-            .collect();
-        if !lines.is_empty() {
-            match block {
-                Some(b) if !found.body.is_empty() && !body.is_empty() => {
-                    piece.push_str(&text[found.body.end..b]);
-                }
-                _ if body.is_empty() => {}
-                _ => piece.push_str("\n\n"),
-            }
-            piece.push_str(&lines.join("\n"));
-        }
-        edits.push((start..end, piece));
+    // The body and its statements are one piece, so that the space between
+    // them is settled here.
+    let lead = found.indent.as_ref().unwrap_or(&layout.indent);
+    let bare = found.body.is_empty();
+    let body = match parts.body.trim() {
+        b if b == old.body => text[found.body.clone()].to_string(),
+        b if bare => indented(&fold(b, "", lead), lead),
+        b => indented(&fold(b, &old.body, &found.lead), &found.lead),
+    };
+    let statements = block(text, &found.statements, &parts.statements, lead, layout);
+    let body_at = if bare { found.title.end + 1..found.title.end + 1 } else { found.body.clone() };
+    let mut piece = String::new();
+    if bare && !body.is_empty() {
+        piece.push_str(&format!("\n{lead}"));
     }
+    piece.push_str(&body);
+    if !statements.is_empty() {
+        match found.statements.first() {
+            Some(first) if bare == body.is_empty() => piece.push_str(&text[body_at.end..first.span.start]),
+            _ if !body.is_empty() => piece.push_str(&format!("\n\n{lead}")),
+            _ if bare => piece.push_str(&format!("\n{lead}")),
+            // The space above the body that goes is theirs.
+            _ => {}
+        }
+        piece.push_str(&statements);
+    }
+    edits.push((body_at.start..found.statements.last().map_or(body_at.end, |s| s.span.end), piece));
     let mut out = text.to_string();
     // From the end, so that earlier places hold. Edits at one place apply in
     // the reverse of the order that the result shows.
@@ -338,11 +536,12 @@ pub fn rewrite(text: &str, found: &Found, parts: &Parts) -> String {
 
 /// The file's text with a new environment after the position `at`, the end of
 /// what it follows.
-pub fn insert(text: &str, at: usize, parts: &Parts) -> String {
+pub fn insert(text: &str, at: usize, parts: &Parts, layout: &Layout) -> String {
+    let parts = Parts { body: fold(&parts.body, "", &layout.indent), ..parts.clone() };
     let mut out = String::with_capacity(text.len() + 512);
     out.push_str(&text[..at]);
     out.push_str(if text[..at].ends_with("\n\n") || at == 0 { "" } else { "\n\n" });
-    out.push_str(&parts.latex());
+    out.push_str(&parts.latex(layout));
     if text[at..].is_empty() {
         out.push('\n');
     } else if !text[at..].starts_with('\n') {
@@ -409,27 +608,29 @@ pub fn section_ends(text: &str) -> BTreeMap<u32, usize> {
 const WIDTH: usize = 78;
 
 /// `new` with its long lines folded, except those that `old` holds as well.
-/// To LaTeX, a line break is the space that it replaces.
-pub fn fold(new: &str, old: &str) -> String {
+/// Each line is to stand after `lead`. To LaTeX, a line break is the space
+/// that it replaces.
+fn fold(new: &str, old: &str, lead: &str) -> String {
+    let width = WIDTH.saturating_sub(lead.chars().count());
     let held: HashSet<&str> = old.lines().collect();
     let lines = new.split('\n').map(|line| {
         // A comment goes on to the end of its line, so that line stays whole.
-        if line.chars().count() <= WIDTH || held.contains(line) || mask_comments(line) != line {
+        if line.chars().count() <= width || held.contains(line) || mask_comments(line) != line {
             return line.to_string();
         }
         let text = line.trim_start();
-        let mut lead = line[..line.len() - text.len()].to_string();
-        let mut out = lead.clone();
+        let mut margin = line[..line.len() - text.len()].to_string();
+        let mut out = margin.clone();
         if text.starts_with("\\item") {
-            lead.push_str("  ");
+            margin.push_str("  ");
         }
         let (mut column, mut first, mut glued) = (out.chars().count(), true, false);
         for word in text.split(' ').filter(|w| !w.is_empty()) {
             let w = word.chars().count();
-            if !first && !glued && column + 1 + w > WIDTH {
+            if !first && !glued && column + 1 + w > width {
                 out.push('\n');
-                out.push_str(&lead);
-                column = lead.chars().count();
+                out.push_str(&margin);
+                column = margin.chars().count();
             } else if !first {
                 out.push(' ');
                 column += 1;
@@ -530,9 +731,78 @@ pub struct Lint {
     pub breaks: bool,
 }
 
-/// Macros whose argument is a name, in which an underscore stands for itself.
-const NAMING: [&str; 12] =
-    ["reqref", "hyperref", "ref", "pageref", "nameref", "label", "url", "href", "srcref", "begin", "end", "cite"];
+/// Macros that take names, in which an underscore stands for itself, and how
+/// many come before their text.
+const NAMING: [(&str, usize); 24] = [
+    ("reqref", 1),
+    ("hyperref", 0),
+    ("ref", 1),
+    ("pageref", 1),
+    ("nameref", 1),
+    ("autoref", 1),
+    ("cref", 1),
+    ("Cref", 1),
+    ("label", 1),
+    ("cite", 1),
+    ("url", 1),
+    ("path", 1),
+    ("href", 1),
+    ("srcref", 2),
+    ("pgsrc", 2),
+    ("rfcsec", 2),
+    ("reqdiaglink", 1),
+    ("localreqdiagram", 2),
+    ("localreqdiagrams", 2),
+    ("includegraphics", 1),
+    ("textcolor", 1),
+    ("colorbox", 1),
+    ("multicolumn", 2),
+    ("ensuremath", 1),
+];
+
+/// Macros that print all that they take. What others do with it, only LaTeX
+/// knows.
+const PRINTING: [&str; 17] = [
+    "textbf",
+    "emph",
+    "textit",
+    "textsl",
+    "texttt",
+    "textsc",
+    "textsf",
+    "textrm",
+    "textup",
+    "textnormal",
+    "textsuperscript",
+    "mbox",
+    "underline",
+    "footnote",
+    "caption",
+    "paragraph",
+    "item",
+];
+
+/// The environments that hold text, and those that hold mathematics, without
+/// their stars.
+const TEXT_ENVS: [&str; 15] = [
+    "itemize",
+    "enumerate",
+    "description",
+    "tabular",
+    "tabularx",
+    "xltabular",
+    "longtable",
+    "table",
+    "figure",
+    "quote",
+    "quotation",
+    "center",
+    "flushleft",
+    "flushright",
+    "minipage",
+];
+const MATH_ENVS: [&str; 10] =
+    ["equation", "align", "alignat", "flalign", "gather", "multline", "eqnarray", "displaymath", "math", "array"];
 
 /// Whether pdfLaTeX knows a character as `reqman.sty` sets it up: what the
 /// `.dfu` files of the LaTeX kernel declare, with the T1 encoding.
@@ -560,7 +830,7 @@ fn instead(c: char) -> String {
     }
 }
 
-/// What in a body would break the document it is part of.
+/// What in a body would break the document it is part of, or may.
 pub fn lint(body: &str) -> Vec<Lint> {
     let masked = mask_comments(body);
     let bytes = masked.as_bytes();
@@ -570,6 +840,8 @@ pub fn lint(body: &str) -> Vec<Lint> {
     };
     let mut braces: Vec<usize> = Vec::new();
     let mut envs: Vec<(String, Range<usize>)> = Vec::new();
+    // What the macros take that this function does not know.
+    let mut taken: Vec<(Range<usize>, &str)> = Vec::new();
     let mut math: Option<usize> = None;
     let mut i = 0;
     while i < bytes.len() {
@@ -613,15 +885,25 @@ pub fn lint(body: &str) -> Vec<Lint> {
                 } else if RELATIONSHIPS.contains(&name) || matches!(name, "reqcover" | "reqexpect" | "reqterminal") {
                     add(here, true, format!("`\\{name}` belongs in the lists of relationships and obligations"));
                 }
+                match name {
+                    "[" | "(" => math = Some(i),
+                    "]" | ")" => math = None,
+                    _ => {}
+                }
                 i = after;
-                if NAMING.contains(&name) {
+                if let Some((_, names)) = NAMING.iter().find(|(m, _)| *m == name) {
+                    i += usize::from(masked[i..].starts_with('*'));
                     while let Some((_, e)) = latex::opt_arg(&masked, i) {
                         i = e;
                     }
-                    if name != "hyperref" {
-                        if let Some((_, e)) = latex::arg(&masked, i) {
-                            i = e;
-                        }
+                    for _ in 0..*names {
+                        i = latex::arg(&masked, i).map_or(i, |(_, e)| e);
+                    }
+                } else if name.starts_with(|c: char| c.is_ascii_alphabetic()) && !PRINTING.contains(&name) {
+                    let mut e = after;
+                    while let Some((inner, end)) = latex::opt_arg(&masked, e).or_else(|| latex::arg(&masked, e)) {
+                        taken.push((content(&masked, inner, end), name));
+                        e = end;
                     }
                 }
                 continue;
@@ -634,12 +916,23 @@ pub fn lint(body: &str) -> Vec<Lint> {
                 i += len;
                 continue;
             }
-            c @ (b'_' | b'^' | b'#') if math.is_none() => {
+            c @ (b'_' | b'^' | b'#' | b'&') => {
                 let (c, write) = (c as char, escape(&(c as char).to_string()));
-                add(i..i + 1, true, format!("write `{write}`: alone, `{c}` breaks the document"));
-            }
-            b'&' if math.is_none() && !envs.iter().any(|(e, _)| e.contains("tabular")) => {
-                add(i..i + 1, true, "write `\\&`: alone, `&` breaks the document".into());
+                let within = |known: &[&str]| envs.iter().any(|(e, _)| known.contains(&e.trim_end_matches('*')));
+                let cell = c == '&' && within(&["tabular", "tabularx", "xltabular", "longtable"]);
+                let own = taken.iter().rfind(|(r, _)| r.contains(&i));
+                // A word alone is likely a name, such as a path or a key.
+                let name = own.is_some_and(|(r, _)| !masked[r.clone()].contains(char::is_whitespace));
+                if !(math.is_some() || within(&MATH_ENVS) || within(LOSS_ENVS) || cell || name) {
+                    let env = envs.iter().rfind(|(e, _)| !TEXT_ENVS.contains(&e.trim_end_matches('*')));
+                    let reader = own.map(|(_, m)| format!("`\\{m}`")).or(env.map(|(e, _)| format!("`{e}`")));
+                    match reader {
+                        Some(r) => {
+                            add(i..i + 1, false, format!("write `{write}`, unless {r} reads `{c}` in its own way"))
+                        }
+                        None => add(i..i + 1, true, format!("write `{write}`: alone, `{c}` breaks the document")),
+                    }
+                }
             }
             _ => {}
         }
@@ -652,7 +945,8 @@ pub fn lint(body: &str) -> Vec<Lint> {
         add(span, true, format!("`{env}` is not closed"));
     }
     if let Some(at) = math {
-        add(at..at + 1, true, "mathematics that does not end: write `\\$` for a dollar sign".into());
+        let dollar = if masked[at..].starts_with('$') { ": write `\\$` for a dollar sign" } else { "" };
+        add(at..at + 1, true, format!("mathematics that does not end{dollar}"));
     }
     // A project may declare more characters, so these are doubts.
     for (at, c) in masked.char_indices().filter(|(_, c)| !typeset(*c)) {
@@ -705,7 +999,7 @@ Text.\n\
         let found = find(FILE).unwrap();
         let mut parts = found[0].parts.clone();
         f(&mut parts);
-        rewrite(FILE, &found[0], &parts)
+        rewrite(FILE, &found[0], &parts, &Layout::default())
     }
 
     #[test]
@@ -759,14 +1053,159 @@ Text.\n\
         parts.status = "proposed".into();
         parts.stereotype = "requirement".into();
         parts.statements.push(Statement::Cover { kind: "verify".into(), prefix: "TC".into() });
-        let text = rewrite(FILE, &found[1], &parts);
+        let text = rewrite(FILE, &found[1], &parts, &Layout::default());
         assert!(
             text.ends_with("\\begin{requirement}{ABC-X.TWO-01}[proposed][requirement]{Second}\nText.\n\n\\reqcover{verify}{TC}\n\\end{requirement}\n"),
             "{text}"
         );
         let mut parts = found[1].parts.clone();
         parts.stereotype = "requirement".into();
-        assert!(rewrite(FILE, &found[1], &parts).contains("{ABC-X.TWO-01}[draft][requirement]{Second}"));
+        assert!(
+            rewrite(FILE, &found[1], &parts, &Layout::default()).contains("{ABC-X.TWO-01}[draft][requirement]{Second}")
+        );
+    }
+
+    /// As another specification lays them out: indented, the obligations
+    /// first, a blank line before the relationships, and long notes folded.
+    const OTHER: &str = r"\begin{requirement}{ABC-X.ONE-01}[draft][requirement]{First thing}
+
+  The thing shall hold,
+  and this holds:
+  \begin{itemize}
+    \item one thing.
+  \end{itemize}
+
+  \reqexpect{refine}{ABC-NEW-01}{Show it at work, where everything else that was
+  said to hold still holds.}
+  % Not yet.
+  \reqcover{verify}{TC} % See above.
+
+  \refine{ABC-X.TWO-01}
+  \trace{ABC-X.SIX-01}
+\end{requirement}
+
+\begin{requirement}{ABC-X.TWO-01}[draft][requirement]{Second}
+
+  Text.
+\end{requirement}
+";
+
+    /// Edits the requirement at a place in the other specification.
+    fn other(i: usize, f: impl Fn(&mut Parts)) -> String {
+        let found = find(OTHER).unwrap();
+        let layout = Layout::of(found.iter().map(|f| (OTHER, f)));
+        let mut parts = found[i].parts.clone();
+        // A draft names the relationships first, whatever the source does.
+        parts.statements.sort_by_key(|s| !s.relates());
+        f(&mut parts);
+        rewrite(OTHER, &found[i], &parts, &layout)
+    }
+
+    fn relationship(kind: &str, target: &str) -> Statement {
+        Statement::Relationship { kind: kind.into(), target: target.into() }
+    }
+
+    #[test]
+    fn a_specification_keeps_its_own_layout() {
+        let found = find(OTHER).unwrap();
+        let layout = Layout::of(found.iter().map(|f| (OTHER, f)));
+        assert_eq!(layout, Layout { indent: "  ".into(), obligations_first: true, apart: true, folded: true });
+        // The text stands at the margin, and goes back where it was.
+        assert_eq!(
+            found[0].parts.body,
+            "The thing shall hold,\nand this holds:\n\\begin{itemize}\n  \\item one thing.\n\\end{itemize}"
+        );
+        assert_eq!(other(0, |_| {}), OTHER);
+        assert_eq!(other(0, |p| p.title = "The thing".into()), OTHER.replace("First thing", "The thing"));
+        assert_eq!(
+            other(0, |p| p.body = p.body.replace("\n\\end{", "\n  \\item another.\n\\end{")),
+            OTHER.replace("one thing.\n", "one thing.\n    \\item another.\n")
+        );
+        let more = "One more paragraph, which is long enough to take two lines with the space before it.";
+        assert_eq!(
+            other(1, |p| p.body.push_str(&format!("\n\n{more}"))),
+            OTHER.replace("  Text.\n", &format!("  Text.\n\n  {}\n", more.replace("space before", "space\n  before")))
+        );
+    }
+
+    #[test]
+    fn a_statement_goes_where_the_source_would_have_it() {
+        // Added: after those of its group.
+        assert_eq!(
+            other(0, |p| p.statements.insert(2, relationship("satisfy", "ABC-Y-01"))),
+            OTHER.replace("\\trace{ABC-X.SIX-01}\n", "\\trace{ABC-X.SIX-01}\n  \\satisfy{ABC-Y-01}\n")
+        );
+        let cover = |kind: &str| Statement::Cover { kind: kind.into(), prefix: "TC".into() };
+        assert_eq!(
+            other(0, |p| p.statements.push(cover("satisfy"))),
+            OTHER.replace("% See above.\n", "% See above.\n  \\reqcover{satisfy}{TC}\n")
+        );
+        // Changed: in its place, with its comments, and folded like the others.
+        assert_eq!(
+            other(0, |p| p.statements[3] = cover("satisfy")),
+            OTHER.replace("\\reqcover{verify}", "\\reqcover{satisfy}")
+        );
+        let change =
+            |note: &str| Statement::Expect { kind: "refine".into(), target: "ABC-NEW-01".into(), note: note.into() };
+        assert_eq!(
+            other(0, |p| p.statements[2] = change("Show it at work, and then show that all of it still holds.")),
+            OTHER.replace(
+                "where everything else that was\n  said to hold still holds.",
+                "and then show that all of it\n  still holds."
+            )
+        );
+        // Removed: with its comments, and the groups stay apart.
+        assert_eq!(
+            other(0, |p| {
+                p.statements.remove(3);
+            }),
+            OTHER.replace("  % Not yet.\n  \\reqcover{verify}{TC} % See above.\n", "")
+        );
+        assert_eq!(
+            other(0, |p| {
+                p.statements.remove(0);
+            }),
+            OTHER.replace("  \\refine{ABC-X.TWO-01}\n", "")
+        );
+        // The first of a group, and the first of all.
+        let both = "  Text.\n\n  \\reqcover{verify}{TC}\n\n  \\refine{ABC-X.ONE-01}\n";
+        let text = other(1, |p| p.statements = vec![relationship("refine", "ABC-X.ONE-01"), cover("verify")]);
+        assert_eq!(text, OTHER.replace("  Text.\n", both));
+        let text = other(0, |p| p.statements.retain(Statement::relates));
+        let found = find(&text).unwrap();
+        let layout = Layout { indent: "  ".into(), obligations_first: true, apart: true, folded: true };
+        let mut parts = found[0].parts.clone();
+        parts.statements.push(Statement::Terminal { reason: String::new() });
+        assert!(
+            rewrite(&text, &found[0], &parts, &layout).contains("\n\n  \\reqterminal\n\n  \\refine{ABC-X.TWO-01}\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn the_space_around_what_goes_and_comes_is_settled() {
+        let whole = "\\begin{requirement}{ABC-Z-01}{Third}\n  Words.\n\n  \\refine{ABC-X-01}\n\\end{requirement}\n";
+        let edit = |text: &str, body: &str, statements: &[Statement]| {
+            let found = find(text).unwrap();
+            let parts = Parts { body: body.into(), statements: statements.to_vec(), ..found[0].parts.clone() };
+            rewrite(text, &found[0], &parts, &Layout { indent: "  ".into(), ..Layout::default() })
+        };
+        let refine = [relationship("refine", "ABC-X-01")];
+        let bare = "\\begin{requirement}{ABC-Z-01}{Third}\n\\end{requirement}\n";
+        let without_body = whole.replace("  Words.\n\n", "");
+        let without_statements = whole.replace("\n  \\refine{ABC-X-01}\n", "");
+        for (from, body, statements, to) in [
+            (whole, "", &refine[..], without_body.as_str()),
+            (whole, "Words.", &[][..], without_statements.as_str()),
+            (bare, "Words.", &refine[..], whole),
+            (bare, "", &refine[..], without_body.as_str()),
+            (bare, "Words.", &[][..], without_statements.as_str()),
+            (without_body.as_str(), "Words.", &refine[..], whole),
+            (without_statements.as_str(), "Words.", &refine[..], whole),
+            (without_body.as_str(), "", &[][..], bare),
+        ] {
+            assert_eq!(edit(from, body, statements), to, "from {from}");
+        }
     }
 
     #[test]
@@ -780,7 +1219,7 @@ Text.\n\
             statements: vec![Statement::Terminal { reason: String::new() }],
         };
         let found = find(FILE).unwrap();
-        let text = insert(FILE, found[0].span.end, &parts);
+        let text = insert(FILE, found[0].span.end, &parts, &Layout::default());
         let again = find(&text).unwrap();
         assert_eq!(again[1].parts, parts);
         assert_eq!(remove(&text, &again[1]), FILE);
@@ -788,7 +1227,7 @@ Text.\n\
         let ends = section_ends(FILE);
         assert_eq!(ends.keys().copied().collect::<Vec<_>>(), vec![2, 15]);
         assert_eq!(ends[&2], found[0].span.end);
-        let text = insert(FILE, ends[&15], &parts);
+        let text = insert(FILE, ends[&15], &parts, &Layout::default());
         assert!(text.ends_with("\\end{requirement}\n"), "{text}");
         assert_eq!(remove(&text, &find(&text).unwrap()[2]), FILE);
         assert_eq!(
@@ -802,22 +1241,25 @@ Text.\n\
         let long = "The thing shall keep every word of a line that goes on well past the width that the sources keep.";
         let two =
             ["The thing shall keep every word of a line that goes on well past the width", "that the sources keep."];
-        assert_eq!(fold(long, ""), two.join("\n"));
-        assert_eq!(fold(&format!("A.\n\n{long}\nB."), "A."), format!("A.\n\n{}\nB.", two.join("\n")));
+        assert_eq!(fold(long, "", ""), two.join("\n"));
+        assert_eq!(fold(&format!("A.\n\n{long}\nB."), "A.", ""), format!("A.\n\n{}\nB.", two.join("\n")));
         // What the file holds already stays, and so does a comment.
-        assert_eq!(fold(long, &format!("A.\n{long}\n")), long);
-        assert_eq!(fold(&format!("{long} % Not this."), ""), format!("{long} % Not this."));
+        assert_eq!(fold(long, &format!("A.\n{long}\n"), ""), long);
+        assert_eq!(fold(&format!("{long} % Not this."), "", ""), format!("{long} % Not this."));
         // The lines of an item stand under its text.
         assert_eq!(
-            fold(&format!("  \\item {long}"), ""),
+            fold(&format!("  \\item {long}"), "", ""),
             "  \\item The thing shall keep every word of a line that goes on well past the\n    width that the sources keep."
         );
         // A space that belongs to a macro stays in its line, and a word that
         // is wider than the line stays whole.
         let word = "x".repeat(70);
-        assert_eq!(fold(&format!("{word} is\\ this."), ""), format!("{word} is\\ this."));
-        assert_eq!(fold(&format!("{word} so,\\ this is."), ""), format!("{word} so,\\ this\nis."));
-        assert_eq!(fold(&format!("{word}{word} on"), ""), format!("{word}{word}\non"));
+        assert_eq!(fold(&format!("{word} is\\ this."), "", ""), format!("{word} is\\ this."));
+        assert_eq!(fold(&format!("{word} so,\\ this is."), "", ""), format!("{word} so,\\ this\nis."));
+        assert_eq!(fold(&format!("{word}{word} on"), "", ""), format!("{word}{word}\non"));
+        // The space that each line starts with takes its part of the width.
+        assert_eq!(fold(&format!("{word} and so"), "", ""), format!("{word} and so"));
+        assert_eq!(fold(&format!("{word} and so"), "", "  "), format!("{word} and\nso"));
     }
 
     #[test]
@@ -859,6 +1301,31 @@ Text.\n\
         assert_eq!(first("\\satisfy{ABC-X-01}"), Some(("\\satisfy".into(), true)));
         assert_eq!(first("50% of it\nand"), Some(("% of it".into(), false)));
         assert_eq!(first("\\end{requirement}"), Some(("\\end{requirement}".into(), true)));
+        assert_eq!(first("\\[ a_1"), Some(("\\".into(), true)));
+        assert_eq!(first("\\srcref{a_b.rs}{4}{a_b}"), Some(("_".into(), true)));
+        assert_eq!(first("\\begin{center} a & b \\end{center}"), Some(("&".into(), true)));
+    }
+
+    #[test]
+    fn what_only_latex_can_tell_is_no_error() {
+        let none = [
+            "\\pgsrc{src/a_b.rs}{4}{\\texttt{a\\_b}} and \\gls{a_b}, \\foo[w_1]{x}{c_d}",
+            "\\begin{align*} a_1 &= b^2 \\end{align*} and \\[ a_1 \\] and \\(b_1\\)",
+            "\\begin{longtable}{ll} a & b \\end{longtable}",
+            "\\begin{figure}\\begin{tikzpicture}\\node (a_b) {x}; & ^\\end{tikzpicture}\\end{figure}",
+        ];
+        for body in none {
+            assert_eq!(lint(body), vec![], "{body}");
+        }
+        let doubts = |b: &str| lint(b).into_iter().map(|l| (l.message, l.breaks)).collect::<Vec<_>>();
+        assert_eq!(
+            doubts("\\citep{a_b, c}"),
+            [("write `\\_`, unless `\\citep` reads `_` in its own way".to_string(), false)]
+        );
+        assert_eq!(
+            doubts("\\begin{tikzcd} a & b \\end{tikzcd}"),
+            [("write `\\&`, unless `tikzcd` reads `&` in its own way".to_string(), false)]
+        );
     }
 
     #[test]

@@ -326,7 +326,7 @@ fn Naming(e: Editing, is_new: bool) -> impl IntoView {
                 if s.open {
                     out.push((
                         format!("in:{}", s.name),
-                        format!("{}{}", "\u{2003}".repeat(s.depth.saturating_sub(1)), s.title),
+                        format!("{}{}", "\u{2003}".repeat(s.depth.saturating_sub(1)), s.title.replace('`', "")),
                     ));
                 }
             }

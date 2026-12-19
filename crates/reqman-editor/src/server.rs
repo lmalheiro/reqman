@@ -103,7 +103,7 @@ impl Server {
         let response = match path.strip_prefix("/api/") {
             Some(call) if self.knows_key(&request) => self.call(call, &mut request),
             Some(_) => {
-                refusal(403, "this page does not hold the editor's key: open the address that reqman-editor printed")
+                refusal(403, "This page is from an earlier run of the editor: open the address that it printed last.")
             }
             None if *request.method() != Method::Get => refusal(405, "only GET"),
             None => {

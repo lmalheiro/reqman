@@ -26,7 +26,7 @@ fn the_index_holds_the_specification() {
     let s = f.open();
     let spec = s.spec();
     assert_eq!(spec.main, "doc/main.tex");
-    assert_eq!(spec.title, "Fixture: Specification");
+    assert_eq!(spec.title, "Fixture Specification");
     assert!(spec.base.as_deref().unwrap().starts_with("main at "));
     let keys: Vec<&str> = spec.artifacts.iter().map(|a| a.key.as_str()).collect();
     assert_eq!(keys, ["NEED-STORE.KEEP", "NEED-FIND.WORD", "DES-STORE.FILE", "CHK-STORE.FILE"]);
@@ -136,6 +136,114 @@ fn an_alteration_takes_the_next_version_once_and_references_follow() {
 }
 
 #[test]
+fn versions_count_from_the_main_line_whatever_its_name() {
+    let f = Fixture::new();
+    let versions = |expected: &str, base: &str| {
+        let mut s = f.open();
+        let id = |s: &mut Session, word: &str| {
+            let saved = edit(s, "NEED-FIND.WORD", |d| d.body.push_str(word));
+            artifact(&saved.spec, "NEED-FIND.WORD").id.clone()
+        };
+        let first = id(&mut s, " Fast.");
+        f.git(&["commit", "-q", "-a", "-m", "Alter it"]);
+        // Altered again before the branch is merged: the same version still.
+        assert_eq!([first, id(&mut s, " Faster.")], [expected, expected]);
+        assert!(s.spec().base.is_some_and(|b| b.starts_with(base)), "{:?}", s.spec().base);
+        f.git(&["commit", "-q", "-a", "-m", "Alter it again"]);
+    };
+    f.git(&["branch", "-m", "master"]);
+    f.git(&["switch", "-q", "-c", "work"]);
+    versions("NEED-FIND.WORD-02", "master at ");
+
+    // The project's file names it.
+    f.write(
+        "reqman.toml",
+        "[project]\nid = \"01\"\nname = \"T\"\nformat = 1\nreqman = \"0.1.0\"\nmain-branch = \"trunk\"\n",
+    );
+    f.git(&["branch", "trunk"]);
+    versions("NEED-FIND.WORD-03", "trunk at ");
+}
+
+#[test]
+fn a_specification_opens_from_wherever_it_is_named() {
+    let f = Fixture::new();
+    let main = f.path().join("doc/main.tex").canonicalize().unwrap();
+    let names = |start: &std::path::Path, main: Option<&str>| {
+        let s = Session::open(start, main.map(std::path::Path::new)).unwrap();
+        (s.root().join(s.main()), s.spec().base.is_some(), s.others().to_vec())
+    };
+    let alone = (main.clone(), true, vec![]);
+    assert_eq!(names(f.path(), None), alone);
+    assert_eq!(names(&f.path().join("src"), None), alone);
+    assert_eq!(names(&f.path().join("src"), Some("../doc/main.tex")), alone);
+    assert_eq!(names(std::path::Path::new("/"), Some(main.to_str().unwrap())), alone);
+
+    // From a directory that holds its repository, and another specification.
+    let above = tempfile::tempdir().unwrap();
+    let repository = above.path().join("a");
+    assert!(std::process::Command::new("cp").arg("-r").arg(f.path()).arg(&repository).status().unwrap().success());
+    let other = above.path().join("b/deeper/main.tex");
+    std::fs::create_dir_all(other.parent().unwrap()).unwrap();
+    std::fs::write(&other, common::MAIN).unwrap();
+    let main = repository.join("doc/main.tex").canonicalize().unwrap();
+    assert_eq!(names(above.path(), None), (main, true, vec![other.canonicalize().unwrap()]));
+    // One that is in no repository has no earlier state to count from.
+    std::fs::write(other.with_file_name("needs.tex"), NEEDS).unwrap();
+    std::fs::write(other.with_file_name("designs.tex"), DESIGNS).unwrap();
+    let (found, based, _) = names(&above.path().join("b"), None);
+    assert_eq!((found, based), (other.canonicalize().unwrap(), false));
+}
+
+#[test]
+fn the_documents_hold_no_citations_in_code() {
+    // The main file's directory holds only documents. At the root they stand
+    // beside the code.
+    for dir in ["doc/", ""] {
+        let f = Fixture::new();
+        if dir.is_empty() {
+            for (file, text) in [("main.tex", common::MAIN), ("needs.tex", NEEDS), ("designs.tex", DESIGNS)] {
+                std::fs::remove_file(f.path().join("doc").join(file)).unwrap();
+                f.write(file, &text.replace("\\begin{document}", "\\reqmanoutdir{out}\n\\begin{document}"));
+            }
+        }
+        std::fs::create_dir_all(f.path().join(dir).join("out")).unwrap();
+        for file in ["out/main-links.csv", "main-requirements.json", "main.aux", "package.sty", "draft.tex"] {
+            f.write(&format!("{dir}{file}"), "NEED-FIND.WORD-01 NEED-GONE-01\n");
+        }
+        f.write("main.py", "# NEED-FIND.WORD-01\n");
+        let s = f.open();
+        assert_eq!(s.main(), format!("{dir}main.tex"));
+        let cited = s.document("NEED-FIND.WORD").unwrap().citations;
+        let files: Vec<_> = cited.iter().map(|c| c.file.as_str()).collect();
+        assert!(files.contains(&"main.py"), "{files:?}");
+        assert!(files.iter().all(|f| *f == "main.py" || f.starts_with("src/")), "{files:?}");
+        assert!(s.spec().problems.iter().all(|p| p.rule != "code.unknown-citation"), "{:?}", s.spec().problems);
+    }
+}
+
+#[test]
+fn the_rules_are_those_that_the_project_sets() {
+    let f = Fixture::new();
+    f.write("doc/notes.md", "See NEED-GONE-01.\n");
+    f.write("doc/designs.tex", &DESIGNS.replace("\\satisfy{NEED", "\\verify{NEED"));
+    let found = |f: &Fixture| -> Vec<String> {
+        let spec = f.open().spec();
+        let all = spec.artifacts.iter().flat_map(|a| &a.problems).chain(&spec.problems);
+        all.map(|p| p.rule.clone()).filter(|r| !r.starts_with("coverage.") && !r.starts_with("writing.")).collect()
+    };
+    assert_eq!(found(&f), ["structure.roles"]);
+    let project = "[project]\nid = \"01\"\nname = \"T\"\nformat = 1\nreqman = \"0.1.0\"\nmain-branch = \"main\"\n";
+    let rules = "[rules]\ndefaults = \"0.1.0\"\ntitle-limit = 36\nvague-terms = []\nescape-clauses = []\n\n\
+                 [rules.override.\"structure.roles\"]\non = false\n";
+    f.write("reqman.toml", &format!("{project}\n{rules}"));
+    assert_eq!(found(&f), [""; 0]);
+    // A mistake in that file is told, and not passed over.
+    f.write("reqman.toml", &format!("{project}\n{}", rules.replace("on = false", "on = no")));
+    let refused = Session::open(f.path(), None).err().unwrap();
+    assert!(refused.contains("reqman.toml: ") && refused.contains("on = no"), "{refused}");
+}
+
+#[test]
 fn a_long_line_is_written_as_long_as_the_sources_keep_theirs() {
     let f = Fixture::new();
     let mut s = f.open();
@@ -148,6 +256,95 @@ fn a_long_line_is_written_as_long_as_the_sources_keep_theirs() {
     let again = edit(&mut s, "NEED-FIND.WORD", |d| d.body = long.into());
     assert_eq!(artifact(&again.spec, "NEED-FIND.WORD").id, "NEED-FIND.WORD-02");
     assert_eq!(f.read("doc/needs.tex"), written);
+}
+
+#[test]
+fn a_specification_laid_out_in_another_way_keeps_its_layout() {
+    // Indented, the obligations first, with the package's own diagrams.
+    let needs = r"\section{Storage}
+
+\begin{requirement}{NEED-STORE.KEEP-01}[draft][stakeholderRequirement]{Keep things}
+
+  \localreqdiagram*{need1}{\reqid}{\reqdesc}
+
+  The tool keeps 100\,\% of the
+  things it is given, as appropriate.
+
+  \reqdiaglink{overview}{\textit{View the overview.}}
+
+  \reqexpect{refine}{USE-STORE.KEEP-01}{Show someone keeping a thing.}
+  \reqcover{satisfy}{DES}
+\end{requirement}
+";
+    let designs = r"\section{Store}
+
+\begin{requirement}{DES-STORE.FILE-01}[draft][functionalRequirement]{One file}
+
+  \localreqdiagram*{des1}{\reqid}{\reqdesc}
+
+  The store is a file (\reqref{NEED-STORE.KEEP-01}).
+
+  \reqcover{satisfy}{IMPL}
+  \reqcover{verify}{CHK}
+
+  \satisfy{NEED-STORE.KEEP-01}
+\end{requirement}
+";
+    let f = Fixture::new();
+    f.write("doc/needs.tex", needs);
+    f.write("doc/designs.tex", designs);
+    f.git(&["commit", "-q", "-a", "-m", "Lay it out in another way"]);
+    let mut s = f.open();
+    let spec = s.spec();
+    let need = artifact(&spec, "NEED-STORE.KEEP");
+    assert_eq!(need.text, "The tool keeps 100 % of the things it is given, as appropriate.");
+    let body = s.document("NEED-STORE.KEEP").unwrap().draft.body;
+    assert!(body.contains("\n\nThe tool keeps 100\\,\\% of the\nthings it is given"), "{body}");
+    // What is wrong with the statement is marked on it, not on the diagram.
+    let marked = |rule: &str| {
+        let (from, to) = need.problems.iter().find(|p| p.rule == rule).unwrap().span.unwrap();
+        &body[from..to]
+    };
+    assert!(marked("writing.shall").starts_with("The tool keeps"), "{}", marked("writing.shall"));
+    assert_eq!(marked("writing.escape"), "as appropriate");
+
+    // An edit changes its lines, and an added artifact looks like the others.
+    edit(&mut s, "DES-STORE.FILE", |d| d.status = "accepted".into());
+    assert_eq!(f.read("doc/designs.tex"), designs.replace("[draft]", "[accepted]"));
+    let use_case = api::Draft {
+        prefix: "USE".into(),
+        subid: "STORE.KEEP".into(),
+        title: api::Words::plain("Someone keeps a thing"),
+        status: "draft".into(),
+        stereotype: "useCase".into(),
+        body: "Someone keeps a thing:\n\\begin{itemize}\n  \\item it is there.\n\\end{itemize}".into(),
+        relationships: vec![api::Link { kind: "refine".into(), to: String::new(), id: "NEED-STORE.KEEP-01".into() }],
+        obligations: vec![api::DraftObligation {
+            kind: "verify".into(),
+            target: "CHK".into(),
+            of_type: true,
+            note: Default::default(),
+        }],
+        place: Some(Place::After("NEED-STORE.KEEP".into())),
+        ..Default::default()
+    };
+    s.save(&api::Save { draft: use_case, stamp: String::new() }).unwrap();
+    let added = r"
+\begin{requirement}{USE-STORE.KEEP-01}[draft][useCase]{Someone keeps a thing}
+  Someone keeps a thing:
+  \begin{itemize}
+    \item it is there.
+  \end{itemize}
+
+  \reqcover{verify}{CHK}
+
+  \refine{NEED-STORE.KEEP-01}
+\end{requirement}
+";
+    assert_eq!(f.read("doc/needs.tex"), format!("{needs}{added}"));
+    s.step_back(false).unwrap();
+    s.step_back(false).unwrap();
+    assert_eq!((f.read("doc/needs.tex").as_str(), f.read("doc/designs.tex").as_str()), (needs, designs));
 }
 
 #[test]
@@ -277,6 +474,27 @@ fn what_would_break_the_document_is_not_written() {
         assert!(s.save(&api::Save { draft, stamp: doc.stamp.clone() }).is_err());
     }
     assert_eq!(f.read("doc/needs.tex"), NEEDS);
+}
+
+#[test]
+fn what_the_source_holds_already_stops_no_edit() {
+    let f = Fixture::new();
+    let held = NEEDS.replace("The tool shall find things.", "The tool shall find a_b, \\citep{c_d, e}.");
+    f.write("doc/needs.tex", &held);
+    let mut s = f.open();
+    let doc = s.document("NEED-FIND.WORD").unwrap();
+    let latex = |draft: &api::Draft| -> Vec<(Severity, bool)> {
+        let checked = s.check(draft).unwrap();
+        checked.problems.iter().filter(|p| p.message.starts_with("Write `")).map(|p| (p.severity, p.new)).collect()
+    };
+    assert_eq!(latex(&doc.draft), [(Severity::Breach, false), (Severity::Breach, false)]);
+    let mut draft = doc.draft.clone();
+    draft.body.insert_str(0, "Wherever it is, ");
+    assert_eq!(latex(&draft), [(Severity::Breach, false), (Severity::Breach, false)]);
+    draft.body.push_str(" And f_g.");
+    assert_eq!(latex(&draft), [(Severity::Error, true)]);
+    edit(&mut s, "NEED-FIND.WORD", |d| d.status = "accepted".into());
+    assert_eq!(f.read("doc/needs.tex").matches("a_b").count(), 1);
 }
 
 #[test]

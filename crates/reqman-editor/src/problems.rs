@@ -9,6 +9,7 @@ use reqman_core::diff::{Passage, passages};
 use reqman_core::ident::{Ident, Key, without_versions};
 use reqman_core::render::escape_html;
 use reqman_core::rules::{self, ReportSection};
+use reqman_import::convert::first_paragraph;
 use reqman_import::source::{Parts, Statement};
 use std::collections::HashMap;
 use std::ops::Range;
@@ -158,17 +159,15 @@ fn field(d: &Diagnostic, key: Option<&Key>, parts: &Parts) -> (Field, Option<Ran
         })
         .collect();
     let relationship = |found: Option<usize>| found.map(Field::Relationship).unwrap_or(Field::Relationships);
-    let statement = || {
-        let end = parts.body.find("\n\n").unwrap_or(parts.body.len());
-        0..end
-    };
+    let statement = || first_paragraph(&parts.body);
     match d.rule.as_str() {
         "model.undeclared-prefix" | "model.key-fixed" | "history.version" => (Field::Identifier, None),
         "writing.title-length" => (Field::Title, None),
         "writing.shall" | "writing.ears" => (Field::Body, Some(statement())),
         "writing.vague" | "writing.escape" => {
             let within = statement();
-            (Field::Body, find_words(&parts.body[within], &d.words))
+            let found = find_words(&parts.body[within.clone()], &d.words);
+            (Field::Body, found.map(|r| within.start + r.start..within.start + r.end))
         }
         "model.dangling" | "history.stale-reference" => {
             if let Some(i) = relationships.iter().position(|(_, t)| *t == d.words) {
