@@ -102,9 +102,11 @@ the `.tex` files; the editor notices when they change. It does not build the
 PDF and does not regenerate `spec/`.
 
 To draw diagrams, the editor runs `pdflatex`, with the packages that the
-document loads, and `pdftocairo` (in `poppler-utils`). Without them it shows a
-diagram's code and says what is missing; everything else works. LaTeX runs
-without shell escape, so a document cannot start other programs through it.
+document loads, and `pdftocairo` (in `poppler-utils`). The domain overview
+also takes Graphviz and `python3` with `jinja2`, as it does in the PDF. Where
+one of them is missing, the editor shows a diagram's code and says what is
+missing; everything else works. LaTeX runs without shell escape, so a document
+cannot start other programs through it.
 
 The server behind the page answers only this machine, and only a page that
 holds the key in the address that the program prints.

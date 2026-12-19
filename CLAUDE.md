@@ -174,11 +174,17 @@ the picture in the text and large in the place of the graph.
   the artifact's i-th relationship in the order of the source, and `Spot` says where a problem lies
   that shows apart from there.
 - The n-th `pre.drawing` in a text's HTML is the n-th entry of `Checked::sketches`. What the
-  toolchain's own macros draw (`\localreqdiagram` and the like) needs the whole document, and stays
-  code (`convert::drawable`).
+  toolchain's own macros show comes from the whole document. For `\reqoverviewdiagram`, the editor runs
+  `reqman-report.py` on what the session holds (`overview.rs`, `overview.py`): its own copy, taken when
+  it is built, because a program that comes with a specification must not run when someone reads that.
+  `text.rs` writes the table of `\includereqstereotypes`. The others (`\localreqdiagram` and the like)
+  stay code (`convert::drawable`).
+- A drawing is cut at the edges of its box. What only places it (`\makebox`, `\hspace`, the `center`
+  of an `adjustbox`) is therefore taken off (`one_box` in `drawing.rs`): a wide one would stick out.
 - Nothing of LaTeX's work stays in the project: it runs in a temporary directory, without shell
-  escape. A machine without LaTeX keeps everything else of the editor (`Drawing::Unable`). The tests in
-  `reqman-editor/tests/drawing.rs` run LaTeX and check nothing where it is missing, as on CI.
+  escape. A machine without LaTeX keeps everything else of the editor (`Drawing::Unable`), and one
+  without Python, `jinja2` or `dot` every drawing but the overview. The tests that run these programs
+  check nothing where one is missing, as on CI.
 - A type's colour follows the order of the `\reqmantype` declarations (`--t0` to `--t8` in
   `assets/style.css`, checked for colour-blind readers in that order). Text never takes it, and a mark
   always has a shape and a word beside its colour (FRE-VIEW.NOCOLOUR-01).

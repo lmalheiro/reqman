@@ -464,6 +464,12 @@ a.artifact:hover { text-decoration: underline; text-underline-offset: 3px; }
 .prose h1, .prose h2, .prose h3, .prose h4 { font-size: 1.05em; font-weight: 650; }
 .prose pre { margin-bottom: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; line-height: 1.5; overflow: auto; scrollbar-width: thin; }
 .prose pre code { padding: 0; background: none; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
+.prose th, .prose td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.prose th { border-bottom-color: var(--line-2); color: var(--ink-2); vertical-align: bottom; }
+.prose th, .prose th strong { font-weight: 600; }
+.prose tr > :first-child { padding-left: 0; }
+.prose tr > :last-child { padding-right: 0; }
 
 /* Drawings. In a text they are as large as on paper, where that fits. */
 .drawing { margin: 1.1em 0; }
@@ -474,12 +480,13 @@ a.artifact:hover { text-decoration: underline; text-underline-offset: 3px; }
 .drawing .note { font-size: 13px; }
 .drawing pre { margin-top: 6px; }
 .prose .caption { margin-top: -.3em; text-align: center; font-size: 13px; color: var(--ink-2); text-wrap: balance; }
+.prose table + .caption { margin-top: 0; padding-top: .4em; }
 .prose em.caption { display: block; margin: 0; }
 /* What the user came for. */
 .prose > *, [data-field] { scroll-margin-top: 14px; }
 [data-problem] { scroll-margin-top: 46px; }
 .lit { border-radius: 4px; animation: lit 1.8s ease-out; }
-p.caption.lit { clip-path: inset(.3em 0 0); }
+:not(table) + p.caption.lit { clip-path: inset(.3em 0 0); }
 @keyframes lit { from { background: color-mix(in srgb, var(--match-line) 38%, transparent); } to { background: transparent; } }
 .waits { color: var(--ink-3); text-align: center; }
 .trouble { display: flex; gap: 8px; }

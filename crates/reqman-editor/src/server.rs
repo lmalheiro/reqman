@@ -80,7 +80,7 @@ impl Server {
         // LaTeX takes longest over its first drawing, so it starts now.
         let server = self.clone();
         let ahead = std::thread::spawn(move || {
-            let document = Some(server.session()).filter(|s| s.draws()).map(|s| s.drawn_in(None));
+            let document = Some(server.session()).filter(|s| s.draws()).map(|s| s.drawn_in(None, ""));
             if let Some(document) = document {
                 server.drawings.prepare(&document);
             }
@@ -164,7 +164,7 @@ impl Server {
             (Method::Get, "section") => reply(self.session().section(rest)),
             (Method::Post, "drawing") => with(request, |d: api::Draw| {
                 // LaTeX takes its time, and the session is free meanwhile.
-                let document = self.session().drawn_in(d.key.as_deref());
+                let document = self.session().drawn_in(d.key.as_deref(), &d.source);
                 Ok(self.drawings.draw(&document, &d.source))
             }),
             (Method::Post, "check") => with(request, |d: api::Draft| self.session().check(&d)),

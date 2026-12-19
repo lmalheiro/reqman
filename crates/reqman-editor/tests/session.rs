@@ -807,13 +807,44 @@ fn drawings_are_found_in_every_text() {
     assert!(section.contains(&drawn()) && section.matches("class=\"drawing\"").count() == 1, "{section}");
     assert!(section.contains("<code class=\"language-latex\">\\localreqdiagram"), "{section}");
 
-    let document = s.drawn_in(Some("NEED-STORE.KEEP"));
+    let document = s.drawn_in(Some("NEED-STORE.KEEP"), DRAWN);
     assert!(document.preamble.ends_with("\\title{Fixture Specification}\n"), "{}", document.preamble);
     assert_eq!(document.directory, f.path().canonicalize().unwrap().join("doc"));
     assert_eq!(document.names, Some(("NEED-STORE.KEEP-01".into(), "Keep things".into())));
+    assert_eq!(document.overview, None);
     for key in [None, Some("NEED-STORE.NONE"), Some("nothing")] {
-        assert_eq!(s.drawn_in(key).names, None);
+        assert_eq!(s.drawn_in(key, DRAWN).names, None);
     }
+}
+
+#[test]
+fn the_domain_overview_is_a_drawing_of_the_whole_specification() {
+    let f = Fixture::new();
+    let figure = "\\begin{figure}\n\\reqoverviewdiagram\n\\caption{The domains}\n\\end{figure}";
+    f.write("doc/needs.tex", &NEEDS.replace("Nothing here yet.", figure));
+    let mut s = f.open();
+    let html = s.section("needs.empty").unwrap().html;
+    assert!(html.contains(&format!("<pre class=\"drawing\"><code>{figure}\n</code></pre>")), "{html}");
+
+    let shown = |s: &Session| -> serde_json::Value {
+        serde_json::from_str(s.drawn_in(None, figure).overview.unwrap().json()).unwrap()
+    };
+    let mut expected = serde_json::json!({
+        "artifacts": ["NEED-STORE.KEEP-01", "NEED-FIND.WORD-01", "DES-STORE.FILE-01", "CHK-STORE.FILE-01"],
+        "links": [
+            ["DES-STORE.FILE-01", "satisfy", "NEED-STORE.KEEP-01"],
+            ["CHK-STORE.FILE-01", "verify", "DES-STORE.FILE-01"],
+        ],
+        "types": ["NEED", "USE", "DES", "CHK", "IMPL"],
+        "terminal": ["CHK", "IMPL"],
+    });
+    assert_eq!(shown(&s), expected);
+    // It is the specification as it is now, in the words of the toolchain.
+    let conflict = api::Link { kind: "conflictsWith".into(), to: String::new(), id: "NEED-STORE.KEEP-01".into() };
+    edit(&mut s, "NEED-FIND.WORD", |d| d.relationships.push(conflict));
+    let noted = serde_json::json!(["NEED-FIND.WORD-01", "conflicts with", "NEED-STORE.KEEP-01"]);
+    expected["links"].as_array_mut().unwrap().insert(0, noted);
+    assert_eq!(shown(&s), expected);
 }
 
 #[test]
@@ -824,7 +855,7 @@ fn the_directories_with_packages_are_known() {
     f.write("tex/three.tikz", "");
     f.write("tex/four/notes.txt", "");
     let root = f.path().canonicalize().unwrap();
-    assert_eq!(f.open().drawn_in(None).packages, [root.join("tex"), root.join("tex/one")]);
+    assert_eq!(f.open().drawn_in(None, "").packages, [root.join("tex"), root.join("tex/one")]);
 }
 
 #[test]

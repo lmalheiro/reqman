@@ -49,6 +49,8 @@ pub struct Imported {
     pub labels: Labels,
     /// The labels that no text sets, with the texts that refer to them.
     pub missing: BTreeMap<String, BTreeSet<Home>>,
+    /// What the document calls a stereotype, where it says so.
+    pub stereotypes: BTreeMap<String, String>,
     pub warnings: Vec<String>,
 }
 
@@ -487,6 +489,12 @@ pub fn import(
         });
         from = e4;
     }
+    let mut stereotypes = BTreeMap::new();
+    for (p, name) in text.match_indices("\\reqmanlabel") {
+        if let [stereotype, words] = convert::arguments_at(&text, p + name.len(), 2).0.as_slice() {
+            stereotypes.insert(stereotype.trim().to_string(), convert::normalize(&plain_title(words)));
+        }
+    }
     let title_at = text[..doc_start]
         .match_indices("\\title")
         .map(|(p, _)| p)
@@ -678,6 +686,7 @@ pub fn import(
         losses,
         unknown,
         missing: missing.into_inner(),
+        stereotypes,
         labels,
         warnings,
     })

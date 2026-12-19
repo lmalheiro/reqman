@@ -1,7 +1,10 @@
 //! Drawings as LaTeX itself draws them. Where a machine has no LaTeX, or no
 //! `pdftocairo`, these tests check nothing.
 
-use reqman_api::{Drawing, Picture};
+mod common;
+
+use common::{Fixture, NEEDS};
+use reqman_api::{Drawing, Link, Picture, Save};
 use reqman_editor::drawing::{Document, Drawings};
 use std::process::{Command, Stdio};
 
@@ -117,4 +120,44 @@ fn nothing_runs_other_programs_or_stays_behind() {
     drawings.stop();
     let endless = "\\begin{picture}(9,9)\\def\\a{\\a}\\a\\end{picture}";
     assert!(matches!(drawings.draw(&document, endless), Drawing::Stopped { line: None, .. }));
+}
+
+#[test]
+fn the_domain_overview_comes_from_the_toolchain() {
+    if document(PLAIN).is_none() {
+        return;
+    }
+    let f = Fixture::new();
+    f.write("tools/reqman.sty", include_str!("../../../docs/tools/reqman.sty"));
+    let mut s = f.open();
+    let drawings = Drawings::new();
+    let overview = "\\reqoverviewdiagram";
+    // The toolchain needs more of a machine than LaTeX alone.
+    let lacks = |why: &str| why.ends_with("which is not on this machine.") || why.contains("the document's preamble");
+    let apart = match drawings.draw(&s.drawn_in(None, overview), overview) {
+        Drawing::Unable(why) if lacks(&why) => return eprintln!("Not checked: {why}"),
+        drawing => picture(drawing),
+    };
+    // Boxes in one row, and not the words that stand in for a picture.
+    assert!(apart.height > 40.0 && apart.width > 2.0 * apart.height, "{} by {}", apart.width, apart.height);
+    // It sticks out of the box that the document has it in, and is whole.
+    let placed = format!("\\begin{{figure}}\n\\makebox[1cm][c]{{{overview}}}\n\\caption{{Domains}}\n\\end{{figure}}");
+    let whole = picture(drawings.draw(&s.drawn_in(None, &placed), &placed));
+    assert_eq!((whole.width, whole.height), (apart.width, apart.height));
+
+    // A design that satisfies a need of another domain puts its own below that.
+    let mut doc = s.document("DES-STORE.FILE").unwrap();
+    let link = Link { kind: "satisfy".into(), to: String::new(), id: "NEED-FIND.WORD-01".into() };
+    doc.draft.relationships.push(link);
+    s.save(&Save { draft: doc.draft, stamp: doc.stamp }).unwrap_or_else(|e| panic!("{}", e.message));
+    let joined = picture(drawings.draw(&s.drawn_in(None, overview), overview));
+    assert!(joined.height > 1.5 * apart.height, "{} by {}", joined.width, joined.height);
+
+    // Nothing to show.
+    let empty = Fixture::new();
+    empty.write("doc/needs.tex", &NEEDS[..NEEDS.find("Everything").unwrap()]);
+    empty.write("doc/designs.tex", "");
+    let none = drawings.draw(&empty.open().drawn_in(None, overview), overview);
+    let Drawing::Unable(why) = none else { panic!("{none:?}") };
+    assert_eq!(why, "The specification has no artifacts yet, so there is no domain overview.");
 }

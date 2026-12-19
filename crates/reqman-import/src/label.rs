@@ -302,17 +302,20 @@ impl Inside {
     }
 }
 
-/// The macros of the toolchain that set a label of their own: what it is, and
-/// the kind and the caption of what it stands at.
-const GENERATED: &[(&str, &str, &str, &str)] = &[
-    (
-        "includereqstereotypes",
-        "tab:sysml-requirement-stereotypes",
-        "Table",
-        "Artifact types and their stereotypes",
-    ),
-    ("includetracingreport", "sec:tracing-report", "Section", "Traceability Report"),
-];
+/// A macro of the toolchain that sets a label of its own: its name, that
+/// label, and the kind and the caption of what the label stands at.
+type Generated = (&'static str, &'static str, &'static str, &'static str);
+
+/// The table of the declared types.
+pub const TYPES: Generated = (
+    "includereqstereotypes",
+    "tab:sysml-requirement-stereotypes",
+    "Table",
+    "Artifact types and their stereotypes",
+);
+
+const GENERATED: &[Generated] =
+    &[TYPES, ("includetracingreport", "sec:tracing-report", "Section", "Traceability Report")];
 
 /// Those that take the label first and the caption last, with the number of
 /// their arguments in braces.

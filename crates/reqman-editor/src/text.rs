@@ -6,6 +6,7 @@
 //! there.
 
 use reqman_core::format;
+use reqman_core::model::ArtifactType;
 use reqman_core::render::{escape_html, markdown_to_html, markdown_to_text};
 use reqman_import::label::{self, Home, Labels};
 use reqman_import::{Imported, convert};
@@ -35,15 +36,18 @@ pub fn blocks(text: &str) -> Vec<&str> {
 
 /// The text of an artifact or of a section as HTML.
 pub fn html(md: &str, home: &Home, imported: &Imported) -> String {
-    dress(&markdown_to_html(md, &home.path(), &imported.state), home, &imported.labels)
+    dress(&markdown_to_html(md, &home.path(), &imported.state), home, imported)
 }
 
 /// Marks in the HTML of a whole text what the page has a use for: its
 /// drawings, its captions with their labels, and its references to labels,
-/// which take the names of what they refer to.
-pub fn dress(html: &str, home: &Home, labels: &Labels) -> String {
+/// which take the names of what they refer to. Puts the table of the types
+/// where the toolchain does.
+pub fn dress(html: &str, home: &Home, imported: &Imported) -> String {
     const KEPT: &str = "<pre><code class=\"language-latex\">";
+    const ENDS: &str = "</code></pre>";
     const LINK: &str = "<a href=\"";
+    let labels = &imported.labels;
     let mut captions: BTreeMap<usize, Vec<String>> = BTreeMap::new();
     for (label, n) in labels.at_captions(home) {
         captions.entry(n).or_default().push(named(label));
@@ -53,11 +57,15 @@ pub fn dress(html: &str, home: &Home, labels: &Labels) -> String {
     let mut from = 0;
     for (at, _) in html.match_indices('<') {
         let rest = &html[at..];
-        if let Some(source) = rest.strip_prefix(KEPT) {
-            if convert::drawable(source.split("</code>").next().unwrap_or_default()) {
+        if let Some((source, after)) = rest.strip_prefix(KEPT).and_then(|r| r.split_once(ENDS)) {
+            if convert::drawable(source) {
                 out.push_str(&html[from..at]);
                 out.push_str("<pre class=\"drawing\"><code>");
                 from = at + KEPT.len();
+            } else if source.trim().strip_prefix('\\') == Some(label::TYPES.0) {
+                out.push_str(&html[from..at]);
+                out.push_str(&types(imported));
+                from = html.len() - after.len();
             }
             continue;
         }
@@ -86,6 +94,36 @@ pub fn dress(html: &str, home: &Home, labels: &Labels) -> String {
         from = html.len() - after.len();
     }
     out.push_str(&html[from..]);
+    out
+}
+
+/// The table of the types that the document has artifacts of, and its caption.
+fn types(imported: &Imported) -> String {
+    let state = &imported.state;
+    let row = |t: &ArtifactType| {
+        let stereotype = imported.stereotypes.get(&t.stereotype).cloned().unwrap_or_else(|| spaced(&t.stereotype));
+        let cells = [&t.prefix, &format!("«{stereotype}»"), &t.description].map(|c| escape_html(c));
+        format!("<tr><td>{}</td><td><em>{}</em></td><td>{}</td></tr>\n", cells[0], cells[1], cells[2])
+    };
+    let used = state.project.types.iter().filter(|t| state.artifacts.keys().any(|k| k.prefix == t.prefix));
+    let rows: String = used.map(row).collect();
+    let (_, label, kind, caption) = label::TYPES;
+    format!(
+        "<table><thead><tr><th>Prefix</th><th>Stereotype</th><th>Artifact type</th></tr></thead>\n<tbody>{rows}</tbody>\
+         </table>\n<p class=\"caption\"{}><em>{kind}: {caption}</em></p>",
+        attribute("data-labels", &named(label))
+    )
+}
+
+/// The words of a name such as `stakeholderRequirement`.
+fn spaced(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if c.is_uppercase() && !out.is_empty() {
+            out.push(' ');
+        }
+        out.extend(c.to_lowercase());
+    }
     out
 }
 
@@ -261,8 +299,36 @@ See Figure~\ref{fig:run} and \hyperref[fig:run]{the \emph{first}} one, Table~\re
         // One that is all of an item has no paragraph.
         let alone = "<li><em><a href=\"#caption\">Table</a>: One</em></li>";
         let home = Home::Section("the-run".into());
-        let dressed = dress(alone, &home, &specification().labels);
+        let dressed = dress(alone, &home, &specification());
         assert_eq!(dressed, "<li><em class=\"caption\" data-labels=\"fig:run fig:same\">Table: One</em></li>");
+    }
+
+    #[test]
+    fn the_table_of_the_types_stands_where_the_toolchain_has_it() {
+        let main = r"\reqmantype{ABC}{stakeholderNeed}{Need: what someone wants \& needs.}
+\reqmantype{USE}{useCase}{Use Case}\reqmantype{DES}{design}{Design}
+\begin{document}
+\reqmanlabel{design}{the design}
+\chapter{Types}
+See Table~\ref{tab:sysml-requirement-stereotypes}.
+
+\includereqstereotypes
+
+\begin{requirement}{ABC-X.A-01}[draft][stakeholderNeed]{First}\end{requirement}
+\begin{requirement}{DES-X.B-01}[draft][design]{Second}\end{requirement}
+\end{document}";
+        let options = Options { keep_labels: true, ..Default::default() };
+        let i = import("main.tex", &|_| Ok(main.into()), &options).unwrap();
+        let html = html(&i.state.sections["types"].body, &Home::Section("types".into()), &i);
+        let row = |cells: [&str; 3]| {
+            format!("<tr><td>{}</td><td><em>{}</em></td><td>{}</td></tr>\n", cells[0], cells[1], cells[2])
+        };
+        // Of the use cases there is none.
+        let rows = row(["ABC", "«stakeholder need»", "Need: what someone wants &amp; needs."])
+            + &row(["DES", "«the design»", "Design"]);
+        let caption = "data-labels=\"tab:sysml-requirement-stereotypes\"><em>Table: Artifact types and their stereotypes</em></p>";
+        assert!(html.contains(&format!("<tbody>{rows}</tbody></table>\n<p class=\"caption\" {caption}")), "{html}");
+        assert!(html.contains("data-label=\"tab:sysml-requirement-stereotypes\"") && !html.contains("<pre"), "{html}");
     }
 
     #[test]

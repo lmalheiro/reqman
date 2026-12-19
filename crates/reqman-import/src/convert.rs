@@ -34,6 +34,14 @@ const LOSS_MACROS: &[(&str, usize)] = &[
     ("includegraphics", 1),
 ];
 
+/// The macro that shows the domains and what joins them. The toolchain makes
+/// that picture of the whole specification, so whoever has LaTeX draw it gives
+/// it along.
+pub const OVERVIEW: &str = "reqoverviewdiagram";
+
+/// The macros that show one picture, which LaTeX can draw.
+const PICTURES: &[&str] = &["includegraphics", OVERVIEW];
+
 /// Macros dropped with no argument.
 const DROP_BARE: &[&str] = &[
     "noindent", "centering", "raggedright", "raggedleft", "small", "footnotesize", "scriptsize",
@@ -278,16 +286,19 @@ fn kept_source(stripped: &str) -> String {
     out
 }
 
-/// Whether LaTeX, given this much of the sources alone, can draw it. What the
-/// toolchain's own macros show comes from the rest of the document.
+/// Whether LaTeX holds a macro.
+pub fn holds(source: &str, name: &str) -> bool {
+    let ends = |(p, _)| !source[p + 1 + name.len()..].starts_with(|c: char| c.is_ascii_alphabetic());
+    source.match_indices(&format!("\\{name}")).any(ends)
+}
+
+/// Whether LaTeX can draw this much of the sources by itself, or given the
+/// domain overview. What the toolchain's other macros show comes from the rest
+/// of the document.
 pub fn drawable(source: &str) -> bool {
-    let shows = |m: &str| {
-        let holds = |(p, _)| !source[p + 1 + m.len()..].starts_with(|c: char| c.is_ascii_alphabetic());
-        source.match_indices(&format!("\\{m}")).any(holds)
-    };
-    let (pictures, reports): (Vec<_>, Vec<_>) = LOSS_MACROS.iter().partition(|(m, _)| *m == "includegraphics");
+    let (pictures, reports): (Vec<_>, Vec<_>) = LOSS_MACROS.iter().partition(|(m, _)| PICTURES.contains(m));
     let drawn = LOSS_ENVS.iter().any(|e| source.contains(&format!("\\begin{{{e}}}")));
-    (drawn || pictures.iter().any(|(m, _)| shows(m))) && !reports.iter().any(|(m, _)| shows(m))
+    (drawn || pictures.iter().any(|(m, _)| holds(source, m))) && !reports.iter().any(|(m, _)| holds(source, m))
 }
 
 /// A drawing in a text.
@@ -318,7 +329,8 @@ pub fn drawings(text: &str) -> Vec<Drawing> {
             }
             end
         } else {
-            (name == "includegraphics").then(|| after_arguments(&masked, after, 1))
+            let alone = arguments(LOSS_MACROS, name).filter(|_| PICTURES.contains(&name));
+            alone.map(|n| after_arguments(&masked, after, n))
         };
         if let Some(end) = end.filter(|&end| drawable(&masked[at..end])) {
             let source = kept_source(&latex::strip_comments(&text[at..end]));
@@ -1354,24 +1366,26 @@ mod tests {
         let body = format!(
             "One: {picture}\n\n\\begin{{itemize}}\n\\item {picture}\n\\end{{itemize}}\n\n{table}\n\n\
              \\begin{{figure}}\\includegraphics[width=3cm]{{b}}\\end{{figure}}\n\n% {picture}\n\n\
-             \\begin{{figure}}\\localreqdiagram{{d}}{{ABC-X-01}}{{X}}\\end{{figure}}\n\n\\includegraphics*[scale=2][a]{{c}}."
+             \\begin{{figure}}\\localreqdiagram{{d}}{{ABC-X-01}}{{X}}\\end{{figure}}\n\n\\includegraphics*[scale=2][a]{{c}}.\n\n\
+             \\reqoverviewdiagram\n\n\\begin{{figure}}\\makebox[2cm]{{\\reqoverviewdiagram}}\\end{{figure}}"
         );
         let (md, ..) = conv_in(&body, None);
         let kept: Vec<String> = fenced(&md).into_iter().filter(|s| drawable(s)).collect();
         let found = drawings(&body);
         assert_eq!(found.iter().map(|d| d.source.as_str()).collect::<Vec<_>>(), kept);
-        assert_eq!(kept.len(), 4, "{md}");
+        assert_eq!(kept.len(), 6, "{md}");
         for d in found {
             assert_eq!(body[d.span.clone()], d.source);
         }
     }
 
     #[test]
-    fn latex_alone_draws_what_names_no_other_part_of_the_document() {
+    fn latex_draws_what_names_no_other_part_of_the_document_but_the_overview() {
         assert!(drawable("\\begin{sequencediagram}\\end{sequencediagram}"));
         assert!(drawable("\\begin{figure}\\includegraphics{a}\\end{figure}"));
         assert!(!drawable("\\includegraphicsof{a}"));
-        assert!(!drawable("\\reqoverviewdiagram"));
+        assert!(drawable("\\reqoverviewdiagram") && !drawable("\\reqoverviewdiagrams"));
+        assert!(!drawable("\\includereqstereotypes") && !drawable("\\reqoverviewdiagram\\includetracingreport"));
         assert!(!drawable("\\begin{figure}\\includegraphics{a}\\localreqdiagram{d}{\\reqid}{A}\\end{figure}"));
         assert!(!drawable("\\begin{table}\\begin{tabular}{l}a\\end{tabular}\\end{table}"));
     }

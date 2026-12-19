@@ -9,10 +9,12 @@
 
 // IMP-EDITOR.DRAWING-01: satisfy FRE-EDIT.DIAGRAM-01 partial: the diagrams that a body holds as LaTeX, drawn by LaTeX from their text; those in Mermaid (ADR-INTEROP.FORMAT-01) come when the specification moves to Markdown
 
+use crate::overview::{self, Overview};
 use crate::problems::sentence;
 use reqman_api::{self as api, Drawing};
-use reqman_import::convert::{FLOATS, LOSS_ENVS, after_arguments};
+use reqman_import::convert::{FLOATS, LOSS_ENVS, OVERVIEW, after_arguments, arguments_at};
 use reqman_import::latex;
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::ErrorKind;
@@ -59,6 +61,8 @@ pub struct Document {
     pub packages: Vec<PathBuf>,
     /// What `\reqid` and `\reqdesc` stand for in the drawing.
     pub names: Option<(String, String)>,
+    /// What `\reqoverviewdiagram` shows, if the drawing has it.
+    pub overview: Option<Overview>,
 }
 
 /// What every drawing of a document starts from.
@@ -175,7 +179,8 @@ impl Drawings {
             Ok(s) => s,
             Err(e) => return Drawing::Unable(e),
         };
-        let name = format!("{}\n{:?}\n{source}", start.number, document.names);
+        let shown = document.overview.as_ref().map(|o| Sha256::digest(o.json()));
+        let name = format!("{}\n{:?}\n{shown:?}\n{source}", start.number, document.names);
         if let Some((_, drawing)) = held(&self.known).get(&name) {
             return drawing.clone();
         }
@@ -296,6 +301,15 @@ impl Drawings {
         text.push_str(&page(&body, document.names.as_ref()));
         std::fs::write(dir.join("drawing.tex"), text).map_err(wrong)?;
         std::fs::write(dir.join("source.tex"), &body.text).map_err(wrong)?;
+        if let Some(overview) = &document.overview {
+            let program = overview.lay_out(dir).map_err(wrong)?;
+            if !self.run("python3", &["-B", program], dir, document)? {
+                let why = std::fs::read_to_string(dir.join(overview::WHY));
+                let why =
+                    why.unwrap_or_else(|_| "The toolchain's post-processor makes no domain overview.".to_string());
+                return Err(Failure::Unable(why));
+            }
+        }
 
         let named = format.map(|f| format!("-fmt={}", f.with_extension("").display()));
         let mut args = ARGUMENTS.to_vec();
@@ -354,6 +368,9 @@ impl Drawings {
                     (ErrorKind::NotFound, "pdftocairo") => {
                         "Drawings need pdftocairo, of Poppler, which is not on this machine.".to_string()
                     }
+                    (ErrorKind::NotFound, "python3") => {
+                        "The domain overview needs python3, which is not on this machine.".to_string()
+                    }
                     (ErrorKind::NotFound, _) => format!("Drawings need LaTeX: {program} is not on this machine."),
                     _ => format!("{program} does not run: {e}."),
                 })
@@ -369,9 +386,10 @@ impl Drawings {
                     let _ = child.kill();
                     let _ = child.wait();
                     return Err(match ended {
-                        Ok(_) => {
+                        Ok(_) if program == "pdflatex" => {
                             Failure::Stopped(format!("LaTeX was not done after {} seconds", LIMIT.as_secs()), None)
                         }
+                        Ok(_) => Failure::Unable(format!("{program} was not done after {} seconds.", LIMIT.as_secs())),
                         Err(e) => Failure::Unable(format!("{program}: {e}.")),
                     });
                 }
@@ -526,6 +544,8 @@ const BOXING: &[(&str, usize)] = &[
     ("framebox", 1),
     ("makebox", 1),
     ("mbox", 1),
+    ("centerline", 1),
+    (OVERVIEW, 0),
 ];
 
 /// Macros that show nothing themselves, with the number of their arguments.
@@ -548,7 +568,6 @@ const SILENT: &[(&str, usize)] = &[
     ("medskip", 0),
     ("bigskip", 0),
     ("vspace", 1),
-    ("hspace", 1),
     ("setlength", 2),
     ("captionsetup", 1),
 ];
@@ -567,9 +586,22 @@ fn unframed(source: &str) -> Body {
     let Some((_, end, _)) = latex::environment(source, 0, env) else { return whole() };
     let content = latex::opt_arg(source, inside).map_or(inside, |(_, e)| e);
     let mut out: Vec<Range<usize>> = Vec::from([0..content, end..source.len()]);
+    let single = one_box(source, content..end, &mut out);
+    out.sort_by_key(|r| r.start);
+    let kind = if env.starts_with("table") { "table" } else { "figure" };
+    Body { text: without(source, &out), kind, single }
+}
+
+/// Whether a passage of a float shows one box. Notes in `out` what of it is no
+/// part of the drawing: what is the float's own, and what only places the box.
+/// Where that moves a wide drawing out of the text, the page would cut it.
+fn one_box(source: &str, passage: Range<usize>, out: &mut Vec<Range<usize>>) -> bool {
     let (mut boxes, mut others) = (0, 0);
+    let mut places: Vec<Range<usize>> = Vec::new();
+    // How a box that places what it holds opens, and how it closes.
+    let mut around: Option<(Range<usize>, Range<usize>)> = None;
     let bytes = source.as_bytes();
-    let mut i = content;
+    let (mut i, end) = (passage.start, passage.end);
     while i < end {
         let c = bytes[i];
         let Some((name, after)) = latex::macro_at(source, i) else {
@@ -590,15 +622,21 @@ fn unframed(source: &str) -> Body {
                 out.push(i..close);
                 close
             }
+            "hspace" => {
+                let close = after_arguments(source, after, 1);
+                places.push(i..close);
+                close
+            }
             "begin" => match latex::arg(source, after).map(|(env, e)| (env, e, latex::environment(source, i, env))) {
                 // What is centred is the drawing all the same.
                 Some(("center", open, Some((_, inner, close)))) => {
                     out.extend([i..open, inner..close]);
                     open
                 }
-                Some((env, _, Some((_, _, close)))) => {
+                Some((env, open, Some((_, _, close)))) => {
                     let one = BOXES.contains(&env) || LOSS_ENVS.contains(&env);
                     *(if one { &mut boxes } else { &mut others }) += 1;
+                    places.extend(centring(source, open).filter(|_| env == "adjustbox"));
                     close
                 }
                 _ => {
@@ -612,7 +650,15 @@ fn unframed(source: &str) -> Body {
                 (Some(n), _) => after_arguments(source, after, n),
                 (None, Some(n)) => {
                     boxes += 1;
-                    after_arguments(source, after, n)
+                    let (held, close) = arguments_at(source, after, n);
+                    match (name, held.as_slice()) {
+                        ("makebox" | "centerline", [held]) => {
+                            around = Some((i..close - 1 - held.len(), close - 1..close));
+                        }
+                        ("adjustbox", _) => places.extend(centring(source, after)),
+                        _ => {}
+                    }
+                    close
                 }
                 (None, None) => {
                     others += 1;
@@ -621,9 +667,26 @@ fn unframed(source: &str) -> Body {
             },
         };
     }
-    out.sort_by_key(|r| r.start);
-    let kind = if env.starts_with("table") { "table" } else { "figure" };
-    Body { text: without(source, &out), kind, single: boxes == 1 && others == 0 }
+    let one = boxes == 1 && others == 0;
+    if one {
+        out.append(&mut places);
+    }
+    if let Some((opens, closes)) = around.filter(|_| one) {
+        let mut inner = Vec::from([opens.clone(), closes.clone()]);
+        if one_box(source, opens.end..closes.start, &mut inner) {
+            out.append(&mut inner);
+        }
+    }
+    one
+}
+
+/// The option of an `adjustbox` that centres what the others made of it in the
+/// text. The options stand at `i`.
+fn centring(source: &str, i: usize) -> Option<Range<usize>> {
+    let (options, end) = latex::arg(source, i)?;
+    let last = options.rfind(',').unwrap_or(0);
+    let name = options[last..].trim_start_matches(',').split('=').next().unwrap_or_default();
+    (name.trim() == "center").then_some(end - 1 - options.len() + last..end - 1)
 }
 
 /// A text without some of its passages, each line of it in its place.
@@ -885,6 +948,35 @@ mod tests {
         ));
         assert!(!two.single && two.text.contains("\\caption{One}"), "{two:?}");
         assert_eq!(two.kind, "table");
+    }
+
+    #[test]
+    fn a_wide_drawing_leaves_what_only_places_it() {
+        let held = |s: &str| {
+            let body = unframed(&format!("\\begin{{figure}}\\centering\n{s}\n\\caption{{One}}\\end{{figure}}"));
+            assert!(body.single, "{body:?}");
+            body.text.trim_start_matches("\\centering\n").trim_end_matches(['\n', '%']).to_string()
+        };
+        let wide = "\\includegraphics[width=20cm]{a}";
+        for placed in
+            ["\\makebox[\\textwidth][c]{X}", "\\centerline{X}", "\\hspace*{-2cm}X", "\\makebox[0pt]{\\hspace{1cm}X}"]
+        {
+            assert_eq!(held(&placed.replace('X', wide)), wide);
+        }
+        assert_eq!(held("\\makebox[\\textwidth]{%\n\\reqoverviewdiagram}"), "%\n\\reqoverviewdiagram");
+        assert_eq!(held("\\adjustbox{width=20cm, center}{a}"), "\\adjustbox{width=20cm}{a}");
+        assert_eq!(
+            held("\\begin{adjustbox}{center=9cm}\na\n\\end{adjustbox}"),
+            "\\begin{adjustbox}{}\na\n\\end{adjustbox}"
+        );
+        // These stand as they are: their place is part of what they show.
+        for kept in
+            ["\\makebox[9cm][s]{\\fbox{a}\\hfill\\fbox{b}}", "\\adjustbox{center,frame}{a}", "\\fbox{\\hspace{1cm}a}"]
+        {
+            assert_eq!(held(kept), kept);
+        }
+        let two = unframed("\\begin{figure}\\fbox{a}\\hspace{1cm}\\fbox{b}\\end{figure}");
+        assert_eq!((two.text.as_str(), two.single), ("\\fbox{a}\\hspace{1cm}\\fbox{b}", false));
     }
 
     #[test]

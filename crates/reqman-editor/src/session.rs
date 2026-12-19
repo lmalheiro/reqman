@@ -7,6 +7,7 @@
 //! and, where the edit alters the artifact, its next version and every
 //! reference to it.
 
+use crate::overview::Overview;
 use crate::problems::{self, Placed};
 use crate::{drawing, text};
 use reqman_api as api;
@@ -730,7 +731,7 @@ impl Session {
         Ok(api::SectionText {
             name: name.to_string(),
             title: s.title.clone(),
-            html: text::dress(&html, &Home::Section(name.to_string()), &self.now.imported.labels),
+            html: text::dress(&html, &Home::Section(name.to_string()), &self.now.imported),
             file: place.map(|p| p.file.clone()).unwrap_or_default(),
             line: place.map(|p| p.line).unwrap_or_default(),
         })
@@ -816,7 +817,7 @@ impl Session {
 
     /// What LaTeX needs of the document to draw one of its drawings, which
     /// stands in this artifact.
-    pub fn drawn_in(&self, key: Option<&str>) -> drawing::Document {
+    pub fn drawn_in(&self, key: Option<&str>, source: &str) -> drawing::Document {
         let main = &self.now.files[&self.main];
         let end = source::mask_comments(main).find("\\begin{document}").unwrap_or(main.len());
         let found = key.and_then(|k| self.now.found.get(&Key::parse(k).ok()?));
@@ -825,6 +826,7 @@ impl Session {
             directory: self.root.join(&self.main).parent().unwrap_or(&self.root).to_path_buf(),
             packages: self.now.packages.clone(),
             names: found.map(|(_, f)| (f.parts.id.clone(), f.parts.title.clone())),
+            overview: convert::holds(source, convert::OVERVIEW).then(|| Overview::of(self.now.state())),
         }
     }
 

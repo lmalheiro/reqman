@@ -6,6 +6,7 @@
 //! shows in the browser. Nothing leaves the machine.
 
 pub mod drawing;
+pub mod overview;
 pub mod problems;
 pub mod server;
 pub mod session;
