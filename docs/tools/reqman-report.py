@@ -264,17 +264,17 @@ TMPL_TIKZ_DIAGRAM = r"""(% for color in colors %)
 # cycle for dot to break; the other relationships are routed without moving a
 # domain. A label only reserves room for the counts the TikZ draws, so it
 # holds no spaces, which -Tplain would not quote.
+# Domains that no relationship joins to another would all land in one long
+# row. Invisible edges make a grid of them, with its first row on one level.
+# Graphviz has a grid of its own (pack), but with that it loses the places of
+# most labels.
 TMPL_LAYOUT_OVERVIEW_DOT = r"""digraph overview {
   rankdir=BT;
   splines=true;
   nodesep=0.18;
   ranksep=0.25;
-  // Domains no relationship connects would otherwise all land in one long
-  // row; pack them, and any separate groups, into a grid five wide.
-  pack=true;
-  packmode="array_u5";
   node [shape=box, fixedsize=true, height=(( box_h )), label=""];
-  edge [fontname="Helvetica", fontsize=(( label_pt ))];
+  edge [arrowhead=none, fontname="Helvetica", fontsize=(( label_pt ))];
 
 (% for d in domains %)
   "(( d.name ))" [width=(( d.width ))];
@@ -282,6 +282,13 @@ TMPL_LAYOUT_OVERVIEW_DOT = r"""digraph overview {
 
 (% for e in edges %)
   "(( e.src ))" -> "(( e.tgt ))" [label="(( e.dot_label ))"(% if not e.ranks %), constraint=false(% endif %)];
+(% endfor %)
+(% if alone %)
+
+  { rank=same;(% for name in alone[:across] %) "(( name ))";(% endfor %) }
+(% endif %)
+(% for above, below in grid %)
+  "(( below ))" -> "(( above ))" [style=invis];
 (% endfor %)
 }
 """
@@ -1135,12 +1142,18 @@ def generate_overview_diagram(outdir, jobname, artifacts, links, type_order,
     edges = [{"src": s, "tgt": t, "ranks": stage[s] >= stage[t],
               "dot_label": "_".join(f"{n}{REL_MAP[r][3]}" for r, n in rels.items())}
              for (s, t), rels in sorted(pair_counts.items())]
+    # The grid of the domains that stand alone: five to a row or, beside
+    # others, five to a column.
+    joined = {name for pair in pair_counts for name in pair}
+    alone = [d["name"] for d in domains if d["name"] not in joined]
+    across = -(-len(alone) // 5) if joined else 5
 
     dotpath = f"{outdir}/{jobname}-overview-layout.dot"
     with open(dotpath, "w") as f:
         f.write(JINJA_ENV.from_string(TMPL_LAYOUT_OVERVIEW_DOT).render(
             box_h=OVERVIEW_BOX_H, label_pt=OVERVIEW_LABEL_PT,
-            domains=domains, edges=edges))
+            domains=domains, edges=edges, alone=alone, across=across,
+            grid=list(zip(alone, alone[across:]))))
     print(f"  wrote {dotpath}")
     layout = parse_dot_plain(dotpath)
     if not (layout and layout["nodes"]):
@@ -1153,7 +1166,9 @@ def generate_overview_diagram(outdir, jobname, artifacts, links, type_order,
         d["coord"] = f"({pos['cx']:.4f}, {pos['cy']:.4f})"
     tikz_edges = []
     for e in layout["edges"]:
-        rels = pair_counts[(e["src"], e["tgt"])]
+        rels = pair_counts.get((e["src"], e["tgt"]))
+        if not rels:    # an edge of the grid
+            continue
         tikz_edges.append({
             "path":      spline_to_tikz(e["spline"]),
             "width":     f"{min(2.5, 0.4 + 0.12 * sum(rels.values())):.2f}",
