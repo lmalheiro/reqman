@@ -85,7 +85,7 @@
   \def\reqman@umlplace{\node[uml box, uml #4, #1] (#2) at (#3)}%
   \begin{lrbox}{\reqman@umlbox}\pgfinterruptpicture\reqman@umlfont
   \reqman@umlreads
-  \def\+{\reqman@umlsign{+}}\def\-{\reqman@umlsign{\textminus}}\def\~{\reqman@umlsign{\textasciitilde}}%
+  \def\+{\reqman@umlsign{+}}\def\-{\reqman@umlsign{$-$}}\def\~{\reqman@umlsign{\textasciitilde}}%
   \begin{tabular}{@{\hskip3pt}l@{\hskip3pt}}%
     \multicolumn{1}{@{\hskip3pt}c@{\hskip3pt}}{%
       \rule{0pt}{9pt}\guillemotleft #4\guillemotright\ \textcolor{black!60}{#5}}\\%
