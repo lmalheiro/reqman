@@ -26,7 +26,7 @@ use leptos::prelude::*;
 use reqman_api::{Problem, Spot};
 use std::sync::Arc;
 use std::time::Duration;
-use store::{Menu, Store, keep, kept};
+use store::{Menu, Part, Store, keep, kept};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(start)]
@@ -255,7 +255,15 @@ fn App() -> impl IntoView {
     view! {
         <style>{colours}</style>
         <navigator::TopBar />
-        <main class="panes" class:editing=editing>
+        <main
+            class="panes"
+            class:editing=editing
+            data-part=move || match store.front() {
+                Part::List => "list",
+                Part::Graph => "graph",
+                Part::Panel => "panel",
+            }
+        >
             <Show
                 when=move || store.loaded.get()
                 fallback=move || {
@@ -293,9 +301,45 @@ fn App() -> impl IntoView {
                 </Show>
             </Show>
         </main>
+        <Parts />
         {move || store.menu.get().map(|m| view! { <overlay::CardMenu menu=m /> })}
         <dialogs::Dialogs />
         <dialogs::Notices />
+    }
+}
+
+/// The parts of the page, to choose from where the window shows one at a time.
+#[component]
+fn Parts() -> impl IntoView {
+    let store = store::store();
+    let part = move |part: Part, name: Signal<String>| {
+        view! {
+            <button
+                class="tab"
+                aria-current=move || (store.front() == part).then_some("page")
+                on:click=move |_| store.bring(part)
+            >
+                <span class="cut">{move || name.get()}</span>
+            </button>
+        }
+    };
+    // A drawing takes the graph's place.
+    let graph = move || if store.viewing.with(Option::is_some) { "Drawing" } else { "Graph" }.to_string();
+    let open = Signal::derive(move || match store.shown.get() {
+        Shown::Nothing => String::new(),
+        Shown::Artifact(key) => key,
+        Shown::New(_) => "New artifact".to_string(),
+        Shown::Section(name) => {
+            store.index.with(|ix| ix.section(&name).map_or(&ix.spec.title, |s| &s.title).replace('`', ""))
+        }
+        Shown::Between(a, b) => format!("{a} and {b}"),
+    });
+    view! {
+        <nav class="parts" aria-label="Parts of the page">
+            {part(Part::List, Signal::stored("List".to_string()))}
+            {part(Part::Graph, Signal::derive(graph))}
+            <Show when=move || !open.with(String::is_empty)>{part(Part::Panel, open)}</Show>
+        </nav>
     }
 }
 
@@ -331,10 +375,19 @@ fn shortcut(store: Store, e: &ev::KeyboardEvent) {
     let key = e.key();
     let editing = || untrack(|| store.editing(&store.shown.get()));
     let search = || {
-        if let Some(i) = document().get_element_by_id("search") {
-            let i: web_sys::HtmlInputElement = i.unchecked_into();
-            let _ = i.focus();
-            i.select();
+        let go = || {
+            if let Some(i) = document().get_element_by_id("search") {
+                let i: web_sys::HtmlInputElement = i.unchecked_into();
+                let _ = i.focus();
+                i.select();
+            }
+        };
+        if store::narrow() {
+            // It is there once the list is in front.
+            store.bring(Part::List);
+            request_animation_frame(go);
+        } else {
+            go();
         }
     };
     match (command, key.as_str()) {

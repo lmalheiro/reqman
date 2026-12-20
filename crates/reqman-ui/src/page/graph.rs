@@ -8,10 +8,10 @@ use super::draw::{Artist, Look, Paint, Paths, Pose, Relating, handle, has_more, 
 use super::drawing::Viewer;
 use super::icons::Icon;
 use super::overlay::{About, Listing, PickBanner, Tip, TipBox, summary};
-use super::store::{Menu, Shape, Store, store};
+use super::store::{Menu, Part, Shape, Store, store};
 use crate::index::Index;
 use crate::route::{Scope, Shown};
-use crate::scene::{Camera, Detail, Font, Motion, Scene, Way, What, eased};
+use crate::scene::{Camera, Detail, FARTHEST, Fingers, Font, Motion, NEAREST, Scene, Way, What, eased};
 use crate::starts;
 use crate::view::Domains;
 use leptos::ev;
@@ -64,6 +64,8 @@ struct Stage {
     /// Where the pointer went down and where it was last, and whether it
     /// moved enough to pan.
     drag: Option<(Point, Point, bool)>,
+    /// The fingers on it, where there are.
+    fingers: Fingers,
     /// Whether the pointer that came up last had panned.
     panned: bool,
     /// The artifact that the last click chose. A double click means that
@@ -153,6 +155,7 @@ impl Stage {
             hover_edge: None,
             glow: Glow::default(),
             drag: None,
+            fingers: Fingers::default(),
             panned: false,
             clicked: None,
             came: None,
@@ -719,13 +722,30 @@ pub fn Graph() -> impl IntoView {
         no_tip();
         let picking = store.picking.with_untracked(Option::is_some);
         let shown = store.shown.get_untracked();
-        act(stage, store, |s| match s.handle_at(p, shown.artifact()) {
-            Some(n) if e.button() == 0 && !picking => s.relating = Some((n, p, None)),
-            _ => s.drag = Some((p, p, false)),
+        act(stage, store, |s| {
+            // A second finger makes a pinch of what the first one started.
+            if e.pointer_type() == "touch" && s.fingers.down(e.pointer_id(), p) {
+                (s.drag, s.relating) = (None, None);
+                return;
+            }
+            match s.handle_at(p, shown.artifact()) {
+                Some(n) if e.button() == 0 && !picking => s.relating = Some((n, p, None)),
+                _ => s.drag = Some((p, p, false)),
+            }
         });
     };
     let moved = move |e: ev::PointerEvent| {
         let p = at(&e);
+        let pinched = act(stage, store, |s| {
+            let pinch = s.fingers.moved(e.pointer_id(), p)?;
+            s.camera = s.settled().pinched(&pinch, FARTHEST, NEAREST);
+            (s.motion, s.glide) = (None, None);
+            s.moved = true;
+            Some(())
+        });
+        if pinched.flatten().is_some() {
+            return sync_zoom();
+        }
         let busy = act(stage, store, |s| {
             if let Some((from, _, _)) = s.relating {
                 let over = s.under(p).0.filter(|&n| n != from && matches!(s.scene.nodes[n].what, What::Artifact(_)));
@@ -757,8 +777,10 @@ pub fn Graph() -> impl IntoView {
         let p = at(&e);
         let shown = store.shown.get_untracked();
         let pair = act(stage, store, |s| {
-            let panned = s.drag.take().is_some_and(|(_, _, far)| far);
+            s.fingers.up(e.pointer_id());
             let relating = s.relating.take();
+            // A pinch left nothing to come up, and is no click either.
+            let panned = s.drag.take().map_or(relating.is_none(), |(_, _, far)| far);
             // Where it did not leave the handle, it was a click.
             let drawn = relating.filter(|(from, ..)| s.handle_at(p, shown.artifact()) != Some(*from));
             s.panned = panned || drawn.is_some();
@@ -884,6 +906,8 @@ pub fn Graph() -> impl IntoView {
                 match next.flatten() {
                     Some((What::Artifact(a), k)) => {
                         store.show(&k);
+                        // The keys go on from here.
+                        store.bring(Part::Graph);
                         let ix = store.now();
                         let a = ix.artifact(a);
                         spoken.set(format!("{}, {}, {}", a.id, a.title, a.status));
@@ -943,8 +967,15 @@ pub fn Graph() -> impl IntoView {
                     on:pointerdown=down
                     on:pointermove=moved
                     on:pointerup=up
-                    on:pointercancel=move |_| {
-                        act(stage, store, |s| (s.drag, s.relating) = (None, None));
+                    on:pointercancel=move |e| {
+                        act(
+                            stage,
+                            store,
+                            |s| {
+                                s.fingers.up(e.pointer_id());
+                                (s.drag, s.relating) = (None, None);
+                            },
+                        );
                     }
                     on:pointerleave=move |_| leave()
                     on:click=click

@@ -73,7 +73,9 @@ minutes.
   one artifact, or all of them. Click an artifact to open it, and
   double-click it to centre the graph on it. Types, relationship kinds and
   marks (new, altered, uncovered and so on) can be filtered, and a search
-  steps through its matches on the graph.
+  steps through its matches on the graph. In a narrow window, the list, the
+  graph and the open artifact take turns, and the bar at the foot switches
+  between them. On a touch screen, two fingers zoom.
 - **The form** holds the title, the status, the text with a preview, the
   relationships and the coverage obligations. The model rules run at each
   change: a breach shows at the field that holds it, and the foot of the

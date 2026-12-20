@@ -337,7 +337,7 @@ button.row:hover { background: var(--hover); }
 /* The way and the depth take a row of their own. */
 @container (max-width: 560px) {
   .scopes { flex-wrap: wrap; }
-  .scopes .tabs { flex: 1; }
+  .scopes .tabs { flex: 1 1 calc(100% - 40px); }
   .scopes .tab { padding: 0 9px; }
   .scopes .spacer { display: none; }
   .scopes > .group { order: 1; }
@@ -559,6 +559,11 @@ textarea.field { display: block; resize: none; line-height: 1.5; overflow: hidde
 .link-row:has(.state) { grid-template-columns: 138px minmax(0, 1fr) auto auto; }
 .link-row.under { grid-template-columns: minmax(0, 1fr); margin-left: 145px; margin-right: 35px; }
 .link-row .tool { height: 32px; }
+@container (max-width: 400px) {
+  .link-row, .link-row:has(.state) { grid-template-columns: minmax(0, 1fr) auto auto; margin-bottom: 14px; }
+  .link-row > :first-child { grid-column: 1 / -1; }
+  .link-row.under { margin: 0 0 14px; }
+}
 .state { display: inline-flex; align-items: center; height: 32px; min-width: 78px; color: var(--ink-2); }
 .artifact-field { position: relative; display: flex; gap: 2px; min-width: 0; }
 .artifact-field .held { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; cursor: text; }
@@ -606,4 +611,36 @@ textarea.field { display: block; resize: none; line-height: 1.5; overflow: hidde
 
 @media (prefers-reduced-motion: no-preference) {
   .section .fold .icon { transition: transform .12s; }
+}
+
+/* A narrow window has room for one part of the page at a time, which the bar
+   at its foot chooses. The others keep their size behind it. `narrow` in
+   store.rs goes by the same width. */
+.parts { display: none; }
+@media (max-width: 899px) {
+  .top { gap: 6px; padding: 0 8px 0 12px; }
+  .top h1 { overflow: hidden; text-overflow: ellipsis; }
+  .top > :not(h1) { flex-shrink: 0; }
+  .top > .quiet, .top .word, .keys-help { display: none; }
+  .top .button:has(.word) { padding: 0 6px; }
+  .panes { position: relative; }
+  .panes > .grip { display: none; }
+  .panes > .pane, .panes > .graph { position: absolute; inset: 0; width: auto !important; min-width: 0; visibility: hidden; }
+  .panes[data-part="list"] > .pane:first-child,
+  .panes[data-part="graph"] > .graph,
+  .panes[data-part="panel"] > .graph ~ .pane { visibility: visible; }
+  .parts { display: flex; gap: 4px; padding: 5px 8px; border-top: 1px solid var(--line); }
+  .parts .tab { flex: 1 1 0; justify-content: center; min-width: 0; height: 34px; padding: 0 8px; }
+  .parts .tab[aria-current="page"] { background: var(--chosen); box-shadow: none; }
+  .head .sheet { left: auto; right: 0; }
+  .notices { bottom: 60px; }
+}
+/* Fingers need more room than a mouse, and have nothing to point with. */
+@media (pointer: coarse) {
+  .row { padding-top: 8px; padding-bottom: 8px; }
+  .section .fold { padding-top: 9px; padding-bottom: 9px; }
+  .section .tool { opacity: 1; }
+  .search kbd { display: none; }
+  /* Below this size, phones zoom the page in on a field. */
+  input, select, textarea { font-size: 16px; }
 }

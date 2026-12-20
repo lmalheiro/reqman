@@ -6,7 +6,7 @@
 use super::drawing::Figures;
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::net;
-use super::store::{Cited, Dialog, Goal, Store, Viewing, store};
+use super::store::{Cited, Dialog, Goal, Part, Store, Viewing, narrow, store};
 use super::{artifact_name, count, message, phrase, source_link};
 use crate::index::Index;
 use crate::marks::Mark;
@@ -144,9 +144,11 @@ pub fn Prose(
             last.set_value(label.clone());
             if let Some(cited) = cited_by(&a) {
                 let open = mine().is_some_and(|c| c.label == cited.label);
-                if open {
+                if open && !narrow() {
                     store.viewing.set(None);
-                } else if !cite(&a, cited.clone()) {
+                } else if cite(&a, cited.clone()) {
+                    store.bring(Part::Graph);
+                } else {
                     store.land(&cited);
                 }
                 return;

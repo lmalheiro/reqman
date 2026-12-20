@@ -75,10 +75,32 @@ pub struct Store {
     system_dark: RwSignal<bool>,
     /// Goes up when the graph should fit the window again.
     pub fit: RwSignal<u32>,
+    /// What lies in front in a narrow window, and the list or the graph
+    /// behind it.
+    over: RwSignal<bool>,
+    under: RwSignal<Part>,
 
     /// The owner of what outlives the part of the page that made it.
     owner: StoredValue<Owner>,
     numbers: StoredValue<u32>,
+}
+
+/// A part of the page. A narrow window shows one at a time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    /// The outline of the document, the changes and the problems.
+    List,
+    /// The graph, or the drawing that shows in its place.
+    Graph,
+    /// What is open beside the graph.
+    Panel,
+}
+
+/// The windows that show one part at a time, as `style.css` has it.
+const NARROW: &str = "(max-width: 899px)";
+
+pub fn narrow() -> bool {
+    window().match_media(NARROW).ok().flatten().is_some_and(|m| m.matches())
 }
 
 /// What the graph shows, of either sort.
@@ -311,6 +333,8 @@ impl Store {
             }),
             system_dark: RwSignal::new(dark.is_some_and(|m| m.matches())),
             fit: RwSignal::new(0),
+            over: RwSignal::new(true),
+            under: RwSignal::new(Part::Graph),
             owner: StoredValue::new(Owner::current().unwrap_or_default()),
             numbers: StoredValue::new(0),
         };
@@ -319,6 +343,15 @@ impl Store {
             if let Some(e) = document().document_element() {
                 let _ = e.set_attribute("data-theme", name);
             }
+        });
+        // An artifact is chosen on the graph or in the list, and the form
+        // goes on with it.
+        Effect::new(move |before: Option<bool>| {
+            let picking = store.picking.with(Option::is_some);
+            if before.is_some_and(|b| b != picking) {
+                store.bring(if picking { Part::Graph } else { Part::Panel });
+            }
+            picking
         });
         // An edit that changed nothing ends when the user turns elsewhere.
         Effect::new(move || {
@@ -370,6 +403,20 @@ impl Store {
 
     // Where the user is.
 
+    /// Brings a part of the page to the front, where the window shows one at
+    /// a time.
+    pub fn bring(self, part: Part) {
+        if part != Part::Panel {
+            self.under.set(part);
+        }
+        self.over.set(part == Part::Panel);
+    }
+
+    /// The part in front. Closing the panel leads back to what it came over.
+    pub fn front(self) -> Part {
+        if self.over.get() && self.shown.with(|s| *s != Shown::Nothing) { Part::Panel } else { self.under.get() }
+    }
+
     /// Goes to a place, and leaves the last one to the browser's back button.
     pub fn go(self, route: Route) {
         self.turn_to(route, true);
@@ -397,7 +444,10 @@ impl Store {
 
     /// Follows the address that the browser went to.
     pub fn follow_address(self) {
-        self.arrive(Route::parse(&location().hash().unwrap_or_default()));
+        let route = Route::parse(&location().hash().unwrap_or_default());
+        let opens = self.shown.with_untracked(|s| *s != route.show);
+        self.bring(if opens { Part::Panel } else { Part::Graph });
+        self.arrive(route);
     }
 
     fn arrive(self, route: Route) {
@@ -413,12 +463,16 @@ impl Store {
     }
 
     pub fn set_scope(self, scope: Scope) {
+        self.bring(Part::Graph);
         let show = self.shown.get_untracked();
         self.go(Route { scope, show });
     }
 
     /// Opens something beside the graph.
     pub fn set_shown(self, show: Shown) {
+        if show != Shown::Nothing {
+            self.bring(Part::Panel);
+        }
         let scope = self.scope.get_untracked();
         self.go(Route { scope, show });
     }
@@ -439,6 +493,7 @@ impl Store {
         if self.pick(key) {
             return;
         }
+        self.bring(Part::Panel);
         let mut route = self.route.get_untracked();
         route.show = Shown::Artifact(key.to_string());
         if let (Some(a), false) = (self.now().get(key), untrack(|| self.holds(key))) {
@@ -479,6 +534,7 @@ impl Store {
 
     /// Turns the graph to an artifact and those around it.
     pub fn focus(self, key: &str) {
+        self.bring(Part::Graph);
         let (depth, direction) = self.reach.get_value();
         self.go(Route {
             scope: Scope::Around(Around { key: key.to_string(), depth, direction }),
@@ -654,6 +710,17 @@ impl Store {
             self.beside.set(false);
         }
         self.viewing.set(None);
+        self.bring(Part::Panel);
+    }
+
+    /// Shows a drawing in the place of the graph, or the graph again if it
+    /// shows already.
+    pub fn view_drawing(self, v: Viewing) {
+        let again = self.viewing.with_untracked(|now| now.as_ref().is_some_and(|now| now.name == v.name));
+        // In a narrow window, it was behind.
+        let close = again && !narrow();
+        self.viewing.set((!close).then_some(v));
+        self.bring(Part::Graph);
     }
 
     /// Opens an artifact for editing, with a change made to it already.

@@ -7,11 +7,11 @@
 use super::icons::{Icon, MarkIcon};
 use super::net;
 use super::phrase;
-use super::store::{Editing, Store, Viewing, store};
+use super::store::{Editing, Store, Viewing, narrow, store};
 use crate::drawing::{self, CLOSEST, Queue, Wanted};
 use crate::marks::Mark;
 use crate::route;
-use crate::scene::Camera;
+use crate::scene::{Camera, Fingers};
 use leptos::ev;
 use leptos::html;
 use leptos::mount::{UnmountHandle, mount_to};
@@ -287,13 +287,13 @@ impl Drawn {
         if let Some(choose) = self.choose {
             return choose.run((self.at.get_untracked(), line));
         }
-        store.viewing.set((!self.shows(store)).then(|| Viewing {
+        store.view_drawing(Viewing {
             name: self.name.clone(),
             source: self.source.get_untracked(),
             key: self.key.clone(),
             at: self.at.get_untracked(),
             ..Default::default()
-        }));
+        });
     }
 }
 
@@ -342,7 +342,7 @@ impl Figures {
         let pictured = figure.filter(|h| h.element.query_selector(".picture").is_ok_and(|p| p.is_some()));
         pictured
             .map(|h| {
-                if again || !h.drawn.shows(store) {
+                if again || narrow() || !h.drawn.shows(store) {
                     h.drawn.press(store, 1)
                 }
             })
@@ -657,6 +657,7 @@ pub fn Viewer() -> impl IntoView {
 
 /// How far the pointer moves before a press is a drag.
 const DRAG: f64 = 4.0;
+const FARTHEST: f64 = 0.1;
 
 /// A drawing in a window of its own, which the user zooms and pans as they do
 /// the graph.
@@ -725,7 +726,7 @@ fn Large() -> impl IntoView {
         let room = room.get_untracked();
         let p = p.unwrap_or(Point::new(room.w / 2.0, room.h / 2.0));
         near.set(true);
-        camera.update(|c| *c = c.zoomed_to(p, (c.zoom * factor).clamp(0.1, CLOSEST)));
+        camera.update(|c| *c = c.zoomed_to(p, (c.zoom * factor).clamp(FARTHEST, CLOSEST)));
     };
 
     // What the line at the cursor draws, which stays in view.
@@ -761,6 +762,7 @@ fn Large() -> impl IntoView {
     let drag = StoredValue::new(None::<(Point, Point, bool)>);
     let dragged = StoredValue::new(false);
     let grabbed = RwSignal::new(false);
+    let fingers = StoredValue::new(Fingers::default());
     let find = move |p: Point| {
         let p = camera.get_untracked().under(p);
         untrack(|| f.picture(|shown| drawing::part_at(&shown.parts, p.x, p.y).cloned())).flatten()
@@ -773,11 +775,18 @@ fn Large() -> impl IntoView {
             let _ = w.set_pointer_capture(e.pointer_id());
         }
         let p = at(&e);
-        drag.set_value(Some((p, p, false)));
+        // A second finger makes a pinch of what the first one started.
+        let more =
+            e.pointer_type() == "touch" && fingers.try_update_value(|f| f.down(e.pointer_id(), p)).unwrap_or_default();
+        drag.set_value((!more).then_some((p, p, false)));
         dragged.set_value(false);
     };
     let moved = move |e: ev::PointerEvent| {
         let p = at(&e);
+        if let Some(pinch) = fingers.try_update_value(|f| f.moved(e.pointer_id(), p)).flatten() {
+            near.set(true);
+            return camera.update(|c| *c = c.pinched(&pinch, FARTHEST, CLOSEST));
+        }
         let Some((start, last, moving)) = drag.get_value() else {
             let now = find(p).filter(|_| editing);
             if over.with_untracked(|o| *o != now) {
@@ -793,8 +802,10 @@ fn Large() -> impl IntoView {
             drag.set_value(Some((start, p, true)));
         }
     };
-    let up = move |_: ev::PointerEvent| {
-        dragged.set_value(drag.get_value().is_some_and(|(_, _, moving)| moving));
+    let up = move |e: ev::PointerEvent| {
+        fingers.try_update_value(|f| f.up(e.pointer_id()));
+        // A pinch left nothing to come up, and is no click either.
+        dragged.set_value(drag.get_value().is_none_or(|(_, _, moving)| moving));
         drag.set_value(None);
         grabbed.set(false);
     };

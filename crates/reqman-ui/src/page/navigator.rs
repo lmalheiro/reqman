@@ -601,12 +601,16 @@ pub fn TopBar() -> impl IntoView {
             </div>
             <button class="button" title="New artifact (N)" on:click=move |_| store.start_blank()>
                 <Icon name="plus" />
-                "New artifact"
+                <span class="word">"New artifact"</span>
             </button>
             <button class="tool" title="Read the files again" on:click=move |_| store.reload()>
                 <Icon name="reload" />
             </button>
-            <button class="tool" title="Keys and mouse (?)" on:click=move |_| store.dialog.set(Some(Dialog::Keys))>
+            <button
+                class="tool keys-help"
+                title="Keys and mouse (?)"
+                on:click=move |_| store.dialog.set(Some(Dialog::Keys))
+            >
                 <Icon name="keys" />
             </button>
             <button class="tool" title="Light or dark" on:click=move |_| store.turn_theme()>

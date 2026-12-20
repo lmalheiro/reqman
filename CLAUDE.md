@@ -198,6 +198,9 @@ the picture in the text and large in the place of the graph.
   therefore start with `./`. A machine without LaTeX keeps everything else of the editor
   (`Drawing::Unable`), and one without Python, `jinja2` or `dot` every drawing but the overview. The
   tests that run these programs check nothing where one is missing, as on CI.
+- A narrow window shows one part of the page at a time (`Part` in `store.rs`). Every action that opens
+  something says which comes to the front, with `Store::bring`. The width is in `NARROW` there and in the
+  media query of `assets/style.css`: change both.
 - A type's colour follows the order of the `\reqmantype` declarations (`--t0` to `--t8` in
   `assets/style.css`, checked for colour-blind readers in that order). Text never takes it, and a mark
   always has a shape and a word beside its colour (FRE-VIEW.NOCOLOUR-01).

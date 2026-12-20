@@ -620,6 +620,53 @@ impl Detail {
     }
 }
 
+/// The fingers on a picture, by the number that the browser gives each.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Fingers(Vec<(i32, Point)>);
+
+/// How two fingers move a picture: what lay in the middle between them goes
+/// along, and comes closer by a factor as they part.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pinch {
+    pub from: Point,
+    pub to: Point,
+    pub factor: f64,
+}
+
+impl Fingers {
+    /// Takes a finger that comes down. Says whether there are more than one.
+    pub fn down(&mut self, id: i32, at: Point) -> bool {
+        self.0.retain(|f| f.0 != id);
+        self.0.push((id, at));
+        self.0.len() > 1
+    }
+
+    /// Lets a finger go.
+    pub fn up(&mut self, id: i32) {
+        self.0.retain(|f| f.0 != id);
+    }
+
+    /// Follows a finger. One alone, or a third one, moves nothing here.
+    pub fn moved(&mut self, id: i32, at: Point) -> Option<Pinch> {
+        let i = self.0.iter().position(|f| f.0 == id)?;
+        let last = std::mem::replace(&mut self.0[i].1, at);
+        let other = match self.0[..] {
+            [a, b] => {
+                if i == 0 {
+                    b.1
+                } else {
+                    a.1
+                }
+            }
+            _ => return None,
+        };
+        let middle = |p: Point| Point::new((p.x + other.x) / 2.0, (p.y + other.y) / 2.0);
+        // Fingers that all but touch say nothing of how far they part.
+        let apart = |p: Point| (p.x - other.x).hypot(p.y - other.y).max(24.0);
+        Some(Pinch { from: middle(last), to: middle(at), factor: apart(at) / apart(last) })
+    }
+}
+
 /// How the scene lies in the window: a point of the scene shows at its
 /// coordinates times `zoom`, plus `x` and `y`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -656,6 +703,12 @@ impl Camera {
     pub fn zoomed_to(&self, p: Point, zoom: f64) -> Camera {
         let under = self.under(p);
         Camera { x: p.x - under.x * zoom, y: p.y - under.y * zoom, zoom }
+    }
+
+    /// Follows two fingers, between these limits of the zoom.
+    pub fn pinched(&self, p: &Pinch, farthest: f64, nearest: f64) -> Camera {
+        let moved = Camera { x: self.x + p.to.x - p.from.x, y: self.y + p.to.y - p.from.y, ..*self };
+        moved.zoomed_to(p.to, (self.zoom * p.factor).clamp(farthest, nearest))
     }
 
     /// Puts a point of the scene in the middle of the window.
@@ -895,6 +948,33 @@ mod tests {
         assert!(near(c.zoomed(p, 1.4).under(p), c.under(p)));
         assert_eq!(c.zoomed(p, 1e9).zoom, NEAREST);
         assert!(near(c.show(c.under(p)), p));
+    }
+
+    #[test]
+    fn two_fingers_keep_what_lies_under_them() {
+        let mut fingers = Fingers::default();
+        let start = [Point::new(100.0, 300.0), Point::new(300.0, 300.0)];
+        assert!(!fingers.down(1, start[0]));
+        assert_eq!(fingers.moved(1, start[0]), None, "one finger moves nothing here");
+        assert!(fingers.down(2, start[1]));
+        let first = Camera { x: 12.0, y: 34.0, zoom: 0.5 };
+        let held = start.map(|p| first.under(p));
+        let ends = [Point::new(60.0, 420.0), Point::new(460.0, 420.0)];
+        let mut c = first;
+        for i in [0, 1] {
+            c = c.pinched(&fingers.moved(i as i32 + 1, ends[i]).unwrap(), FARTHEST, NEAREST);
+        }
+        assert!((c.zoom - 1.0).abs() < 1e-9, "twice as far apart: {c:?}");
+        assert!(near(c.show(held[0]), ends[0]) && near(c.show(held[1]), ends[1]), "{c:?}");
+        // At the limit of the zoom, they still move it.
+        let far = Pinch { from: ends[0], to: start[0], factor: 100.0 };
+        let near_by = c.pinched(&far, FARTHEST, NEAREST);
+        assert!(near_by.zoom == NEAREST && near(near_by.show(c.under(ends[0])), start[0]));
+        assert!(fingers.down(3, start[0]) && fingers.moved(1, start[0]).is_none(), "a third one stops it");
+        for id in [3, 2, 1, 1] {
+            fingers.up(id);
+        }
+        assert_eq!(fingers, Fingers::default());
     }
 
     #[test]
