@@ -1,5 +1,5 @@
 //! LaTeX to Markdown, with the mapping of the predecessor's post-processor,
-//! extended to tables (ADR-INTEROP.IMPORT-02). What the mapping cannot
+//! extended to tables (FDS-INTEROP.READ-01). What the mapping cannot
 //! express is kept in a fenced block marked as LaTeX, and reported
 //! (FRE-INTEROP.LOSSLOCATE-02, FRE-INTEROP.LOSSORIGINAL-02).
 

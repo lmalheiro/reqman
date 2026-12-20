@@ -7,7 +7,7 @@ relationships:
   - ADR-COLLAB.CHANGESETS-01
   trace:
   - FDS-IMPACT.GENERATE-01
-  - SDS-MODEL.STORE-02
+  - SDS-MODEL.STORE-03
 coverage:
   satisfy:
   - IMP

@@ -32,6 +32,7 @@ title: Definitions
 - **Specification:** the artifacts and narrative sections of one project.
 - **Suspect:** the state of a dependent whose target has changed since the dependent was last reviewed.
 - **Test:** a procedure in the governed system's source code that a test runner executes, and that passes or fails, such as a Rust function marked as a test. A test case, by contrast, is an artifact of the specification, which tests carry out.
+- **Text format (of reqman):** the constructs that reqman reads and renders in the files of a specification, which [ADR-INTEROP.FORMAT-02](../artifacts/ADR/INTEROP.FORMAT.md) chooses. The files may hold other constructs, which the format does not express.
 - **Thread:** a sequence of messages that users post about an artifact or a change set.
 - **User:** a human user or an agent.
 - **View:** what a client displays of a specification or of source code: a graph, a diagram, an editor or a document.

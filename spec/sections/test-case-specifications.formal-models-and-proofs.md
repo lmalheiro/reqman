@@ -12,6 +12,6 @@ These test cases verify formal models and proofs as artifacts: their text, the p
 
 [TC-FORMAL.RUN-01](../artifacts/TC/FORMAL.RUN.md)
 
-[TC-FORMAL.AXIOMS-01](../artifacts/TC/FORMAL.AXIOMS.md)
+[TC-FORMAL.AXIOMS-02](../artifacts/TC/FORMAL.AXIOMS.md)
 
 [TC-FORMAL.STATEGRAPH-01](../artifacts/TC/FORMAL.STATEGRAPH.md)

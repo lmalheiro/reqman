@@ -177,7 +177,10 @@ A document that draws its own narrower `requirement` *kind*, distinct from
 `decision`/`design`, and names a separate umbrella term for the broader
 sense (e.g. `artifact`) is layering project vocabulary on top of the SysML
 vocabulary, not contradicting it. Resolve which sense is meant before
-treating a target-kind mismatch as a finding.
+treating a target-kind mismatch as a finding. A project may also set which
+roles each relationship connects, in its introduction or in `reqman.toml`
+(`[rules.roles.KIND]`; `reqman rules` prints the table in force). Its table
+then replaces the roles named below.
 
 - **G1** `\deriveReqt` connects one requirement-role artifact to another
   (`stakeholderRequirement`, `requirement`, `functionalRequirement`,
@@ -193,13 +196,19 @@ treating a target-kind mismatch as a finding.
   role (e.g. `designConstraint`, a design-stage `structuralRequirement`/
   `functionalRequirement`, or a terminal implementation artifact) — never
   one playing a requirement role, even if it happens to share a
-  requirement-family stereotype; target must play a requirement role.
+  requirement-family stereotype; target must play a requirement role. A
+  design that satisfies the decision it carries out is a finding only where
+  the document's own model has designs `\refine` their decisions (G4).
 - **G3** `\verify`'s source should play the test-case role (the document's
   terminal verification artifact, typically stereotyped `verify`), or
   another terminal verification artifact; a requirement-role artifact
   "verifying" another is a misused relation.
-- **G4** `\refine` is for elaboration by a non-requirement-role model element
-  (e.g. a `useCase` elaborating a `stakeholderRequirement`); if a
+- **G4** `\refine` points from the more detailed artifact to the broader one
+  that it works out: from a model element to a requirement (e.g. a `useCase`
+  elaborating a `stakeholderRequirement`), from a decision to a broader
+  decision, or from a design to the decision it carries out or to a broader
+  design. The other way round (a decision refining a design, a requirement
+  refining a decision) is a finding. If a
   requirement-role-to-requirement-role link adds constraint/detail, it
   should be `\deriveReqt` instead.
 - **G5** `\trace` overuse: a `\trace` where a specific relation fits is a

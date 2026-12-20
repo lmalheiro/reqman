@@ -4,10 +4,11 @@ status: draft
 title: Validation while editing
 coverage:
   refine:
-  - UC-EDIT.ARTIFACT-02: Show the author seeing breaches of the model rules as they write, and removing them before they submit.
+  - UC-EDIT.ARTIFACT-03: Show the author seeing breaches of the model rules as they write, and removing them before they submit.
   deriveReqt:
   - FRE-EDIT.BREACHAT-01: "Specify where and how a breach is shown: at the part of the edited content that holds it, naming the rule breached."
   - FRE-EDIT.BREACHWIDE-01: "Settle the reach of validation: breaches that the edit brings in through other artifacts, such as a cycle of relationships or a reference to an artifact removed meanwhile, are shown too."
+  - FRE-EDIT.BROKEN-01: "Settle which edits are refused rather than shown as breaches: those that would keep the specification from being read or published."
   - REQ
 ---
 

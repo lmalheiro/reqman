@@ -4,8 +4,8 @@ status: draft
 title: Change sets from the main line
 relationships:
   satisfy:
-  - ADR-ARCH.STORAGE-02
-  - ADR-MODEL.LOG-01
+  - ADR-ARCH.STORAGE-03
+  - ADR-MODEL.LOG-02
   - REQ-ARCH.COMMIT-01
   trace:
   - SDS-ARCH.WORKSTATION-02
@@ -16,7 +16,7 @@ coverage:
   - TC
 ---
 
-In the bootstrap release, the repository's main line is the log: the service on the workstation takes each step of the main line that reaches the repository's origin as one accepted change set ([ADR-ARCH.STORAGE-02](../ADR/ARCH.STORAGE.md), [ADR-MODEL.LOG-01](../ADR/MODEL.LOG.md)).
+In the bootstrap release, the repository's main line is the log: the service on the workstation takes each step of the main line that reaches the repository's origin as one accepted change set ([ADR-ARCH.STORAGE-03](../ADR/ARCH.STORAGE.md), [ADR-MODEL.LOG-02](../ADR/MODEL.LOG.md)).
 
 **Steps:**
 

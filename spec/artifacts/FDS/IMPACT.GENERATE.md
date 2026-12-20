@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-IMPACT.PROPAGATE-01
   trace:
-  - SDS-MODEL.CORE-01
+  - SDS-MODEL.CORE-02
 coverage:
   satisfy:
   - IMP

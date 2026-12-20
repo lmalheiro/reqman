@@ -7,8 +7,8 @@ relationships:
   - FRE-SCOPE.CARRY-01
   - FRE-SCOPE.ROLLBACK-01
   trace:
-  - ADR-MODEL.LOG-01
-  - ADR-INTEROP.FORMAT-01
+  - ADR-MODEL.LOG-02
+  - ADR-INTEROP.FORMAT-02
 coverage:
   satisfy:
   - FDS

@@ -8,7 +8,7 @@ relationships:
   - ADR-TENANT.AUTH-01
   - ADR-TENANT.ACCESS-01
   trace:
-  - SDS-MODEL.STORE-02
+  - SDS-MODEL.STORE-03
 coverage:
   satisfy:
   - IMP

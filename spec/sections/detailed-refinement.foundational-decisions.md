@@ -6,13 +6,13 @@ These decisions shape the rest: the tiers of the service, where a specification 
 
 [ADR-ARCH.TIERS-01](../artifacts/ADR/ARCH.TIERS.md)
 
-[ADR-ARCH.STORAGE-02](../artifacts/ADR/ARCH.STORAGE.md)
+[ADR-ARCH.STORAGE-03](../artifacts/ADR/ARCH.STORAGE.md)
 
-[ADR-INTEROP.FORMAT-01](../artifacts/ADR/INTEROP.FORMAT.md)
+[ADR-INTEROP.FORMAT-02](../artifacts/ADR/INTEROP.FORMAT.md)
 
 [ADR-MODEL.CORE-02](../artifacts/ADR/MODEL.CORE.md)
 
-[ADR-MODEL.LOG-01](../artifacts/ADR/MODEL.LOG.md)
+[ADR-MODEL.LOG-02](../artifacts/ADR/MODEL.LOG.md)
 
 [ADR-MODEL.RECORDS-01](../artifacts/ADR/MODEL.RECORDS.md)
 

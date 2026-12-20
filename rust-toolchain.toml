@@ -1,4 +1,4 @@
-# A stable release of the compiler, as SDS-ARCH.CRATES-01 and REQ-ARCH.STABLE-01 ask.
+# A stable release of the compiler, as SDS-ARCH.CRATES-02 and REQ-ARCH.STABLE-01 ask.
 [toolchain]
 channel = "1.98.1"
 # The front end of the editor is WebAssembly, and the core library must stay so.

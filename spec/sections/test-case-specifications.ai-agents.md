@@ -10,7 +10,7 @@ These test cases verify what agents reach of reqman: its operations as tools and
 
 [TC-AGENT.SURFACES-01](../artifacts/TC/AGENT.SURFACES.md)
 
-[TC-AGENT.CONTEXT-01](../artifacts/TC/AGENT.CONTEXT.md)
+[TC-AGENT.CONTEXT-02](../artifacts/TC/AGENT.CONTEXT.md)
 
 [TC-AGENT.APPROVAL-01](../artifacts/TC/AGENT.APPROVAL.md)
 

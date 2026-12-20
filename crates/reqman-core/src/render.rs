@@ -1,7 +1,7 @@
-//! Rendering: the Markdown that agents read (FDS-AGENT.CONTEXT-01,
-//! ADR-AGENT.CONTEXT-01), and Markdown to HTML for documents.
+//! Rendering: the Markdown that agents read (FDS-AGENT.CONTEXT-02,
+//! ADR-AGENT.CONTEXT-02), and Markdown to HTML for documents.
 
-// IMP-CORE.CONTEXT-01: satisfy FDS-AGENT.CONTEXT-01 steps 2 to 5: expectations, the walk up, down or both, the rendering of each artifact, and pages within a size with a cursor
+// IMP-CORE.CONTEXT-01: satisfy FDS-AGENT.CONTEXT-02 steps 2 to 5: expectations, the walk up, down or both, the rendering of each artifact, and pages within a size with a cursor
 // IMP-CORE.VIEWDATA-01: trace FRE-AGENT.VIEWDATA-01 the neighbourhood of an artifact as structured text, for agents
 
 use crate::check::obligation_met;
@@ -225,7 +225,7 @@ pub fn artifact_markdown(
 
 /// An agent's context: the requested artifact, the obligations of other
 /// artifacts that name it, and its neighbourhood, a page at a time
-/// (FDS-AGENT.CONTEXT-01).
+/// (FDS-AGENT.CONTEXT-02).
 pub fn context(
     state: &State,
     citations: &[Citation],

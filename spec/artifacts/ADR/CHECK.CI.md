@@ -12,7 +12,7 @@ relationships:
   - FRE-CONFLICT.HUMAN-01
   trace:
   - ADR-CHECK.REPORT-01
-  - ADR-ARCH.STORAGE-02
+  - ADR-ARCH.STORAGE-03
 coverage:
   satisfy:
   - FDS
@@ -25,7 +25,7 @@ coverage:
 - A developer or an agent runs the same command on a workstation, at the version of reqman that the project file pins, with the same result ([FRE-CHECK.LOCAL-01](../FRE/CHECK.LOCAL.md)).
 - Among its default rules, blocking by default, one compares the base and the head, and reports each edit that reqman would have generated and that the change lacks: the next version of an artifact whose title or body it alters, or the update of a reference to an artifact to which it gives a new version ([FRE-INTEROP.EXTVERSION-02](../FRE/INTEROP.EXTVERSION.md)).
 - A change whose commits name an agent as co-author fails if it adds a record that confirms, dismisses or resolves a conflict ([FRE-CONFLICT.HUMAN-01](../FRE/CONFLICT.HUMAN.md)).
-- On a pull request that carries an agent's change, known from the co-authors its commits name ([ADR-ARCH.STORAGE-02](ARCH.STORAGE.md)), and that alters an accepted or implemented artifact, or sets a status to accepted, the check fails until a human user who may approve has approved the pull request. It reads the approvals through the code host's API. Those who may approve are listed in the project file or, where the service holds the project, hold a role that allows approving ([FRE-AGENT.APPROVALREPO-01](../FRE/AGENT.APPROVALREPO.md)).
+- On a pull request that carries an agent's change, known from the co-authors its commits name ([ADR-ARCH.STORAGE-03](ARCH.STORAGE.md)), and that alters an accepted or implemented artifact, or sets a status to accepted, the check fails until a human user who may approve has approved the pull request. It reads the approvals through the code host's API. Those who may approve are listed in the project file or, where the service holds the project, hold a role that allows approving ([FRE-AGENT.APPROVALREPO-01](../FRE/AGENT.APPROVALREPO.md)).
 
 **Context:** [HLR-CHECK.CI-01](../HLR/CHECK.CI.md) fails a change that brings in a blocking breach. Edits made outside reqman enter as change sets ([HLR-INTEROP.EXTERNAL-01](../HLR/INTEROP.EXTERNAL.md)); an agent's changes to what the project has agreed on wait for a human ([HLR-AGENT.APPROVAL-01](../HLR/AGENT.APPROVAL.md)); and only a human user settles a conflict ([HLR-CONFLICT.RECORD-01](../HLR/CONFLICT.RECORD.md)).
 

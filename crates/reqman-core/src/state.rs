@@ -1,6 +1,6 @@
 //! The state of a specification: its project file, its artifacts by key, its
 //! narrative sections and its records, with indexes of the relationships in
-//! both directions (SDS-MODEL.CORE-01).
+//! both directions (SDS-MODEL.CORE-02).
 
 use crate::check::{Diagnostic, Place};
 use crate::format::{self, FileKind};
@@ -154,6 +154,7 @@ impl State {
         a.stereotype
             .clone()
             .or_else(|| self.project.type_of(&a.id.key.prefix).map(|t| t.stereotype.clone()))
+            .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "requirement".to_string())
     }
 

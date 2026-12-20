@@ -211,10 +211,9 @@ impl Workspace {
     /// the current commit.
     pub fn main_ref(&self, state: &State) -> Option<String> {
         let repo = self.repo().ok()?;
-        let branch = &state.project.project.main_branch;
-        [format!("refs/remotes/origin/{branch}"), branch.clone(), "HEAD".to_string()]
-            .into_iter()
-            .find(|r| repo.exists(r))
+        let branches = state.project.project.main_branches();
+        let remote = branches.iter().map(|b| format!("refs/remotes/origin/{b}"));
+        remote.chain(branches.iter().cloned()).chain(["HEAD".to_string()]).find(|r| repo.exists(r))
     }
 
     /// The change sets of the main line that touched the specification,

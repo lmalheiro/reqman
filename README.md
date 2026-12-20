@@ -18,11 +18,12 @@ specification of the tool that is to succeed it.
   toolchain, and it is a first draft: every artifact in it has the status
   `draft`.
 - **The implementation.** [`crates/`](crates/) holds an initial
-  implementation of reqman in Rust: the `reqman` program, which imports
-  this specification into its own text format (Markdown files with YAML
-  front matter, in [`spec/`](spec/)), checks it as continuous integration
-  would, traces it to code, analyses the impact of a change, serves agents
-  through an MCP server, and publishes it as HTML.
+  implementation of reqman in Rust: the `reqman` program, which checks this
+  specification as continuous integration would, traces it to code, analyses
+  the impact of a change, serves agents through an MCP server, and publishes
+  it as HTML. reqman's own format for a specification is LaTeX, but this
+  program does not read it directly yet: it works on a copy converted to
+  Markdown, in [`spec/`](spec/), which `reqman import` writes.
   [`docs/bootstrap-implementation-2026-12-06.md`](docs/bootstrap-implementation-2026-12-06.md)
   evaluates it against the bootstrap release.
 - **The editor.** `reqman-editor`, also in `crates/`, edits the LaTeX
@@ -43,7 +44,7 @@ specification of the tool that is to succeed it.
 | `docs/bootstrap-audit-2026-12-04.md` | An audit of the bootstrap release's artifacts below its high-level requirements, since applied. |
 | `docs/bootstrap-implementation-2026-12-06.md` | An evaluation of the initial implementation against the bootstrap release. |
 | `crates/` | The Rust workspace of reqman: `reqman-core` (the model and its rules, without input or output), `reqman-import`, `reqman-git`, `reqman-code`, `reqman-publish`, `reqman-ops`, `reqman-mcp` and `reqman-cli` (the `reqman` program). The editor is `reqman-editor` (the program and its local server), `reqman-ui` (its page, in WebAssembly), `reqman-layout` (the layout of the graph) and `reqman-api` (what the page and the server exchange). |
-| `spec/` | This specification in reqman's text format, generated from the LaTeX sources by `reqman import`. |
+| `spec/` | This specification converted to Markdown by `reqman import`, for the commands of `reqman`, which do not read LaTeX yet. |
 | `.github/workflows/reqman.yml` | Continuous integration: the tests, the core built for WebAssembly, and `reqman check`. |
 | `skills/` | Three agent skills for requirements: `req-writing`, `req-checking` and `reqman-context`. |
 | `CLAUDE.md` | Guidance for coding agents: the build pipeline and the rules that the tooling enforces. |
@@ -105,8 +106,9 @@ To draw diagrams, the editor runs `pdflatex`, with the packages that the
 document loads, and `pdftocairo` (in `poppler-utils`). The domain overview
 also takes Graphviz and `python3` with `jinja2`, as it does in the PDF. Where
 one of them is missing, the editor shows a diagram's code and says what is
-missing; everything else works. LaTeX runs without shell escape, so a document
-cannot start other programs through it.
+missing; everything else works. LaTeX runs so that a document cannot start
+other programs through it, nor open files outside the project and the TeX
+installation.
 
 The server behind the page answers only this machine, and only a page that
 holds the key in the address that the program prints.
@@ -127,12 +129,59 @@ main files of the others. To have two open at once, start it twice.
 
 - **Versions** are counted from the project's main branch in Git. In a folder
   without Git, the editor works, but an edit makes no new version.
-- **Rules** are reqman's defaults, unless the project holds a `reqman.toml`
-  that sets others. What a project breaches already does not keep you from
-  saving.
+- **Rules** are reqman's defaults, unless the project sets others, as below.
+  What a project breaches already does not keep you from saving.
 - **Layout**: what an edit adds follows the way that project's sources are
   written, such as their indentation and the order of their relationships and
   obligations.
+
+### Setting a project's rules
+
+A project that differs from reqman's defaults says where in a file named
+`reqman.toml`, at the root of its repository or in the folder of its main
+`.tex` file. Everything in it is optional. For example:
+
+```toml
+# What a relationship may connect: for each role of its source, the roles
+# that its target may have. Roles without a line keep reqman's default.
+[rules.roles.satisfy]
+design = ["requirement"]        # designs refine their decisions instead
+
+[rules.roles.refine]
+test-case = []                  # no test case refines anything
+
+# A rule switched off, or made blocking or not.
+[rules.override."code.stale-citation"]
+blocking = false
+
+# The role of a type, where its \reqmantype does not tell it.
+[[type]]
+prefix = "DSE"
+role = "decision"
+
+# Paths that the search for citations in the code leaves out.
+[source]
+exclude = [".claude/", "README.md"]
+```
+
+The roles are `requirement`, `use-case`, `decision`, `design`,
+`implementation` and `test-case`. By default:
+
+| Relationship | From | To |
+|---|---|---|
+| `deriveReqt` | a requirement | a requirement or a decision |
+| `refine` | a decision | a requirement or a decision |
+| | a design | a requirement, a decision or a design |
+| | any other artifact | a requirement |
+| `satisfy` | a decision | a requirement |
+| | a design | a requirement or a decision |
+| | an implementation | a requirement, a decision, a design or a test case |
+| `verify` | a test case | any artifact |
+| `trace`, `copies`, `conflictsWith` | any artifact | any artifact |
+
+The editor reads the file when it starts, and again when it changes.
+`reqman rules` lists the rules by their names, with the relationships that the
+project allows.
 
 ## Building and running reqman
 
@@ -152,7 +201,7 @@ cargo build --release && cargo test
 ```
 
 `reqman --help` lists every command. `spec/` is generated: the LaTeX
-sources in `docs/` remain the master copy of the specification, and
+sources in `docs/` are the only master copy of the specification, and
 CLAUDE.md gives the command that regenerates `spec/`.
 
 ## Building the specification

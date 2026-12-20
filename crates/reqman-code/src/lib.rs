@@ -33,11 +33,8 @@ pub fn scan<'a>(
     let project = &state.project;
     let implementation = project.implementation_prefixes();
     let declared = |p: &str| project.declares(p);
-    let tests = project
-        .source
-        .test_name
-        .as_deref()
-        .map(|form| TestNames::new(form, state.artifacts.values().map(|a| &a.id)));
+    let form = project.source.test_name.as_str();
+    let tests = (!form.is_empty()).then(|| TestNames::new(form, state.artifacts.values().map(|a| &a.id)));
     let mut out = Vec::new();
     for (path, content) in files {
         if excluded(path, spec_dir, state) || is_binary(content) {

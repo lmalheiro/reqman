@@ -217,12 +217,18 @@ before assuming "Requirement" excludes its decisions or designs.
 | Macro | Meaning (source → target) | Direction rule |
 |-------|---------------------------|----------------|
 | `\deriveReqt{ID}` | this req is derived from requirement ID | requirement-role → requirement-role, toward the more abstract/foundational originator (including a foundational decision a constraint derives from, per the document's own model) |
-| `\refine{ID}` | this element clarifies requirement ID | e.g. a use case elaborating a stakeholder requirement |
-| `\satisfy{ID}` | this design/impl element fulfils requirement ID | source must play a decision/design/implementation role, not a requirement role |
+| `\refine{ID}` | this element works ID out in more detail | from the more detailed artifact to the broader one: a use case → the requirement it elaborates; a decision → a broader decision; a design → the decision it carries out, or a broader design. Between two requirements, use `\deriveReqt` |
+| `\satisfy{ID}` | this design/impl element fulfils requirement ID | from the solution to the need: source must play a decision/design/implementation role, not a requirement role |
 | `\verify{ID}` | this test case validates requirement ID | source plays the test-case role |
 | `\trace{ID}` | general dependency | last resort when nothing fits |
 | `\copies{ID}` | exact textual copy of master ID | text must match master verbatim |
 | `\conflictsWith{ID}` | declared conflict | must come with a resolution plan in prose |
+
+A project can set its own table: in its introduction, and for reqman in
+`reqman.toml`, under `[rules.roles.KIND]` (`reqman rules` prints the table in
+force). Where that table and this one differ, follow the project's. By
+default reqman also lets a design `\satisfy` the decision it carries out. Do
+as the document's other designs do, and don't mix the two ways.
 
 Derivation guidance:
 - **Multi-source `\deriveReqt` is allowed and often right** — a child may

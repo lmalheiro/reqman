@@ -8,7 +8,7 @@ These test cases verify the parts of a specification and their rules: identifier
 
 [TC-MODEL.IDENT-02](../artifacts/TC/MODEL.IDENT.md)
 
-[TC-MODEL.TYPES-01](../artifacts/TC/MODEL.TYPES.md)
+[TC-MODEL.TYPES-02](../artifacts/TC/MODEL.TYPES.md)
 
 [TC-MODEL.RELATIONS-02](../artifacts/TC/MODEL.RELATIONS.md)
 
@@ -24,4 +24,4 @@ These test cases verify the parts of a specification and their rules: identifier
 
 [TC-MODEL.CORE-01](../artifacts/TC/MODEL.CORE.md)
 
-[TC-MODEL.STORE-02](../artifacts/TC/MODEL.STORE.md)
+[TC-MODEL.STORE-03](../artifacts/TC/MODEL.STORE.md)

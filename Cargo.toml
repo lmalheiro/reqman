@@ -1,4 +1,4 @@
-# reqman's Cargo workspace (SDS-ARCH.CRATES-01). The crates that hold the
+# reqman's Cargo workspace (SDS-ARCH.CRATES-02). The crates that hold the
 # model and its rules read no files and open no connections, so that every
 # tier, the WebAssembly front end included, compiles the same code.
 [workspace]

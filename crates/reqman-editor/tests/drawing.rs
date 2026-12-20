@@ -1,6 +1,8 @@
 //! Drawings as LaTeX itself draws them. Where a machine has no LaTeX, or no
 //! `pdftocairo`, these tests check nothing.
 
+// IMP-TEST.PICTURE-01: satisfy TC-VIEW.PICTURE-01 partial: steps 4 and 5 and the lines of step 3, on small documents; the limit of time and a service's accounts are left for later
+
 mod common;
 
 use common::{Fixture, NEEDS};
@@ -120,6 +122,52 @@ fn nothing_runs_other_programs_or_stays_behind() {
     drawings.stop();
     let endless = "\\begin{picture}(9,9)\\def\\a{\\a}\\a\\end{picture}";
     assert!(matches!(drawings.draw(&document, endless), Drawing::Stopped { line: None, .. }));
+}
+
+#[test]
+fn a_drawing_reads_and_writes_only_where_it_may() {
+    let Some((dir, mut document)) = document(PLAIN) else { return };
+    let drawings = Drawings::new();
+    let source = |passage: &str| {
+        "\\begin{picture}(90,20)\\put(0,5){\\mbox{Alpha %\nPASSAGE}}\\end{picture}".replace("PASSAGE", passage)
+    };
+    // Beside the main file, and below.
+    document.directory = dir.path().join("doc");
+    std::fs::create_dir_all(document.directory.join("parts")).unwrap();
+    std::fs::write(document.directory.join("parts/word.tex"), "Beta").unwrap();
+    std::fs::write(dir.path().join("secret.tex"), "Beta").unwrap();
+    let alone = picture(drawings.draw(&document, &source("")));
+    let both = picture(drawings.draw(&document, &source("\\input{parts/word}")));
+    assert!(both.parts[0].width > 1.5 * alone.parts[0].width, "{:?} {:?}", alone.parts, both.parts);
+    // Not above it, by whatever way, and not by an absolute path.
+    let secret = dir.path().join("secret").display().to_string();
+    for file in ["../secret", "parts/../../secret", &secret] {
+        let drawing = drawings.draw(&document, &source(&format!("\\input{{{file}}}")));
+        assert!(matches!(&drawing, Drawing::Stopped { message, .. } if message.contains("not found")), "{drawing:?}");
+        let asked = format!("\\newread\\r\\openin\\r={file} \\ifeof\\r\\else Beta\\fi");
+        assert_eq!(picture(drawings.draw(&document, &source(&asked))).parts, alone.parts, "{file}");
+    }
+    let made = dir.path().join("made.txt");
+    for file in ["../made.txt", made.to_str().unwrap()] {
+        let writes = format!("\\newwrite\\w\\immediate\\openout\\w={file} \\immediate\\write\\w{{x}}");
+        let drawing = drawings.draw(&document, &source(&writes));
+        assert!(matches!(drawing, Drawing::Stopped { .. }), "{drawing:?}");
+        assert!(!made.exists());
+    }
+}
+
+#[test]
+fn the_project_may_have_files_of_the_same_names() {
+    let Some((dir, mut document)) = document(&format!("{PLAIN}\\input{{preamble}}\n")) else { return };
+    let source = "\\begin{picture}(90,20)\\put(0,5){\\mbox{\\word}}\\end{picture}";
+    for name in ["drawing.tex", "source.tex"] {
+        std::fs::write(dir.path().join(name), "Something else.").unwrap();
+    }
+    std::fs::write(dir.path().join("preamble.tex"), "\\newcommand{\\word}{Alpha}").unwrap();
+    let p = picture(Drawings::new().draw(&document, source));
+    document.preamble = format!("{PLAIN}\\newcommand{{\\word}}{{Alpha}}\n");
+    document.directory = dir.path().join("elsewhere");
+    assert_eq!(p, picture(Drawings::new().draw(&document, source)));
 }
 
 #[test]

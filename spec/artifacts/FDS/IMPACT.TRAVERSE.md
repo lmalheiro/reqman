@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-IMPACT.GRAPH-01
   trace:
-  - SDS-MODEL.CORE-01
+  - SDS-MODEL.CORE-02
   - FDS-CODE.SCAN-02
 coverage:
   satisfy:

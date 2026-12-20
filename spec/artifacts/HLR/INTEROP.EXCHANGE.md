@@ -10,7 +10,7 @@ coverage:
   - FRE-INTEROP.ROUNDTRIP-01: "Settle what a round trip keeps: an artifact that comes back from another tool is matched to the artifact it left as."
   - FRE-INTEROP.EXCHLOSS-01: Report what of each artifact an exchange could not carry, in either direction.
   satisfy:
-  - ADR-INTEROP.EXCHANGE-01: Choose the standards through which reqman exchanges specifications with other tools (ReqIF, OSLC, or another), what each exchange keeps and loses of reqman's model, and how reqman's versioned identifiers map to the lasting identities those standards expect (see the ReqIF and OSLC appendices).
+  - ADR-INTEROP.EXCHANGE-02: Choose the standards through which reqman exchanges specifications with other tools (ReqIF, OSLC, or another), what each exchange keeps and loses of reqman's model, and how reqman's versioned identifiers map to the lasting identities those standards expect (see the ReqIF and OSLC appendices).
 ---
 
 reqman shall exchange a project's specification with other requirement-management tools, in both directions, keeping each artifact's identifier, type, status, title and relationships, and the text of its body.

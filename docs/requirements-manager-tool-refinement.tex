@@ -36,7 +36,7 @@ alternative flows that branch from its steps, and the outcome. The steps say
 what the actors do and what reqman does in response; the requirements the
 use case refines say what reqman must do.
 
-\begin{requirement}{UC-SCOPE.BOOTSTRAP-02}[draft][useCase]{Develop reqman with reqman}
+\begin{requirement}{UC-SCOPE.BOOTSTRAP-03}[draft][useCase]{Develop reqman with reqman}
 The reqman development team takes this specification over from the LaTeX
 toolchain into the bootstrap release, and specifies the next release with
 it.
@@ -53,11 +53,11 @@ repository, written with \texttt{reqman.sty}.
   \item A developer imports this specification into a project of the
     bootstrap release (\reqref{UC-INTEROP.IMPORT-02}), and compares the
     result with the predecessor's tracing report.
-  \item From then on, the repository holds the specification in the text
-    format that the bootstrap release reads and writes, and the developers
-    build it with reqman alone.
+  \item The sources stay in the repository as they are, in the text format
+    that the bootstrap release reads and writes. From then on, the developers
+    edit, check and publish the specification with reqman alone.
   \item A developer writes the artifacts of the next release in the desktop
-    client (\reqref{UC-EDIT.ARTIFACT-02}), in change sets.
+    client (\reqref{UC-EDIT.ARTIFACT-03}), in change sets.
   \item Coding agents implement them, citing the artifacts in the code
     (\reqref{UC-AGENT.CODE-01}); continuous integration checks each pull
     request (\reqref{UC-CHECK.CI-01}).
@@ -71,13 +71,13 @@ repository, written with \texttt{reqman.sty}.
 \textbf{Alternative flows:}
 \begin{itemize}
     \item At step 1, the import reports constructs that reqman's text format
-    cannot express, such as this document's TikZ figures. The developers
+    cannot express, such as a macro that this document defines. The developers
     rewrite them in reqman's text format before going on.
 \end{itemize}
 
 \textbf{Outcome:} the next release of reqman is specified, checked and
-traced with the bootstrap release, and the LaTeX toolchain is no longer
-needed.
+traced with the bootstrap release, and the predecessor's post-processor and
+scripts are no longer needed.
 
 \refine{HLR-SCOPE.BOOTSTRAP-01}
 \reqcover{verify}{TC}
@@ -149,9 +149,9 @@ sets, by whom and when.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{UC-EDIT.ARTIFACT-02}[draft][useCase]{Write an artifact}
+\begin{requirement}{UC-EDIT.ARTIFACT-03}[draft][useCase]{Write an artifact}
 An author adds an artifact to a specification, and alters another, in a
-client, without writing markup.
+client, without writing markup outside the bodies.
 
 \textbf{Actor:} an author, a human user.
 
@@ -198,7 +198,8 @@ client, without writing markup.
 \end{itemize}
 
 \textbf{Outcome:} the change set holds the new artifact and the altered one,
-free of breaches of the model rules, and the author wrote no markup.
+free of breaches of the model rules, and the author wrote markup in their
+bodies only.
 
 \refine{HLR-EDIT.STRUCTURED-01}
 \refine{HLR-EDIT.VALIDATE-01}
@@ -955,7 +956,7 @@ An author groups edits into a change set and submits it.
 \textbf{Main flow:}
 \begin{enumerate}
   \item The author starts a change set, describing its purpose.
-  \item The author makes the edits (\reqref{UC-EDIT.ARTIFACT-02}).
+  \item The author makes the edits (\reqref{UC-EDIT.ARTIFACT-03}).
   \item The author submits the change set.
   \item The change set gets the approvals that the project requires
     (\reqref{UC-COLLAB.REVIEW-01}), and reqman accepts it, applying all its
@@ -1615,6 +1616,64 @@ does: line by line in the repository (\reqref{HLR-INTEROP.VCS-01}), and
 readable by agents (\reqref{FRE-AGENT.DIAGRAMS-01}).
 
 \deriveReqt{HLR-EDIT.RICH-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.INPLACE-01}[draft][functionalRequirement]{Edits keep the rest of the text}
+WHEN reqman writes an edit of an artifact to the specification's files,
+reqman shall change in those files only the passages that state what the
+edit changes.
+
+A passage states one attribute, one relationship or one obligation of an
+artifact, or is one line of its body. What reqman generates for an edit,
+such as the artifact's next version and the updates of the references to
+it, is part of the edit.
+
+\emph{Rationale:} authors lay out and comment the text of a specification,
+and reviewers read its differences in pull requests. An edit made in reqman
+must read there as one made by hand. \reqref{FRE-INTEROP.STABLE-01} keeps
+the artifacts that a change set leaves unaltered; this requirement keeps the
+rest of an artifact that it alters.
+
+\deriveReqt{HLR-INTEROP.VCS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.ADDITIONS-01}[draft][functionalRequirement]{Additions laid out like the rest}
+WHEN reqman adds an artifact, a relationship or an obligation to the
+specification's files, reqman shall lay the addition out as most artifacts
+of that specification lay out theirs.
+
+The layout is the order of relationships and obligations, whether a blank
+line stands between the two, the space that starts each line, and whether
+long statements take several lines.
+
+\emph{Rationale:} each project writes its specification in a way of its own.
+An addition laid out in another way would stand out in every review, and
+have its readers look for a meaning that it does not have.
+
+\deriveReqt{HLR-INTEROP.VCS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.BROKEN-01}[draft][functionalRequirement]{No edit that breaks the document}
+IF an edit brings into an artifact a construct that would keep the
+specification from being read or published, THEN reqman shall refuse to
+write the edit, naming the construct and its place.
+
+Such constructs are those that reqman can tell for certain, a list that its
+designs give. One that only LaTeX can judge, such as a macro that reqman
+does not know, is not among them, and is shown as a doubt. Nor is one that
+the artifact held before the edit.
+
+\emph{Rationale:} one mistake in one artifact can stop the publication of
+the whole specification, and today an author finds it only when the document
+is built (\reqref{HLR-EDIT.STRUCTURED-01}).
+
+\deriveReqt{HLR-EDIT.VALIDATE-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}

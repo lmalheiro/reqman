@@ -4,7 +4,7 @@ status: draft
 title: Editing without markup
 coverage:
   refine:
-  - UC-EDIT.ARTIFACT-02: "Show an author adding an artifact, and altering another, in a client: setting their attributes, writing their bodies, relating them to other artifacts and declaring their coverage, without writing markup."
+  - UC-EDIT.ARTIFACT-03: "Show an author adding an artifact, and altering another, in a client: setting their attributes, writing their bodies, relating them to other artifacts and declaring their coverage, without writing markup."
   deriveReqt:
   - FRE-EDIT.ATTRIBUTES-01: Specify how a human user sets identifier, type, stereotype, status and title, choosing type, stereotype and status among the values the project allows.
   - FRE-EDIT.LINKS-01: Specify how a human user adds and removes relationships and coverage obligations by choosing their kind and their target or type, and writing their note or reason.

@@ -1,7 +1,7 @@
 //! The editor of an artifact's body: CodeMirror, which `codemirror/index.js`
 //! wraps, with buttons for what a body may hold.
 
-// IMP-UI.BODY-01: satisfy ADR-EDIT.EDITOR-01 partial: forms for the attributes, the relationships and the obligations, and the body in CodeMirror beside its preview; the body is LaTeX, which the files hold, until the specification moves to Markdown
+// IMP-UI.BODY-01: satisfy ADR-EDIT.EDITOR-02 partial: forms for the attributes, the relationships and the obligations, and the body's LaTeX in CodeMirror beside its preview; the checks run in the editor's local server, not yet in the page
 
 use super::icons::Icon;
 use super::store::{Editing, store};

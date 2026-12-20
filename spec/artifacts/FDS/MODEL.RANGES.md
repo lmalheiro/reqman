@@ -4,9 +4,9 @@ status: draft
 title: Comparing parameter ranges
 relationships:
   satisfy:
-  - ADR-MODEL.PARAMETERS-01
+  - ADR-MODEL.PARAMETERS-02
   trace:
-  - SDS-INTEROP.PROJECTFILE-01
+  - SDS-INTEROP.PROJECTFILE-02
 coverage:
   satisfy:
   - IMP
@@ -14,7 +14,7 @@ coverage:
   - TC
 ---
 
-The core library compares as intervals the ranges that artifacts state of each parameter, and shows each range in the text that refers to it ([ADR-MODEL.PARAMETERS-01](../ADR/MODEL.PARAMETERS.md)).
+The core library compares as intervals the ranges that artifacts state of each parameter, and shows each range in the text that refers to it ([ADR-MODEL.PARAMETERS-02](../ADR/MODEL.PARAMETERS.md)).
 
 **Steps:**
 

@@ -2,11 +2,12 @@
 //! file, what each of its parts says, and a rewriting that touches only the
 //! parts that differ.
 //!
-//! While the LaTeX is a specification's master copy, an editor has to write
-//! there. Every byte that an edit does not concern stays as it was, so that a
-//! difference shows the edit and nothing else (FRE-INTEROP.STABLE-01).
+//! The LaTeX is a specification's only master copy, so an edit is written
+//! there (ADR-EDIT.INPLACE-01). Every byte that an edit does not concern stays
+//! as it was, so that a difference shows the edit and nothing else
+//! (FRE-EDIT.INPLACE-01).
 
-// IMP-IMPORT.SOURCE-01: trace FRE-INTEROP.STABLE-01 the same rule, kept for the LaTeX master: an edit rewrites only the parts it changes
+// IMP-IMPORT.SOURCE-01: satisfy FDS-EDIT.INPLACE-01 partial: steps 1 to 5 and the refusals: the passages of an artifact, the texts that replace them, and what would break the document
 
 use crate::convert::LOSS_ENVS;
 use crate::latex;

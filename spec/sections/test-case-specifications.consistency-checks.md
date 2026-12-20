@@ -12,7 +12,7 @@ These test cases verify the checks of a specification: the report and its sectio
 
 [TC-CHECK.REPORT-01](../artifacts/TC/CHECK.REPORT.md)
 
-[TC-CHECK.STRUCTURE-01](../artifacts/TC/CHECK.STRUCTURE.md)
+[TC-CHECK.STRUCTURE-02](../artifacts/TC/CHECK.STRUCTURE.md)
 
 [TC-CHECK.WRITING-01](../artifacts/TC/CHECK.WRITING.md)
 
@@ -20,6 +20,6 @@ These test cases verify the checks of a specification: the report and its sectio
 
 [TC-CHECK.ADOPT-01](../artifacts/TC/CHECK.ADOPT.md)
 
-[TC-CHECK.PIPELINE-01](../artifacts/TC/CHECK.PIPELINE.md)
+[TC-CHECK.PIPELINE-02](../artifacts/TC/CHECK.PIPELINE.md)
 
 [TC-CHECK.CICHECK-02](../artifacts/TC/CHECK.CICHECK.md)

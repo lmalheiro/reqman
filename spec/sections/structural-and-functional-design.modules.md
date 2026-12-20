@@ -8,4 +8,4 @@ These designs give a specification's package in its source project, and the flow
 
 [FDS-MODULE.RELEASE-01](../artifacts/FDS/MODULE.RELEASE.md)
 
-[FDS-MODULE.RESOLVE-01](../artifacts/FDS/MODULE.RESOLVE.md)
+[FDS-MODULE.RESOLVE-02](../artifacts/FDS/MODULE.RESOLVE.md)

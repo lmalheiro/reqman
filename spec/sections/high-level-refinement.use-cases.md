@@ -4,13 +4,13 @@ title: Use Cases
 
 Each use case names its actors and goal, then gives a main flow, the alternative flows that branch from its steps, and the outcome. The steps say what the actors do and what reqman does in response; the requirements the use case refines say what reqman must do.
 
-[UC-SCOPE.BOOTSTRAP-02](../artifacts/UC/SCOPE.BOOTSTRAP.md)
+[UC-SCOPE.BOOTSTRAP-03](../artifacts/UC/SCOPE.BOOTSTRAP.md)
 
 [UC-SCOPE.MIGRATE-01](../artifacts/UC/SCOPE.MIGRATE.md)
 
 [UC-MODEL.HISTORY-01](../artifacts/UC/MODEL.HISTORY.md)
 
-[UC-EDIT.ARTIFACT-02](../artifacts/UC/EDIT.ARTIFACT.md)
+[UC-EDIT.ARTIFACT-03](../artifacts/UC/EDIT.ARTIFACT.md)
 
 [UC-CHECK.AUDIT-01](../artifacts/UC/CHECK.AUDIT.md)
 

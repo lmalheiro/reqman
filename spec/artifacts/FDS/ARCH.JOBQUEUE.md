@@ -7,7 +7,7 @@ relationships:
   - REQ-ARCH.JOBS-01
   trace:
   - SDS-ARCH.INSTANCE-01
-  - SDS-MODEL.STORE-02
+  - SDS-MODEL.STORE-03
 coverage:
   satisfy:
   - IMP

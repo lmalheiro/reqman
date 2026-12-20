@@ -9,12 +9,6 @@ use crate::model::RelKind;
 use serde::{Serialize, Serializer};
 use std::collections::HashMap;
 
-impl Serialize for RelKind {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(self.name())
-    }
-}
-
 impl Serialize for crate::ident::Key {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         s.collect_str(self)

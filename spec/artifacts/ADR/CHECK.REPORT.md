@@ -36,4 +36,4 @@ The report is JSON, with a published schema. The clients, the documents, the com
 - A text report for each reader, as the predecessor's: easy to read, hard for programs and agents to use, and written again for each reader.
 - SARIF as the only format: made for code, it places breaches in files and lines, not in artifacts and their versions.
 
-**Consequences:** every diagnostic carries its place, so the editor shows a breach where it lies ([ADR-EDIT.EDITOR-01](EDIT.EDITOR.md)), and continuous integration compares the breaches of two revisions ([ADR-CHECK.CI-02](CHECK.CI.md)).
+**Consequences:** every diagnostic carries its place, so the editor shows a breach where it lies ([ADR-EDIT.EDITOR-02](EDIT.EDITOR.md)), and continuous integration compares the breaches of two revisions ([ADR-CHECK.CI-02](CHECK.CI.md)).

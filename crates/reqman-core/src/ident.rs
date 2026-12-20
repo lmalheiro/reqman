@@ -5,7 +5,7 @@
 //! capital letters and digits joined by dots, and a version that is a positive
 //! number with one spelling. The key is the identifier without its version.
 
-// IMP-CORE.IDENT-01: satisfy SDS-MODEL.CORE-01 the ident module: identifiers, keys and versions
+// IMP-CORE.IDENT-01: satisfy SDS-MODEL.CORE-02 the ident module: identifiers, keys and versions
 
 use std::fmt;
 use std::str::FromStr;

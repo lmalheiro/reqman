@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: ReqIF first, OSLC deferred
 relationships:
@@ -15,7 +15,7 @@ coverage:
 
 **Decision:** reqman exchanges specifications with other tools through files in ReqIF 1.2, in both directions. OSLC waits for the stakeholder's answer on links to resources in other tools ([Open Questions](../../sections/introduction.open-questions.md)).
 
-- Each artifact is a specification object whose identifier lasts: reqman derives it from the project and the artifact's key, so that it does not change with the artifact's version, which travels as an attribute, with the type, status, stereotype and title. Relationships are specification relations, with one relation type per kind. Bodies travel as XHTML rendered from their Markdown, and as the Markdown itself, in an attribute of its own, for a reqman at the other end.
+- Each artifact is a specification object whose identifier lasts: reqman derives it from the project and the artifact's key, so that it does not change with the artifact's version, which travels as an attribute, with the type, status, stereotype and title. Relationships are specification relations, with one relation type per kind. Bodies travel as XHTML rendered from their LaTeX, and as the LaTeX itself, in an attribute of its own, for a reqman at the other end.
 - An exchange document holds a specification, or the public interface of a release ([HLR-MODULE.INTERFACE-01](../HLR/MODULE.INTERFACE.md)).
 - Artifacts that come back are matched to those that left by their lasting identifiers ([FRE-INTEROP.ROUNDTRIP-01](../FRE/INTEROP.ROUNDTRIP.md)), and the alterations made in the other tool enter as one change set, in which they take their next versions.
 - An exchange reports, for each artifact, what it could not carry, such as coverage obligations, history, or mathematics and diagrams that the other tool shows as text ([FRE-INTEROP.EXCHLOSS-01](../FRE/INTEROP.EXCHLOSS.md)).

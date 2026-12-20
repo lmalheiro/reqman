@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Crates of reqman's workspace
 relationships:
@@ -17,13 +17,13 @@ reqman's code is one Cargo workspace. Its crates, and the direction of the depen
 
 **Elements:**
 
-- `reqman-core`: the model, its rules and every computation over it ([SDS-MODEL.CORE-01](MODEL.CORE.md)).
+- `reqman-core`: the model, its rules and every computation over it ([SDS-MODEL.CORE-02](MODEL.CORE.md)).
 - `reqman-layout`: the layered layout of graphs and diagrams.
 - `reqman-codemodel`: the model of code and its format ([SDS-CODE.MODEL-01](CODE.MODEL.md)).
 - `reqman-store`: the tables of the store and their queries, for PostgreSQL and SQLite, with the job queue and the events.
 - `reqman-git`: the reading and writing of repositories: revisions, commits, branches, fetches and pushes.
 - `reqman-code`: the citation scan, the reader of Rust and the host of language extensions.
-- `reqman-publish`: the rendering of documents and their printing.
+- `reqman-publish`: the rendering of documents, and the runs of LaTeX that set and draw them.
 - `reqman-service`: the HTTP API, the event channel, the job runner and the sync workers.
 - `reqman-mcp`: the MCP server.
 - `reqman-api`: the client of the HTTP API, generated from its OpenAPI document, which the front end, the commands, the MCP server and the tests use.

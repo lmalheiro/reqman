@@ -7,15 +7,20 @@
 //! and, where the edit alters the artifact, its next version and every
 //! reference to it.
 
+// IMP-EDITOR.OPEN-01: satisfy FDS-INTEROP.READ-01 partial: step 1, the main file and the project file, and the last state that could be read
+// IMP-EDITOR.SAVE-01: satisfy FDS-EDIT.INPLACE-01 partial: steps 5 to 8 and the failures: an edit applied in memory, read again, checked, and written to the files, all or none; and taken back
+
 use crate::overview::Overview;
 use crate::problems::{self, Placed};
 use crate::{drawing, text};
 use reqman_api as api;
-use reqman_core::check::{self, Diagnostic, Input, Report};
+use reqman_core::check::{self, Diagnostic, Input, Place, Report};
 use reqman_core::cite::Citation;
 use reqman_core::ident::{Ident, Key, without_versions};
 use reqman_core::marks::{self, AlterationKind};
-use reqman_core::model::{AgentsConfig, Artifact, ObTarget, Placement, RelKind, RulesConfig, SourceConfig, Status};
+use reqman_core::model::{
+    AgentsConfig, Artifact, ObTarget, Placement, RelKind, Role, RulesConfig, SourceConfig, Status,
+};
 use reqman_core::{State, edits, format, render};
 use reqman_git::Repo;
 use reqman_import::label::Home;
@@ -33,15 +38,20 @@ type Files = BTreeMap<String, String>;
 /// What the project file sets, if the repository holds one, and otherwise
 /// the defaults.
 struct Config {
+    /// The project file with its text, or where one would stand.
+    file: PathBuf,
+    text: Option<String>,
     options: Options,
+    /// The roles that it gives to types, by their prefix.
+    roles: BTreeMap<String, Role>,
     rules: RulesConfig,
     source: SourceConfig,
     agents: AgentsConfig,
     /// The directory of the converted specification, which the scan of the
     /// code leaves out.
     converted: String,
-    /// The main branch, if the project's file names it.
-    main_branch: Option<String>,
+    /// The names that the main branch may have, the likeliest first.
+    main_branches: Vec<String>,
 }
 
 /// The state that versions and changes are counted from: where the current
@@ -197,36 +207,50 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 }
 
 impl Config {
+    /// The project file, or else where one is looked for first, and the
+    /// directory that it marks.
+    fn find(root: &Path) -> (PathBuf, String) {
+        match reqman_ops::Workspace::open(root, None) {
+            Ok(w) => (w.spec_path().join(format::PROJECT_FILE), w.spec_dir),
+            Err(_) => (root.join(format::PROJECT_FILE), String::new()),
+        }
+    }
+
     fn read(root: &Path, main: &str) -> Result<Config, String> {
         let documents = documents(root, main);
-        let mut config = Config {
-            options: Options { exclude: documents.clone(), keep_labels: true, ..Default::default() },
-            rules: RulesConfig::default(),
-            source: SourceConfig::default(),
-            agents: AgentsConfig::default(),
-            converted: String::new(),
-            main_branch: None,
+        let (file, converted) = Config::find(root);
+        let wrong = |e: String| format!("{}: {e}", file.strip_prefix(root).unwrap_or(&file).display());
+        let text = match std::fs::read_to_string(&file) {
+            Ok(text) => Some(text),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(wrong(e.to_string())),
         };
-        config.source.test_name = Some("{prefix}_{subid}_{version}".to_string());
-        if let Ok(w) = reqman_ops::Workspace::open(root, None) {
-            let file = w.spec_path().join(format::PROJECT_FILE);
-            let wrong = |e: String| format!("{}: {e}", file.display());
-            let text = std::fs::read_to_string(&file).map_err(|e| wrong(e.to_string()))?;
-            let project = format::parse_project(&text).map_err(wrong)?;
-            config.options.project_id = project.project.id;
-            config.rules = project.rules;
-            config.source = project.source;
-            config.agents = project.agents;
-            config.main_branch = Some(project.project.main_branch);
-            config.converted = w.spec_dir;
-        }
-        config.source.exclude.extend(documents);
-        Ok(config)
+        let mut project = format::parse_project(text.as_deref().unwrap_or_default()).map_err(wrong)?;
+        project.source.exclude.extend(documents.iter().cloned());
+        Ok(Config {
+            file,
+            text,
+            options: Options {
+                project_id: project.project.id.clone(),
+                exclude: documents,
+                keep_labels: true,
+                ..Default::default()
+            },
+            main_branches: project.project.main_branches(),
+            roles: project.types.into_iter().map(|t| (t.prefix, t.role)).collect(),
+            rules: project.rules,
+            source: project.source,
+            agents: project.agents,
+            converted,
+        })
     }
 
     fn import(&self, main: &str, read: &dyn Fn(&str) -> Result<String, String>) -> Result<Imported, String> {
         let mut imported = reqman_import::import(main, read, &self.options)?;
         let project = &mut imported.state.project;
+        for t in &mut project.types {
+            t.role = self.roles.get(&t.prefix).copied().unwrap_or(t.role);
+        }
         project.rules = self.rules.clone();
         project.source = self.source.clone();
         project.agents = self.agents.clone();
@@ -383,10 +407,11 @@ impl Session {
         self.seen = seen(self.watched().into_iter());
     }
 
-    /// The files whose changes matter: the sources, and the logs of the
-    /// branches that the base depends on.
+    /// The files whose changes matter: the sources, the project file, and the
+    /// logs of the branches that the base depends on.
     fn watched(&self) -> Vec<PathBuf> {
         let mut out: Vec<PathBuf> = self.now.files.keys().map(|f| self.root.join(f)).collect();
+        out.push(self.config.file.clone());
         if self.repo.is_some() {
             let logs = self.root.join(".git/logs");
             out.push(logs.join("HEAD"));
@@ -396,13 +421,9 @@ impl Session {
     }
 
     /// The branches that may hold the main line, the likeliest first, by
-    /// reference and by name. Unless the project's file names the branch, it
-    /// is one of the two that a new repository starts with.
+    /// reference and by name.
     fn main_lines(&self) -> Vec<(String, String)> {
-        let names = match &self.config.main_branch {
-            Some(b) => vec![b.as_str()],
-            None => vec!["main", "master"],
-        };
+        let names = &self.config.main_branches;
         let remote = names.iter().map(|b| (format!("refs/remotes/origin/{b}"), format!("origin/{b}")));
         remote.chain(names.iter().map(|b| (format!("refs/heads/{b}"), b.to_string()))).collect()
     }
@@ -424,13 +445,28 @@ impl Session {
 
     /// Every check of a state, and its comparison with the base.
     fn diagnose(&self, state: &State, citations: &[Citation]) -> Vec<Diagnostic> {
+        let format = self.strangers(state);
         let report: Report =
-            check::check(&Input { state, label: "the sources".to_string(), format: &[], citations, marks: &[] });
+            check::check(&Input { state, label: "the sources".to_string(), format: &format, citations, marks: &[] });
         let mut out = report.diagnostics;
         if let Some(base) = &self.base {
             out.extend(check::compare(&base.state, state, &Default::default()));
         }
         out
+    }
+
+    /// The types to which the project file gives a role, and which the main
+    /// file does not declare.
+    fn strangers(&self, state: &State) -> Vec<Diagnostic> {
+        let file = self.config.file.strip_prefix(&self.root).unwrap_or(&self.config.file).display().to_string();
+        let unknown = self.config.roles.keys().filter(|prefix| !state.project.declares(prefix));
+        unknown
+            .filter_map(|prefix| {
+                let message = format!("gives a role to the type {prefix}, which {} does not declare", self.main);
+                let place = Place::SpecFile { file: file.clone() };
+                Diagnostic::new(&state.project, "format.schema", place, prefix, message)
+            })
+            .collect()
     }
 
     /// Reads the files again if another program changed them. Says whether
@@ -443,20 +479,27 @@ impl Session {
         self.reload()
     }
 
-    /// Reads everything again, the code's citations included.
+    /// Reads everything again, the project file and the code's citations
+    /// included.
     pub fn reload(&mut self) -> bool {
         let before = self.trouble.take();
-        match read(&self.root, &self.main, &self.config, self.repo.as_ref()) {
-            Ok(now) => {
-                let same = now.files == self.now.files && now.citations == self.now.citations;
+        let config = Config::read(&self.root, &self.main);
+        let now = config.and_then(|c| Ok((read(&self.root, &self.main, &c, self.repo.as_ref())?, c)));
+        match now {
+            Ok((now, config)) => {
+                let same = now.files == self.now.files
+                    && now.citations == self.now.citations
+                    && config.text == self.config.text;
                 let base = self.base.as_ref().map(|b| b.label.clone());
                 self.now = now;
+                self.config = config;
                 self.settle();
                 if same && before.is_none() && base == self.base.as_ref().map(|b| b.label.clone()) {
                     return false;
                 }
             }
             Err(e) => {
+                self.config.file = Config::find(&self.root).0;
                 self.seen = seen(self.watched().into_iter());
                 let same = before.as_ref() == Some(&e);
                 self.trouble = Some(e);

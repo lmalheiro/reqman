@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: History as a log of change sets
 relationships:
@@ -10,14 +10,14 @@ relationships:
   - FRE-COLLAB.RECORD-01
   - FRE-IMPACT.REFPAST-01
   trace:
-  - ADR-ARCH.STORAGE-02
+  - ADR-ARCH.STORAGE-03
 coverage:
   satisfy:
   - SDS
   - FDS
 ---
 
-**Decision:** every accepted change set is appended, whole, to a log that is never rewritten: its author, provenance, description and times, and the complete new state of each artifact and narrative section that it changes. The current state of a specification is derived from the log. In the bootstrap release, the history of the repository's main line is the log, and an earlier version is read from the revision that produced it.
+**Decision:** every accepted change set is appended, whole, to a log that is never rewritten: its author, provenance, description and times, the complete new state of each artifact and narrative section that it changes, and the new text of each source file that holds one of them. The current state of a specification is derived from the log. In the bootstrap release, the history of the repository's main line is the log, and an earlier version is read from the revision that produced it.
 
 - A change set is accepted in one transaction, which applies all its edits or none ([FRE-COLLAB.ATOMIC-01](../FRE/COLLAB.ATOMIC.md)), and records its author, description and times ([FRE-COLLAB.RECORD-01](../FRE/COLLAB.RECORD.md)).
 - At acceptance, an artifact whose title and body equal those of the version it started from keeps that version ([FRE-MODEL.UNDONE-02](../FRE/MODEL.UNDONE.md)).

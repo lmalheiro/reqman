@@ -7,7 +7,7 @@
 //! then holds to a format, from which each drawing starts. Its SyncTeX file
 //! says which line of the source each text of the picture comes from.
 
-// IMP-EDITOR.DRAWING-01: satisfy FRE-EDIT.DIAGRAM-01 partial: the diagrams that a body holds as LaTeX, drawn by LaTeX from their text; those in Mermaid (ADR-INTEROP.FORMAT-01) come when the specification moves to Markdown
+// IMP-EDITOR.DRAWING-01: satisfy FDS-VIEW.PICTURE-01 partial: the diagrams, for the editor's preview; formulas stand as their LaTeX, and LaTeX's own settings confine it, without the system's help, which a service needs
 
 use crate::overview::{self, Overview};
 use crate::problems::sentence;
@@ -46,6 +46,11 @@ const PROLOGUE: &str = "
 \\ifdefined\\reqmanoutdir\\reqmanoutdir{.}\\fi
 \\makeatother
 ";
+
+/// The drawing's own source, as LaTeX reads it. A name that starts so is no
+/// other file's: LaTeX looks for it beside the page alone, and not first
+/// beside the main file, where the project may have one of the same name.
+const SOURCE: &str = "./source.tex";
 
 /// What LaTeX says when the preamble is behind it.
 const REACHED: &str = "reqman: the drawing begins";
@@ -235,7 +240,7 @@ impl Drawings {
         let text = format!("{}{PROLOGUE}{}\\dump\n", document.preamble, fonts().switch);
         std::fs::write(dir.join("preamble.tex"), text).map_err(wrong)?;
         let mut args = ARGUMENTS.to_vec();
-        args.extend(["-halt-on-error", "-ini", "-recorder", "-jobname=preamble", "&pdflatex", "preamble.tex"]);
+        args.extend(["-halt-on-error", "-ini", "-recorder", "-jobname=preamble", "&pdflatex", "./preamble.tex"]);
         // Not every package lets itself be kept in a format. Each drawing
         // then reads the preamble itself.
         let wrote = match self.run("pdflatex", &args, &dir, document) {
@@ -300,7 +305,7 @@ impl Drawings {
         };
         text.push_str(&page(&body, document.names.as_ref()));
         std::fs::write(dir.join("drawing.tex"), text).map_err(wrong)?;
-        std::fs::write(dir.join("source.tex"), &body.text).map_err(wrong)?;
+        std::fs::write(dir.join(SOURCE), &body.text).map_err(wrong)?;
         if let Some(overview) = &document.overview {
             let program = overview.lay_out(dir).map_err(wrong)?;
             if !self.run("python3", &["-B", program], dir, document)? {
@@ -315,7 +320,7 @@ impl Drawings {
         let mut args = ARGUMENTS.to_vec();
         args.extend(["-halt-on-error", "-synctex=-1"]);
         args.extend(named.as_deref());
-        args.push("drawing.tex");
+        args.push("./drawing.tex");
         let done = self.run("pdflatex", &args, dir, document)?;
         let text = |name: &str| {
             std::fs::read(dir.join(name)).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
@@ -359,6 +364,10 @@ impl Drawings {
             .env("TEXINPUTS", inputs(document))
             // Whole messages, which are cut at 79 characters otherwise.
             .envs([("max_print_line", "10000"), ("error_line", "254"), ("half_error_line", "238")])
+            // Whoever opens a specification has not read its macros. They may
+            // name files under the directories that `inputs` lists, and none
+            // by an absolute path or above those.
+            .envs([("openin_any", "p"), ("openout_any", "p")])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -710,9 +719,9 @@ fn page(body: &Body, names: Option<&(String, String)>) -> String {
     let names =
         names.map(|(id, title)| format!("\\def\\reqid{{{id}}}\\def\\reqdesc{{{title}}}%\n")).unwrap_or_default();
     let set = if body.single {
-        "\\hbox{\\ignorespaces\\input{source.tex}\\unskip}"
+        format!("\\hbox{{\\ignorespaces\\input{{{SOURCE}}}\\unskip}}")
     } else {
-        "\\vbox{\\hsize=\\textwidth\\csname @parboxrestore\\endcsname\\input{source.tex}\\par}"
+        format!("\\vbox{{\\hsize=\\textwidth\\csname @parboxrestore\\endcsname\\input{{{SOURCE}}}\\par}}")
     };
     let kind = body.kind;
     format!(
@@ -742,7 +751,7 @@ fn trouble(log: &str, source: &str) -> (String, Option<u32>) {
     let lines: Vec<&str> = log.lines().collect();
     let found = lines.iter().enumerate().find_map(|(i, l)| match position(l) {
         Some((file, line, message)) if [".tex", ".sty", ".cls", ".fd", ".def"].iter().any(|e| file.ends_with(e)) => {
-            Some((i, file.ends_with("source.tex").then_some(line), message))
+            Some((i, file.ends_with(SOURCE).then_some(line), message))
         }
         _ => l.strip_prefix("! ").map(|message| (i, None, message.trim())),
     });
@@ -819,7 +828,7 @@ fn parts(synctex: &str, width: f64, height: f64) -> Vec<api::Part> {
     let source = synctex
         .lines()
         .filter_map(|l| l.strip_prefix("Input:")?.split_once(':'))
-        .find(|(_, path)| path.ends_with("source.tex"))
+        .find(|(_, path)| path.ends_with(SOURCE))
         .map(|(tag, _)| tag);
     let mut open: Vec<Open> = Vec::new();
     let mut out: Vec<api::Part> = Vec::new();
@@ -1030,7 +1039,7 @@ mod tests {
         // A picture of 200 by 100 points, scaled to half its size, with a
         // text of two lines and one of one line.
         let synctex = [
-            "SyncTeX Version:1\nInput:1:/tmp/drawing.tex\nInput:7:/tmp/source.tex\nContent:\n{1\n".to_string(),
+            "SyncTeX Version:1\nInput:1:/tmp/./drawing.tex\nInput:7:/tmp/./source.tex\nContent:\n{1\n".to_string(),
             record(9, 2.0, 52.0, 100.0, 50.0, 0.0),
             record(9, 2.0, 52.0, 0.0, 50.0, 0.0),
             record(9, 2.0, 52.0, 200.0, 100.0, 0.0),
@@ -1062,7 +1071,7 @@ mod tests {
         let pt = |n: f64| (n * 65536.0) as i64;
         let record = |x: f64, y: f64, w: f64, h: f64| format!("(7,1:{},{}:{},{},0\n", pt(x), pt(y), pt(w), pt(h));
         let synctex = [
-            "Input:7:/tmp/source.tex\nContent:\n".to_string(),
+            "Input:7:/tmp/./source.tex\nContent:\n".to_string(),
             // 50 for 100, and in it, at 20 from its left, 20 for 10.
             record(0.0, 50.0, 50.0, 50.0),
             record(0.0, 50.0, 100.0, 100.0),

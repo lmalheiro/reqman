@@ -4,7 +4,7 @@ status: draft
 title: Writing an artifact
 relationships:
   verify:
-  - UC-EDIT.ARTIFACT-02
+  - UC-EDIT.ARTIFACT-03
 coverage:
   satisfy:
   - IMP

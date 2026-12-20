@@ -1,5 +1,5 @@
 //! Reading a repository: revisions, trees, files, and the first parents of
-//! the main line (SDS-ARCH.CRATES-01). This release runs the `git` program
+//! the main line (SDS-ARCH.CRATES-02). This release runs the `git` program
 //! rather than linking a library of its own.
 
 // IMP-GIT.MAINLINE-01: satisfy FDS-INTEROP.MAINLINE-02 partial: steps 3 and 4 on the first parents of the main line, read through the git program; the service, its index and step 1's submission are left for later

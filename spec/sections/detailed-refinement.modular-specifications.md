@@ -8,4 +8,4 @@ These decisions settle how a specification becomes a package of its source proje
 
 [ADR-MODULE.RELEASES-01](../artifacts/ADR/MODULE.RELEASES.md)
 
-[ADR-MODULE.DEPENDENCIES-01](../artifacts/ADR/MODULE.DEPENDENCIES.md)
+[ADR-MODULE.DEPENDENCIES-02](../artifacts/ADR/MODULE.DEPENDENCIES.md)

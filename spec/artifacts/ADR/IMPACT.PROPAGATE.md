@@ -13,7 +13,7 @@ relationships:
   - FRE-INTEROP.FIXUP-01
   trace:
   - ADR-MODEL.CORE-02
-  - ADR-MODEL.LOG-01
+  - ADR-MODEL.LOG-02
 coverage:
   satisfy:
   - FDS
@@ -34,4 +34,4 @@ reqman shows the generated edits apart from the author's ([FRE-IMPACT.REFSHOWN-0
 - Edits generated once, when the author makes the edit that calls for them: simpler, but out of date as soon as another change set is accepted.
 - Updates made after acceptance, in a change set of their own: the history would hold states whose references point at superseded versions, and there would be a second change set to review.
 
-**Consequences:** the generated edits are a function of the start state and the author's edits, so the clients, the service and the program generate the same ones ([ADR-MODEL.CORE-02](MODEL.CORE.md)). The differences of a change set show both kinds, labelled ([ADR-MODEL.DIFF-01](MODEL.DIFF.md)).
+**Consequences:** the generated edits are a function of the start state and the author's edits, so the clients, the service and the program generate the same ones ([ADR-MODEL.CORE-02](MODEL.CORE.md)). The differences of a change set show both kinds, labelled ([ADR-MODEL.DIFF-02](MODEL.DIFF.md)).

@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-CHECK.RULES-01
   trace:
-  - SDS-MODEL.CORE-01
+  - SDS-MODEL.CORE-02
 coverage:
   satisfy:
   - IMP
@@ -25,4 +25,4 @@ The rules form a registry in the core library ([ADR-CHECK.RULES-01](../ADR/CHECK
 - Its description: an explanation, an example of a breach and an example of its fix, in Markdown, written beside the rule's code.
 - The function that checks a state with the project's settings, and returns diagnostics ([SDS-CHECK.DIAGNOSTIC-01](CHECK.DIAGNOSTIC.md)).
 
-**Invariants:** a project's rules are the registry's, each in its default state, except that a default rule added by a release later than the one whose default rules the project took, which its project file records ([SDS-INTEROP.PROJECTFILE-01](INTEROP.PROJECTFILE.md)), is off; the entries of the project file then override both ([FRE-CHECK.ADOPT-01](../FRE/CHECK.ADOPT.md)). The same registry serves the checks, the editor, the documents, and the agents that ask for the authoring rules, each rule with its description and whether the project makes it blocking ([FRE-AGENT.RULEDOC-01](../FRE/AGENT.RULEDOC.md), [FRE-AGENT.RULEBLOCK-01](../FRE/AGENT.RULEBLOCK.md)).
+**Invariants:** a project's rules are the registry's, each in its default state, except that a default rule added by a release later than the one whose default rules the project took, which its project file records ([SDS-INTEROP.PROJECTFILE-02](INTEROP.PROJECTFILE.md)), is off; the entries of the project file then override both ([FRE-CHECK.ADOPT-01](../FRE/CHECK.ADOPT.md)). The same registry serves the checks, the editor, the documents, and the agents that ask for the authoring rules, each rule with its description and whether the project makes it blocking ([FRE-AGENT.RULEDOC-01](../FRE/AGENT.RULEDOC.md), [FRE-AGENT.RULEBLOCK-01](../FRE/AGENT.RULEBLOCK.md)).

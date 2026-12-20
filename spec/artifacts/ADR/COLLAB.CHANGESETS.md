@@ -9,7 +9,7 @@ relationships:
   - FRE-COLLAB.THREEWAY-01
   - FRE-COLLAB.PERARTIFACT-01
   trace:
-  - ADR-MODEL.LOG-01
+  - ADR-MODEL.LOG-02
 coverage:
   satisfy:
   - FDS

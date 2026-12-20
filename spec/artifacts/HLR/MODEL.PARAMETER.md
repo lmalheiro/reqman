@@ -4,7 +4,7 @@ status: draft
 title: Quantified parameters
 coverage:
   refine:
-  - UC-EDIT.ARTIFACT-02: "Show the author stating a quantity the artifact constrains as a parameter: choosing or declaring the parameter, with its unit, and the range the artifact allows."
+  - UC-EDIT.ARTIFACT-03: "Show the author stating a quantity the artifact constrains as a parameter: choosing or declaring the parameter, with its unit, and the range the artifact allows."
   deriveReqt:
   - FRE-MODEL.PARAMDECL-01: "Specify how a parameter is declared once per project, by name and unit, and how an artifact states its range in that unit: a lower bound, an upper bound or both, each inclusive or exclusive."
   - FRE-MODEL.PARAMTEXT-01: "Keep prose and parameters from drifting apart: where an artifact's body refers to a parameter, reqman displays the range the artifact allows, taken from the parameter."

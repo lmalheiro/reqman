@@ -8,14 +8,14 @@ relationships:
   - FRE-COLLAB.DIGESTORDER-01
   - FRE-AGENT.APPROVALFOCUS-01
   trace:
-  - ADR-MODEL.DIFF-01
+  - ADR-MODEL.DIFF-02
   - ADR-CHECK.CI-02
 coverage:
   satisfy:
   - FDS
 ---
 
-**Decision:** the core library computes a change set's digest from the state it starts from and its edits: each artifact that it adds, alters or removes, with its differences ([ADR-MODEL.DIFF-01](MODEL.DIFF.md)), the breaches that it brings in, and the dependents that it would make suspect.
+**Decision:** the core library computes a change set's digest from the state it starts from and its edits: each artifact that it adds, alters or removes, with its differences ([ADR-MODEL.DIFF-02](MODEL.DIFF.md)), the breaches that it brings in, and the dependents that it would make suspect.
 
 - Artifacts come in an order in which each follows the targets of its relationships that the change set also holds, ties broken by identifier; a cycle, which the checks report, is broken at the relationship that closes it ([FRE-COLLAB.DIGESTORDER-01](../FRE/COLLAB.DIGESTORDER.md)).
 - Each artifact that needs a human user's approval is flagged with the reason: an accepted or implemented artifact altered, or a status set to accepted ([FRE-AGENT.APPROVALFOCUS-01](../FRE/AGENT.APPROVALFOCUS.md)).

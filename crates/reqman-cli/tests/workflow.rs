@@ -9,7 +9,7 @@
 // IMP-TEST.MARKS-01: satisfy TC-IMPACT.MARKS-02 partial: steps 1, 2, 5 and 6 with marks derived from the main line; attached change sets are left for later
 // IMP-TEST.RELATIONS-01: satisfy TC-MODEL.RELATIONS-02 partial: steps 1 and 2 on a removed artifact, through the check of a change
 // IMP-TEST.TRAVERSE-01: satisfy TC-IMPACT.TRAVERSE-02 partial: depths, chains and citations of the dependents reached
-// IMP-TEST.LATEX-01: satisfy TC-INTEROP.LATEX-02 partial: steps 1, 3 and 4 on this specification
+// IMP-TEST.LATEX-01: satisfy TC-INTEROP.LATEX-03 partial: step 1 on this specification, through the copy in Markdown that the command writes; step 3 is a run of `reqman import --compare` after a build
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

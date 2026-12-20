@@ -19,7 +19,7 @@ coverage:
 **Decision:** both clients are one front end, written in Rust with the Leptos framework and compiled once to WebAssembly: the first of the three ways that [the appendix on client technology](../../sections/one-code-base-for-both-clients.md) describes.
 
 - The desktop client is that front end in a Tauri shell, which hosts it in the operating system's web view, starts or finds the service on the workstation, and provides windows, menus and file dialogs. The web client is the same front end, which the service delivers to a browser.
-- In both clients, the front end reaches the service only through its HTTP API and its event channel ([ADR-ARCH.TIERS-01](ARCH.TIERS.md)). The work on a clone of a repository is done by the service that runs on the workstation ([ADR-ARCH.STORAGE-02](ARCH.STORAGE.md)).
+- In both clients, the front end reaches the service only through its HTTP API and its event channel ([ADR-ARCH.TIERS-01](ARCH.TIERS.md)). The work on a clone of a repository is done by the service that runs on the workstation ([ADR-ARCH.STORAGE-03](ARCH.STORAGE.md)).
 - The views draw text, forms and documents as HTML, and graphs and diagrams on a canvas through WebGL2 ([ADR-VIEW.GRAPH-01](VIEW.GRAPH.md)).
 - Automated tests drive the clients through WebDriver, and through the accessibility interface where no WebDriver reaches the web view ([ADR-TEST.TOOLS-01](TEST.TOOLS.md)).
 

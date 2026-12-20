@@ -1,6 +1,6 @@
 //! The index of the specification, as the front end looks things up in it.
 
-// IMP-UI.INDEX-01: satisfy SDS-EDIT.CLIENTINDEX-01 partial: the project index, the attribute form, the link editor and the body editor; the index also holds the texts, to search them, and the checker runs in the editor's local server, not in a worker
+// IMP-UI.INDEX-01: satisfy SDS-EDIT.CLIENTINDEX-02 partial: the project index, the attribute form, the link editor and the body editor; the index also holds the texts, to search them, and the checker runs in the editor's local server, not in a worker
 
 use crate::marks::Mark;
 use reqman_api::{Artifact, Change, Field, Link, Problem, Severity, Spec, TypeInfo};

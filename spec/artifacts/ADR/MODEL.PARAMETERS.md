@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Parameters with UCUM units
 relationships:
@@ -9,7 +9,7 @@ relationships:
   - FRE-CONFLICT.RANGES-01
   - FRE-CONFLICT.NARROWER-01
   trace:
-  - ADR-INTEROP.FORMAT-01
+  - ADR-INTEROP.FORMAT-02
 coverage:
   satisfy:
   - SDS
@@ -18,8 +18,8 @@ coverage:
 
 **Decision:**
 
-- The project file declares each parameter with its name, its unit, written in the Unified Code for Units of Measure (UCUM), and a description. An artifact states its range of a parameter in its front matter, in the parameter's unit: a lower bound, an upper bound or both, each inclusive or exclusive ([FRE-MODEL.PARAMDECL-01](../FRE/MODEL.PARAMDECL.md)).
-- A body refers to a parameter with a link whose target is the parameter's name after the prefix `param:`. Wherever reqman displays the body, it shows at that place the range that the artifact allows ([FRE-MODEL.PARAMTEXT-01](../FRE/MODEL.PARAMTEXT.md)).
+- The project file declares each parameter with its name, its unit, written in the Unified Code for Units of Measure (UCUM), and a description. An artifact states its range of a parameter with a macro of its environment, in the parameter's unit: a lower bound, an upper bound or both, each inclusive or exclusive ([FRE-MODEL.PARAMDECL-01](../FRE/MODEL.PARAMDECL.md)).
+- A body refers to a parameter with a macro that takes the parameter's name. Wherever reqman displays the body, it shows at that place the range that the artifact allows ([FRE-MODEL.PARAMTEXT-01](../FRE/MODEL.PARAMTEXT.md)).
 - The checks compare ranges as intervals. Two artifacts, neither of them deprecated, whose ranges of a parameter share no value, form a candidate conflict ([FRE-CONFLICT.RANGES-01](../FRE/CONFLICT.RANGES.md)). So does an artifact whose range is not within that of its nearest ancestor for the parameter: the first artifact, following deriveReqt relationships upwards, that states a range of it ([FRE-CONFLICT.NARROWER-01](../FRE/CONFLICT.NARROWER.md)).
 - A candidate that a check detects is derived again at each check, and recorded only when a user confirms or dismisses it ([ADR-MODEL.RECORDS-01](MODEL.RECORDS.md)).
 

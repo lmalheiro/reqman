@@ -1,13 +1,13 @@
 ---
-version: 2
+version: 3
 status: draft
 title: Checking an edit as it is made
 relationships:
   satisfy:
-  - ADR-EDIT.EDITOR-01
+  - ADR-EDIT.EDITOR-02
   - REQ-EDIT.DELAY-01
   trace:
-  - SDS-EDIT.CLIENTINDEX-01
+  - SDS-EDIT.CLIENTINDEX-02
 coverage:
   satisfy:
   - IMP
@@ -15,7 +15,7 @@ coverage:
   - TC
 ---
 
-A client checks each edit of an artifact itself, against its project index, and shows the breaches before the user submits ([ADR-EDIT.EDITOR-01](../ADR/EDIT.EDITOR.md)).
+A client checks each edit of an artifact itself, against its project index, and shows the breaches before the user submits ([ADR-EDIT.EDITOR-02](../ADR/EDIT.EDITOR.md)).
 
 **Steps:**
 
@@ -24,6 +24,6 @@ A client checks each edit of an artifact itself, against its project index, and 
 3. It puts the candidate in its copy of the index, and runs the rules over the graph on the candidate's neighbourhood only: the obligations that the candidate declares, whose kind and type must exist ([FRE-MODEL.MEETABLE-02](../FRE/MODEL.MEETABLE.md)); the identifiers it shares; the targets of its relationships and references, which must exist ([FRE-MODEL.DANGLING-02](../FRE/MODEL.DANGLING.md)); the artifacts that it leaves without a relationship; and the cycles through it, which a search from the candidate finds.
 4. The client places each breach at the field or passage that holds it, naming its rule ([FRE-EDIT.BREACHAT-01](../FRE/EDIT.BREACHAT.md)), and lists the breaches that the edit brings in through other artifacts, naming them ([FRE-EDIT.BREACHWIDE-01](../FRE/EDIT.BREACHWIDE.md)).
 
-**Offers:** when the user types the start of an identifier, or opens a link, the editor lists the artifacts of the index, and of the dependencies' interfaces, whose identifier or title holds the text typed so far, letter case aside, each with its identifier, title, type and status ([FRE-EDIT.OFFER-01](../FRE/EDIT.OFFER.md)). Picking one inserts a link to its file, whose text is its current identifier ([FRE-EDIT.PICK-01](../FRE/EDIT.PICK.md)).
+**Offers:** when the user types the start of an identifier, or opens a link, the editor lists the artifacts of the index, and of the dependencies' interfaces, whose identifier or title holds the text typed so far, letter case aside, each with its identifier, title, type and status ([FRE-EDIT.OFFER-01](../FRE/EDIT.OFFER.md)). Picking one inserts a link to it, a macro that takes its current identifier ([FRE-EDIT.PICK-01](../FRE/EDIT.PICK.md)).
 
 **Invariants:** the work of steps 2 and 3 grows with the candidate's neighbourhood rather than with the specification, and runs off the thread that draws the page, so that the breaches show within the *V* milliseconds of [REQ-EDIT.DELAY-01](../REQ/EDIT.DELAY.md).

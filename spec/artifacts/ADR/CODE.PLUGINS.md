@@ -30,4 +30,4 @@ coverage:
 - SCIP indexes alone: precise names and references from each language's own tools, but no function bodies, so no sequence diagrams.
 - tree-sitter grammars alone: fast, and available for most languages, but syntax without name resolution cannot tell which function a call reaches.
 
-**Consequences:** one component runs on every platform that the service runs on, and reads only what it is given. Extensions built on tree-sitter grammars compiled to WebAssembly give a first view of many languages quickly; precise models need the languages' tools, through continuous integration. Formal languages are added in the same way ([ADR-FORMAL.LANGUAGES-01](FORMAL.LANGUAGES.md)).
+**Consequences:** one component runs on every platform that the service runs on, and reads only what it is given. Extensions built on tree-sitter grammars compiled to WebAssembly give a first view of many languages quickly; precise models need the languages' tools, through continuous integration. Formal languages are added in the same way ([ADR-FORMAL.LANGUAGES-02](FORMAL.LANGUAGES.md)).

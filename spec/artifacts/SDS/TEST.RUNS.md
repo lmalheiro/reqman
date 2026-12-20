@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-TEST.REPORTS-01
   trace:
-  - SDS-MODEL.STORE-02
+  - SDS-MODEL.STORE-03
 coverage:
   satisfy:
   - IMP

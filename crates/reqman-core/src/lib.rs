@@ -1,13 +1,13 @@
 //! reqman's core library: the model of a specification, its rules, and every
-//! computation over it (ADR-MODEL.CORE-02, SDS-MODEL.CORE-01).
+//! computation over it (ADR-MODEL.CORE-02, SDS-MODEL.CORE-02).
 //!
 //! The library reads no files, opens no connections, starts no threads and
 //! reads no clock: the caller supplies the text of the files, the time and
 //! the identifiers of new records. It builds for `wasm32-unknown-unknown` as
 //! well as for each platform, so that every tier runs the same rules.
 
-// IMP-CORE.LIB-01: satisfy SDS-MODEL.CORE-01 partial: ident, format, state, rules and check, edits, diff, impact, marks, records, cite and render; params and reqif are left for later
-// IMP-CORE.CRATES-01: satisfy SDS-ARCH.CRATES-01 partial: reqman-core, reqman-import, reqman-git, reqman-code, reqman-publish, reqman-ops, reqman-mcp and reqman-cli; the service, the store, the generated API client and the clients are left for later
+// IMP-CORE.LIB-01: satisfy SDS-MODEL.CORE-02 partial: ident, format, state, rules and check, edits, diff, impact, marks, records, cite and render; the crate reqman-import reads the LaTeX and rewrites it; params and reqif are left for later
+// IMP-CORE.CRATES-01: satisfy SDS-ARCH.CRATES-02 partial: reqman-core, reqman-import, reqman-git, reqman-code, reqman-publish, reqman-ops, reqman-mcp and reqman-cli; the service, the store, the generated API client and the clients are left for later
 
 pub mod check;
 pub mod cite;

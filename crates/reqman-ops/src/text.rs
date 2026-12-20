@@ -12,7 +12,7 @@ use reqman_core::diff;
 use reqman_core::ident::Key;
 use reqman_core::impact::Reached;
 use reqman_core::marks::{self, Mark, Waiting};
-use reqman_core::model::{Project, Status};
+use reqman_core::model::{ArtifactType, Project, RelKind, Role, RulesConfig, Status};
 use reqman_core::rules;
 use reqman_core::State;
 use std::collections::BTreeMap;
@@ -154,19 +154,59 @@ pub fn suspects(state: &State, open: &[Mark], waiting: &[Waiting]) -> String {
     out
 }
 
+/// Names of roles as a list in words, such as "a decision or a design".
+fn any_of(roles: &[Role]) -> String {
+    if Role::ALL.iter().all(|r| roles.contains(r)) {
+        return "any artifact".to_string();
+    }
+    let names: Vec<String> = roles.iter().map(|r| format!("{} {}", r.article(), r.name())).collect();
+    match names.as_slice() {
+        [] => "no artifact".to_string(),
+        [one] => one.clone(),
+        [others @ .., last] => format!("{} or {last}", others.join(", ")),
+    }
+}
+
+/// The roles that a kind of relationship joins in a project, in words: the
+/// sources that may point at the same targets are named together.
+fn joins(rules: &RulesConfig, kind: RelKind) -> String {
+    let mut lines: Vec<(Vec<Role>, &[Role])> = Vec::new();
+    for source in Role::ALL {
+        let targets = rules.targets(kind, source);
+        match lines.iter_mut().find(|(_, t)| *t == targets) {
+            Some((sources, _)) => sources.push(source),
+            None => lines.push((vec![source], targets)),
+        }
+    }
+    lines.retain(|(_, targets)| !targets.is_empty());
+    if lines.is_empty() {
+        return "joins no artifacts".to_string();
+    }
+    let words = |(sources, targets): &(Vec<Role>, &[Role])| format!("from {} to {}", any_of(sources), any_of(targets));
+    lines.iter().map(words).collect::<Vec<_>>().join("; ")
+}
+
+/// A type with what the project says of it: a project file may give no more
+/// than its role.
+fn type_line(t: &ArtifactType) -> String {
+    let stereotype = if t.stereotype.is_empty() { String::new() } else { format!(", «{}»", t.stereotype) };
+    let terminal = if t.terminal { ", terminal" } else { "" };
+    let description = if t.description.is_empty() { String::new() } else { format!(": {}", t.description) };
+    format!("- **{}** ({}{stereotype}{terminal}){description}\n", t.prefix, t.role.name())
+}
+
 /// The project's authoring rules (HLR-AGENT.GUIDANCE-01): its artifact
-/// types, and each rule with its state, its explanation and its examples.
+/// types, what each kind of relationship joins, and each rule with its state,
+/// its explanation and its examples.
 pub fn rules_text(project: &Project) -> String {
-    let mut out = String::from("# Authoring rules\n\n## Artifact types\n\n");
-    for t in &project.types {
-        out.push_str(&format!(
-            "- **{}** ({}, «{}»{}): {}\n",
-            t.prefix,
-            t.role.name(),
-            t.stereotype,
-            if t.terminal { ", terminal" } else { "" },
-            t.description
-        ));
+    let mut out = String::from("# Authoring rules\n\n");
+    let types: String = project.types.iter().map(type_line).collect();
+    if !types.is_empty() {
+        out.push_str(&format!("## Artifact types\n\n{types}\n"));
+    }
+    out.push_str("## Relationships\n\n");
+    for kind in RelKind::ALL {
+        out.push_str(&format!("- **{kind}**: {}\n", joins(&project.rules, kind)));
     }
     out.push_str("\n## Rules\n\n");
     for r in rules::RULES {
@@ -307,4 +347,35 @@ pub fn change_text(cc: &ChangeCheck) -> String {
         "\nThe change passes its check.\n"
     });
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_rules_say_what_each_kind_joins() {
+        let mut rules = RulesConfig::default();
+        assert_eq!(
+            joins(&rules, RelKind::Refine),
+            "from a requirement, a use case, a test case or an implementation to a requirement; \
+             from a decision to a requirement or a decision; \
+             from a design to a requirement, a decision or a design"
+        );
+        assert_eq!(joins(&rules, RelKind::Verify), "from a test case to any artifact");
+        assert_eq!(joins(&rules, RelKind::Trace), "from any artifact to any artifact");
+        rules.roles.insert(RelKind::Verify, [(Role::TestCase, vec![])].into());
+        assert_eq!(joins(&rules, RelKind::Verify), "joins no artifacts");
+    }
+
+    #[test]
+    fn the_rules_say_of_a_type_what_the_project_file_does() {
+        let project = |text: &str| reqman_core::format::parse_project(text).unwrap();
+        let bare = project("[[type]]\nprefix = \"DSE\"\nrole = \"decision\"\n");
+        assert!(rules_text(&bare).contains("## Artifact types\n\n- **DSE** (decision)\n\n## Relationships"));
+        let whole = "[[type]]\nprefix = \"TC\"\nrole = \"test-case\"\nstereotype = \"verify\"\n\
+                     description = \"Test Case: shows that it holds.\"\nterminal = true\n";
+        assert!(rules_text(&project(whole)).contains("- **TC** (test case, «verify», terminal): Test Case: shows"));
+        assert!(!rules_text(&project("")).contains("Artifact types"));
+    }
 }

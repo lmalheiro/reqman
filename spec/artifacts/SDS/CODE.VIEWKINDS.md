@@ -4,7 +4,7 @@ status: draft
 title: Source-code views in UML
 relationships:
   satisfy:
-  - ADR-CODE.VIEWS-01
+  - ADR-CODE.VIEWS-02
   trace:
   - SDS-CODE.MODEL-01
   - SDS-VIEW.SCENE-01
@@ -15,7 +15,7 @@ coverage:
   - TC
 ---
 
-The source-code views draw the model of code in the notation of UML, on the scene of the graph views ([ADR-CODE.VIEWS-01](../ADR/CODE.VIEWS.md), [SDS-VIEW.SCENE-01](VIEW.SCENE.md)).
+The source-code views draw the model of code in the notation of UML, on the scene of the graph views ([ADR-CODE.VIEWS-02](../ADR/CODE.VIEWS.md), [SDS-VIEW.SCENE-01](VIEW.SCENE.md)).
 
 **Elements:**
 

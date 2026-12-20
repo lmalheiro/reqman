@@ -21,6 +21,9 @@ pub enum Role {
 }
 
 impl Role {
+    pub const ALL: [Role; 6] =
+        [Role::Requirement, Role::UseCase, Role::Decision, Role::Design, Role::TestCase, Role::Implementation];
+
     pub fn name(self) -> &'static str {
         match self {
             Role::Requirement => "requirement",
@@ -42,7 +45,8 @@ impl Role {
 }
 
 /// A kind of relationship, named as `reqman.sty` names it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum RelKind {
     DeriveReqt,
     Refine,
@@ -78,6 +82,26 @@ impl RelKind {
 
     pub fn parse(text: &str) -> Option<RelKind> {
         RelKind::ALL.into_iter().find(|k| k.name() == text)
+    }
+
+    /// The roles at which it may point from a source of this role, unless the
+    /// project sets others (`RulesConfig::targets`).
+    fn targets(self, source: Role) -> &'static [Role] {
+        use Role::*;
+        match (self, source) {
+            (RelKind::DeriveReqt, Requirement) => &[Requirement, Decision],
+            (RelKind::DeriveReqt, _) => &[],
+            (RelKind::Refine, Decision) => &[Requirement, Decision],
+            (RelKind::Refine, Design) => &[Requirement, Decision, Design],
+            (RelKind::Refine, _) => &[Requirement],
+            (RelKind::Satisfy, Decision) => &[Requirement],
+            (RelKind::Satisfy, Design) => &[Requirement, Decision],
+            (RelKind::Satisfy, Implementation) => &[Requirement, Decision, Design, TestCase],
+            (RelKind::Satisfy, _) => &[],
+            (RelKind::Verify, TestCase) => &Role::ALL,
+            (RelKind::Verify, _) => &[],
+            (RelKind::Trace | RelKind::Copies | RelKind::ConflictsWith, _) => &Role::ALL,
+        }
     }
 
     /// What its source does to its target.
@@ -245,7 +269,7 @@ impl Artifact {
 
 /// A narrative section: a title, and prose in Markdown whose lines that hold
 /// only a link to an artifact's file, or to another section's file, place
-/// that artifact or subsection (SDS-INTEROP.LAYOUT-01).
+/// that artifact or subsection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Section {
     pub name: String,
@@ -262,11 +286,12 @@ pub enum Placement {
 
 // ── The project file ────────────────────────────────────────────────────────
 
-/// The project file, `reqman.toml` (SDS-INTEROP.PROJECTFILE-01), in the part
+/// The project file, `reqman.toml` (SDS-INTEROP.PROJECTFILE-02), in the part
 /// that this release reads.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub struct Project {
+    #[serde(default)]
     pub project: ProjectInfo,
     #[serde(rename = "type", default)]
     pub types: Vec<ArtifactType>,
@@ -278,33 +303,70 @@ pub struct Project {
     pub agents: AgentsConfig,
 }
 
+/// What tells the project from others. A file may leave any of it out.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields, default)]
 pub struct ProjectInfo {
-    /// The project's lasting identifier, drawn when it is created.
+    /// The project's lasting identifier, drawn when it is created, or
+    /// nothing while it has none.
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub id: String,
+    /// Its name, or nothing where the document's title says it.
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
     /// The version of the format of the project's files.
     pub format: u32,
-    /// The release of reqman that the project pins (ADR-CHECK.CI-02).
+    /// The release of reqman that the project pins (ADR-CHECK.CI-02), by
+    /// default the one that runs.
     pub reqman: String,
-    /// The branch of the main line.
-    pub main_branch: String,
+    /// The branch of the main line, if the project names it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub main_branch: Option<String>,
 }
 
+impl Default for ProjectInfo {
+    fn default() -> Self {
+        ProjectInfo {
+            id: String::new(),
+            name: String::new(),
+            format: 1,
+            reqman: crate::RELEASE.to_string(),
+            main_branch: None,
+        }
+    }
+}
+
+impl ProjectInfo {
+    /// The names that the branch of the main line may have, the likeliest
+    /// first: unless the project names it, the two that a new repository
+    /// starts with.
+    pub fn main_branches(&self) -> Vec<String> {
+        match &self.main_branch {
+            Some(branch) => vec![branch.clone()],
+            None => vec!["main".to_string(), "master".to_string()],
+        }
+    }
+}
+
+/// A type of artifact. LaTeX sources declare their types, and the project file
+/// then gives the role of each type whose declaration does not tell it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub struct ArtifactType {
     pub prefix: String,
     pub role: Role,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub stereotype: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
     #[serde(default)]
     pub terminal: bool,
 }
 
+/// The settings of the rules. A project writes those that it sets: each of
+/// the others is the default.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields, default)]
 pub struct RulesConfig {
     /// The release of reqman whose default rules the project took.
     pub defaults: String,
@@ -312,8 +374,26 @@ pub struct RulesConfig {
     pub vague_terms: Vec<String>,
     pub escape_clauses: Vec<String>,
     /// Rules that the project turns on or off, or marks as blocking or not.
-    #[serde(rename = "override", default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(rename = "override", skip_serializing_if = "BTreeMap::is_empty")]
     pub overrides: BTreeMap<String, RuleOverride>,
+    /// The roles at which a kind of relationship may point, by the role of
+    /// its source, where the project sets them.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub roles: BTreeMap<RelKind, BTreeMap<Role, Vec<Role>>>,
+}
+
+impl RulesConfig {
+    /// The roles at which a kind of relationship may point from a source of
+    /// this role (FRE-CHECK.ROLES-01, FRE-CHECK.SETTINGS-01).
+    pub fn targets(&self, kind: RelKind, source: Role) -> &[Role] {
+        let set = self.roles.get(&kind).and_then(|by_source| by_source.get(&source));
+        set.map_or_else(|| kind.targets(source), Vec::as_slice)
+    }
+
+    /// Whether a kind of relationship may join these roles.
+    pub fn allows(&self, kind: RelKind, source: Role, target: Role) -> bool {
+        self.targets(kind, source).contains(&target)
+    }
 }
 
 impl Default for RulesConfig {
@@ -355,6 +435,7 @@ impl Default for RulesConfig {
             .map(String::from)
             .to_vec(),
             overrides: BTreeMap::new(),
+            roles: BTreeMap::new(),
         }
     }
 }
@@ -368,22 +449,26 @@ pub struct RuleOverride {
     pub blocking: Option<bool>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields, default)]
 pub struct SourceConfig {
     /// Paths that the citation scan leaves out: a path, a directory ending in
     /// `/`, or a pattern with `*` and `**`.
-    #[serde(default)]
     pub exclude: Vec<String>,
     /// The form in which a test's name cites an artifact, with the
     /// placeholders `{prefix}`, `{subid}` and `{version}`, written in small
-    /// letters with dots as underscores.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub test_name: Option<String>,
+    /// letters with dots as underscores. If it is empty, no name cites one.
+    pub test_name: String,
     /// The template of a link to a file and line in the repository's web view,
     /// with the placeholders `{path}`, `{line}` and `{revision}`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub link: Option<String>,
+}
+
+impl Default for SourceConfig {
+    fn default() -> Self {
+        SourceConfig { exclude: Vec::new(), test_name: "{prefix}_{subid}_{version}".to_string(), link: None }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

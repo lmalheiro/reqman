@@ -16,6 +16,12 @@ title: Authoring
 
 [FRE-EDIT.DIAGRAM-01](../artifacts/FRE/EDIT.DIAGRAM.md)
 
+[FRE-EDIT.INPLACE-01](../artifacts/FRE/EDIT.INPLACE.md)
+
+[FRE-EDIT.ADDITIONS-01](../artifacts/FRE/EDIT.ADDITIONS.md)
+
+[FRE-EDIT.BROKEN-01](../artifacts/FRE/EDIT.BROKEN.md)
+
 [FRE-EDIT.OFFER-01](../artifacts/FRE/EDIT.OFFER.md)
 
 [FRE-EDIT.PICK-01](../artifacts/FRE/EDIT.PICK.md)

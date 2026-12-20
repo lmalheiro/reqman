@@ -4,7 +4,7 @@ status: draft
 title: Projecting a state graph
 relationships:
   satisfy:
-  - ADR-FORMAL.DIAGRAMS-01
+  - ADR-FORMAL.DIAGRAMS-02
   trace:
   - FDS-VIEW.DRAW-01
   - SDS-CODE.VIEWKINDS-01
@@ -15,7 +15,7 @@ coverage:
   - TC
 ---
 
-The service draws the state diagram of a formal model, as a job, from the graph of states that the model's checker writes ([ADR-FORMAL.DIAGRAMS-01](../ADR/FORMAL.DIAGRAMS.md)).
+The service draws the state diagram of a formal model, as a job, from the graph of states that the model's checker writes ([ADR-FORMAL.DIAGRAMS-02](../ADR/FORMAL.DIAGRAMS.md)).
 
 **Steps:**
 

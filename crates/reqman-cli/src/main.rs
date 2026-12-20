@@ -28,7 +28,7 @@ use std::process::ExitCode;
 #[command(
     name = "reqman",
     version,
-    about = "Requirements as code: a specification in Markdown files, checked, traced to code, and published."
+    about = "Requirements as code: a specification in a repository, checked, traced to code, and published."
 )]
 struct Cli {
     /// The specification's directory, which holds reqman.toml. Found from
@@ -628,7 +628,7 @@ fn import(
 
 /// The differences between reqman's checks and the predecessor's JSON
 /// export, once the three differences of FRE-INTEROP.IMPORTSAME-02 are
-/// applied to the export (FDS-INTEROP.IMPORT-02, step 5).
+/// applied to the export (FDS-INTEROP.IMPORT-03, step 3).
 fn compare_with_export(state: &State, report: &Report, json: &serde_json::Value) -> Vec<String> {
     use reqman_ops::reqman_core::rules::ReportSection;
     use std::collections::BTreeSet;

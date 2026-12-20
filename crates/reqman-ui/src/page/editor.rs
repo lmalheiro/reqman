@@ -2,7 +2,7 @@
 //! relationships and its obligations, and its text beside a preview. Each
 //! problem shows at the field that holds it, as the user types.
 
-// IMP-UI.FORMS-01: satisfy FDS-EDIT.VALIDATE-02 partial: the forms, each breach at its field with the rule it breaches, and those that the edit brings in elsewhere; the rules run in the editor's local server, not yet in a worker of the page
+// IMP-UI.FORMS-01: satisfy FDS-EDIT.VALIDATE-03 partial: the forms, each breach at its field with the rule it breaches, and those that the edit brings in elsewhere; the rules run in the editor's local server, not yet in a worker of the page
 
 use super::body::BodyEditor;
 use super::drawing::{DrawingButton, Sketched};

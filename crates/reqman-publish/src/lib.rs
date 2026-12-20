@@ -1,9 +1,10 @@
-//! A specification published as one HTML document, from which a headless
-//! Chromium prints the PDF (ADR-VIEW.PUBLISH-01, SDS-VIEW.DOCUMENT-01,
-//! FDS-VIEW.PUBLISH-01).
+//! A specification published as one HTML document (ADR-VIEW.PUBLISH-02,
+//! SDS-VIEW.DOCUMENT-02, FDS-VIEW.PUBLISH-02). A headless Chromium prints it
+//! as the PDF, as the first version of that decision had it, until LaTeX sets
+//! the PDF from the sources.
 
-// IMP-PUBLISH.DOCUMENT-01: satisfy SDS-VIEW.DOCUMENT-01 partial: the title page naming the state, the contents, the sections and artifacts in order, each artifact with its relationships, its obligations marked met or not and an SVG diagram, the links to anchors, and the styles for screens and pages; MathJax and Mermaid are left for later
-// IMP-PUBLISH.FLOW-01: satisfy FDS-VIEW.PUBLISH-01 partial: steps 1, 2 and 5, the PDF printed by a Chromium found on the workstation; the job, MathJax and Mermaid are left for later
+// IMP-PUBLISH.DOCUMENT-01: satisfy SDS-VIEW.DOCUMENT-02 partial: the HTML: the title page naming the state, the contents, the sections and artifacts in order, each artifact with its relationships, its obligations marked met or not and an SVG diagram, the links to anchors, and the style sheet; formulas and diagrams stand as their LaTeX
+// IMP-PUBLISH.FLOW-01: satisfy FDS-VIEW.PUBLISH-02 partial: step 4 without LaTeX's pictures, from the copy in Markdown; the PDF that LaTeX sets, steps 2 and 3, and the job are left for later
 
 use reqman_core::check::{obligation_met, Report};
 use reqman_core::cite::Citation;

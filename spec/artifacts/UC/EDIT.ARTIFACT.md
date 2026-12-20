@@ -1,5 +1,5 @@
 ---
-version: 2
+version: 3
 status: draft
 title: Write an artifact
 relationships:
@@ -13,7 +13,7 @@ coverage:
   - TC
 ---
 
-An author adds an artifact to a specification, and alters another, in a client, without writing markup.
+An author adds an artifact to a specification, and alters another, in a client, without writing markup outside the bodies.
 
 **Actor:** an author, a human user.
 
@@ -34,4 +34,4 @@ An author adds an artifact to a specification, and alters another, in a client, 
 - At step 5, the artifact limits a quantity, such as a time. The author states that quantity as a parameter: they choose the parameter among the project's, or declare it once for the project, with its name and unit, if the project has none yet; and they give the range that the artifact allows, in the parameter's unit.
 - At step 6, an edit brings in a breach through another artifact, such as a cycle of relationships. reqman shows it too, naming the artifacts involved.
 
-**Outcome:** the change set holds the new artifact and the altered one, free of breaches of the model rules, and the author wrote no markup.
+**Outcome:** the change set holds the new artifact and the altered one, free of breaches of the model rules, and the author wrote markup in their bodies only.

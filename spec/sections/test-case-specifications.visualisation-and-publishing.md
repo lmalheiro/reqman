@@ -2,7 +2,7 @@
 title: Visualisation and Publishing
 ---
 
-These test cases verify the graph views, from the graph of domains down to one artifact, their drawing and its pace, and the documents that reqman publishes. The client tests read a graph from the description that the view keeps for accessibility ([SDS-VIEW.SCENE-01](../artifacts/SDS/VIEW.SCENE.md)).
+These test cases verify the graph views, from the graph of domains down to one artifact, their drawing and its pace, the documents that reqman publishes, and the passages that LaTeX draws. The client tests read a graph from the description that the view keeps for accessibility ([SDS-VIEW.SCENE-01](../artifacts/SDS/VIEW.SCENE.md)).
 
 [TC-VIEW.EXPLORE-01](../artifacts/TC/VIEW.EXPLORE.md)
 
@@ -18,4 +18,6 @@ These test cases verify the graph views, from the graph of domains down to one a
 
 [TC-VIEW.FLUID-01](../artifacts/TC/VIEW.FLUID.md)
 
-[TC-VIEW.DOCUMENT-01](../artifacts/TC/VIEW.DOCUMENT.md)
+[TC-VIEW.DOCUMENT-02](../artifacts/TC/VIEW.DOCUMENT.md)
+
+[TC-VIEW.PICTURE-01](../artifacts/TC/VIEW.PICTURE.md)

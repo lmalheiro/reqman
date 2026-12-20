@@ -2,7 +2,7 @@
 //! that stands for one in a text, and the view that shows one large, in the
 //! place of the graph. While a text is edited, that view follows the cursor.
 
-// IMP-UI.DRAWING-01: satisfy ADR-EDIT.EDITOR-01 partial: the drawings of the preview, as the document has them, and the one that the cursor is in beside its code, as it is typed
+// IMP-UI.DRAWING-01: satisfy ADR-EDIT.EDITOR-02 partial: the drawings of the preview, as the document has them, and the one that the cursor is in beside its code, as it is typed
 
 use super::icons::{Icon, MarkIcon};
 use super::net;

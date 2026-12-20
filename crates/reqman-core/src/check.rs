@@ -13,7 +13,7 @@ use crate::cite::{CiteKind, Citation};
 use crate::format;
 use crate::ident::{Ident, Key};
 use crate::marks::Mark;
-use crate::model::{Artifact, ObTarget, Obligation, Project, RelKind, Role};
+use crate::model::{Artifact, ObTarget, Obligation, Project, RelKind, Role, RulesConfig};
 use crate::records::CONFLICT_DECISIONS;
 use crate::rules::{self, ReportSection};
 use crate::state::State;
@@ -180,46 +180,30 @@ pub struct Input<'a> {
     pub marks: &'a [Mark],
 }
 
-/// Whether the table of relationship kinds lets a relationship of this kind
-/// join these roles (FRE-CHECK.ROLES-01).
-pub fn roles_allowed(kind: RelKind, source: Role, target: Role) -> bool {
-    use Role::*;
-    match kind {
-        RelKind::DeriveReqt => source == Requirement && matches!(target, Requirement | Decision),
-        RelKind::Refine => target == Requirement,
-        RelKind::Satisfy => match target {
-            Requirement => matches!(source, Decision | Design | Implementation),
-            Decision => matches!(source, Design | Implementation),
-            _ => false,
-        },
-        RelKind::Verify => source == TestCase,
-        RelKind::Trace | RelKind::Copies | RelKind::ConflictsWith => true,
-    }
-}
-
-/// What a relationship says that joins two roles as its kind cannot: which
-/// one it is, and what can join them instead.
-fn roles_refused(kind: RelKind, source: Role, target: &Ident, role: Role) -> String {
+/// What a relationship says that joins two roles as the project's rules do not
+/// let its kind (FRE-CHECK.ROLES-01): which one it is, and what can join them
+/// instead.
+fn roles_refused(rules: &RulesConfig, kind: RelKind, source: Role, target: &Ident, role: Role) -> String {
     // A copy, or a conflict, says nothing of how the two relate.
     let instead: Vec<&str> = RelKind::ALL
         .into_iter()
-        .filter(|k| !matches!(k, RelKind::Copies | RelKind::ConflictsWith) && roles_allowed(*k, source, role))
+        .filter(|k| !matches!(k, RelKind::Copies | RelKind::ConflictsWith) && rules.allows(*k, source, role))
         .map(RelKind::verb)
         .collect();
-    let instead = match instead.as_slice() {
-        [others @ .., last] if !others.is_empty() => format!("{} or {last}", others.join(", ")),
-        one => one.concat(),
+    let can = match instead.as_slice() {
+        [] => format!("cannot {} one", kind.verb()),
+        [one] => format!("can {one} one, not {} it", kind.verb()),
+        [others @ .., last] => format!("can {} or {last} one, not {} it", others.join(", "), kind.verb()),
     };
     let mut says = format!(
-        "{} {target}, {} {}: {} {} can {instead} one, not {} it",
+        "{} {target}, {} {}: {} {} {can}",
         kind.outgoing_label(),
         role.article(),
         role.name(),
         source.article(),
         source.name(),
-        kind.verb()
     );
-    if roles_allowed(kind, role, source) {
+    if rules.allows(kind, role, source) {
         says.push_str(&format!("; the {} can {} the {}", role.name(), kind.verb(), source.name()));
     }
     says
@@ -500,13 +484,13 @@ pub fn check(input: &Input) -> Report {
         for r in &a.relationships {
             reference_checks(&mut ds, &place, &r.target, &format!("{} relationship to", r.kind));
             if let (Some(rs), Some(rt)) = (role, st.role_of(&r.target.key)) {
-                if !roles_allowed(r.kind, rs, rt) {
+                if !p.rules.allows(r.kind, rs, rt) {
                     ds.extend(Diagnostic::new(
                         p,
                         "structure.roles",
                         place.clone(),
                         format!("{} {} {}", a.id, r.kind, r.target),
-                        roles_refused(r.kind, rs, &r.target, rt),
+                        roles_refused(&p.rules, r.kind, rs, &r.target, rt),
                     ));
                 }
             }
@@ -1087,24 +1071,38 @@ mod tests {
     fn a_relationship_refused_says_what_can_stand() {
         use RelKind::*;
         use Role::*;
-        let says = |kind, source, role| roles_refused(kind, source, &Ident::parse("ABC-X-01").unwrap(), role);
+        let mut rules = RulesConfig::default();
+        let says = |rules: &RulesConfig, kind, source, role| {
+            roles_refused(rules, kind, source, &Ident::parse("ABC-X-01").unwrap(), role)
+        };
         assert_eq!(
-            says(Refine, Design, Decision),
-            "refines ABC-X-01, a decision: a design can satisfy or trace to one, not refine it"
+            says(&rules, Verify, Design, Decision),
+            "verifies ABC-X-01, a decision: a design can refine, satisfy or trace to one, not verify it"
         );
         assert_eq!(
-            says(Refine, Decision, Decision),
-            "refines ABC-X-01, a decision: a decision can trace to one, not refine it"
+            says(&rules, Satisfy, Decision, Decision),
+            "satisfies ABC-X-01, a decision: a decision can refine or trace to one, not satisfy it"
         );
         assert_eq!(
-            says(DeriveReqt, Implementation, Requirement),
+            says(&rules, DeriveReqt, Implementation, Requirement),
             "derives from ABC-X-01, a requirement: an implementation can refine, satisfy or trace to one, not derive from it"
         );
-        // One that points the wrong way.
+        // Ones that point the wrong way.
         assert_eq!(
-            says(Satisfy, Requirement, Decision),
+            says(&rules, Satisfy, Requirement, Decision),
             "satisfies ABC-X-01, a decision: a requirement can derive from or trace to one, not satisfy it; \
              the decision can satisfy the requirement"
+        );
+        assert_eq!(
+            says(&rules, Refine, Decision, Design),
+            "refines ABC-X-01, a design: a decision can trace to one, not refine it; the design can refine the decision"
+        );
+        // As the project sets it.
+        rules.roles.insert(Trace, [(Decision, vec![Requirement])].into());
+        rules.roles.insert(Refine, [(Design, vec![])].into());
+        assert_eq!(
+            says(&rules, Refine, Decision, Design),
+            "refines ABC-X-01, a design: a decision cannot refine one"
         );
     }
 

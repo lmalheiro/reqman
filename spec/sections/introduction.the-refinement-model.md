@@ -10,13 +10,13 @@ Every element of a specification is an *artifact*: an identified, typed, statuse
 \includereqstereotypes
 ```
 
-**Relationships.** A relationship is written in its source artifact and points at its target. [The table of relationship kinds](introduction.the-refinement-model.md) gives each kind.
+**Relationships.** A relationship is written in its source artifact and points at its target. [The table of relationship kinds](introduction.the-refinement-model.md) gives each kind, with the roles that it joins unless a project sets others ([FRE-CHECK.SETTINGS-01](../artifacts/FRE/CHECK.SETTINGS.md)). A design that realises a decision may satisfy it, as the designs of this document do, or refine it. The two say the same, so a project may settle on one of them and have its rules refuse the other.
 
 | Relationship | From source to target | Meaning |
 | --- | --- | --- |
 | deriveReqt | requirement to the more abstract requirement or decision it derives from | The source adds detail or constraint to the target. |
-| refine | use case or other element to a requirement | The source elaborates the target without adding obligations. |
-| satisfy | decision, design or implementation to a requirement; design or implementation to a decision | The source fulfils the target. |
+| refine | use case or other element to a requirement; decision to a broader decision; design to the decision or the design that it works out | The source works the target out in more detail. |
+| satisfy | decision, design or implementation to a requirement; design or implementation to a decision; implementation to a design or a test case | The source fulfils the target. |
 | verify | test case to an artifact | The source shows that the target holds. |
 | trace | any artifact to any artifact | A dependency no other kind describes. |
 | copy | copy to master | The source repeats the target's text verbatim. |

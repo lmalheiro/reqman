@@ -6,4 +6,4 @@ These decisions settle how the clients draw graphs, and how reqman publishes a s
 
 [ADR-VIEW.GRAPH-01](../artifacts/ADR/VIEW.GRAPH.md)
 
-[ADR-VIEW.PUBLISH-01](../artifacts/ADR/VIEW.PUBLISH.md)
+[ADR-VIEW.PUBLISH-02](../artifacts/ADR/VIEW.PUBLISH.md)

@@ -9,7 +9,7 @@ relationships:
   - FRE-MODULE.REPOTAG-01
   - FRE-MODULE.CATCHUP-01
   trace:
-  - ADR-ARCH.STORAGE-02
+  - ADR-ARCH.STORAGE-03
 coverage:
   satisfy:
   - FDS

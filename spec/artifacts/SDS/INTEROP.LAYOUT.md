@@ -1,16 +1,16 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Files of a specification
 relationships:
   satisfy:
-  - ADR-INTEROP.FORMAT-01
-  - ADR-ARCH.STORAGE-02
+  - ADR-INTEROP.FORMAT-02
+  - ADR-ARCH.STORAGE-03
   - ADR-MODEL.RECORDS-01
-  - ADR-MODEL.PARAMETERS-01
-  - ADR-FORMAL.LANGUAGES-01
+  - ADR-MODEL.PARAMETERS-02
+  - ADR-FORMAL.LANGUAGES-02
   trace:
-  - SDS-INTEROP.PROJECTFILE-01
+  - SDS-INTEROP.PROJECTFILE-02
 coverage:
   satisfy:
   - IMP
@@ -18,19 +18,24 @@ coverage:
   - TC
 ---
 
-A specification is a directory of a repository, which its project file marks ([ADR-INTEROP.FORMAT-01](../ADR/INTEROP.FORMAT.md)). Its files are laid out as follows.
+A specification is a LaTeX document in a directory of a repository, with a project file ([ADR-INTEROP.FORMAT-02](../ADR/INTEROP.FORMAT.md)). Its files are laid out as follows.
 
 **Elements:**
 
-- `reqman.toml`: the project file ([SDS-INTEROP.PROJECTFILE-01](INTEROP.PROJECTFILE.md)).
-- `artifacts/PREFIX/SUBID.md`: one file per artifact, in the directory of its type, such as `artifacts/HLR/SCOPE.RAC.md`. Its front matter holds, in this order, the version, status, stereotype, title, interface mark, relationships, coverage obligations, terminal marker and parameter ranges, and, for a formal model or proof, its formal files, the crates and modules it proves, and the axioms it states. A relationship gives its kind, its target's identifier and an optional note; an obligation gives its kind and either a type prefix, or an identifier with a note. A parameter's range is written as an interval in the parameter's unit, such as `[0, 50)` ([ADR-MODEL.PARAMETERS-01](../ADR/MODEL.PARAMETERS.md)).
-- `artifacts/PREFIX/SUBID/`: the formal files of a model or a proof, beside its Markdown file ([ADR-FORMAL.LANGUAGES-01](../ADR/FORMAL.LANGUAGES.md)).
-- `sections/NAME.md`: one file per narrative section. Its front matter holds the title, and its body the prose, in which each line that holds only a link to an artifact's file, or to another section's file, places that artifact or subsection. The section `index` is the root, whose subsections are the chapters.
-- `records/KIND/ID.yaml`: one file per record, in the directory of its kind ([ADR-MODEL.RECORDS-01](../ADR/MODEL.RECORDS.md)). Its identifier is a ULID, made of the time of writing and 80 random bits, so that records written on two branches never share a name, and their names sort by time.
+- `NAME.tex`: the main file. Its preamble loads `reqman.sty` and the packages and macros of the document. It declares each artifact type with `reqmantype`: its prefix, stereotype, description and terminal mark. Then it opens the chapters in their order, each with its text or with the input of its file. That of a new project comes from a template of the release.
+- `NAME-CHAPTER.tex`: the files that the main file takes in, by convention one per chapter. Each holds headings, prose and artifacts in the order in which they are read.
+- Artifacts: each is a `requirement` environment, whose arguments are its identifier, its status, the stereotype that it states, if any, and its title. Its body follows, and then its statements, each a macro: `deriveReqt`, `refine`, `satisfy`, `verify`, `trace`, `copies` or `conflictsWith`, with the target's identifier; `reqcover`, with a kind and a type prefix; `reqexpect`, with a kind, an identifier and a note; and `reqterminal`, with a reason.
+- Statements that come with the releases that need them: `reqinterface`, the interface mark; `reqrange`, with a parameter's name and an interval in its unit, such as `[0, 50)` ([ADR-MODEL.PARAMETERS-02](../ADR/MODEL.PARAMETERS.md)); and, for a formal model or proof, `reqfile` with a formal file, `reqproves` with a crate and a module, and `reqaxiom` with the axiom that the artifact states ([ADR-FORMAL.LANGUAGES-02](../ADR/FORMAL.LANGUAGES.md)).
+- In a body: `reqref`, with an identifier, refers to an artifact, and `reqparam`, with a name, to a parameter. The environment `reqcode` holds a source-code excerpt, whose line breaks and indentation it keeps.
+- `reqman.sty`: the package, which each release of reqman publishes. A copy stands where LaTeX finds it when it builds the document.
+- `NAME-externals.csv`: the links between an artifact and what the repository does not hold, such as a standard, one per row, each with its two ends, its kind, its address and the words that show it.
+- `reqman.toml`: the project file ([SDS-INTEROP.PROJECTFILE-02](INTEROP.PROJECTFILE.md)), in the directory of the main file or in one above it.
+- `formal/PREFIX/SUBID/`: the formal files of a model or a proof, beside the project file ([ADR-FORMAL.LANGUAGES-02](../ADR/FORMAL.LANGUAGES.md)).
+- `records/KIND/ID.yaml`: one file per record, in the directory of its kind, beside the project file ([ADR-MODEL.RECORDS-01](../ADR/MODEL.RECORDS.md)). Its identifier is a ULID, made of the time of writing and 80 random bits, so that records written on two branches never share a name, and their names sort by time.
 
 **Invariants:**
 
-- Front matter, the project file and records are validated against schemas that each release of reqman publishes; a key that a schema does not know is a breach.
-- A body refers to an artifact with a link whose text is the artifact's identifier and whose target is the relative path of its file, and to a parameter with a link whose target is `param:NAME`.
-- Writing a file replaces only the lines of the values that change; a key that is added takes its place in the order above, and the rest of the file keeps its bytes ([FRE-INTEROP.STABLE-01](../FRE/INTEROP.STABLE.md)).
+- The project file and records are validated against schemas that each release of reqman publishes; a key that a schema does not know is a breach.
+- Writing an edit replaces only the passages that state what it changes ([FDS-EDIT.INPLACE-01](../FDS/EDIT.INPLACE.md)), and the rest of the files keeps its bytes ([FRE-INTEROP.STABLE-01](../FRE/INTEROP.STABLE.md)).
+- What a build writes goes to a directory of its own, which version control leaves out.
 - A change that alters or removes a record's file breaches a default rule, blocking by default: records are only added.

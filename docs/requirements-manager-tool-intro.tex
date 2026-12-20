@@ -16,11 +16,13 @@ written as LaTeX environments with the \texttt{reqman.sty} package, a
 post-processor that checks their coverage and draws their diagrams, and
 agent skills that write, check and query them (see
 \hyperref[sec:predecessor]{Predecessor Toolchain}, in the System Context). reqman keeps the method's model and rules,
-and adds what a document build cannot offer: editing with immediate
-feedback, analysis of the impact of a change and of conflicts between
-requirements, propagation of a change to the artifacts built on it,
-navigable views of the requirements and of the source code, specifications
-that depend on other specifications, and service to many users at once.
+and the LaTeX in which its specifications are written
+(\reqref{ADR-INTEROP.FORMAT-02}), and adds what a document build cannot
+offer: editing with immediate feedback, analysis of the impact of a change
+and of conflicts between requirements, propagation of a change to the
+artifacts built on it, navigable views of the requirements and of the source
+code, specifications that depend on other specifications, and service to
+many users at once.
 
 Its goal is to make requirements as code manageable at the volume of text
 and code that coding agents produce (\reqref{HLR-SCOPE.RAC-01}).
@@ -59,8 +61,10 @@ the high-level requirements it meets, a list the stakeholder has confirmed. From
 release before it (\reqref{HLR-SCOPE.SELFHOST-01}), so that each version of
 the tool is used in earnest to build the next one.
 
-Until the bootstrap release exists, this specification is kept with the
-LaTeX toolchain it will replace. The bootstrap release provides the desktop
+Until the bootstrap release exists, this specification is checked and
+built with the predecessor toolchain, which that release will replace. Its
+LaTeX sources stay as they are: they are in reqman's own format already
+(\reqref{ADR-INTEROP.FORMAT-02}). The bootstrap release provides the desktop
 client, the primary one, on Debian GNU/Linux 13 only
 (\reqref{HLR-ARCH.DEBIAN-01}); the web client, the secondary one, follows
 from the same code (\reqref{HLR-ARCH.ONECODE-01}), possibly with fewer
@@ -109,7 +113,11 @@ TC and IMP end the chain: they are \emph{terminal}.
 
 \paragraph{Relationships.} A relationship is written in its source artifact
 and points at its target. \hyperref[tab:relationships]{The table of
-relationship kinds} gives each kind.
+relationship kinds} gives each kind, with the roles that it joins unless a
+project sets others (\reqref{FRE-CHECK.SETTINGS-01}). A design that
+realises a decision may satisfy it, as the designs of this document do, or
+refine it. The two say the same, so a project may settle on one of them and
+have its rules refuse the other.
 
 \begin{table}[tb]
 \centering
@@ -119,8 +127,8 @@ relationship kinds} gives each kind.
 Relationship & From source to target & Meaning \\
 \hline
 deriveReqt & requirement to the more abstract requirement or decision it derives from & The source adds detail or constraint to the target. \\
-refine & use case or other element to a requirement & The source elaborates the target without adding obligations. \\
-satisfy & decision, design or implementation to a requirement; design or implementation to a decision & The source fulfils the target. \\
+refine & use case or other element to a requirement; decision to a broader decision; design to the decision or the design that it works out & The source works the target out in more detail. \\
+satisfy & decision, design or implementation to a requirement; design or implementation to a decision; implementation to a design or a test case & The source fulfils the target. \\
 verify & test case to an artifact & The source shows that the target holds. \\
 trace & any artifact to any artifact & A dependency no other kind describes. \\
 copy & copy to master & The source repeats the target's text verbatim. \\
@@ -230,6 +238,7 @@ artifact counts and the relationships between them.
   \item \textbf{Specification:} the artifacts and narrative sections of one project.
   \item \textbf{Suspect:} the state of a dependent whose target has changed since the dependent was last reviewed.
   \item \textbf{Test:} a procedure in the governed system's source code that a test runner executes, and that passes or fails, such as a Rust function marked as a test. A test case, by contrast, is an artifact of the specification, which tests carry out.
+  \item \textbf{Text format (of reqman):} the constructs that reqman reads and renders in the files of a specification, which \reqref{ADR-INTEROP.FORMAT-02} chooses. The files may hold other constructs, which the format does not express.
   \item \textbf{Thread:} a sequence of messages that users post about an artifact or a change set.
   \item \textbf{User:} a human user or an agent.
   \item \textbf{View:} what a client displays of a specification or of source code: a graph, a diagram, an editor or a document.
@@ -271,14 +280,14 @@ earlier questions are recorded in
     \reqref{REQ-VIEW.FLUID-01}); and the time a change takes to cross to the
     other copy of a specification (\emph{S} in
     \reqref{REQ-INTEROP.SYNCDELAY-01})?
-  \item Does the stakeholder confirm the architecture decisions that shape
-    reqman most: Markdown files with YAML front matter as the text format
-    (\reqref{ADR-INTEROP.FORMAT-01}); stateless service instances that share
-    a PostgreSQL store, or one process with SQLite on a workstation
-    (\reqref{ADR-ARCH.TIERS-01}); one Leptos front end in a Tauri shell for
-    both clients, subject to a prototype (\reqref{ADR-ARCH.CLIENTS-01}); and
-    an HTTP API, an MCP server and a command-line program for agents
-        (\reqref{ADR-AGENT.PROTOCOL-01})? Each decision of the Detailed
+  \item Does the stakeholder confirm the architecture decisions that, beside
+    the text format (\reqref{ADR-INTEROP.FORMAT-02}), shape reqman most:
+    stateless service instances that share a PostgreSQL store, or one
+    process with SQLite on a workstation (\reqref{ADR-ARCH.TIERS-01}); one
+    Leptos front end in a Tauri shell for both clients, subject to a
+    prototype (\reqref{ADR-ARCH.CLIENTS-01}); and an HTTP API, an MCP server
+    and a command-line program for agents
+    (\reqref{ADR-AGENT.PROTOCOL-01})? Each decision of the Detailed
     Refinement is a draft that the stakeholder can reverse.
   \item Must the bootstrap release also meet four high-level requirements
     on which those it meets rely? \reqref{HLR-CHECK.RULES-01} and
@@ -348,6 +357,9 @@ Each can be reversed.
   \item An import reports, and keeps, what reqman's text format cannot
     express in narrative sections as well as in bodies
     (\reqref{HLR-INTEROP.LOSSES-02}).
+  \item By default, a design may satisfy the decision that it realises as
+    well as refine it, so that neither of the two ways in use breaches a
+    rule (\hyperref[tab:relationships]{the table of relationship kinds}).
   \item The citation scan leaves out the specification's own directory,
     whose files hold references rather than citations
     (\reqref{FRE-CODE.CITEFILES-02}).

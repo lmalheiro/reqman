@@ -1,14 +1,18 @@
-//! Reading and writing the files of a specification (ADR-INTEROP.FORMAT-01,
-//! SDS-INTEROP.LAYOUT-01): the project file, one Markdown file with YAML
-//! front matter per artifact, one per narrative section, and one YAML file
-//! per record.
+//! Reading and writing the project file (SDS-INTEROP.PROJECTFILE-02), one YAML
+//! file per record (SDS-INTEROP.LAYOUT-02), and one Markdown file with YAML
+//! front matter per artifact and per narrative section.
+//!
+//! A specification's master copy is its LaTeX, which the crate
+//! `reqman-import` reads and rewrites in place (ADR-INTEROP.FORMAT-02). The
+//! Markdown is the format that the first version of that decision chose. The
+//! commands still read it, from the copy that `reqman import` makes.
 //!
 //! The writer is deterministic: keys in a fixed order, and lines that do not
 //! change keep their bytes, so that an artifact reqman does not alter keeps
 //! its file (FRE-INTEROP.STABLE-01).
 
-// IMP-CORE.FORMAT-01: satisfy SDS-INTEROP.LAYOUT-01 artifacts/PREFIX/SUBID.md, sections/NAME.md and records/KIND/ID.yaml, read and written
-// IMP-CORE.PROJECTFILE-01: satisfy SDS-INTEROP.PROJECTFILE-01 partial: the project, type, rules, source and agents tables
+// IMP-CORE.FORMAT-01: satisfy SDS-INTEROP.LAYOUT-02 partial: records/KIND/ID.yaml, read and written; the LaTeX is read and rewritten by the crate reqman-import
+// IMP-CORE.PROJECTFILE-01: satisfy SDS-INTEROP.PROJECTFILE-02 partial: the project, type, rules, rules.roles, source and agents tables, each with its defaults
 
 use crate::ident::{Ident, Key};
 use crate::model::{
@@ -543,9 +547,16 @@ pub fn placements(section: &Section) -> Vec<Placement> {
     out
 }
 
-/// Parses the project file.
+/// Parses the project file. A mistake is told with the line that holds it.
 pub fn parse_project(text: &str) -> Result<Project, String> {
-    toml::from_str(text).map_err(|e| format!("{e}"))
+    toml::from_str(text).map_err(|e: toml::de::Error| {
+        let message = e.message().split_whitespace().collect::<Vec<_>>().join(" ");
+        let line = e.span().map(|at| text[..at.start].matches('\n').count());
+        match line.and_then(|n| Some((n + 1, text.lines().nth(n)?.trim()))) {
+            Some((n, line)) if !line.is_empty() => format!("line {n}, “{line}”: {message}"),
+            _ => message,
+        }
+    })
 }
 
 /// Writes the project file.
@@ -589,6 +600,49 @@ mod tests {
         assert!(parse_artifact(&Key::new("A", "B"), text).is_err());
         let text = "---\nversion: 1\nstatus: done\ntitle: T\n---\n";
         assert!(parse_artifact(&Key::new("A", "B"), text).is_err());
+    }
+
+    #[test]
+    fn a_project_file_says_only_what_the_project_sets() {
+        use crate::model::{RelKind, Role};
+        let p = parse_project("").unwrap();
+        assert_eq!(p.project.main_branches(), ["main", "master"]);
+        assert_eq!((p.rules.title_limit, p.rules.vague_terms.is_empty()), (36, false));
+        assert_eq!(parse_project(&write_project(&p)).unwrap(), p);
+
+        // A line of the table of roles replaces the default of that line.
+        let set = |text: &str| parse_project(text).unwrap().rules;
+        let rules = set("[rules.roles.refine]\ndesign = [\"requirement\"]\ntest-case = []\n");
+        assert_eq!(rules.targets(RelKind::Refine, Role::Design), [Role::Requirement]);
+        assert_eq!(rules.targets(RelKind::Refine, Role::TestCase), []);
+        assert_eq!(rules.targets(RelKind::Refine, Role::Decision), [Role::Requirement, Role::Decision]);
+        assert_eq!(rules.targets(RelKind::Satisfy, Role::Design), [Role::Requirement, Role::Decision]);
+        assert_eq!(rules.title_limit, 36);
+        // Each kind and each role has the name that the sources use.
+        for kind in RelKind::ALL {
+            let rules = set(&format!("[rules.roles.{}]\nuse-case = [\"implementation\"]\n", kind.name()));
+            assert_eq!(rules.targets(kind, Role::UseCase), [Role::Implementation]);
+        }
+        let mut p = p;
+        p.rules = rules;
+        assert_eq!(parse_project(&write_project(&p)).unwrap(), p);
+    }
+
+    #[test]
+    fn a_mistake_in_the_project_file_names_its_line() {
+        let says = |text: &str| parse_project(text).unwrap_err();
+        assert_eq!(
+            says("[rules.roles.refine]\ndesign = [\"decisions\"]\n"),
+            "line 2, “design = [\"decisions\"]”: unknown variant `decisions`, expected one of `requirement`, \
+             `use-case`, `decision`, `design`, `test-case`, `implementation`"
+        );
+        for (text, opening) in [
+            ("[rules.roles.refines]\ndesign = []\n", "line 1, “[rules.roles.refines]”: "),
+            ("\n[rules]\ntitle-limits = 3\n", "line 3, “title-limits = 3”: unknown field"),
+            ("[rules]\ntitle-limit = x\n", "line 2, “title-limit = x”: "),
+        ] {
+            assert!(says(text).starts_with(opening), "{}", says(text));
+        }
     }
 
     #[test]

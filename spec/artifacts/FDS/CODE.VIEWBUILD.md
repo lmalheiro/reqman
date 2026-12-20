@@ -4,7 +4,7 @@ status: draft
 title: Building a source-code view
 relationships:
   satisfy:
-  - ADR-CODE.VIEWS-01
+  - ADR-CODE.VIEWS-02
   trace:
   - SDS-CODE.VIEWKINDS-01
   - FDS-VIEW.DRAW-01
@@ -15,7 +15,7 @@ coverage:
   - TC
 ---
 
-A source-code view is built from the model of code and the citation index, then laid out and drawn as a graph view is ([ADR-CODE.VIEWS-01](../ADR/CODE.VIEWS.md)).
+A source-code view is built from the model of code and the citation index, then laid out and drawn as a graph view is ([ADR-CODE.VIEWS-02](../ADR/CODE.VIEWS.md)).
 
 **Steps:**
 

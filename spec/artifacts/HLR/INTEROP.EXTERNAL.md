@@ -9,7 +9,7 @@ coverage:
   - FRE-INTEROP.EXTVERSION-02: "Settle the case of a change made outside reqman that alters an artifact without giving it its next version: a breach, reported in continuous integration and blocking by default."
   - FRE-INTEROP.FIXUP-01: Let a developer or an agent apply, in a working copy of the repository, the new versions and reference updates that their change needs, as reqman does within a change set.
   satisfy:
-  - ADR-ARCH.STORAGE-02: "Decide the unit in which a change made in the repository becomes a change set: a merged pull request, or a commit."
+  - ADR-ARCH.STORAGE-03: "Decide the unit in which a change made in the repository becomes a change set: a merged pull request, or a commit."
 ---
 
 WHEN a project's specification changes in its repository outside reqman, reqman shall take the change as one change set.

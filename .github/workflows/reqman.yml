@@ -1,6 +1,6 @@
 # Continuous integration of reqman's code and specification
 # (HLR-CHECK.CI-01, HLR-TEST.API-01): the tests, which build the editor and
-# its page, the core library built for WebAssembly (SDS-ARCH.CRATES-01), and
+# its page, the core library built for WebAssembly (SDS-ARCH.CRATES-02), and
 # reqman's check of the specification, which on a pull request counts only the
 # breaches the change brings in (ADR-CHECK.CI-02).
 name: reqman

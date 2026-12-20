@@ -12,14 +12,14 @@ relationships:
   - FRE-AGENT.REVIEWBATCH-01
   - FRE-MODULE.UPSUSPECT-01
   trace:
-  - ADR-MODEL.LOG-01
+  - ADR-MODEL.LOG-02
   - ADR-MODEL.RECORDS-01
 coverage:
   satisfy:
   - FDS
 ---
 
-**Decision:** reqman writes no suspect mark: it derives the marks from the log ([ADR-MODEL.LOG-01](MODEL.LOG.md)) and the reviews ([ADR-MODEL.RECORDS-01](MODEL.RECORDS.md)).
+**Decision:** reqman writes no suspect mark: it derives the marks from the log ([ADR-MODEL.LOG-02](MODEL.LOG.md)) and the reviews ([ADR-MODEL.RECORDS-01](MODEL.RECORDS.md)).
 
 - Each accepted alteration of an artifact, its removal or deprecation included ([FRE-IMPACT.REMOVAL-02](../FRE/IMPACT.REMOVAL.md)), makes suspect each artifact that then depended on it directly, or was in conflict with it, as the impact counts them ([ADR-IMPACT.GRAPH-01](IMPACT.GRAPH.md)). The mark holds what the log records of the alteration: the altered artifact, its versions before and after, and the change set that altered it ([FRE-IMPACT.MARK-02](../FRE/IMPACT.MARK.md)).
 - A review is a record that names the dependent, the alteration it answers, the reviewer and the time, and either the verdict that the dependent still holds or the change set that revises it ([FRE-IMPACT.REVIEWREC-01](../FRE/IMPACT.REVIEWREC.md)). A review clears the mark of the alteration it answers and every earlier mark on the dependent, so that a mark lasts until the dependent's next review ([FRE-IMPACT.MARK-02](../FRE/IMPACT.MARK.md)).

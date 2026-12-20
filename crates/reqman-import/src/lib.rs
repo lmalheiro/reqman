@@ -1,14 +1,15 @@
-//! Import of a specification written with `reqman.sty`, from its LaTeX
-//! sources, without running TeX (ADR-INTEROP.IMPORT-02,
-//! FDS-INTEROP.IMPORT-02).
+//! The LaTeX sources of a specification, written with `reqman.sty`: read
+//! without running TeX (ADR-INTEROP.FORMAT-02, FDS-INTEROP.READ-01), and
+//! rewritten in place (`source`).
 //!
-//! The import follows the inputs of the main file to the chapters and their
+//! The reading follows the inputs of the main file to the chapters and their
 //! sections, takes each type declaration as a type of the project, and each
 //! requirement environment as an artifact. Bodies and prose are converted to
 //! Markdown; what the conversion cannot express is kept as LaTeX and
 //! reported.
 
-// IMP-IMPORT.LATEX-01: satisfy FDS-INTEROP.IMPORT-02 partial: steps 1 to 3 and 6; the external links of step 4 are left for later (this specification has none), and step 5 is `reqman import --compare`
+// IMP-IMPORT.READ-01: satisfy FDS-INTEROP.READ-01 partial: steps 2 to 6 and the failures; step 1 is the editor's
+// IMP-IMPORT.LATEX-01: satisfy FDS-INTEROP.IMPORT-03 partial: steps 1 and 2, without the file of external links; step 3 is `reqman import --compare`, and that command writes, with the project file of step 4, a copy of the specification in Markdown, which the other commands read
 
 pub mod convert;
 pub mod label;
@@ -649,15 +650,11 @@ pub fn import(
             name: if imp.title.is_empty() { "Specification".to_string() } else { imp.title.clone() },
             format: 1,
             reqman: reqman_core::RELEASE.to_string(),
-            main_branch: "main".to_string(),
+            main_branch: Some("main".to_string()),
         },
         types: imp.types.clone(),
         rules: RulesConfig::default(),
-        source: SourceConfig {
-            exclude,
-            test_name: Some("{prefix}_{subid}_{version}".to_string()),
-            link: None,
-        },
+        source: SourceConfig { exclude, ..Default::default() },
         agents: AgentsConfig {
             addresses: options.agents.clone(),
         },

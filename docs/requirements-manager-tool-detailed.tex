@@ -72,7 +72,7 @@ cloud deployment uses a replicated PostgreSQL. An instance may cache the
 specifications it serves, and drops a cache entry when the store announces
 a change. SQLite and PostgreSQL must pass the same tests. In the bootstrap
 release the repository holds the specifications
-(\reqref{ADR-ARCH.STORAGE-02}), and the store keeps only what can be
+(\reqref{ADR-ARCH.STORAGE-03}), and the store keeps only what can be
 derived again from it. The constraints that this decision brings are
 \reqref{REQ-ARCH.API-01}, \reqref{REQ-ARCH.STATELESS-01},
 \reqref{REQ-ARCH.RESUME-01}, \reqref{REQ-ARCH.JOBS-01},
@@ -87,12 +87,12 @@ derived again from it. The constraints that this decision brings are
 \reqcover{satisfy}{SDS}
 \end{requirement}
 
-\begin{requirement}{ADR-ARCH.STORAGE-02}[draft][designConstraint]{Repository first, then a store}
+\begin{requirement}{ADR-ARCH.STORAGE-03}[draft][designConstraint]{Repository first, then a store}
 \textbf{Decision:}
 \begin{itemize}
   \item In the bootstrap release, a specification's repository is its only
-    store. Its artifacts and narrative sections are files in the format of
-    \reqref{ADR-INTEROP.FORMAT-01}. Its records, such as reviews, findings
+    store. Its artifacts and narrative sections stand in files in the format of
+    \reqref{ADR-INTEROP.FORMAT-02}. Its records, such as reviews, findings
     and conflicts, are files too, one per record, and its suspect marks are
     derived from its history and its reviews
     (\reqref{ADR-MODEL.RECORDS-01}). The service runs on the developer's
@@ -103,7 +103,7 @@ derived again from it. The constraints that this decision brings are
     as co-authors.
   \item From a later release, the service also holds each specification in
     its store, as the log of accepted change sets
-    (\reqref{ADR-MODEL.LOG-01}), and keeps it in step with the repository
+    (\reqref{ADR-MODEL.LOG-02}), and keeps it in step with the repository
     (\reqref{ADR-INTEROP.SYNC-01}). The repository remains the copy that
     code reviews and releases see.
 \end{itemize}
@@ -125,9 +125,9 @@ an accepted change set.
   \item Each commit as a change set: a finer history, but the commits inside
     a pull request are work in progress. Review and approval apply to the
     pull request, so its merge matches acceptance.
-  \item Records inside the artifacts' files: fewer files, but each review
-    would edit an artifact's file, and two reviews of one artifact would
-    conflict.
+  \item Records beside the artifacts, in the same files: fewer files, but
+    each review would edit the text of the specification, and two reviews of
+    one artifact would conflict.
 \end{itemize}
 
 \textbf{Consequences:} a change set counts as accepted once the main line
@@ -150,26 +150,30 @@ repository do. The desktop client works on a local clone
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-INTEROP.FORMAT-01}[draft][designConstraint]{Markdown files, YAML front matter}
-\textbf{Decision:} a specification is a directory of text files: one
-Markdown file per artifact, one per narrative section, and a project file,
-\texttt{reqman.toml}, that declares the artifact types and their roles, the
-rules adopted, the parameters and the dependencies.
+\begin{requirement}{ADR-INTEROP.FORMAT-02}[draft][designConstraint]{LaTeX sources, read without TeX}
+\textbf{Decision:} a specification is a LaTeX document written with the
+\texttt{reqman.sty} package, which reqman publishes, and a project file,
+\texttt{reqman.toml}, which holds what the document does not say: the roles
+of its types, the rules adopted, the parameters and the dependencies. reqman
+reads the document's sources as data, without running TeX. LaTeX sets the
+PDF and draws the diagrams.
 \begin{itemize}
-  \item An artifact's file is named after its type and SUBID, without the
-    version, so that it keeps its name from one version to the next. YAML
-    front matter holds the version, status, stereotype, title,
-    relationships, coverage obligations, interface mark and parameter
-    ranges.
-  \item The body follows in CommonMark, with GitHub's tables, mathematics in
-    LaTeX notation between dollar signs, and diagrams in fenced Mermaid
-    blocks. A reference to an artifact is a Markdown link whose text is the
-    artifact's identifier and whose target is its file.
-  \item A section's file holds its title, its prose, and the ordered list of
-    its artifacts and subsections. Each artifact is listed in exactly one
-    section. Artifact files sit in one directory per type, whatever their
-    section, so that moving an artifact to another section alters only the
-    two sections' files.
+  \item The main file declares the artifact types and takes in the chapters,
+    in their order. Headings, prose and artifacts stand in the files in the
+    order in which a reader meets them.
+  \item An artifact is a \texttt{requirement} environment, in the section to
+    which it belongs. The environment's arguments give its identifier,
+    status, stereotype and title, and macros at its end its relationships,
+    coverage obligations, terminal marker, interface mark and parameter
+    ranges. The rest is its body.
+  \item Bodies and prose are LaTeX: emphasis, lists and tables, mathematics
+    in the notation of amsmath, and diagrams in TikZ and the packages built
+    on it. A reference to an artifact is a macro that takes the artifact's
+    identifier.
+  \item reqman knows the macros of its package and a published part of
+    LaTeX, which it renders itself: in HTML for people, and in Markdown for
+    agents. These are its text format. Any other construct stays in its place
+    as written, LaTeX draws it where people read it, and reqman reports it.
 \end{itemize}
 
 \textbf{Context:} \reqref{HLR-INTEROP.VCS-01} asks that a change to one
@@ -177,39 +181,51 @@ artifact alter only that artifact's lines, and the files must stay editable
 in a text editor (\reqref{FRE-INTEROP.EDITABLE-01}). Bodies hold rich
 content (\reqref{HLR-EDIT.RICH-01}).
 \hyperref[app:rac]{The requirements-as-code appendix} surveys the candidate
-formats.
+formats. The first version of this decision chose Markdown. The stakeholder
+has since worked with specifications in LaTeX in reqman's editor, and prefers
+them for their diagrams, their PDF document and their rendering there.
 
 \textbf{Alternatives:}
 \begin{itemize}
-  \item The reqman.sty LaTeX format: rich, and the predecessor's, but heavy
-    to read for agents and reviewers, unrendered by code hosts, and read as
-    intended only after a TeX build.
+  \item Markdown files with YAML front matter, one per artifact: code hosts
+    render them in review, and agents read them as they are. But Mermaid, the
+    diagrams that they render, draws fewer kinds than TikZ and leaves less to
+    the author; a PDF would be a browser's print; and each specification
+    written with \texttt{reqman.sty} would have to be converted, its figures
+    drawn again by hand.
   \item A purpose-built language: the exact model, checked by a grammar,
     but no editor, renderer or reviewer knows it.
   \item YAML or TOML files alone: structured attributes, but long prose in
     strings reads poorly.
   \item reStructuredText with directives: rich and extensible, but less
     familiar to agents and developers, and code hosts render little of it.
-  \item One file per section holding its artifacts: fewer files, but moving
-    an artifact and editing another touch the same file.
+  \item LaTeX read by TeX itself, with a package that writes the model as it
+    sets the document: every macro expanded exactly, but each reading would
+    take a build of the document, and none would succeed while one mistake
+    stands.
 \end{itemize}
 
 \textbf{Consequences:}
 \begin{itemize}
-  \item GitHub renders the bodies, their mathematics and their diagrams in
-    review, and shows front matter as a table; GitLab renders most of
-    them.
-  \item Mathematics is rendered with MathJax, which covers what LaTeX's
-    amsmath writes (\reqref{FRE-EDIT.MATH-01}); Mermaid covers sequence,
-    state machine and class diagrams, and flowcharts
-    (\reqref{FRE-EDIT.DIAGRAM-01}).
-  \item Front matter is validated against a schema, so that YAML's implicit
-    typing cannot turn a status into something else.
-  \item reqman writes files deterministically, keeping the order of keys and
-    the lines as authored, so that an artifact it does not alter keeps its
-    bytes (\reqref{FRE-INTEROP.STABLE-01}).
-  \item Import converts reqman.sty bodies to this Markdown
-    (\reqref{ADR-INTEROP.IMPORT-02}).
+  \item A specification of the predecessor is in this format already
+    (\reqref{ADR-INTEROP.IMPORT-03}), and still builds with the predecessor's
+    toolchain.
+  \item Code hosts show LaTeX as source. Who reviews a change there reads the
+    digest that reqman posts (\reqref{ADR-COLLAB.DIGEST-01}), and agents read
+    Markdown (\reqref{ADR-AGENT.CONTEXT-02}).
+  \item A PDF, a diagram or a formula needs a TeX installation where it is
+    set: on a workstation, in continuous integration or in the service.
+    Reading, editing and checking need none.
+  \item One mistake can stop the whole document, so reqman refuses an edit
+    that would make one (\reqref{FRE-EDIT.BROKEN-01}).
+  \item TeX is a programming language that can read and write files, so
+    reqman runs it in a sandbox (\reqref{REQ-INTEROP.SANDBOX-01}).
+  \item reqman does not expand the macros that a document defines itself:
+    agents see only the text that they take.
+  \item The package must grow: it has no macros yet for the interface mark,
+    the parameter ranges, the references to parameters and the formal files,
+    nor an environment for source-code excerpts, which a body cannot hold
+    verbatim (\reqref{FRE-EDIT.FORMAT-01}).
 \end{itemize}
 
 \satisfy{HLR-INTEROP.VCS-01}
@@ -221,6 +237,7 @@ formats.
 \satisfy{FRE-MODEL.SECTIONS-01}
 \satisfy{FRE-MODEL.PLACE-01}
 \reqcover{satisfy}{SDS}
+\reqcover{satisfy}{FDS}
 \end{requirement}
 
 \begin{requirement}{ADR-MODEL.CORE-02}[draft][designConstraint]{One model library for all tiers}
@@ -286,11 +303,12 @@ Aeneas appendix}).
 \reqcover{satisfy}{SDS}
 \end{requirement}
 
-\begin{requirement}{ADR-MODEL.LOG-01}[draft][designConstraint]{History as a log of change sets}
+\begin{requirement}{ADR-MODEL.LOG-02}[draft][designConstraint]{History as a log of change sets}
 \textbf{Decision:} every accepted change set is appended, whole, to a log
-that is never rewritten: its author, provenance, description and times, and
-the complete new state of each artifact and narrative section that it
-changes. The current state of a specification is derived from the log. In
+that is never rewritten: its author, provenance, description and times, the
+complete new state of each artifact and narrative section that it changes,
+and the new text of each source file that holds one of them. The current
+state of a specification is derived from the log. In
 the bootstrap release, the history of the repository's main line is the
 log, and an earlier version is read from the revision that produced it.
 \begin{itemize}
@@ -335,7 +353,7 @@ appendix}).
 \satisfy{FRE-COLLAB.ATOMIC-01}
 \satisfy{FRE-COLLAB.RECORD-01}
 \satisfy{FRE-IMPACT.REFPAST-01}
-\trace{ADR-ARCH.STORAGE-02}
+\trace{ADR-ARCH.STORAGE-03}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -378,7 +396,7 @@ repository as files (\reqref{ADR-INTEROP.SYNC-01}); test runs stay in the
 store only. Suspect marks are not records: they are derived from the log
 and the reviews (\reqref{ADR-IMPACT.SUSPECT-02}), and so are the candidate
 conflicts that checks detect, until a user confirms or dismisses them
-(\reqref{ADR-MODEL.PARAMETERS-01}).
+(\reqref{ADR-MODEL.PARAMETERS-02}).
 
 \textbf{Context:} the note of \reqref{HLR-INTEROP.VCS-01} asks how reqman
 keeps, while the repository holds the only copy, what is not text of the
@@ -395,7 +413,7 @@ them.
   \item One file per artifact holding all its records: easy to find, but
     every review and every message would edit a shared file.
   \item Records in a database of the workstation: rejected with the storage
-    of the bootstrap release (\reqref{ADR-ARCH.STORAGE-02}).
+    of the bootstrap release (\reqref{ADR-ARCH.STORAGE-03}).
 \end{itemize}
 
 \textbf{Consequences:} records are only ever added, so branches that add
@@ -403,7 +421,7 @@ records merge without conflict, and a record's history is its chain of
 followers. Deriving what is open means reading every record of a project,
 so the service keeps an index, which it can rebuild from the records.
 Provenance is not a record: it belongs to the change set
-(\reqref{ADR-MODEL.LOG-01}).
+(\reqref{ADR-MODEL.LOG-02}).
 
 \satisfy{FRE-CHECK.FINDING-01}
 \satisfy{FRE-CHECK.RESOLVE-01}
@@ -412,7 +430,7 @@ Provenance is not a record: it belongs to the change set
 \satisfy{FRE-CONFLICT.DISMISS-01}
 \satisfy{FRE-CONFLICT.RESOLVE-01}
 \satisfy{FRE-CONFLICT.CLOSE-01}
-\trace{ADR-ARCH.STORAGE-02}
+\trace{ADR-ARCH.STORAGE-03}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -430,7 +448,7 @@ describes.
   \item In both clients, the front end reaches the service only through its
     HTTP API and its event channel (\reqref{ADR-ARCH.TIERS-01}). The work on
     a clone of a repository is done by the service that runs on the
-    workstation (\reqref{ADR-ARCH.STORAGE-02}).
+    workstation (\reqref{ADR-ARCH.STORAGE-03}).
   \item The views draw text, forms and documents as HTML, and graphs and
     diagrams on a canvas through WebGL2 (\reqref{ADR-VIEW.GRAPH-01}).
   \item Automated tests drive the clients through WebDriver, and through the
@@ -548,24 +566,24 @@ operations of one domain.
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Specification Model and Authoring}
 
-These decisions settle how reqman compares versions, holds parameters, and
-lets a human user edit an artifact.
+These decisions settle how reqman compares versions, holds parameters,
+lets a human user edit an artifact, and writes the edit into the sources.
 
-\begin{requirement}{ADR-MODEL.DIFF-01}[draft][designConstraint]{Word differences of the source}
+\begin{requirement}{ADR-MODEL.DIFF-02}[draft][designConstraint]{Word differences of the source}
 \textbf{Decision:} reqman compares two versions of an artifact on their
-text in the format of \reqref{ADR-INTEROP.FORMAT-01}: the title and the body
+text in the format of \reqref{ADR-INTEROP.FORMAT-02}: the title and the body
 by words, after matching their unchanged lines with the patience algorithm,
-and the front matter field by field. It shows the differences either within
-the rendered text, removed passages struck through and added ones
-underlined, each also marked by a sign that reads without colour, or side by
-side in the source text, as the user chooses (\reqref{FRE-MODEL.DIFF-01}).
+and the attributes, relationships and obligations one by one. It shows the
+differences either within the rendered text, removed passages struck through
+and added ones underlined, each also marked by a sign that reads without
+colour, or side by side in the source text, as the user chooses
+(\reqref{FRE-MODEL.DIFF-01}).
 \begin{itemize}
   \item The same comparison gives the differences between a copy and its
     master (\reqref{FRE-CHECK.COPYDIFF-01}).
   \item In a change set's review, the changes of an artifact's status,
-    relationships and coverage obligations, which the front matter holds,
-    are shown apart from the differences of its title and body
-    (\reqref{FRE-COLLAB.DIGESTPARTS-01}).
+    relationships and coverage obligations are shown apart from the
+    differences of its title and body (\reqref{FRE-COLLAB.DIGESTPARTS-01}).
 \end{itemize}
 
 \textbf{Context:} the history of an artifact must be readable
@@ -590,22 +608,22 @@ updates, are labelled apart from the author's
 \satisfy{FRE-MODEL.DIFF-01}
 \satisfy{FRE-CHECK.COPYDIFF-01}
 \satisfy{FRE-COLLAB.DIGESTPARTS-01}
-\trace{ADR-INTEROP.FORMAT-01}
+\trace{ADR-INTEROP.FORMAT-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-MODEL.PARAMETERS-01}[draft][designConstraint]{Parameters with UCUM units}
+\begin{requirement}{ADR-MODEL.PARAMETERS-02}[draft][designConstraint]{Parameters with UCUM units}
 \textbf{Decision:}
 \begin{itemize}
   \item The project file declares each parameter with its name, its unit,
     written in the Unified Code for Units of Measure (UCUM), and a
-    description. An artifact states its range of a parameter in its front
-    matter, in the parameter's unit: a lower bound, an upper bound or both,
-    each inclusive or exclusive (\reqref{FRE-MODEL.PARAMDECL-01}).
-  \item A body refers to a parameter with a link whose target is the
-    parameter's name after the prefix \texttt{param:}. Wherever reqman
-    displays the body, it shows at that place the range that the artifact
-    allows (\reqref{FRE-MODEL.PARAMTEXT-01}).
+    description. An artifact states its range of a parameter with a macro of
+    its environment, in the parameter's unit: a lower bound, an upper bound
+    or both, each inclusive or exclusive (\reqref{FRE-MODEL.PARAMDECL-01}).
+  \item A body refers to a parameter with a macro that takes the
+    parameter's name. Wherever reqman displays the body, it shows at that
+    place the range that the artifact allows
+    (\reqref{FRE-MODEL.PARAMTEXT-01}).
   \item The checks compare ranges as intervals. Two artifacts, neither of
     them deprecated, whose ranges of a parameter share no value, form a
     candidate conflict (\reqref{FRE-CONFLICT.RANGES-01}). So does an
@@ -641,24 +659,26 @@ a constant of a formal model can be bound to
 \satisfy{FRE-MODEL.PARAMTEXT-01}
 \satisfy{FRE-CONFLICT.RANGES-01}
 \satisfy{FRE-CONFLICT.NARROWER-01}
-\trace{ADR-INTEROP.FORMAT-01}
+\trace{ADR-INTEROP.FORMAT-02}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-EDIT.EDITOR-01}[draft][designConstraint]{Forms and a checked Markdown editor}
+\begin{requirement}{ADR-EDIT.EDITOR-02}[draft][designConstraint]{Forms and a checked LaTeX editor}
 \textbf{Decision:} a client edits an artifact in two parts, and checks
 each edit itself.
 \begin{itemize}
   \item Attributes, relationships and coverage obligations are set in
-    forms, which write the front matter. Type, stereotype and status are
-    chosen among the values that the project file allows, and the SUBID and
-    the title are written as plain text (\reqref{FRE-EDIT.ATTRIBUTES-01}).
+    forms, which write the arguments and the macros of its environment. Type,
+    stereotype and status are chosen among the values that the project
+    allows, and the SUBID and the title are written as plain text
+    (\reqref{FRE-EDIT.ATTRIBUTES-01}).
     Relationships and obligations are added and removed by choosing their
     kind and their target artifact, artifact type or terminal marker, with
     their note or reason written as plain text (\reqref{FRE-EDIT.LINKS-01}).
-  \item The body is written in a Markdown editor, CodeMirror, beside a
-    preview that renders it as documents do. Typing the start of an
+  \item The body is written as LaTeX in a text editor, CodeMirror, beside a
+    preview that renders it as documents do, its diagrams drawn by LaTeX.
+    Typing the start of an
     identifier, or opening a link, offers the artifacts of the project and
     of the interfaces of its dependencies whose identifier or title holds
     the text typed so far, letter case aside, each with its identifier,
@@ -678,15 +698,15 @@ each edit itself.
 without writing markup (\reqref{HLR-EDIT.STRUCTURED-01}), sees breaches
 before submitting (\reqref{HLR-EDIT.VALIDATE-01}), and is offered artifacts
 to reference (\reqref{HLR-EDIT.REFERENCE-01}). Bodies are written in the
-specification's text format, an assumed answer
-(\hyperref[sec:open-questions]{Open Questions}).
+specification's text format (\reqref{ADR-INTEROP.FORMAT-02}), an assumed
+answer (\hyperref[sec:open-questions]{Open Questions}).
 
 \textbf{Alternatives:}
 \begin{itemize}
-  \item A rich-text editor that writes Markdown behind the scenes: easier
-    for some users, but each round trip through Markdown can change what the
-    author wrote, against \reqref{FRE-INTEROP.STABLE-01}, and tables,
-    mathematics and diagrams fit it poorly.
+  \item A rich-text editor that writes LaTeX behind the scenes: easier for
+    some users, but it would have to write again every passage that it shows,
+    against \reqref{FRE-EDIT.INPLACE-01}, and tables, mathematics and diagrams
+    fit it poorly.
   \item Checks on the service at each edit: no library in the client, but a
     round trip per edit, and no checks while the connection is down.
 \end{itemize}
@@ -707,7 +727,64 @@ allows.
 \satisfy{FRE-EDIT.PICK-01}
 \trace{ADR-MODEL.CORE-02}
 \trace{ADR-ARCH.CLIENTS-01}
+\trace{ADR-INTEROP.FORMAT-02}
 \reqcover{satisfy}{SDS}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-EDIT.INPLACE-01}[draft][designConstraint]{Sources rewritten in place}
+\textbf{Decision:} the LaTeX sources of a specification are its only
+master. reqman writes an edit by rewriting them in place: it finds the
+passages that state what the edit changes, and replaces those alone.
+\begin{itemize}
+  \item When it reads the sources, reqman notes where each part of an
+    artifact stands in its file: each argument of its environment, its body,
+    and the statement of each relationship and obligation. An edit replaces
+    the parts that it changes. The rest keeps its bytes, comments and line
+    breaks included (\reqref{FRE-EDIT.INPLACE-01}).
+  \item What an edit adds is laid out as most artifacts of the specification
+    are (\reqref{FRE-EDIT.ADDITIONS-01}).
+  \item reqman applies an edit to the text in memory, and reads and checks
+    the result as it does the files. It writes the files only if the edit
+    brings in nothing that breaks the document
+    (\reqref{FRE-EDIT.BROKEN-01}).
+\end{itemize}
+
+\textbf{Context:} a specification is written in LaTeX
+(\reqref{ADR-INTEROP.FORMAT-02}), by hand in a text editor as well as in
+reqman's forms (\reqref{HLR-INTEROP.EXTERNAL-01}). Its files hold what the
+model of a specification does not: comments, line breaks, the order of
+statements, and constructs that reqman does not know. Reviewers read the
+differences between their versions.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item Each edited artifact written again from the model: one style
+    everywhere, and less to program, but the first edit of an artifact would
+    drop its comments and alter each of its lines.
+  \item A syntax tree of the whole document that keeps every character:
+    as exact, but how LaTeX reads a file depends on the macros that the file
+    defines, so no grammar covers it, while an edit concerns only a few macros
+    of the package.
+  \item Another master, such as Markdown or a database, from which reqman
+    writes the LaTeX: one form to edit, but whatever is written by hand in the
+    LaTeX would be lost at the next writing.
+\end{itemize}
+
+\textbf{Consequences:} an edit made in a form reads, in a pull request, as
+one made by hand. reqman can edit a specification whoever laid it out. The
+search for the passages must hold for every way of writing the package's
+macros, so it is tested on whole specifications, which an edit that changes
+nothing must leave byte for byte as they are. Writing an edit takes the
+whole text of the files that it touches, so a client sends the service what
+the edit states, and the service writes the files.
+
+\satisfy{FRE-EDIT.INPLACE-01}
+\satisfy{FRE-EDIT.ADDITIONS-01}
+\satisfy{FRE-EDIT.BROKEN-01}
+\satisfy{FRE-INTEROP.STABLE-01}
+\trace{ADR-INTEROP.FORMAT-02}
+\trace{ADR-EDIT.EDITOR-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -830,7 +907,7 @@ PDF.
 \end{itemize}
 
 \textbf{Consequences:} every diagnostic carries its place, so the editor
-shows a breach where it lies (\reqref{ADR-EDIT.EDITOR-01}), and continuous
+shows a breach where it lies (\reqref{ADR-EDIT.EDITOR-02}), and continuous
 integration compares the breaches of two revisions
 (\reqref{ADR-CHECK.CI-02}).
 
@@ -872,7 +949,7 @@ command of the reqman program that needs no service.
     a record that confirms, dismisses or resolves a conflict
     (\reqref{FRE-CONFLICT.HUMAN-01}).
   \item On a pull request that carries an agent's change, known from the
-    co-authors its commits name (\reqref{ADR-ARCH.STORAGE-02}), and that
+    co-authors its commits name (\reqref{ADR-ARCH.STORAGE-03}), and that
     alters an accepted or implemented artifact, or sets a status to
     accepted, the check fails until a human user who may approve has
     approved the pull request. It reads the approvals through the code
@@ -910,7 +987,7 @@ check again when a review is submitted, which both hosts allow.
 \satisfy{FRE-AGENT.APPROVALREPO-01}
 \satisfy{FRE-CONFLICT.HUMAN-01}
 \trace{ADR-CHECK.REPORT-01}
-\trace{ADR-ARCH.STORAGE-02}
+\trace{ADR-ARCH.STORAGE-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -969,7 +1046,7 @@ Being a pure function, it is among the first candidates for proofs
 
 \begin{requirement}{ADR-IMPACT.SUSPECT-02}[draft][designConstraint]{Suspect marks derived, not stored}
 \textbf{Decision:} reqman writes no suspect mark: it derives the marks from
-the log (\reqref{ADR-MODEL.LOG-01}) and the reviews
+the log (\reqref{ADR-MODEL.LOG-02}) and the reviews
 (\reqref{ADR-MODEL.RECORDS-01}).
 \begin{itemize}
     \item Each accepted alteration of an artifact, its removal or deprecation
@@ -1034,7 +1111,7 @@ candidates for a TLA+ model (\hyperref[app:tla]{the TLA+ appendix}).
 \satisfy{FRE-AGENT.REVIEWQUEUE-01}
 \satisfy{FRE-AGENT.REVIEWBATCH-01}
 \satisfy{FRE-MODULE.UPSUSPECT-01}
-\trace{ADR-MODEL.LOG-01}
+\trace{ADR-MODEL.LOG-02}
 \trace{ADR-MODEL.RECORDS-01}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -1086,7 +1163,7 @@ change within the change set that makes it
 \textbf{Consequences:} the generated edits are a function of the start
 state and the author's edits, so the clients, the service and the program
 generate the same ones (\reqref{ADR-MODEL.CORE-02}). The differences of a
-change set show both kinds, labelled (\reqref{ADR-MODEL.DIFF-01}).
+change set show both kinds, labelled (\reqref{ADR-MODEL.DIFF-02}).
 
 \satisfy{FRE-IMPACT.REFSHOWN-01}
 \satisfy{FRE-IMPACT.COPYVER-01}
@@ -1096,7 +1173,7 @@ change set show both kinds, labelled (\reqref{ADR-MODEL.DIFF-01}).
 \satisfy{FRE-MODULE.UPREMOVED-01}
 \satisfy{FRE-INTEROP.FIXUP-01}
 \trace{ADR-MODEL.CORE-02}
-\trace{ADR-MODEL.LOG-01}
+\trace{ADR-MODEL.LOG-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -1163,8 +1240,8 @@ browser can run, and long work kept off the view's thread.
 \textbf{Consequences:} \reqref{REQ-VIEW.FLUID-01} sets the size of graph
 that must stay fluid, which the prototype of \reqref{ADR-ARCH.CLIENTS-01}
 measures. The layout and the drawing also serve the diagrams of documents
-(\reqref{ADR-VIEW.PUBLISH-01}) and the source-code views
-(\reqref{ADR-CODE.VIEWS-01}).
+(\reqref{ADR-VIEW.PUBLISH-02}) and the source-code views
+(\reqref{ADR-CODE.VIEWS-02}).
 
 \satisfy{FRE-VIEW.NOTATION-01}
 \satisfy{FRE-VIEW.FILTER-01}
@@ -1181,51 +1258,63 @@ measures. The layout and the drawing also serve the diagrams of documents
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-VIEW.PUBLISH-01}[draft][designConstraint]{One HTML rendering, printed to PDF}
-\textbf{Decision:} reqman publishes a specification by rendering one HTML
-document, which a headless Chromium prints to PDF.
+\begin{requirement}{ADR-VIEW.PUBLISH-02}[draft][designConstraint]{PDF by LaTeX, HTML from one state}
+\textbf{Decision:} reqman publishes a specification in two renderings of one
+state: LaTeX sets the PDF from the sources, and reqman renders the HTML, in
+which LaTeX draws what reqman does not render itself.
 \begin{itemize}
   \item The user chooses the state to publish, the current state or a
     release, and the document names it on its first page
     (\reqref{FRE-VIEW.DOCSTATE-01}).
-  \item Bodies are rendered from their Markdown; mathematics becomes SVG
-    through MathJax, and diagrams through Mermaid, both run by the browser
-    engine that prints. Each artifact is followed by its coverage
-    obligations, each marked as met or not, and by a diagram of its
-    relationships, which reqman lays out and draws as SVG
-    (\reqref{FRE-VIEW.DOCDIAGRAM-01}). Each test case shows its latest
-    result, with the revision and the time of the run
-    (\reqref{FRE-TEST.DOCRESULTS-01}).
-  \item Each reference to an artifact is a link to the artifact's anchor,
-    which the printed PDF keeps (\reqref{FRE-VIEW.DOCLINKS-01}).
-  \item The PDF is printed from the HTML that is published, so the two hold
-    the same content (\reqref{FRE-VIEW.DOCSAME-01}).
+  \item For the PDF, reqman writes as LaTeX what it computes from the
+    specification, such as the diagrams, the coverage tables and the reports,
+    and its package takes them in where the document asks for them. The page
+    is laid out as the document's own preamble says.
+  \item For the HTML, reqman renders the bodies and the prose. Mathematics,
+    diagrams and any construct outside its text format become SVG, which
+    LaTeX draws with the same preamble.
+  \item In both, each artifact is followed by its coverage obligations, each
+    marked as met or not, and by a diagram of its relationships, which
+    reqman lays out (\reqref{FRE-VIEW.DOCDIAGRAM-01}). Each test case shows
+    its latest result, with the revision and the time of the run
+    (\reqref{FRE-TEST.DOCRESULTS-01}). Each reference to an artifact is a
+    link to it (\reqref{FRE-VIEW.DOCLINKS-01}).
+  \item A comparison of the two documents' text, figures and tables belongs
+    to reqman's tests (\reqref{FRE-VIEW.DOCSAME-01}).
 \end{itemize}
 
 \textbf{Context:} \reqref{HLR-VIEW.DOCUMENT-01} publishes a specification
 in PDF and in HTML. The predecessor typesets its PDF with LaTeX and writes
-its HTML copy with another program, which drops the figures.
+its HTML copy with another program, which drops the figures. The stakeholder
+found reqman's first HTML document poor beside the predecessor's PDF, and
+its sources are LaTeX (\reqref{ADR-INTEROP.FORMAT-02}).
 
 \textbf{Alternatives:}
 \begin{itemize}
-  \item LaTeX, as the predecessor: the best typesetting, but a TeX
-    installation, and a second renderer, whose content drifts from that of
-    the HTML.
+  \item One HTML document that a headless Chromium prints to PDF, the first
+    version of this decision: the same content in both by construction, but
+    page breaks and running heads are a browser's, and the diagrams of the
+    sources would need LaTeX all the same.
+  \item HTML made from the sources by a program such as \texttt{make4ht},
+    which runs LaTeX: each macro expanded, but the package would need a
+    configuration for that program, and the editor's preview a renderer of
+    its own.
   \item Typst, a typesetting system written in Rust: a PDF directly and
-    quickly, but also a second renderer, into whose language Markdown,
-    mathematics and diagrams would be converted.
+    quickly, but the LaTeX sources, mathematics and diagrams would be
+    converted into its language.
 \end{itemize}
 
-\textbf{Consequences:} publishing needs a Chromium beside the service, in
-its container image and on a workstation, and runs as a job. Page breaks,
-running heads and page numbers come from CSS for paged media.
+\textbf{Consequences:} publishing needs a TeX installation beside the
+service, in its container image and on a workstation, and runs as a job.
+With two renderings, a construct can come out of one and not of the other,
+which is what the comparison is there to find.
 
 \satisfy{FRE-VIEW.DOCSTATE-01}
 \satisfy{FRE-VIEW.DOCLINKS-01}
 \satisfy{FRE-VIEW.DOCDIAGRAM-01}
 \satisfy{FRE-VIEW.DOCSAME-01}
 \satisfy{FRE-TEST.DOCRESULTS-01}
-\trace{ADR-INTEROP.FORMAT-01}
+\trace{ADR-INTEROP.FORMAT-02}
 \trace{ADR-VIEW.GRAPH-01}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
@@ -1358,7 +1447,7 @@ service runs on, and reads only what it is given. Extensions built on
 tree-sitter grammars compiled to WebAssembly give a first view of many
 languages quickly; precise models need the languages' tools, through
 continuous integration. Formal languages are added in the same way
-(\reqref{ADR-FORMAL.LANGUAGES-01}).
+(\reqref{ADR-FORMAL.LANGUAGES-02}).
 
 \satisfy{HLR-CODE.LANGUAGES-01}
 \satisfy{FRE-CODE.TRANSFOUND-01}
@@ -1412,7 +1501,7 @@ an editor's: exact for most code, with gaps where macros or build scripts
 generate code that it does not expand, which the views name as left out.
 The service needs Cargo and the sources of the crates' dependencies, which
 it fetches or finds in the project's vendor directory. Charon remains the
-route for proofs about Rust code (\reqref{ADR-FORMAL.LANGUAGES-01}).
+route for proofs about Rust code (\reqref{ADR-FORMAL.LANGUAGES-02}).
 
 \satisfy{FRE-CODE.CARGO-01}
 \satisfy{FRE-CODE.CLASSMAP-01}
@@ -1424,7 +1513,7 @@ route for proofs about Rust code (\reqref{ADR-FORMAL.LANGUAGES-01}).
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-CODE.VIEWS-01}[draft][designConstraint]{UML views drawn from a code model}
+\begin{requirement}{ADR-CODE.VIEWS-02}[draft][designConstraint]{UML views drawn from a code model}
 \textbf{Decision:} reqman draws the source-code views itself, from the
 model of code (\reqref{ADR-CODE.PLUGINS-01}), with the layout and the
 drawing of the graph views (\reqref{ADR-VIEW.GRAPH-01}), in the notation of
@@ -1452,8 +1541,8 @@ UML.
 \begin{itemize}
   \item PlantUML: a mature notation, but a Java program, a second layout,
     and static images that a user cannot open or filter.
-  \item Mermaid, as in bodies: code hosts render it, but its layouts of
-    large diagrams are poor, and it draws no UML deployment diagrams.
+  \item Mermaid: code hosts render it, but its layouts of large diagrams are
+    poor, and it draws no UML deployment diagrams.
 \end{itemize}
 
 \textbf{Consequences:} the source-code views behave as the graph views do:
@@ -1611,16 +1700,16 @@ machine in continuous integration, from the release that supports macOS.
 These decisions settle the first formal languages, how their checks run,
 and how reqman draws the state diagrams of formal models.
 
-\begin{requirement}{ADR-FORMAL.LANGUAGES-01}[draft][designConstraint]{TLA+ and Lean first, by extension}
+\begin{requirement}{ADR-FORMAL.LANGUAGES-02}[draft][designConstraint]{TLA+ and Lean first, by extension}
 \textbf{Decision:}
 \begin{itemize}
   \item The first formal languages are TLA+, for models of designs, checked
     by everystate, which needs no Java, or by TLC where a project prefers
     it; and Lean, for proofs about Rust code that Charon extracts and
     Aeneas translates.
-  \item A formal model or a proof is an artifact whose front matter lists
-    its formal files, kept beside its Markdown file: the modules and the
-    configuration of a TLA+ model, or the Lean files of a proof. A change to
+  \item A formal model or a proof is an artifact whose environment lists its
+    formal files, kept beside the specification's sources: the modules and
+    the configuration of a TLA+ model, or the Lean files of a proof. A change to
     one of them alters the artifact, which takes its next version
     (\reqref{FRE-FORMAL.VERSIONED-01}).
   \item A formal language comes as an extension, a WebAssembly component of
@@ -1631,7 +1720,7 @@ and how reqman draws the state diagrams of formal models.
     comments that name the artifacts they formalise, and links each property
     or theorem to those artifacts (\reqref{FRE-FORMAL.LINK-01}). And it
     reads the output of the language's checker
-    (\reqref{ADR-FORMAL.CHECKS-01}).
+    (\reqref{ADR-FORMAL.CHECKS-02}).
   \item The checks report each property, and each theorem that no other
     theorem uses, that formalises no artifact
     (\reqref{FRE-FORMAL.UNLINKED-01}).
@@ -1650,9 +1739,8 @@ and Aeneas appendix} describe the candidates.
   \item Verus or Creusot for proofs about Rust: contracts written into the
     Rust code, so the proofs live in the code, not among the artifacts, and
     an edit to a proof is an edit to the code.
-  \item Formal text inside the Markdown body: one file per artifact, but
-    formal tools read files of their own, and the body would no longer
-    render.
+  \item Formal text inside the body: nothing kept apart, but formal tools
+    read files of their own, and LaTeX would read the text as its own.
 \end{itemize}
 
 \textbf{Consequences:} properties and theorems are not artifacts but named
@@ -1669,12 +1757,11 @@ compiler, apart from the code's own build.
 \reqcover{satisfy}{SDS}
 \end{requirement}
 
-\begin{requirement}{ADR-FORMAL.CHECKS-01}[draft][designConstraint]{Formal checks run by the CI check}
+\begin{requirement}{ADR-FORMAL.CHECKS-02}[draft][designConstraint]{Formal checks run by the CI check}
 \textbf{Decision:} the CI check (\reqref{ADR-CHECK.CI-02}) runs the checker
 of each formal model and proof that a change touches: those whose formal
 files the change alters, and the proofs whose code under proof it changes,
-which a proof's front matter names by crate and module
-(\reqref{FRE-FORMAL.AFFECTED-01}).
+which a proof names by crate and module (\reqref{FRE-FORMAL.AFFECTED-01}).
 \begin{itemize}
   \item The project file sets the command that checks each language, and a
     time limit. At the limit, the check stops the command and reports it as
@@ -1688,8 +1775,9 @@ which a proof's front matter names by crate and module
     on, those it reaches through the theorems it uses included, and leaves
     out the axioms of Lean's own logic: propext, Classical.choice and
     Quot.sound (\reqref{FRE-FORMAL.AXIOMUSE-01}).
-  \item An artifact states an axiom by naming it in its front matter, as
-    the formal text writes it (\reqref{FRE-FORMAL.AXIOMDECL-01}).
+  \item An artifact states an axiom by naming it with a macro of its
+    environment, as the formal text writes it
+    (\reqref{FRE-FORMAL.AXIOMDECL-01}).
   \item A default rule, blocking by default, fails a proof that rests on an
     axiom that no accepted or implemented artifact states. No artifact can
     state sorryAx, on which an unfinished Lean proof rests
@@ -1712,7 +1800,7 @@ proofs that rest on axioms that nobody accepted.
 \textbf{Consequences:} a project's continuous integration must provide the
 checkers it uses: everystate or TLC, and Lean with Aeneas's library,
 Charon and its pinned compiler. Axioms are named in full, as Lean prints
-them, so that the names in front matter match.
+them, so that the names that artifacts state match.
 
 \satisfy{FRE-FORMAL.AFFECTED-01}
 \satisfy{FRE-FORMAL.TIMEOUT-01}
@@ -1720,12 +1808,12 @@ them, so that the names in front matter match.
 \satisfy{FRE-FORMAL.AXIOMUSE-01}
 \satisfy{FRE-FORMAL.AXIOMDECL-01}
 \satisfy{FRE-FORMAL.AXIOMRULE-01}
-\trace{ADR-FORMAL.LANGUAGES-01}
+\trace{ADR-FORMAL.LANGUAGES-02}
 \trace{ADR-CHECK.CI-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-FORMAL.DIAGRAMS-01}[draft][designConstraint]{Diagrams from the state graph}
+\begin{requirement}{ADR-FORMAL.DIAGRAMS-02}[draft][designConstraint]{Diagrams from the state graph}
 \textbf{Decision:} reqman draws the state diagram of a formal model from the
 graph of states that the model checker writes out, as tla-diagram does
 (\hyperref[app:tla]{the TLA+ appendix}). As a job, the service runs the
@@ -1752,7 +1840,7 @@ selected variables in a model's reachable states.
   \item Diagrams drawn from the model's text: no checker to run, but which
     states are reachable, and which actions change the selected variables,
     is known only by exploring.
-  \item Diagrams drawn by hand, in Mermaid, in the body: no tool needed, but
+  \item Diagrams drawn by hand, in TikZ, in the body: no tool needed, but
     they drift from the model.
 \end{itemize}
 
@@ -1762,7 +1850,7 @@ models it draws; everystate, written in Rust, can run within the service.
 \satisfy{FRE-FORMAL.INITIAL-01}
 \satisfy{FRE-FORMAL.BOUND-01}
 \satisfy{FRE-FORMAL.COMPARE-01}
-\trace{ADR-FORMAL.LANGUAGES-01}
+\trace{ADR-FORMAL.LANGUAGES-02}
 \trace{ADR-VIEW.GRAPH-01}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -1871,11 +1959,11 @@ deleted.
 \satisfy{FRE-MODULE.CLEAN-01}
 \satisfy{FRE-MODULE.REPOTAG-01}
 \satisfy{FRE-MODULE.CATCHUP-01}
-\trace{ADR-ARCH.STORAGE-02}
+\trace{ADR-ARCH.STORAGE-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-MODULE.DEPENDENCIES-01}[draft][designConstraint]{Dependencies in the project file}
+\begin{requirement}{ADR-MODULE.DEPENDENCIES-02}[draft][designConstraint]{Dependencies in the project file}
 \textbf{Decision:} a project declares in its project file each
 specification it depends on: a name of its choosing, the other project,
 its repository or its project in the service, and the release. Its
@@ -1883,7 +1971,7 @@ artifacts relate to the other's interface artifacts through identifiers
 that carry that name before a colon (\reqref{FRE-MODULE.CROSSREL-01}).
 \begin{itemize}
   \item reqman reads each dependency at its release's tag, and of it only
-    the interface artifacts, which their front matter marks
+    the interface artifacts, which a macro of their environment marks
     (\reqref{HLR-MODULE.INTERFACE-01}). They appear on the project's views,
     marked with their project and release (\reqref{FRE-MODULE.CROSSSHOW-01}).
   \item The checks report each reference from an interface artifact to an
@@ -1933,16 +2021,16 @@ kept, since its tag does not move.
 Beyond the protocols of \reqref{ADR-AGENT.PROTOCOL-01}, this decision
 settles what an agent receives when it asks for context.
 
-\begin{requirement}{ADR-AGENT.CONTEXT-01}[draft][designConstraint]{Context rendered from the source}
+\begin{requirement}{ADR-AGENT.CONTEXT-02}[draft][designConstraint]{Context rendered from the source}
 \textbf{Decision:} an agent's request for an artifact returns Markdown that
-reqman renders from the artifact's file: a header with the identifier,
-title, type, stereotype and status; the body as written; the relationships
+reqman renders from the artifact's source: a header with the identifier,
+title, type, stereotype and status; the body; the relationships
 and coverage obligations as lists; and the marks that a client shows, test
 results included (\reqref{FRE-TEST.AGENTRESULTS-01}).
 \begin{itemize}
-  \item Diagrams stay as the Mermaid text in which they are written
-    (\reqref{FRE-AGENT.DIAGRAMS-01}). Links to artifacts become their
-    identifiers, and the front matter is not shown as YAML.
+  \item Diagrams stay as the LaTeX in which they are written
+    (\reqref{FRE-AGENT.DIAGRAMS-01}). References to artifacts become their
+    identifiers, and no macro of the package is left.
   \item The response holds the obligations that name the requested
     identifier, with their notes, whether or not the specification holds
     the artifact yet (\reqref{FRE-AGENT.EXPECTED-01}).
@@ -1961,8 +2049,8 @@ writes.
 
 \textbf{Alternatives:}
 \begin{itemize}
-  \item The artifact's file itself: no rendering, but front matter, relative
-    links and the project's conventions are noise to an agent.
+  \item The artifact's source itself: no rendering, but its macros are noise
+    to an agent, and take up its context.
   \item JSON: exact structure, but agents read and quote Markdown more
     readily, and \reqref{HLR-AGENT.CONTEXT-01} asks for Markdown.
 \end{itemize}
@@ -1977,7 +2065,7 @@ not differ from one model to another.
 \satisfy{FRE-AGENT.PAGED-01}
 \satisfy{FRE-TEST.AGENTRESULTS-01}
 \trace{ADR-AGENT.PROTOCOL-01}
-\trace{ADR-INTEROP.FORMAT-01}
+\trace{ADR-INTEROP.FORMAT-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -2029,14 +2117,14 @@ candidates for a TLA+ model (\hyperref[app:tla]{the TLA+ appendix}).
 \satisfy{FRE-COLLAB.REAPPROVE-01}
 \satisfy{FRE-COLLAB.THREEWAY-01}
 \satisfy{FRE-COLLAB.PERARTIFACT-01}
-\trace{ADR-MODEL.LOG-01}
+\trace{ADR-MODEL.LOG-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
 \begin{requirement}{ADR-COLLAB.DIGEST-01}[draft][designConstraint]{One digest for client and PR}
 \textbf{Decision:} the core library computes a change set's digest from the
 state it starts from and its edits: each artifact that it adds, alters or
-removes, with its differences (\reqref{ADR-MODEL.DIFF-01}), the breaches
+removes, with its differences (\reqref{ADR-MODEL.DIFF-02}), the breaches
 that it brings in, and the dependents that it would make suspect.
 \begin{itemize}
   \item Artifacts come in an order in which each follows the targets of its
@@ -2070,7 +2158,7 @@ client.
 \satisfy{FRE-COLLAB.DIGESTPR-01}
 \satisfy{FRE-COLLAB.DIGESTORDER-01}
 \satisfy{FRE-AGENT.APPROVALFOCUS-01}
-\trace{ADR-MODEL.DIFF-01}
+\trace{ADR-MODEL.DIFF-02}
 \trace{ADR-CHECK.CI-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -2127,7 +2215,7 @@ worker per project at a time, which holds a lease in the store.
     and its provenance, and with the records written since, as files; then
     it pushes. Inwards, when the code host reports a push, or at an
     interval, it fetches the main line and takes each change made there as a
-    change set (\reqref{ADR-ARCH.STORAGE-02}).
+    change set (\reqref{ADR-ARCH.STORAGE-03}).
   \item Changes cross in the order of their acceptance: the worker pushes
     only on top of the main line that it last fetched, so that a change made
     in the repository meanwhile is taken in first
@@ -2147,7 +2235,7 @@ in one copy to the other, from the release after the bootstrap one.
 \textbf{Alternatives:}
 \begin{itemize}
   \item The repository as the only store in every release: rejected in
-    \reqref{ADR-ARCH.STORAGE-02}.
+    \reqref{ADR-ARCH.STORAGE-03}.
   \item A pull request opened by the service for each of its change sets:
     the host's review would apply, but each change set would be reviewed
     twice, and would wait for a merge outside reqman.
@@ -2164,30 +2252,26 @@ candidates for a TLA+ model (\hyperref[app:tla]{the TLA+ appendix}).
 \satisfy{FRE-INTEROP.SYNCORDER-01}
 \satisfy{FRE-INTEROP.SYNCCLASH-01}
 \satisfy{FRE-INTEROP.SYNCSTATE-01}
-\trace{ADR-ARCH.STORAGE-02}
-\trace{ADR-MODEL.LOG-01}
+\trace{ADR-ARCH.STORAGE-03}
+\trace{ADR-MODEL.LOG-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-INTEROP.IMPORT-02}[draft][designConstraint]{Import parses reqman.sty sources}
-\textbf{Decision:} reqman imports a specification written with
-\texttt{reqman.sty} by parsing its LaTeX sources, without running TeX.
+\begin{requirement}{ADR-INTEROP.IMPORT-03}[draft][designConstraint]{Import keeps the sources as they are}
+\textbf{Decision:} a specification written with \texttt{reqman.sty} is in
+reqman's own format (\reqref{ADR-INTEROP.FORMAT-02}). reqman imports it by
+reading its LaTeX sources as they are, and adds to them only a project file.
 \begin{itemize}
   \item From the main file, it follows the inputs of the chapters to the
     narrative sections and their order. It takes the type declarations as
     the project's types, and each requirement environment as an artifact,
-    with its identifier, status, stereotype, title, relationships and
-    obligations.
-  \item It converts each body to Markdown with the mapping that the
-    predecessor's post-processor already uses for its JSON export and its
-    HTML copy, extended where reqman's format can hold more, such as tables
-    and mathematics.
-  \item It keeps each construct that the mapping cannot express, with its
-    original text, in a fenced block marked as LaTeX, within the body or
-    the narrative section (\reqref{FRE-INTEROP.LOSSORIGINAL-02}), and
+    with its identifier, status, stereotype, title, relationships,
+    obligations and body.
+  \item It leaves each construct that its text format cannot express in its
+    place, with its original text (\reqref{FRE-INTEROP.LOSSORIGINAL-02}), and
     reports it with its artifact or section, its place there, and what
-    reqman kept in its stead (\reqref{FRE-INTEROP.LOSSLOCATE-02}).
-  \item It imports the links of the predecessor's hand-written file of
+    readers see in its stead (\reqref{FRE-INTEROP.LOSSLOCATE-02}).
+  \item It takes the links of the predecessor's hand-written file of
     external links, and those that the implementation markers in the source
     code declare (\reqref{FRE-INTEROP.IMPORTLINKS-01}).
   \item It compares its checks with the predecessor's JSON export of the
@@ -2198,30 +2282,33 @@ candidates for a TLA+ model (\hyperref[app:tla]{the TLA+ appendix}).
 
 \textbf{Context:} \reqref{HLR-INTEROP.IMPORT-01} and
 \reqref{HLR-INTEROP.LOSSES-02}. This specification is the first to be
-imported, by the bootstrap release (\reqref{UC-SCOPE.BOOTSTRAP-02}).
+imported, by the bootstrap release (\reqref{UC-SCOPE.BOOTSTRAP-03}).
 
 \textbf{Alternatives:}
 \begin{itemize}
+  \item Converting the sources to another format: what that format cannot
+    express, such as a TikZ figure, would be written again by hand.
   \item Importing the predecessor's JSON export: its bodies are Markdown
     already, but it holds no narrative sections, and its conversion drops
     unknown constructs, only logging them.
   \item Running TeX with a version of \texttt{reqman.sty} that writes the
-    model: macros expanded exactly, but a TeX installation, and the bodies
-    still to convert.
+    model: rejected for the reading of every specification
+    (\reqref{ADR-INTEROP.FORMAT-02}).
 \end{itemize}
 
-\textbf{Consequences:} prose outside artifacts converts with the same
-mapping. Figures drawn in TikZ are kept as original text, and reported.
+\textbf{Consequences:} an import alters no file, so a project can try
+reqman and leave it, and go on building its document with the predecessor's
+toolchain meanwhile.
 
 \satisfy{FRE-INTEROP.IMPORTLINKS-01}
 \satisfy{FRE-INTEROP.IMPORTSAME-02}
 \satisfy{FRE-INTEROP.LOSSLOCATE-02}
 \satisfy{FRE-INTEROP.LOSSORIGINAL-02}
-\trace{ADR-INTEROP.FORMAT-01}
+\trace{ADR-INTEROP.FORMAT-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-INTEROP.EXCHANGE-01}[draft][designConstraint]{ReqIF first, OSLC deferred}
+\begin{requirement}{ADR-INTEROP.EXCHANGE-02}[draft][designConstraint]{ReqIF first, OSLC deferred}
 \textbf{Decision:} reqman exchanges specifications with other tools through
 files in ReqIF 1.2, in both directions. OSLC waits for the stakeholder's
 answer on links to resources in other tools
@@ -2232,8 +2319,8 @@ answer on links to resources in other tools
     does not change with the artifact's version, which travels as an
     attribute, with the type, status, stereotype and title. Relationships
     are specification relations, with one relation type per kind. Bodies
-    travel as XHTML rendered from their Markdown, and as the Markdown
-    itself, in an attribute of its own, for a reqman at the other end.
+    travel as XHTML rendered from their LaTeX, and as the LaTeX itself, in an
+    attribute of its own, for a reqman at the other end.
   \item An exchange document holds a specification, or the public interface
     of a release (\reqref{HLR-MODULE.INTERFACE-01}).
   \item Artifacts that come back are matched to those that left by their
@@ -2318,8 +2405,8 @@ specification is the first to move, at each release.
 
 \satisfy{FRE-SCOPE.CARRY-01}
 \satisfy{FRE-SCOPE.ROLLBACK-01}
-\trace{ADR-MODEL.LOG-01}
-\trace{ADR-INTEROP.FORMAT-01}
+\trace{ADR-MODEL.LOG-02}
+\trace{ADR-INTEROP.FORMAT-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -2524,11 +2611,11 @@ stakeholder to give; \emph{A} is that of \reqref{REQ-SCOPE.VOLUME-01}.
 
 \emph{Rationale:} \reqref{HLR-EDIT.VALIDATE-01} leaves this delay to a
 derived requirement. The client checks each edit itself
-(\reqref{ADR-EDIT.EDITOR-01}), so the delay depends on the size of the
+(\reqref{ADR-EDIT.EDITOR-02}), so the delay depends on the size of the
 specification and on the workstation, not on the network.
 
 \deriveReqt{HLR-EDIT.VALIDATE-01}
-\deriveReqt{ADR-EDIT.EDITOR-01}
+\deriveReqt{ADR-EDIT.EDITOR-02}
 \reqcover{satisfy}{FDS}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2566,6 +2653,24 @@ what it is given (\reqref{ADR-CODE.PLUGINS-01}).
 \deriveReqt{HLR-CODE.LANGUAGES-01}
 \deriveReqt{ADR-CODE.PLUGINS-01}
 \reqcover{satisfy}{SDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-INTEROP.SANDBOX-01}[draft][requirement]{LaTeX in a sandbox}
+reqman shall run LaTeX on a specification with read access to the files of
+that specification and of the TeX installation, with write access to a
+directory made for the run, and with no other access to the machine or to
+the network.
+
+\emph{Rationale:} \reqref{ADR-INTEROP.FORMAT-02} has LaTeX set what reqman
+publishes and draws. TeX is a programming language: the macros of a document
+can read files, write them, and have other programs run. Who opens a
+specification has not read all its macros, and a service that serves several
+accounts runs the documents of each (\reqref{HLR-TENANT.ISOLATION-01}).
+
+\deriveReqt{HLR-TENANT.ISOLATION-01}
+\deriveReqt{ADR-INTEROP.FORMAT-02}
+\reqcover{satisfy}{FDS}
 \reqcover{verify}{TC}
 \end{requirement}
 
@@ -2737,14 +2842,14 @@ store has written the change set to non-volatile storage.
 
 In the bootstrap release, the store is the repository: a change set is
 accepted when the main line that holds it reaches the repository's origin
-(\reqref{ADR-ARCH.STORAGE-02}).
+(\reqref{ADR-ARCH.STORAGE-03}).
 
 \emph{Rationale:} \reqref{HLR-ARCH.DURABLE-01} keeps every accepted change
 set through the failure of an instance, and what an instance holds only in
 its memory dies with it.
 
 \deriveReqt{HLR-ARCH.DURABLE-01}
-\deriveReqt{ADR-ARCH.STORAGE-02}
+\deriveReqt{ADR-ARCH.STORAGE-03}
 \reqcover{satisfy}{FDS}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2808,12 +2913,12 @@ user's workstation.
 
 \emph{Rationale:} in the bootstrap release, the repository holds the only
 copy of a specification, and the service that reads it runs on the
-developer's workstation (\reqref{ADR-ARCH.STORAGE-02}). The desktop client,
+developer's workstation (\reqref{ADR-ARCH.STORAGE-03}). The desktop client,
 through which a human user performs every operation
 (\reqref{HLR-ARCH.DESKTOP-01}), works there.
 
 \deriveReqt{HLR-ARCH.DESKTOP-01}
-\deriveReqt{ADR-ARCH.STORAGE-02}
+\deriveReqt{ADR-ARCH.STORAGE-03}
 \reqcover{satisfy}{SDS}
 \reqcover{verify}{TC}
 \end{requirement}

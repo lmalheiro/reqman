@@ -8,9 +8,11 @@ coverage:
   deriveReqt:
   - FRE-INTEROP.STABLE-01: "Settle what writing a change does to the files: every artifact that the change does not alter keeps its lines, in place."
   - FRE-INTEROP.EDITABLE-01: Keep the files readable and editable in a text editor, so that developers and agents can change the specification outside reqman (HLR-INTEROP.EXTERNAL-01).
+  - FRE-EDIT.INPLACE-01: "Settle what writing an edit does to the artifact that it alters: only the passages that state what the edit changes are rewritten, and comments and layout stay."
+  - FRE-EDIT.ADDITIONS-01: "Settle how what an edit adds is laid out: as the specification lays out the rest, since each project has its own way of writing."
   satisfy:
-  - ADR-INTEROP.FORMAT-01: Choose the text format of a specification in a repository. Candidates include the reqman.sty LaTeX format, Markdown with structured front matter, and a purpose-built language; the requirements-as-code appendix surveys the formats in use.
-  - ADR-ARCH.STORAGE-02: "Decide how reqman reads and writes a specification in its repository while the repository holds the only copy, including what is not text of the specification: suspect marks, conflicts, reviews, findings, threads and provenance."
+  - ADR-INTEROP.FORMAT-02: Choose the text format of a specification in a repository. Candidates include the reqman.sty LaTeX format, Markdown with structured front matter, and a purpose-built language; the requirements-as-code appendix surveys the formats in use.
+  - ADR-ARCH.STORAGE-03: "Decide how reqman reads and writes a specification in its repository while the repository holds the only copy, including what is not text of the specification: suspect marks, conflicts, reviews, findings, threads and provenance."
 ---
 
 reqman shall keep a project's specification in a version-control repository, as text files in which a change to one artifact alters only the lines that hold that artifact.

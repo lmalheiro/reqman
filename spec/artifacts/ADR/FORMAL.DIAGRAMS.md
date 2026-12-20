@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Diagrams from the state graph
 relationships:
@@ -8,7 +8,7 @@ relationships:
   - FRE-FORMAL.BOUND-01
   - FRE-FORMAL.COMPARE-01
   trace:
-  - ADR-FORMAL.LANGUAGES-01
+  - ADR-FORMAL.LANGUAGES-02
   - ADR-VIEW.GRAPH-01
 coverage:
   satisfy:
@@ -26,6 +26,6 @@ coverage:
 **Alternatives:**
 
 - Diagrams drawn from the model's text: no checker to run, but which states are reachable, and which actions change the selected variables, is known only by exploring.
-- Diagrams drawn by hand, in Mermaid, in the body: no tool needed, but they drift from the model.
+- Diagrams drawn by hand, in TikZ, in the body: no tool needed, but they drift from the model.
 
 **Consequences:** the service needs the checker of each language whose models it draws; everystate, written in Rust, can run within the service.

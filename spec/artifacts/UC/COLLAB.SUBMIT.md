@@ -18,7 +18,7 @@ An author groups edits into a change set and submits it.
 **Main flow:**
 
 1. The author starts a change set, describing its purpose.
-2. The author makes the edits ([UC-EDIT.ARTIFACT-02](EDIT.ARTIFACT.md)).
+2. The author makes the edits ([UC-EDIT.ARTIFACT-03](EDIT.ARTIFACT.md)).
 3. The author submits the change set.
 4. The change set gets the approvals that the project requires ([UC-COLLAB.REVIEW-01](COLLAB.REVIEW.md)), and reqman accepts it, applying all its edits at once.
 

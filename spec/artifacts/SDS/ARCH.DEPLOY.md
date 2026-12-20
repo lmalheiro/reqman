@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Deployment on Kubernetes
 relationships:
@@ -20,7 +20,7 @@ A cloud deployment runs the service on a Kubernetes cluster, with its store in P
 
 **Elements:**
 
-- The container image: the reqman program; a headless Chromium with its fonts, for publishing ([ADR-VIEW.PUBLISH-01](../ADR/VIEW.PUBLISH.md)); and a directory from which the program loads language extensions. It runs as a user other than the superuser.
+- The container image: the reqman program; a TeX installation with the packages that `reqman.sty` needs, and `pdftocairo`, for publishing and drawing ([ADR-VIEW.PUBLISH-02](../ADR/VIEW.PUBLISH.md)); and a directory from which the program loads language extensions. It runs as a user other than the superuser.
 - A Deployment of at least two instances, spread over the cluster's nodes, each running `reqman serve`. An instance reports itself ready once it reaches the store, and alive while it answers.
 - A Service and an ingress route that spread requests and WebSocket connections over the ready instances, with no affinity to an instance.
 - A disruption budget that keeps at least one instance running while the cluster's nodes are maintained, and rolling updates that start each new instance, and wait until it is ready, before stopping an old one.

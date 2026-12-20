@@ -1,6 +1,7 @@
 //! The editor's work on LaTeX sources, in a small repository of its own.
 
 // IMP-TEST.EDITCHECK-01: satisfy TC-EDIT.VALIDATE-02 partial: steps 1 and 2, on what the editor's local server answers; the page itself has no automatic test yet
+// IMP-TEST.INPLACE-01: satisfy TC-EDIT.INPLACE-01 partial: steps 2, 3 and 5 to 7 on two small specifications, each laid out in its own way; step 4 for some constructs, without LaTeX's word on them
 
 mod common;
 
@@ -221,26 +222,101 @@ fn the_documents_hold_no_citations_in_code() {
     }
 }
 
+/// The rules that a specification breaches, apart from those of writing and
+/// coverage.
+fn breached(spec: &api::Spec) -> Vec<&str> {
+    let all = spec.artifacts.iter().flat_map(|a| &a.problems).chain(&spec.problems);
+    all.map(|p| p.rule.as_str()).filter(|r| !r.starts_with("coverage.") && !r.starts_with("writing.")).collect()
+}
+
 #[test]
 fn the_rules_are_those_that_the_project_sets() {
     let f = Fixture::new();
     f.write("doc/notes.md", "See NEED-GONE-01.\n");
     f.write("doc/designs.tex", &DESIGNS.replace("\\satisfy{NEED", "\\verify{NEED"));
-    let found = |f: &Fixture| -> Vec<String> {
-        let spec = f.open().spec();
-        let all = spec.artifacts.iter().flat_map(|a| &a.problems).chain(&spec.problems);
-        all.map(|p| p.rule.clone()).filter(|r| !r.starts_with("coverage.") && !r.starts_with("writing.")).collect()
-    };
-    assert_eq!(found(&f), ["structure.roles"]);
-    let project = "[project]\nid = \"01\"\nname = \"T\"\nformat = 1\nreqman = \"0.1.0\"\nmain-branch = \"main\"\n";
-    let rules = "[rules]\ndefaults = \"0.1.0\"\ntitle-limit = 36\nvague-terms = []\nescape-clauses = []\n\n\
-                 [rules.override.\"structure.roles\"]\non = false\n";
-    f.write("reqman.toml", &format!("{project}\n{rules}"));
-    assert_eq!(found(&f), [""; 0]);
+    assert_eq!(breached(&f.open().spec()), ["structure.roles"]);
+    // The file says what the project sets, and nothing else.
+    for set in
+        ["[rules.override.\"structure.roles\"]\non = false\n", "[rules.roles.verify]\ndesign = [\"requirement\"]\n"]
+    {
+        f.write("reqman.toml", set);
+        assert_eq!(breached(&f.open().spec()), [""; 0], "{set}");
+    }
+    // It sets the rest too, and a directory may hold it.
+    std::fs::remove_file(f.path().join("reqman.toml")).unwrap();
+    f.write(
+        "doc/reqman.toml",
+        "[project]\nid = \"01\"\nname = \"T\"\nformat = 1\nreqman = \"0.1.0\"\nmain-branch = \"main\"\n\n\
+         [rules]\ndefaults = \"0.1.0\"\ntitle-limit = 4\nvague-terms = []\nescape-clauses = []\n\n\
+         [rules.roles.verify]\ndesign = [\"requirement\"]\n",
+    );
+    let spec = f.open().spec();
+    assert_eq!((breached(&spec), spec.title_limit), (vec![], 4));
     // A mistake in that file is told, and not passed over.
-    f.write("reqman.toml", &format!("{project}\n{}", rules.replace("on = false", "on = no")));
+    f.write("doc/reqman.toml", "[rules.roles.verify]\ndesign = [\"requirements\"]\n");
     let refused = Session::open(f.path(), None).err().unwrap();
-    assert!(refused.contains("reqman.toml: ") && refused.contains("on = no"), "{refused}");
+    assert!(refused.starts_with("doc/reqman.toml: line 2, “design = [\"requirements\"]”: "), "{refused}");
+}
+
+#[test]
+fn the_project_file_gives_a_type_the_role_that_its_declaration_does_not_tell() {
+    let f = Fixture::new();
+    let main = common::MAIN.replace("{Design: how it works.}", "{How it works.}");
+    assert_ne!(main, common::MAIN);
+    f.write("doc/main.tex", &main);
+    // Without a role of its own, the type is one of requirements, which
+    // satisfy nothing.
+    assert_eq!(breached(&f.open().spec()), ["structure.roles"]);
+    f.write("reqman.toml", "[[type]]\nprefix = \"DES\"\nrole = \"design\"\n");
+    let mut s = f.open();
+    assert_eq!(breached(&s.spec()), [""; 0]);
+    let des = s.spec().types.into_iter().find(|t| t.prefix == "DES").unwrap();
+    assert_eq!((des.role.as_str(), des.stereotype.as_str()), ("design", "functionalRequirement"));
+    // A type that nothing declares is told, and stops nothing.
+    f.write(
+        "reqman.toml",
+        "[[type]]\nprefix = \"DES\"\nrole = \"design\"\n\n[[type]]\nprefix = \"DSE\"\nrole = \"design\"\n",
+    );
+    assert!(s.refresh());
+    let spec = s.spec();
+    assert_eq!((spec.trouble.as_deref(), breached(&spec)), (None, vec!["format.schema"]));
+    let told = spec.problems.iter().find(|p| p.rule == "format.schema").unwrap();
+    assert_eq!(told.place, "reqman.toml");
+    assert!(
+        told.message.contains("Gives a role to the type DSE, which doc/main.tex does not declare"),
+        "{}",
+        told.message
+    );
+}
+
+#[test]
+fn a_change_of_the_project_file_is_followed() {
+    let f = Fixture::new();
+    f.write("doc/designs.tex", &DESIGNS.replace("\\satisfy{NEED", "\\verify{NEED"));
+    let mut s = f.open();
+    assert_eq!((breached(&s.spec()), s.refresh()), (vec!["structure.roles"], false));
+    let before = s.revision();
+
+    f.write("reqman.toml", "[rules.roles.verify]\ndesign = [\"requirement\"]\n");
+    assert!(s.refresh() && s.revision() > before);
+    assert_eq!((breached(&s.spec()), s.refresh()), (vec![], false));
+
+    // A mistake leaves the last rules that could be read, and names its line.
+    f.write("reqman.toml", "[rules.roles.verify]\ndesigns = [\"requirement\"]\n");
+    assert!(s.refresh());
+    let told = s.spec().trouble.unwrap();
+    assert!(told.starts_with("reqman.toml: line 2, “designs = "), "{told}");
+    assert_eq!((breached(&s.spec()), s.refresh()), (vec![], false));
+    std::fs::remove_file(f.path().join("reqman.toml")).unwrap();
+    assert!(s.refresh());
+    assert_eq!((s.spec().trouble, breached(&s.spec())), (None, vec!["structure.roles"]));
+
+    // One that comes to stand elsewhere is found when all is read again.
+    f.write("doc/reqman.toml", "[rules.roles.verify]\ndesigns = []\n");
+    assert!(s.reload() && s.trouble().is_some_and(|t| t.starts_with("doc/reqman.toml: ")));
+    f.write("doc/reqman.toml", "[rules.roles.verify]\ndesign = [\"requirement\"]\n");
+    assert!(s.refresh());
+    assert_eq!((s.spec().trouble, breached(&s.spec())), (None, vec![]));
 }
 
 #[test]
@@ -743,6 +819,36 @@ fn changes_made_outside_are_noticed() {
     f.write("doc/needs.tex", &text);
     assert!(s.refresh());
     assert!(s.trouble().is_none());
+}
+
+/// Where no file may be added to a directory, none in it can be replaced.
+#[cfg(unix)]
+#[test]
+fn an_edit_of_two_files_is_written_whole_or_not_at_all() {
+    use std::os::unix::fs::PermissionsExt;
+    let f = Fixture::new();
+    let allow = |mode: u32| {
+        std::fs::set_permissions(f.path().join("doc/parts"), std::fs::Permissions::from_mode(mode)).unwrap()
+    };
+    f.write("doc/main.tex", &common::MAIN.replace("\\input{designs}", "\\input{parts/designs}"));
+    f.write("doc/parts/designs.tex", DESIGNS);
+    allow(0o555);
+    let as_root = std::fs::write(f.path().join("doc/parts/any"), "").is_ok();
+    let mut s = f.open();
+    let doc = s.document("NEED-STORE.KEEP").unwrap();
+    let mut draft = doc.draft;
+    draft.title = api::Words::plain("Keep every thing");
+    let saved = s.save(&api::Save { draft: draft.clone(), stamp: doc.stamp.clone() });
+    allow(0o755);
+    if as_root {
+        return eprintln!("Not checked: this user may write everywhere.");
+    }
+    let refused = saved.unwrap_err();
+    assert!(refused.message.contains("doc/parts/designs.tex"), "{}", refused.message);
+    assert_eq!((f.read("doc/needs.tex"), f.read("doc/parts/designs.tex")), (NEEDS.to_string(), DESIGNS.to_string()));
+    assert!(s.spec().undo.is_none());
+    s.save(&api::Save { draft, stamp: doc.stamp }).unwrap();
+    assert!(f.read("doc/parts/designs.tex").contains("NEED-STORE.KEEP-02"));
 }
 
 #[test]

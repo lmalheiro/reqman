@@ -10,4 +10,4 @@ These decisions settle how reqman finds citations of artifacts in source code, h
 
 [ADR-CODE.RUST-01](../artifacts/ADR/CODE.RUST.md)
 
-[ADR-CODE.VIEWS-01](../artifacts/ADR/CODE.VIEWS.md)
+[ADR-CODE.VIEWS-02](../artifacts/ADR/CODE.VIEWS.md)

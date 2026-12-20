@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: UML views drawn from a code model
 relationships:
@@ -28,6 +28,6 @@ coverage:
 **Alternatives:**
 
 - PlantUML: a mature notation, but a Java program, a second layout, and static images that a user cannot open or filter.
-- Mermaid, as in bodies: code hosts render it, but its layouts of large diagrams are poor, and it draws no UML deployment diagrams.
+- Mermaid: code hosts render it, but its layouts of large diagrams are poor, and it draws no UML deployment diagrams.
 
 **Consequences:** the source-code views behave as the graph views do: zoom, pan, search, focus and marks.

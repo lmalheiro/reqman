@@ -5,7 +5,7 @@ title: The service on a workstation
 relationships:
   satisfy:
   - ADR-ARCH.TIERS-01
-  - ADR-ARCH.STORAGE-02
+  - ADR-ARCH.STORAGE-03
   - ADR-TENANT.AUTH-01
   - REQ-ARCH.SINGLE-01
   - REQ-ARCH.LOCALREPO-01

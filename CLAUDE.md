@@ -4,10 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repository is
 
-`reqman` is a requirements-management tool. Its predecessor, and still the source of this
-project's own specification, is a toolchain built on LaTeX: requirements are written as
-`requirement` environments in `.tex` files. The model is inspired by SysML requirement diagrams.
-The repository has five parts:
+`reqman` is a requirements-management tool. Its predecessor is a toolchain built on LaTeX:
+requirements are written as `requirement` environments in `.tex` files. The model is inspired by
+SysML requirement diagrams. reqman keeps that format. The LaTeX sources of a specification are its
+only master: reqman reads them as data, without running TeX, and edits them in place
+(ADR-INTEROP.FORMAT-02, ADR-EDIT.INPLACE-01). The repository has five parts:
 
 - `docs/tools/`: the toolchain. `reqman.sty` is the LaTeX package. `reqman-report.py` is the
   post-processor. `reqman-html.py` renders an HTML reading copy.
@@ -31,8 +32,9 @@ The repository has five parts:
   implementation" below). `docs/bootstrap-implementation-2026-12-06.md` evaluates it against the
   bootstrap release. It includes `reqman-editor`, which edits the LaTeX sources of the
   specification beside a graph of its artifacts (see "The editor" below).
-- `spec/`: this specification converted to reqman's own text format by `reqman import`. The LaTeX
-  sources stay the master: regenerate `spec/` rather than editing it (command below).
+- `spec/`: this specification converted to Markdown by `reqman import`, for the `reqman` commands and
+  the MCP server, which do not read the LaTeX sources yet. Regenerate it after a change to them
+  (command below), and never edit it.
 - `skills/`: three Claude skills (`req-writing`, `req-checking`, `reqman-context`). They are meant to
   be installed into a consuming project's `.claude/skills/`. Their text therefore uses paths like
   `./.claude/skills/reqman-context/...`, and its examples come from `durable-cache`. In this repository
@@ -105,7 +107,7 @@ stays. To check layout, render pages with `pdftoppm -f N -l N -png`.
 
 ## The Rust implementation
 
-The workspace follows SDS-ARCH.CRATES-01 where it can. `reqman-core` holds the model and every
+The workspace follows SDS-ARCH.CRATES-02 where it can. `reqman-core` holds the model and every
 rule, and reads no files, opens no connections and reads no clock: callers pass file contents,
 times and record identifiers in. It must keep building for `wasm32-unknown-unknown`. The other
 crates are `reqman-import` (LaTeX to Markdown), `reqman-git` (runs the `git` program),
@@ -127,6 +129,12 @@ These rules are easy to break:
   `tests/data/`.
 - When a cited artifact takes a new version, update the markers that cite it: a stale citation
   blocks `reqman check`.
+- Which roles a relationship kind may connect is `RelKind::targets` in `model.rs`, and a project sets
+  others in `reqman.toml`, under `[rules.roles.KIND]`. Ask `RulesConfig::allows`, which knows both.
+  README.md and the two requirement skills repeat the default table.
+- In `reqman.toml` every key is optional, and a `[[type]]` may hold a prefix and a role alone. The
+  commands and the editor read it with the same `format::parse_project`. `reqman import --force`
+  writes `spec/reqman.toml` again, so it keeps no rule set there by hand.
 
 ### The editor
 
@@ -154,6 +162,9 @@ the picture in the text and large in the place of the graph.
 - An edit changes only the lines it concerns, an unchanged draft writes nothing, and undoing gives the
   bytes back. `crates/reqman-import/tests/sources.rs` holds `source.rs` to this over the whole
   specification.
+- The editor takes the types from the main file, and the role of each from `reqman.toml`, or else from
+  the words before the colon of its description, or else from its stereotype (`infer_role` in
+  `reqman-import/src/lib.rs`).
 - The editor opens other projects' specifications too. What an edit adds follows their way of writing
   (`Layout` in `source.rs`), and nothing that their sources hold already may keep an edit from being
   saved (`stumbles` in `session.rs`): `source::lint` claims an error only for what it knows.
@@ -182,9 +193,11 @@ the picture in the text and large in the place of the graph.
 - A drawing is cut at the edges of its box. What only places it (`\makebox`, `\hspace`, the `center`
   of an `adjustbox`) is therefore taken off (`one_box` in `drawing.rs`): a wide one would stick out.
 - Nothing of LaTeX's work stays in the project: it runs in a temporary directory, without shell
-  escape. A machine without LaTeX keeps everything else of the editor (`Drawing::Unable`), and one
-  without Python, `jinja2` or `dot` every drawing but the overview. The tests that run these programs
-  check nothing where one is missing, as on CI.
+  escape, and opens no file by an absolute path or above its directories (`openin_any`,
+  REQ-INTEROP.SANDBOX-01). It finds the project's files before the editor's own, whose names
+  therefore start with `./`. A machine without LaTeX keeps everything else of the editor
+  (`Drawing::Unable`), and one without Python, `jinja2` or `dot` every drawing but the overview. The
+  tests that run these programs check nothing where one is missing, as on CI.
 - A type's colour follows the order of the `\reqmantype` declarations (`--t0` to `--t8` in
   `assets/style.css`, checked for colour-blind readers in that order). Text never takes it, and a mark
   always has a shape and a word beside its colour (FRE-VIEW.NOCOLOUR-01).
