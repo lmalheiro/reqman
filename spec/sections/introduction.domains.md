@@ -10,7 +10,7 @@ The part of an identifier's SUBID before the first dot names the artifact's *dom
 - **CHECK:** reports of gaps and rule breaches in a specification, on request and in continuous integration.
 - **IMPACT:** what a change reaches, and how it is carried to what it reaches.
 - **CONFLICT:** finding, recording and resolving incompatible artifacts.
-- **VIEW:** graphs of the specification, and the published document.
+- **VIEW:** graphs of the specification, reading it in a client, and the published document.
 - **CODE:** the source code of the governed system, its views and languages, and its links to the artifacts.
 - **TEST:** the results of a governed system's tests against its test cases, and the automated tests that verify reqman itself.
 - **FORMAL:** formal models and proofs in a specification: their links to the requirements they formalise, their checks, the axioms they rest on, and the diagrams drawn from them.

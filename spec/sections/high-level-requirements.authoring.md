@@ -9,3 +9,9 @@ title: Authoring
 [HLR-EDIT.RICH-01](../artifacts/HLR/EDIT.RICH.md)
 
 [HLR-EDIT.REFERENCE-01](../artifacts/HLR/EDIT.REFERENCE.md)
+
+[HLR-EDIT.PREVIEW-01](../artifacts/HLR/EDIT.PREVIEW.md)
+
+[HLR-EDIT.KEPT-01](../artifacts/HLR/EDIT.KEPT.md)
+
+[HLR-EDIT.UNDO-01](../artifacts/HLR/EDIT.UNDO.md)

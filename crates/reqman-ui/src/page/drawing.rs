@@ -3,6 +3,7 @@
 //! place of the graph. While a text is edited, that view follows the cursor.
 
 // IMP-UI.DRAWING-01: satisfy ADR-EDIT.EDITOR-02 partial: the drawings of the preview, as the document has them, and the one that the cursor is in beside its code, as it is typed
+// IMP-UI.PREVIEW-01: satisfy FDS-EDIT.PREVIEW-01 steps 2 to 5, the reading and the failures; step 1 is the check of the session of reqman-editor
 
 use super::icons::{Icon, MarkIcon};
 use super::net;

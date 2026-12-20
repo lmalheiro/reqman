@@ -14,6 +14,8 @@ title: "Requirement Manager: Specification"
 
 [Structural and Functional Design](structural-and-functional-design.md)
 
+[As Built](as-built.md)
+
 [Test Case Specifications](test-case-specifications.md)
 
 [Traceability Analysis](traceability-analysis.md)

@@ -356,6 +356,7 @@ button.row:hover { background: var(--hover); }
 .foot > * { pointer-events: auto; }
 .foot .summary { margin: 0 0 -1px -6px; padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, var(--stage) 84%, transparent); color: var(--ink-3); font-size: 12px; pointer-events: none; }
 .foot .tool.wide { min-width: 54px; font-variant-numeric: tabular-nums; }
+.foot .group { flex: none; }
 .banner {
   position: absolute;
   inset: 12px 12px auto;
@@ -438,6 +439,8 @@ button.stops:hover { text-decoration: underline; text-underline-offset: 3px; }
 .head { padding: 8px 12px 12px 18px; border-bottom: 1px solid var(--line); }
 .head h2 { margin: 2px 0 4px; }
 .head .line + .actions { margin-top: 11px; }
+/* What does not fit beside the identifier or the first button goes below. */
+.head h2 + .line, .head .actions { flex-wrap: wrap; }
 .head .ids { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; white-space: nowrap; }
 .head .ids .icon { margin: 0 4px; vertical-align: -3px; color: var(--ink-3); }
 .head .id { font-weight: 600; color: var(--ink-2); border-radius: 4px; }
@@ -634,7 +637,12 @@ textarea.field { display: block; resize: none; line-height: 1.5; overflow: hidde
   .parts .tab { flex: 1 1 0; justify-content: center; min-width: 0; height: 34px; padding: 0 8px; }
   .parts .tab[aria-current="page"] { background: var(--chosen); box-shadow: none; }
   .head .sheet { left: auto; right: 0; }
+  .head h2 + .line, .head .actions { gap: 6px; }
   .notices { bottom: 60px; }
+}
+/* The narrowest phones. */
+@media (max-width: 340px) {
+  .head .menu > summary .icon:last-child { display: none; }
 }
 /* Fingers need more room than a mouse, and have nothing to point with. */
 @media (pointer: coarse) {

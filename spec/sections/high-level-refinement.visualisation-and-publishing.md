@@ -18,7 +18,23 @@ title: Visualisation and Publishing
 
 [FRE-VIEW.NOCOLOUR-01](../artifacts/FRE/VIEW.NOCOLOUR.md)
 
-[FRE-VIEW.MARKFILTER-01](../artifacts/FRE/VIEW.MARKFILTER.md)
+[FRE-VIEW.CHANGEMARKS-01](../artifacts/FRE/VIEW.CHANGEMARKS.md)
+
+[FRE-VIEW.MARKFILTER-02](../artifacts/FRE/VIEW.MARKFILTER.md)
+
+[FRE-VIEW.FOLLOW-01](../artifacts/FRE/VIEW.FOLLOW.md)
+
+[FRE-VIEW.ADDRESS-01](../artifacts/FRE/VIEW.ADDRESS.md)
+
+[FRE-VIEW.KEYS-01](../artifacts/FRE/VIEW.KEYS.md)
+
+[FRE-VIEW.OUTLINE-01](../artifacts/FRE/VIEW.OUTLINE.md)
+
+[FRE-VIEW.PICTURES-01](../artifacts/FRE/VIEW.PICTURES.md)
+
+[FRE-VIEW.LARGE-01](../artifacts/FRE/VIEW.LARGE.md)
+
+[FRE-VIEW.REFNAMES-01](../artifacts/FRE/VIEW.REFNAMES.md)
 
 [FRE-VIEW.DOCSTATE-01](../artifacts/FRE/VIEW.DOCSTATE.md)
 

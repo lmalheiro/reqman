@@ -1,0 +1,2348 @@
+% As Built: the program as it stands, in UML. This chapter holds no
+% artifacts: it describes the code of crates/, and the design above says what
+% that code is for. The test as_built of reqman-code compares the diagrams and
+% the table of crates with the code. tools/reqman-uml.sty says how to write a
+% diagram.
+
+The chapters before this one say what reqman shall do, and how it is
+designed to do it. This one describes the program that there is: version
+0.1.0 of the Rust workspace in \texttt{crates/}, drawn in UML. Its packages
+come first, then the machines that they run on, and then, part by part, the
+classes, the states that the main ones pass through, and the sequences in
+which they work together. The chapter holds no artifacts and settles nothing.
+The markers in the code say which designs the program meets, and
+\hyperref[ch:traceability]{the Traceability Analysis} lists the obligations
+that no code meets yet. Where the program does something in another way than
+its design, \hyperref[sec:built-departures]{the last section} says so.
+
+A description that is kept by hand falls behind its program sooner or later.
+Therefore a test of the workspace compares this chapter with the code. It
+fails where a diagram shows a class, a member, an arrow between two classes
+or a dependency between two packages that the code does not have, where a
+class that is drawn whole has gained a member, and where a sequence calls a
+function that is not there. It cannot tell that a new class deserves a
+diagram, or that a sequence now takes its steps in another order. Once
+reqman draws its views of source code (\reqref{ADR-CODE.VIEWS-02}), such
+diagrams can come from the code itself.
+
+\section{Reading the Diagrams}
+\label{sec:built-reading}
+
+The diagrams draw Rust as the design has reqman draw it one day
+(\reqref{SDS-CODE.RUSTMAP-01}, \reqref{SDS-CODE.VIEWKINDS-01}).
+\hyperref[tab:built-notation]{The table of the notation} says what each sign
+stands for. The main types are drawn, not all of them.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4.3cm} X}
+\hline
+In a diagram & In the code \\
+\hline
+Package & A crate. In the diagram of the page's modules, a module of one. \\
+Class of the kind \emph{struct} & A struct, with its fields and then its methods. \\
+Class of the kind \emph{enum} & An enum, with its variants and then its methods. \\
+Class of the kind \emph{module} & The functions of a module that belong to no type. \\
+Name above a class & The module that holds it, with its crate's name shortened: \texttt{core::model} is the file \texttt{model.rs} of \texttt{reqman-core}. \\
+\texttt{+}, \texttt{\textasciitilde} and \texttt{-} before a member & What every crate sees (\texttt{pub}), what its own crate sees (\texttt{pub(crate)}, \texttt{pub(super)}), and what its module alone sees. \\
+Arrow with the name of a member & That field, or that variant, holds the class at the arrow's end. With \texttt{0..1} it may be missing (\texttt{Option}); with \texttt{*} it holds many, in a list, a map or a set. \\
+Dashed arrow & Any other use, with a word that says which, or the function in which it happens. \\
+Three dots & Members that the diagram leaves out. \\
+\hline
+\end{tabularx}
+\caption{The notation of the diagrams.}
+\label{tab:built-notation}
+\end{table}
+
+Types stand as in the code, without references, lifetimes, \texttt{mut},
+\texttt{dyn} and the path before a name. A method stands without its result
+where that is long. A class that appears in several diagrams shows its
+members in the one of its own part, and three dots in the others.
+
+\section{Packages}
+\label{sec:built-packages}
+
+Two programs come out of the workspace. \texttt{reqman-editor} is the editor
+with its graph: a program with a small HTTP server, and a page that the
+browser shows. \texttt{reqman} holds the commands, and the server for agents.
+Both stand on one core library, which holds the model and every rule, and
+which reads no file, opens no connection and asks for no time
+(\reqref{SDS-ARCH.CRATES-02}).
+\hyperref[fig:built-crates]{The diagram of the packages} has an arrow for
+each dependency between two crates, and the table below it lists the modules
+of each, with the designs that it serves most.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \umlpackage[minimum width=116mm, minimum height=10mm]{cli}{0, 0}{reqman-cli}{the program \texttt{reqman}}
+    \umlpackage[minimum width=28mm, minimum height=14mm]{mcp}{0, -2.1}{reqman-mcp}{the tools that it\\offers to agents}
+    \umlpackage[minimum width=30mm, minimum height=14mm]{publish}{8.6, -2.1}{reqman-publish}{one HTML page, and\\a PDF printed of it}
+    \umlpackage[minimum width=49mm, minimum height=14mm]{ops}{0, -4.8}{reqman-ops}{what commands and tools do\\with a working copy}
+    \umlpackage[minimum width=34mm, minimum height=14mm]{import}{5.6, -5.8}{reqman-import}{reads the LaTeX sources,\\and edits them}
+    \umlpackage[minimum width=21mm, minimum height=14mm]{git}{0, -7.6}{reqman-git}{runs the\\program \texttt{git}}
+    \umlpackage[minimum width=22mm, minimum height=14mm]{code}{2.7, -7.6}{reqman-code}{finds citations\\in the code}
+    \umlpackage[minimum width=162mm, minimum height=10mm]{editor}{0, -10.4}{reqman-editor}{the program \texttt{reqman-editor}}
+    \umlpackage[minimum width=28mm, minimum height=90mm]{core}{13.4, 0}{reqman-core}{the model, its\\files, and every\\rule: no input,\\no output, and\\no clock}
+    \umlpackage[minimum width=28mm, minimum height=14mm]{layout}{0, -12.6}{reqman-layout}{the positions\\of a graph}
+    \umlpackage[minimum width=42mm, minimum height=14mm]{ui}{4.8, -12.6}{reqman-ui}{the page of the editor, in\\the browser}
+    \umlpackage[minimum width=46mm, minimum height=14mm]{api}{11.6, -12.6}{reqman-api}{what the page and the program\\say to each other}
+    \umluses{cli}{down=20mm}{mcp}{}
+    \umluses{cli}{down=39mm}{ops}{}
+    \umluses{cli}{down=70mm}{import}{}
+    \umluses{cli}{down=101mm}{publish}{}
+    \umluses{mcp}{down=20mm}{ops}{}
+    \umluses{ops}{down=12mm}{git}{}
+    \umluses{ops}{down=38mm}{code}{}
+    \umluses{ops}{right=4mm}{core}{}
+    \umluses{publish}{right=7mm}{core}{}
+    \umluses{import}{right=7mm}{core}{}
+    \umluses{code}{right=7mm}{core}{}
+    \umluses{editor}{up=12mm}{git}{}
+    \umluses{editor}{up=24mm}{ops}{}
+    \umluses{editor}{up=38mm}{code}{}
+    \umluses{editor}{up=73mm}{import}{}
+    \umluses{editor}{up=148mm}{core}{}
+    \umluses{editor}{down=139mm}{api}{}
+    \umluses{ui}{left=7mm}{layout}{}
+    \umluses{ui}{right=7mm}{api}{}
+    \umluses{editor}{down=69mm}{ui}{is built with}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Packages: the crates of the workspace.}
+  \label{fig:built-crates}
+\end{figure}
+
+{\small
+\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}X}
+\hline
+Crate & Modules & What it holds \\
+\hline
+\endhead
+\texttt{reqman-core} & \texttt{model}, \texttt{ident}, \texttt{state}, \texttt{format}, \texttt{rules}, \texttt{check}, \texttt{marks}, \texttt{impact}, \texttt{edits}, \texttt{cite}, \texttt{records}, \texttt{diff}, \texttt{render} & The model, its files and its rules, and every computation over them (\reqref{SDS-MODEL.CORE-02}, \reqref{SDS-CHECK.REGISTRY-02}, \reqref{SDS-CHECK.DIAGNOSTIC-01}, \reqref{FDS-IMPACT.MARKS-01}, \reqref{FDS-IMPACT.TRAVERSE-01}). \\
+\texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source} & The LaTeX sources, read as data and edited in place (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-02}). \\
+\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine} & The editor's program: its server, the specification that it has open, and the drawings that LaTeX makes (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-TENANT.ENTRY-01}). \\
+\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-01}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-01}). \\
+\texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
+\texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
+\texttt{reqman-git} & & The history of a repository, read with the program \texttt{git} (\reqref{FDS-INTEROP.MAINLINE-02}). \\
+\texttt{reqman-code} & & The scan of the code for citations (\reqref{FDS-CODE.SCAN-02}). \\
+\texttt{reqman-ops} & \texttt{text} & What the commands and the agents' tools do with a working copy (\reqref{FDS-CHECK.CICHECK-02}). \\
+\texttt{reqman-publish} & & The specification as one HTML page, and its print as a PDF (\reqref{SDS-VIEW.DOCUMENT-02}). \\
+\texttt{reqman-mcp} & & The tools for agents, over the Model Context Protocol (\reqref{SDS-AGENT.SURFACES-01}). \\
+\texttt{reqman-cli} & & The commands of the program \texttt{reqman} (\reqref{ADR-AGENT.PROTOCOL-01}). \\
+\hline
+\end{xltabular}}
+
+\section{Where It Runs}
+\label{sec:built-deployment}
+
+The programs run on the user's own machine, as
+\hyperref[fig:built-deployment]{the deployment diagram} shows. The editor is
+one process for each open specification. It listens on the loopback interface
+alone. Its address holds a key that it draws at each start and that the page
+sends with each request, so that no other page of the browser, and no other
+user of the machine, reaches the specification through it. Started with
+\texttt{-{}-share}, it knows people by a session instead, and a proxy of the
+user's answers for it on the internet (\reqref{FDS-TENANT.ENTRY-01}).
+
+LaTeX draws in a temporary directory. On Linux, the kernel holds it to the
+files of the one specification (\reqref{REQ-INTEROP.SANDBOX-01}).
+\texttt{python3} runs the toolchain's own post-processor, which lays out the
+overview of the domains. Where one of these programs is missing, the editor
+shows the source of a diagram instead.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \umlnode[minimum width=46mm, minimum height=12mm]{theirs}{3.9, 3.6}{program}{browser}{\texttt{reqman-ui}, as WebAssembly}
+    \umlnodes{other}{device}{another person’s machine}{(theirs)}
+    \umlnode[minimum width=45mm, minimum height=12mm]{checks}{11.8, 3.6}{program}{reqman}{\texttt{reqman check -{}-base}}
+    \umlnodes{ci}{device}{continuous integration}{(checks)}
+    \umlnode[minimum width=36mm, minimum height=14mm]{proxy}{4.4, 0}{program}{a proxy}{brings the TLS, if the\\editor is shared}
+    \umlnode[minimum width=36mm, minimum height=14mm]{browser}{0, 0}{program}{browser}{\texttt{reqman-ui},\\as WebAssembly}
+    \umlnode[minimum width=29mm, minimum height=14mm]{users}{8.5, 0}{files}{users.toml}{names, roles, and\\passwords’ digests}
+    \umlnode[minimum width=39mm, minimum height=14mm]{agent}{12.4, 0}{program}{an agent’s host}{has an agent work on\\the specification}
+    \umlnode[minimum width=114mm, minimum height=12mm]{editor}{0, -3}{program}{reqman-editor}{one process for each open specification, on the loopback interface}
+    \umlnode[minimum width=39mm, minimum height=12mm]{reqman}{12.4, -3}{program}{reqman}{a command, or the\\MCP server}
+    \umlnode[minimum width=33mm, minimum height=14mm]{latex}{0, -5.8}{program}{pdflatex}{and \texttt{pdftocairo}: draw\\a diagram, confined}
+    \umlnode[minimum width=30mm, minimum height=14mm]{python}{3.7, -5.8}{program}{python3}{and \texttt{dot}: lay out\\the overview}
+    \umlnode[minimum width=49mm, minimum height=14mm]{git}{8.1, -5.8}{program}{git}{reads the history, for both}
+    \umlnode[minimum width=24mm, minimum height=14mm]{chromium}{13.6, -5.8}{program}{chromium}{prints a PDF}
+    \umlnode[minimum width=25mm, minimum height=14mm]{temp}{0, -8.8}{files}{temporary}{gone when the\\editor stops}
+    \umlnode[minimum width=131mm, minimum height=14mm]{project}{2.9, -8.8}{files}{the repository}{\texttt{docs/*.tex}, the master; \texttt{spec/}, the copy that the commands read;\\\texttt{reqman.toml}; the code; and \texttt{.git}}
+    \umlnodes{own}{device}{the user’s machine}{(proxy)(browser)(users)(agent)(editor)(reqman)(latex)(python)(git)(chromium)(temp)(project)}
+    \umluses[pos=0.3]{theirs}{--}{theirs.south |- proxy.north}{HTTPS}
+    \umluses{proxy}{--}{proxy.south |- editor.north}{HTTP}
+    \umluses{browser}{--}{browser.south |- editor.north}{HTTP, JSON}
+    \umluses{users.south |- editor.north}{--}{users}{reads}
+    \umluses{agent}{--}{reqman}{JSON-RPC}
+    \umluses{latex.north |- editor.south}{--}{latex}{starts}
+    \umluses{python.north |- editor.south}{--}{python}{starts}
+    \umluses{[xshift=-12mm]git.north |- editor.south}{--}{[xshift=-12mm]git.north}{starts}
+    \umluses{[xshift=3mm]reqman.south west}{--}{[xshift=3mm]reqman.south west |- git.north}{}
+    \umluses{chromium.north |- reqman.south}{--}{chromium.north}{starts}
+    \umluses{[xshift=72mm]editor.south west}{--}{[xshift=72mm]editor.south west |- project.north}{reads,\\writes}
+    \umluses[pos=0.83]{[xshift=8mm]reqman.south west}{--}{[xshift=8mm]reqman.south west |- project.north}{reads,\\writes}
+    \umluses{[xshift=10mm]latex.south west}{--}{[xshift=10mm]latex.south west |- temp.north}{writes}
+    \umluses{git}{--}{git.south |- project.north}{reads}
+    \umluses{[xshift=31mm]latex.south west}{--}{[xshift=31mm]latex.south west |- project.north}{reads}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Deployment: the programs, where they run, and the files that they use.}
+  \label{fig:built-deployment}
+\end{figure}
+
+What reqman keeps lies in the repository, apart from two things:
+\texttt{users.toml}, the list of the people who may open a shared editor, in
+the user's data directory; and the edits that are not saved yet, in the
+storage of the browser.
+
+\section{The Core Library}
+\label{sec:built-core}
+
+\paragraph{The model.} \hyperref[fig:built-model]{A \texttt{State}} is a
+specification at one moment. It is made from the texts of files, by
+\texttt{State::load} or by the import of the LaTeX sources, whoever read them
+and from wherever: the working copy, a commit, or an edit that is nowhere but
+in memory. Artifacts stand under their \texttt{Key}, the identifier without
+its version, so that relationships, marks and edits follow an artifact from
+one version to the next.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{loaded}{0, 0}{struct}{core::state}{Loaded}
+      \+ diagnostics: Vec<Diagnostic> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{state}{loaded.south west}{struct}{core::state}{State}
+      \+ project: Project \\
+      \+ records: Vec<Record> \\
+      \dots \\
+      \umlops
+      \+ load(files): Result<Loaded, String> \\
+      \+ files(): BTreeMap<String, String> \\
+      \+ get(key): Option<Artifact> \\
+      \+ incoming(key) \\
+      \+ role\_of(key) \\
+      \+ dependents(key) \\
+      \+ dependencies(key) \\
+      \+ section\_of(key): Option<Section> \\
+      \+ children(section) \\
+      \+ sections\_in\_order() \\
+      \+ artifacts\_in\_order() \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=9mm, yshift=-9mm]{section}{state.south west}{struct}{core::model}{Section}
+      \+ name: String \\
+      \+ title: String \\
+      \+ body: String \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=-9mm, yshift=-9mm]{placement}{section.south west}{enum}{core::model}{Placement}
+      Artifact \\
+      Section(String) \\
+    \end{umlclass}
+    \begin{umlclass}{artifact}{7.3, -0.83}{struct}{core::model}{Artifact}
+      \+ title: String \\
+      \+ stereotype: Option<String> \\
+      \+ interface: bool \\
+      \+ terminal: Option<String> \\
+      \+ body: String \\
+      \umlops
+      \+ key(): Key \\
+      \+ statement(): str \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=9mm, yshift=-9mm]{rel}{artifact.south west}{struct}{core::model}{Relationship}
+      \+ kind: RelKind \\
+      \+ note: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=-9mm, yshift=-9mm]{ob}{rel.south west}{struct}{core::model}{Obligation}
+      \+ kind: String \\
+      \+ note: Option<String> \\
+      \umlops
+      \+ words(): String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{key}{ob.south west}{struct}{core::ident}{Key}
+      \+ prefix: String \\
+      \+ subid: String \\
+      \umlops
+      \+ parse(text) \\
+      \+ domain(): str \\
+      \+ with\_version(version): Ident \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{status}{13.6, 0}{enum}{core::model}{Status}
+      Draft \\
+      Proposed \\
+      Accepted \\
+      Implemented \\
+      Deprecated \\
+      \umlops
+      \+ name(): str \\
+      \+ parse(text): Option<Status> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{ident}{status.south west}{struct}{core::ident}{Ident}
+      \+ key: Key \\
+      \+ version: u32 \\
+      \umlops
+      \+ parse(text) \\
+      \+ next(): Ident \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{obt}{ident.south west}{enum}{core::model}{ObTarget}
+      Type(String) \\
+      Artifact \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{kind}{obt.south west}{enum}{core::model}{RelKind}
+      DeriveReqt \\
+      Refine \\
+      Satisfy \\
+      Verify \\
+      Trace \\
+      Copies \\
+      ConflictsWith \\
+      \umlops
+      \+ parse(text) \\
+      \+ verb(): str \\
+      \dots \\
+    \end{umlclass}
+    \umlhas{loaded}{down=4mm}{state}{state}
+    \umlhas{state}{right=8mm}{artifact}{artifacts *}
+    \umlhas{state}{down=14mm}{section}{sections *}
+    \umlhas[pos=0.85]{state}{down=4mm}{placement}{children *}
+    \umlhas{artifact}{down=14mm}{rel}{relationships *}
+    \umlhas[pos=0.85]{artifact}{down=4mm}{ob}{obligations *}
+    \umlhas{artifact}{right=14mm}{status}{status}
+    \umlhas{artifact}{right=35mm}{ident}{id}
+    \umlhas{rel}{right=6mm}{ident}{target}
+    \umlhas{ob}{right=6mm}{obt}{target}
+    \umlhas{obt}{up=14mm}{ident}{Artifact}
+    \umlhas{placement}{right=7mm}{key}{Artifact}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: a specification, its artifacts and their relationships.}
+  \label{fig:built-model}
+\end{figure}
+
+\paragraph{The project and its rules.}
+\hyperref[fig:built-project]{A \texttt{Project}} is what \texttt{reqman.toml}
+sets: the types with their roles, the rules with their settings, the files
+that the scan of the code leaves out, and the agents' addresses. Which roles a
+relationship may join is asked of \texttt{RulesConfig}, by
+\texttt{allows()}, which knows the project's own table and the default one.
+\texttt{RuleInfo} is an entry of the registry of rules.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{src}{0, 0}{struct}{core::model}{SourceConfig}
+      \+ exclude: Vec<String> \\
+      \+ test\_name: String \\
+      \+ link: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-7mm]{info}{src.south west}{struct}{core::model}{ProjectInfo}
+      \+ id: String \\
+      \+ name: String \\
+      \+ format: u32 \\
+      \+ reqman: String \\
+      \+ main\_branch: Option<String> \\
+      \umlops
+      \+ main\_branches(): Vec<String> \\
+    \end{umlclass}
+    \begin{umlclass}{project}{6.4, -0.6}{struct}{core::model}{Project}
+      \umlops
+      \+ type\_of(prefix): Option<ArtifactType> \\
+      \+ declares(prefix): bool \\
+      \+ role\_of(prefix): Option<Role> \\
+      \+ implementation\_prefixes(): Vec<String> \\
+      \+ is\_agent\_address(address): bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{rules}{project.south west}{struct}{core::model}{RulesConfig}
+      \+ defaults: String \\
+      \+ title\_limit: usize \\
+      \+ vague\_terms: Vec<String> \\
+      \+ escape\_clauses: Vec<String> \\
+      \umlops
+      \+ targets(kind, source): [Role] \\
+      \+ allows(kind, source, target): bool \\
+    \end{umlclass}
+    \begin{umlclass}{agents}{13.2, 0}{struct}{core::model}{AgentsConfig}
+      \+ addresses: Vec<String> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-7mm]{type}{agents.south west}{struct}{core::model}{ArtifactType}
+      \+ prefix: String \\
+      \+ stereotype: String \\
+      \+ description: String \\
+      \+ terminal: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{role}{type.south west}{enum}{core::model}{Role}
+      Requirement \\
+      UseCase \\
+      Decision \\
+      Design \\
+      TestCase \\
+      Implementation \\
+      \umlops
+      \+ name(): str \\
+      \+ article(): str \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-7mm]{over}{info.south west}{struct}{core::model}{RuleOverride}
+      \+ on: Option<bool> \\
+      \+ blocking: Option<bool> \\
+    \end{umlclass}
+    \umlhas{project}{left=24mm}{info}{project}
+    \umlhas{project}{left=7mm}{src}{source}
+    \umlhas{project}{right=4mm}{agents}{agents}
+    \umlhas{project}{right=21mm}{type}{types *}
+    \umlhas{project}{down=24mm}{rules}{rules}
+    \umlhas{type}{down=14mm}{role}{role}
+    \umlhas{rules}{right=20mm}{role}{roles *}
+    \umlhas{rules}{left=27mm}{over}{overrides *}
+    \begin{umlclass}[yshift=-9mm]{rule}{rules.south west}{struct}{core::rules}{RuleInfo}
+      \+ id: str \\
+      \+ on: bool \\
+      \+ blocking: bool \\
+      \+ summary: str \\
+      \+ explanation: str \\
+      \+ fix: str \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-7mm]{rkind}{over.south west}{enum}{core::rules}{RuleKind}
+      Format \\
+      Model \\
+      Coverage \\
+      Relationship \\
+      Writing \\
+      History \\
+      Code \\
+      Records \\
+      Open \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-7mm]{rsec}{role.south west}{enum}{core::rules}{ReportSection}
+      Unmet \\
+      Unaccounted \\
+      Orphans \\
+      Open \\
+      Breaches \\
+    \end{umlclass}
+    \umlhas{rule}{left=20mm}{rkind}{kind}
+    \umlhas{rule}{right=24mm}{rsec}{section}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the project file and the registry of rules.}
+  \label{fig:built-project}
+\end{figure}
+
+\paragraph{The checks.} \hyperref[fig:built-checks]{The function
+\texttt{check()}} takes a state with the citations of the code and the open
+suspect marks, and gives a \texttt{Report}. Each breach is a
+\texttt{Diagnostic}. Its fingerprint stays the same while the breach does, in
+whatever words the message puts it: by fingerprints, \texttt{brought\_in()}
+tells the breaches of a change from those that were there before.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{input}{0, 0}{struct}{core::check}{Input}
+      \+ state: State \\
+      \+ label: String \\
+      \+ format: [Diagnostic] \\
+      \+ citations: [Citation] \\
+      \+ marks: [Mark] \\
+    \end{umlclass}
+    \begin{umlclass}{check}{5.6, 0}{module}{core}{check}
+      \+ check(input): Report \\
+      \+ compare(base, head, facts) \\
+      \+ brought\_in(base, head) \\
+      \+ derivation\_cycles(state) \\
+      \+ misses\_ears(statement) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{facts}{11.6, 0}{struct}{core::check}{ChangeFacts}
+      \+ renamed: Vec<(String, String)> \\
+      \+ altered\_records: Vec<String> \\
+      \+ agent: Option<String> \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{report}{check.south west}{struct}{core::check}{Report}
+      \+ state: String \\
+      \umlops
+      \+ section(s) \\
+      \+ has\_blocking(): bool \\
+      \+ render\_text(): String \\
+    \end{umlclass}
+    \begin{umlclass}{counts}{0, 0 |- report.north west}{struct}{core::check}{Counts}
+      \+ artifacts: usize \\
+      \+ relationships: usize \\
+      \+ obligations: usize \\
+      \+ unmet: usize \\
+      \+ breaches: usize \\
+      \+ blocking: usize \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{diag}{11.6, 0 |- report.north west}{struct}{core::check}{Diagnostic}
+      \+ rule: String \\
+      \+ blocking: bool \\
+      \+ words: String \\
+      \+ message: String \\
+      \+ related: Vec<String> \\
+      \+ fingerprint: String \\
+      \umlops
+      \+ section(): ReportSection \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{place}{diag.south west}{enum}{core::check}{Place}
+      Artifact \{ id: String, file: String \} \\
+      Section \{ name: String, file: String \} \\
+      SpecFile \{ file: String \} \\
+      File \{ file: String, line: Option<u32> \} \\
+      Project \\
+      \umlops
+      \+ anchor(): String \\
+      \+ display(): String \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{planned}{5.6, 0 |- place.north west}{struct}{core::check}{Planned}
+      \+ id: String \\
+    \end{umlclass}
+    \begin{umlclass}{expect}{0, 0 |- place.north west}{struct}{core::check}{Expectation}
+      \+ source: String \\
+      \+ kind: String \\
+      \+ note: Option<String> \\
+    \end{umlclass}
+    \umluses{check}{left=14mm}{input}{takes}
+    \umluses{check}{down=16mm}{report}{gives}
+    \umluses{check}{right=12mm}{facts}{takes}
+    \umlhas{report}{right=13mm}{diag}{diagnostics *}
+    \umlhas{report}{left=13mm}{counts}{counts}
+    \umlhas{report}{down=14mm}{planned}{plan *}
+    \umlhas{planned}{left=7mm}{expect}{expected\_by *}
+    \umlhas{diag}{down=18mm}{place}{place}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: a check and its report.}
+  \label{fig:built-checks}
+\end{figure}
+
+\paragraph{What follows a change.}
+\hyperref[fig:built-changes]{Three modules} work out what a change brings
+about: \texttt{marks} which artifacts become suspect, and which reviews settle
+that; \texttt{edits} which versions go up, and which references follow; and
+\texttt{impact} what a change reaches, with the citations in the code.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{marks}{0, 0}{module}{core}{marks}
+      \+ alterations(before, after) \\
+      \+ open\_marks(marks, reviews, approvals, now) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{mark}{marks.south west}{struct}{core::marks}{Mark}
+      \+ dependent: Key \\
+      \+ position: usize \\
+      \umlops
+      \+ alteration\_label(): String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{change}{mark.south west}{struct}{core::marks}{ChangeSetRef}
+      \+ id: String \\
+      \+ time: String \\
+      \+ author: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{wait}{change.south west}{struct}{core::marks}{Waiting}
+      \+ review: String \\
+      \+ dependent: String \\
+      \+ answers: String \\
+      \+ verdict: String \\
+      \+ agent: String \\
+    \end{umlclass}
+    \begin{umlclass}{akind}{6.8, 0}{enum}{core::marks}{AlterationKind}
+      Altered \\
+      Removed \\
+      Deprecated \\
+    \end{umlclass}
+    \begin{umlclass}{alt}{6.8, 0 |- mark.north west}{struct}{core::marks}{Alteration}
+      \+ before: Ident \\
+      \+ after: Option<Ident> \\
+      \umlops
+      \+ answered\_by(): Ident \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{review}{alt.south west}{struct}{core::records}{Review}
+      \+ id: String \\
+      \+ dependent: Ident \\
+      \+ answers: Ident \\
+      \+ verdict: String \\
+      \+ reviewer: String \\
+      \+ time: String \\
+      \+ agent: Option<String> \\
+      \umlops
+      \+ from\_record(r) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-7mm]{approval}{review.south west}{struct}{core::records}{Approval}
+      \+ id: String \\
+      \+ follows: String \\
+      \+ approver: String \\
+      \+ time: String \\
+      \umlops
+      \+ from\_record(r) \\
+    \end{umlclass}
+    \begin{umlclass}{edits}{11.6, 0}{module}{core}{edits}
+      \+ versions(base, head) \\
+      \+ generate(base, head) \\
+      \+ altered(before, after) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{edit}{edits.south west}{enum}{core::edits}{GeneratedEdit}
+      Version \{ from: Ident, to: Ident \} \\
+      Reference \{ file: String, from: Ident, to: Ident \} \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-7mm]{impact}{edit.south west}{module}{core}{impact}
+      \+ impact(state, altered, depth, citations) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{reached}{impact.south west}{struct}{core::impact}{Reached}
+      \+ id: String \\
+      \+ title: String \\
+      \+ depth: u32 \\
+      \+ chain: Vec<String> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{cite}{reached.south west}{struct}{core::cite}{Citation}
+      \+ file: String \\
+      \+ line: u32 \\
+      \+ kind: CiteKind \\
+      \+ cited: Ident \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{info}{cite.south west}{struct}{core::cite}{MarkerInfo}
+      \+ id: Ident \\
+      \+ rel: RelKind \\
+      \+ note: Option<String> \\
+    \end{umlclass}
+    \umluses{marks}{down=18mm}{mark}{gives}
+    \umlhas{mark}{right=10mm}{alt}{alteration}
+    \umlhas{alt}{up=14mm}{akind}{kind}
+    \umlhas{mark}{down=14mm}{change}{change\_set}
+    \umluses{edits}{down=15mm}{edit}{gives}
+    \umluses{impact}{down=15mm}{reached}{gives}
+    \umlhas{reached}{down=12mm}{cite}{citations *}
+    \umlhas{cite}{down=12mm}{info}{marker 0..1}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: suspect marks, versions and impact.}
+  \label{fig:built-changes}
+\end{figure}
+
+\section{Reading and Writing the Sources}
+\label{sec:built-import}
+
+\paragraph{Reading.} \hyperref[fig:built-import]{The function
+\texttt{import()}} follows the inputs of the main file, and gives a
+\texttt{State}, with what the sources hold besides it: the place of each
+artifact, the labels, and each construct that has no counterpart in the model
+(\texttt{Loss}). It gets the texts from a function that its caller passes in,
+so that a session can have it read files as an edit would leave them.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{options}{0, 0}{struct}{import}{Options}
+      \+ project\_id: String \\
+      \+ exclude: Vec<String> \\
+      \+ agents: Vec<String> \\
+      \+ keep\_labels: bool \\
+    \end{umlclass}
+    \begin{umlclass}{import}{6.4, 0}{module}{import}{import}
+      \+ import(main, read, options) \\
+    \end{umlclass}
+    \begin{umlclass}{importer}{0, -3.6}{struct}{import}{Importer}
+      \- title: String \\
+      \- sections: Vec<SectionBuilder> \\
+      \- artifacts: BTreeMap<Key, RawArtifact> \\
+      \- warnings: Vec<String> \\
+      \dots \\
+      \umlops
+      \- parse\_file(path): Result<(), String> \\
+      \- parse\_text(text, file, base\_line) \\
+      \- requirement(text, begin, file, line\_of) \\
+      \- resolve(name): String \\
+    \end{umlclass}
+    \begin{umlclass}{imported}{6.4, -3.6}{struct}{import}{Imported}
+      \+ unknown: BTreeSet<String> \\
+      \+ stereotypes: BTreeMap<String, String> \\
+      \+ warnings: Vec<String> \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=34mm, yshift=-9mm]{place}{imported.south west}{struct}{import}{Place}
+      \+ file: String \\
+      \+ line: u32 \\
+    \end{umlclass}
+    \begin{umlclass}{state}{13.2, -2.8}{struct}{core::state}{State}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-7mm]{loss}{state.south west}{struct}{import::convert}{Loss}
+      \+ place: String \\
+      \+ file: String \\
+      \+ line: u32 \\
+      \+ construct: String \\
+      \+ kept: String \\
+    \end{umlclass}
+    \begin{umlclass}{labels}{6.4, -9.4}{struct}{import::label}{Labels}
+      \dots \\
+      \umlops
+      \+ holds(label): bool \\
+      \+ get(label): Option<Label> \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{label}{13.2, -9.4}{struct}{import::label}{Label}
+      \+ name: String \\
+      \+ float: Option<Float> \\
+      \umlops
+      \+ words(): String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{home}{label.south west}{enum}{import::label}{Home}
+      Artifact(Key) \\
+      Section(String) \\
+      \umlops
+      \+ path(): String \\
+    \end{umlclass}
+    \begin{umlclass}{conv}{0, -9.4}{struct}{import::convert}{Converter}
+      \+ from: String \\
+      \+ mark\_captions: bool \\
+      \+ linked: bool \\
+      \+ losses: Vec<Loss> \\
+      \+ unknown: BTreeSet<String> \\
+      \dots \\
+      \umlops
+      \+ blocks(text, base\_line): String \\
+      \+ inline(text, plain): String \\
+      \dots \\
+    \end{umlclass}
+    \umluses{import}{left=6mm}{options}{takes}
+    \umluses{import}{down=20mm}{imported}{gives}
+    \umlhas{imported}{right=2mm}{state}{state}
+    \umlhas{imported}{right=17mm}{loss}{losses *}
+    \umlhas{imported}{down=4mm}{labels}{labels}
+    \umlhas{imported}{down=45mm}{place}{artifact\_places *}
+    \umlhas{label}{down=15mm}{home}{home}
+    \umluses{labels}{right=10mm}{label}{get()}
+    \umluses{importer}{down=22mm}{conv}{converts with}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the import of the LaTeX sources.}
+  \label{fig:built-import}
+\end{figure}
+
+\paragraph{Writing.} \hyperref[fig:built-sources]{The module \texttt{source}}
+knows where each part of an artifact stands in its file (\texttt{Found}). It
+replaces the parts that an edit alters, and leaves every other byte as it is.
+What it adds follows the way in which the file is written (\texttt{Layout}):
+the indentation, the order of the macros, and the folding of long lines.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{source}{0, 0}{module}{import}{source}
+      \+ find(text) \\
+      \+ rewrite(text, found, parts, layout) \\
+      \+ insert(text, at, parts, layout) \\
+      \+ remove(text, found) \\
+      \+ rename(text, successor) \\
+      \+ lint(body): Vec<Lint> \\
+      \+ section\_ends(text) \\
+      \+ mask\_comments(text): String \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{found}{7.2, 0}{struct}{import::source}{Found}
+      \+ line: u32 \\
+      \+ span: Range<usize> \\
+      \- id: Range<usize> \\
+      \- title: Range<usize> \\
+      \- body: Range<usize> \\
+      \- lead: String \\
+      \+ scattered: bool \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=9mm, yshift=-9mm]{parts}{found.south west}{struct}{import::source}{Parts}
+      \+ id: String \\
+      \+ status: String \\
+      \+ stereotype: String \\
+      \+ title: String \\
+      \+ body: String \\
+      \umlops
+      \+ latex(layout): String \\
+    \end{umlclass}
+    \begin{umlclass}{layout}{0, -5}{struct}{import::source}{Layout}
+      \+ indent: String \\
+      \+ obligations\_first: bool \\
+      \+ apart: bool \\
+      \+ folded: bool \\
+      \umlops
+      \+ of(all): Layout \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{lint}{layout.south west}{struct}{import::source}{Lint}
+      \+ span: Range<usize> \\
+      \+ message: String \\
+      \+ breaks: bool \\
+    \end{umlclass}
+    \begin{umlclass}{placed}{13, 0}{struct}{import::source}{Placed}
+      \- span: Range<usize> \\
+      \- at: Range<usize> \\
+    \end{umlclass}
+    \begin{umlclass}{statement}{10, -8.7}{enum}{import::source}{Statement}
+      Relationship \{ kind: String, target: String \} \\
+      Cover \{ kind: String, prefix: String \} \\
+      Expect \{ kind: String, target: String, note: String \} \\
+      Terminal \{ reason: String \} \\
+      \umlops
+      \+ latex(): String \\
+    \end{umlclass}
+    \begin{umlclass}{group}{5, -8.7}{enum}{import::source}{Group}
+      Relationships \\
+      Obligations \\
+      Terminal \\
+    \end{umlclass}
+    \umluses{source}{right=18mm}{found}{finds}
+    \umluses{source}{down=16mm}{layout}{follows}
+    \umlhas{found}{down=20mm}{parts}{parts}
+    \umlhas{found}{right=8mm}{placed}{statements *}
+    \umlhas{placed}{down=16mm}{statement}{statement}
+    \umlhas{parts}{down=26mm}{statement}{statements *}
+    \umluses{statement}{left=10mm}{group}{group()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: an artifact in its source, and its rewriting.}
+  \label{fig:built-sources}
+\end{figure}
+
+\section{The Editor's Program}
+\label{sec:built-editor}
+
+\paragraph{The server.} \hyperref[fig:built-server]{\texttt{Server}} holds one
+\texttt{Session}, behind a lock, and the \texttt{Drawings}. Its
+\texttt{Door} says how it knows who asks: by the key in the address, or, when
+the editor is shared, by an \texttt{Access}, with a \texttt{Diary} that tells
+the user who came in and what was refused. A request becomes an
+\texttt{Errand} only once its sender may have what it asks for.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{http}{0, 0}{module}{editor}{http}
+      \+ serve(port, stop, answer) \\
+      \+ read(body, most, within) \\
+      \+ pass\_over(body, within) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{server}{http.south west}{struct}{editor::server}{Server}
+      \- port: TcpListener \\
+      \- stop: Notify \\
+      \- easels: Semaphore \\
+      \- files: Option<PathBuf> \\
+      \umlops
+      \+ new(session, port) \\
+      \+ shared(session, port, access, diary) \\
+      \+ run() \\
+      \+ stop() \\
+      \+ address(): String \\
+      \- answer(request): Response \\
+      \- admit(head) \\
+      \- run\_errand(errand, body): Response \\
+      \- call(call, user, body): Response \\
+      \- draw(user, d): Response \\
+      \- wrote(user, answer): Response \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{session}{7, 0 |- server.north west}{struct}{editor::session}{Session}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{drawings}{session.south west}{struct}{editor::drawing}{Drawings}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-8mm]{door}{drawings.south west}{enum}{editor::server}{Door}
+      Key(String) \\
+      Shared \\
+    \end{umlclass}
+    \begin{umlclass}{access}{12.4, -6.1}{struct}{editor::access}{Access}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{diary}{access.south west}{struct}{editor::server}{Diary}
+      \dots \\
+      \umlops
+      \- note(what) \\
+      \- refused(what) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{errand}{server.south west}{enum}{editor::server}{Errand}
+      Page(File) \\
+      SignIn \\
+      Enter \\
+      Leave(String, User) \\
+      Call \\
+      \umlops
+      \- takes(): (usize, Duration) \\
+    \end{umlclass}
+    \begin{umlclass}{call}{7, 0 |- errand.north west}{enum}{editor::server}{Call}
+      Spec \{ fresh: bool \} \\
+      Revision \\
+      Artifact(String) \\
+      Section(String) \\
+      Drawing \\
+      Check \\
+      Save \\
+      Delete \\
+      Undo \\
+      Redo \\
+      \umlops
+      \- parse(method, path) \\
+      \- takes(): Permission \\
+    \end{umlclass}
+    \begin{umlclass}{perm}{12.4, 0 |- errand.north west}{enum}{editor::access}{Permission}
+      Read \\
+      Write \\
+    \end{umlclass}
+    \umluses{server}{up=18mm}{http}{run()}
+    \umlhas{server}{right=6mm}{session}{session}
+    \umlhas{server}{right=25mm}{drawings}{drawings}
+    \umlhas{server}{right=48mm}{door}{door}
+    \umlhas{door}{right=2mm}{access}{Shared}
+    \umlhas{door}{right=13mm}{diary}{Shared}
+    \umluses{server}{down=18mm}{errand}{admit()}
+    \umlhas{errand}{right=16mm}{call}{Call}
+    \umluses{call}{right=8mm}{perm}{takes()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the server and its requests.}
+  \label{fig:built-server}
+\end{figure}
+
+\hyperref[fig:built-seq-request]{The sequence of a request} shows this order.
+\texttt{admit()} decides from the head of the request alone. Only then does
+the server read the body, whose size and time are limited, and more narrowly
+for someone who is not signed in. The work itself runs on a thread of its own,
+so that a slow drawing holds up nobody else.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{sequencediagram}
+    \umlsequence
+    \newinst{page}{the page}
+    \newinst[2.2]{http}{http}
+    \newinst[2.0]{server}{Server}
+    \newinst[3.4]{access}{Access}
+    \newinst[1.6]{session}{Session}
+    \begin{call}{page}{a request}{http}{its answer}
+      \begin{call}{http}{answer(request)}{server}{a response}
+        \begin{call}{server}{admit(head)}{server}{an errand, or a refusal}
+          \begin{sdblock}{opt}{[the editor is shared]}
+            \begin{call}{server}{who(token, now, active)}{access}{a user, or none}
+            \end{call}
+          \end{sdblock}
+        \end{call}
+        \begin{sdalt}{alt}{[a refusal]}
+          \umlmess{server}{pass\_over(body, within)}{http}
+          \sdpart{[an errand]}
+          \umlmess{server}{read(body, most, within)}{http}
+          \begin{call}{server}{run\_errand(errand, body)}{server}{}
+            \begin{call}{server}{document(key), save(save), \dots}{session}{what the page asked for}
+            \end{call}
+          \end{call}
+        \end{sdalt}
+      \end{call}
+    \end{call}
+  \end{sequencediagram}
+  \end{adjustbox}
+  \caption{Sequence: a request of the page.}
+  \label{fig:built-seq-request}
+\end{figure}
+
+\paragraph{People.} \hyperref[fig:built-access]{\texttt{Users}} is the list in
+\texttt{users.toml}, which holds a digest of each password, and never the
+password. \texttt{Access} holds the sessions, in memory only: they end with
+the program. At each request, \texttt{who()} reads the person's entry again,
+so that a new role, a new password or a removal counts at once.
+\hyperref[fig:built-states-person]{The states of a person} follow from that.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{access}{0, 0}{struct}{editor::access}{Access}
+      \- idle: Duration \\
+      \umlops
+      \+ enter(name, password, now) \\
+      \+ who(token, now, active) \\
+      \+ leave(token) \\
+      \- lasts(o, now): bool \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{open}{6.4, 0}{struct}{editor::access}{Open}
+      \- name: String \\
+      \- password: String \\
+      \- since: SystemTime \\
+      \- used: SystemTime \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{address}{open.south west}{struct}{editor::access}{Address}
+      \- secure: bool \\
+      \- host: String \\
+      \umlops
+      \+ parse(text) \\
+      \+ is(host): bool \\
+      \+ cookie(token): String \\
+      \+ token(cookies) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{users}{access.south west}{struct}{editor::access}{Users}
+      \- file: PathBuf \\
+      \- specification: PathBuf \\
+      \umlops
+      \+ add(name, role) \\
+      \+ set\_role(name, role) \\
+      \+ renew(name) \\
+      \+ remove(name) \\
+      \+ list() \\
+      \- find(name) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{user}{6.4, -6.9}{struct}{editor::access}{User}
+      \+ name: String \\
+      \- specification: PathBuf \\
+      \- password: String \\
+    \end{umlclass}
+    \begin{umlclass}{role}{12, 0 |- user.north west}{enum}{editor::access}{Role}
+      Reader \\
+      Author \\
+      \umlops
+      \+ name(): str \\
+      \+ may(permission): bool \\
+    \end{umlclass}
+    \begin{umlclass}{perm}{12, -4.4}{enum}{editor::access}{Permission}
+      Read \\
+      Write \\
+    \end{umlclass}
+    \umlhas{access}{right=12mm}{open}{open *}
+    \umlhas{access}{right=30mm}{address}{address}
+    \umlhas{access}{down=16mm}{users}{users}
+    \umluses{users}{right=35mm}{user}{keeps}
+    \umlhas{user}{right=10mm}{role}{role}
+    \umluses{role}{up=15mm}{perm}{may()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the people who may use a shared editor.}
+  \label{fig:built-access}
+\end{figure}
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \umlstart{start}{0, 0}
+    \umlstate{listed}{3.2, 0}{\textbf{Signed out}\\[1mm]reaches the sign-in\\page alone}
+    \umlstate{reader}{11.4, 1.1}{\textbf{Reader}\\[1mm]may() Read}
+    \umlstate{author}{11.4, -1.9}{\textbf{Author}\\[1mm]may() Read and Write}
+    \umlstates[minimum width=48mm]{in}{\textbf{Signed in}}{(reader)(author)}
+    \umlgoes{start}{--}{listed}{add()}
+    \umlgoes{listed.12}{--}{in.west |- listed.12}{enter() with the password}
+    \umlgoes{in.west |- listed.-12}{--}{listed.-12}{leave(), or who()\\finds no right to stay}
+    \umlgoes{[xshift=-4mm]reader.south}{--}{[xshift=-4mm]author.north}{}
+    \umlgoes{[xshift=4mm]author.north}{--}{[xshift=4mm]reader.south}{}
+    \node[uml word, anchor=west] at ($(reader.south)!0.5!(author.north) + (6mm, 0)$) {set\_role()};
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{States: a person, as a shared editor knows them.}
+  \label{fig:built-states-person}
+\end{figure}
+
+\paragraph{The open specification.}
+\hyperref[fig:built-session]{A \texttt{Session}} holds the sources as they were
+read last, with what they say (\texttt{Sources}), the project file
+(\texttt{Config}), and the state of the main line that the working copy
+started from (\texttt{Base}), from which the next versions are counted. An
+edit that is applied but not written yet is an \texttt{Applied}; one that is
+written becomes a \texttt{Step}, which can be undone until the program ends.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{session}{0, 0}{struct}{editor::session}{Session}
+      \- root: PathBuf \\
+      \- main: String \\
+      \- repo: Option<Repo> \\
+      \- seen: Seen \\
+      \- revision: u64 \\
+      \- trouble: Option<String> \\
+      \- user: Option<User> \\
+      \dots \\
+      \umlops
+      \+ open(start, main) \\
+      \+ work\_for(user) \\
+      \+ refresh(): bool \\
+      \+ reload(): bool \\
+      \- settle() \\
+      \- find\_base(): Option<Base> \\
+      \+ spec(): Spec \\
+      \+ document(key) \\
+      \+ section(name) \\
+      \+ check(draft): Answer<Checked> \\
+      \- apply(draft, key, old) \\
+      \- import(changed): Answer<Imported> \\
+      \- diagnose(state, citations) \\
+      \- ready(key, from) \\
+      \+ save(save): Answer<Saved> \\
+      \- put(from, to) \\
+      \- keep(step) \\
+      \- read\_back(): Answer<()> \\
+      \+ delete(delete): Answer<Saved> \\
+      \+ step\_back(redo): Answer<Saved> \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{sources}{7, 0}{struct}{editor::session}{Sources}
+      \- files: Files \\
+      \- drawings: HashSet<String> \\
+      \- citations: Vec<Citation> \\
+      \- report: Vec<Diagnostic> \\
+      \- packages: Vec<PathBuf> \\
+      \dots \\
+      \umlops
+      \- state(): State \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{config}{sources.south west}{struct}{editor::session}{Config}
+      \- file: PathBuf \\
+      \- roles: BTreeMap<String, Role> \\
+      \- rules: RulesConfig \\
+      \- main\_branches: Vec<String> \\
+      \dots \\
+      \umlops
+      \- import(main, read) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{base}{config.south west}{struct}{editor::session}{Base}
+      \- label: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{step}{base.south west}{struct}{editor::session}{Step}
+      \- by: Option<String> \\
+      \- label: String \\
+      \- key: String \\
+      \- before: Files \\
+      \- after: Files \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{applied}{session.south west}{struct}{editor::session}{Applied}
+      \- files: Files \\
+      \- ident: Ident \\
+      \- was: Option<Ident> \\
+      \- references: usize \\
+      \- warnings: Vec<Problem> \\
+      \dots \\
+      \umlops
+      \- html(): Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{layout}{13.2, 0}{struct}{import::source}{Layout}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{imported}{layout.south west}{struct}{import}{Imported}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{state}{imported.south west}{struct}{core::state}{State}
+      \dots \\
+    \end{umlclass}
+    \umlhas{session}{right=18mm}{sources}{now}
+    \umlhas{session}{right=57mm}{config}{config}
+    \umlhas{session}{right=86mm}{base}{base 0..1}
+    \umlhas{session}{right=104mm}{step}{undo *}
+    \umlhas{session}{right=110mm}{step}{redo *}
+    \umluses{session}{down=19mm}{applied}{apply()}
+    \umlhas{sources}{right=6mm}{layout}{layout}
+    \umlhas{sources}{right=26mm}{imported}{imported}
+    \umlhas{imported}{down=11mm}{state}{state}
+    \umlhas[pos=0.25]{base.east}{-|}{state.south}{state}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the specification that is open.}
+  \label{fig:built-session}
+\end{figure}
+
+The files stay the master. Whenever the page asks whether anything is new, and
+before each edit that it writes, the session looks whether another program has
+changed them, and reads them again if so. While they cannot be read, it shows
+what they said last, and refuses edits
+(\hyperref[fig:built-states-specification]{the states of the open
+specification}).
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \umlstart{start}{-2.6, 0}
+    \umlstate{readable}{0, 0}{\textbf{Readable}\\[1mm]shows what the files say;\\takes edits}
+    \umlstate{trouble}{9.4, 0}{\textbf{In trouble}\\[1mm]shows what the files said last,\\and why they cannot be read;\\refuses edits}
+    \umlgoes{start}{--}{readable}{open()}
+    \umlgoes{readable.15}{--}{trouble.west |- readable.15}{reload() finds a file\\that cannot be read}
+    \umlgoes{trouble.west |- readable.-15}{--}{readable.-15}{reload() reads\\them all}
+    \umlgoes{readable}{to[out=118, in=62, looseness=4.5]}{readable}{refresh() finds files or branches changed}
+    \umlgoes{readable}{to[out=-62, in=-118, looseness=4.5]}{readable}{save(), delete(), step\_back(): put(), read\_back()}
+    \umlgoes{trouble}{to[out=-62, in=-118, looseness=4.5]}{trouble}{refresh() finds them changed, and still unreadable}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{States: the specification that is open.}
+  \label{fig:built-states-specification}
+\end{figure}
+
+\paragraph{An edit.} While an author writes,
+\hyperref[fig:built-seq-check]{the program checks each state of the draft}, a
+moment after the last key. It applies the draft to the texts in memory,
+imports the result, gives the artifact its next version, has the references
+follow, and runs the checks on the specification that would come out. So what
+the author sees before saving is what the files will say.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{sequencediagram}
+    \umlsequence
+    \newinst{store}{Store}
+    \newinst[1.9]{server}{Server}
+    \newinst[1.9]{session}{Session}
+    \newinst[4.2]{source}{import::source}
+    \newinst[0.5]{import}{import}
+    \newinst[0.5]{core}{core}
+    \begin{call}{store}{check(e)}{server}{Checked}
+      \begin{call}{server}{check(draft)}{session}{Checked}
+        \begin{call}{session}{apply(draft, key, old)}{session}{Applied}
+          \postlevel
+          \begin{call}{session}{rewrite(text, found, parts, layout)}{source}{the file with the edit}
+          \end{call}
+          \begin{call}{session}{import(main, read, options)}{import}{the specification with the edit}
+          \end{call}
+          \begin{call}{session}{versions(base, head)}{core}{its next version}
+          \end{call}
+          \begin{sdblock}{opt}{[it takes a version]}
+            \begin{call}{session}{rename(text, successor), for each file}{source}{the references to it, too}
+            \end{call}
+            \begin{call}{session}{import(main, read, options)}{import}{the specification as it will be}
+            \end{call}
+          \end{sdblock}
+          \begin{call}{session}{check(input)}{core}{its breaches}
+          \end{call}
+        \end{call}
+      \end{call}
+    \end{call}
+  \end{sequencediagram}
+  \end{adjustbox}
+  \caption{Sequence: a draft is checked.}
+  \label{fig:built-seq-check}
+\end{figure}
+
+\hyperref[fig:built-seq-save]{Saving} does the same once more, and then writes. It
+refuses if the artifact is no longer what the edit started from, and gives the
+page the text that the file holds now. \texttt{put()} compares each file with
+the text that it is about to replace, and replaces all of them or none. The
+answer is the specification as the files have it, read back from the disk.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{sequencediagram}
+    \umlsequence
+    \newinst{store}{Store}
+    \newinst[1.9]{server}{Server}
+    \newinst[1.9]{session}{Session}
+    \newinst[5.4]{files}{the files}
+    \begin{call}{store}{save(e)}{server}{Saved}
+      \begin{call}{server}{save(save)}{session}{Saved}
+        \begin{call}{session}{ready(key, from)}{session}{the edit started from what they say}
+          \postlevel
+          \begin{call}{session}{refresh()}{files}{read again, if they changed}
+          \end{call}
+        \end{call}
+        \postlevel
+        \begin{call}{session}{apply(draft, key, old)}{session}{the new text of each file}
+        \end{call}
+        \postlevel
+        \begin{call}{session}{write(label, key, files)}{session}{}
+          \postlevel
+          \begin{call}{session}{put(from, to)}{files}{replaced, all of them or none}
+          \end{call}
+          \begin{call}{session}{keep(step)}{session}{the edit can be undone}
+          \end{call}
+          \postlevel
+          \begin{call}{session}{read\_back()}{files}{what they say now}
+          \end{call}
+        \end{call}
+      \end{call}
+    \end{call}
+    \postlevel
+    \begin{call}{store}{took(saved)}{store}{shows what the files say}
+    \end{call}
+  \end{sequencediagram}
+  \end{adjustbox}
+  \caption{Sequence: a draft is saved.}
+  \label{fig:built-seq-save}
+\end{figure}
+
+\paragraph{Drawings.} \hyperref[fig:built-drawings]{\texttt{Drawings}} has
+LaTeX draw the diagrams of the bodies. What takes the longest is the
+document's preamble. LaTeX therefore reads it once and writes down what it
+then knows, as a format (\texttt{Start}), from which each drawing begins.
+\texttt{Reach} lists what a program may open while it draws, and
+\texttt{within()} has the kernel see to it.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{drawings}{0, 0}{struct}{editor::drawing}{Drawings}
+      \- bench: Result<TempDir, String> \\
+      \- count: AtomicU64 \\
+      \- free: Mutex<usize> \\
+      \- freed: Condvar \\
+      \- stopping: AtomicBool \\
+      \- strict: bool \\
+      \umlops
+      \+ prepare(document) \\
+      \+ draw(document, source) \\
+      \- start(bench, document) \\
+      \- typeset(bench, start, document, source) \\
+      \- attempt(bench, format, document, source) \\
+      \- run(program, args, dir, document) \\
+      \- work(program, args, dir, document) \\
+      \- turn(): Turn \\
+      \+ stop() \\
+      \+ clear() \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{start}{7.8, 0}{struct}{editor::drawing}{Start}
+      \- made: Instant \\
+      \- number: u64 \\
+      \- dir: PathBuf \\
+      \- format: Option<PathBuf> \\
+      \- proven: AtomicBool \\
+      \- faulty: AtomicBool \\
+      \dots \\
+      \umlops
+      \- holds(document): bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{drawing}{start.south west}{enum}{api}{Drawing}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{failure}{drawing.south west}{enum}{editor::drawing}{Failure}
+      Unable(String) \\
+      Stopped(String, Option<u32>) \\
+      Preamble(String) \\
+    \end{umlclass}
+    \begin{umlclass}{doc}{13, 0}{struct}{editor::drawing}{Document}
+      \+ preamble: String \\
+      \+ directory: PathBuf \\
+      \+ packages: Vec<PathBuf> \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{over}{doc.south west}{struct}{editor::overview}{Overview}
+      \- 0: String \\
+      \umlops
+      \+ of(st): Overview \\
+      \+ json(): str \\
+      \+ lay\_out(dir) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{reach}{drawings.south west}{struct}{editor::confine}{Reach}
+      \+ programs: Vec<PathBuf> \\
+      \+ read: Vec<PathBuf> \\
+      \+ write: Vec<PathBuf> \\
+    \end{umlclass}
+    \begin{umlclass}{confine}{7.8, -8.6}{module}{editor}{confine}
+      \+ within(reach, f) \\
+    \end{umlclass}
+    \umlhas{drawings}{right=19mm}{start}{start 0..1}
+    \umlhas{drawings}{right=49mm}{drawing}{known *}
+    \umluses{drawings}{right=65mm}{failure}{typeset()}
+    \umlhas{start}{right=12mm}{doc}{document}
+    \umlhas{doc}{down=17mm}{over}{overview 0..1}
+    \umluses{drawings}{down=19mm}{reach}{reach()}
+    \umluses{confine}{left=6mm}{reach}{takes}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the drawings that LaTeX makes.}
+  \label{fig:built-drawings}
+\end{figure}
+
+\hyperref[fig:built-seq-draw]{The sequence of a drawing} starts in the page. The
+server takes what the drawing starts from out of the session, and lets the
+session go before LaTeX runs, so that edits are checked meanwhile. A drawing
+that is known already comes from memory.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{sequencediagram}
+    \umlsequence
+    \newinst{page}{page::drawing}
+    \newinst[1.9]{server}{Server}
+    \newinst[2.1]{session}{Session}
+    \newinst[0.9]{drawings}{Drawings}
+    \newinst[3.2]{latex}{pdflatex}
+    \newinst[0.3]{cairo}{pdftocairo}
+    \begin{call}{page}{answer(wanted, revision)}{server}{Drawing}
+      \begin{call}{server}{drawn\_in(key, source)}{session}{Document}
+      \end{call}
+      \begin{call}{server}{draw(document, source)}{drawings}{Drawing}
+        \begin{sdblock}{opt}{[the preamble, or a file that it reads, changed]}
+          \begin{call}{drawings}{start(bench, document)}{latex}{a format with the preamble}
+          \end{call}
+        \end{sdblock}
+        \begin{sdblock}{opt}{[the drawing is not known yet]}
+          \begin{call}{drawings}{typeset(bench, start, document, source)}{drawings}{Picture, or Failure}
+            \postlevel
+            \begin{call}{drawings}{attempt(bench, format, \dots)}{latex}{a page as large as the drawing}
+            \end{call}
+            \begin{call}{drawings}{the page}{cairo}{its picture, as SVG}
+            \end{call}
+          \end{call}
+        \end{sdblock}
+      \end{call}
+    \end{call}
+    \postlevel
+    \begin{call}{page}{ask()}{page}{asks for the next one that waits}
+    \end{call}
+  \end{sequencediagram}
+  \end{adjustbox}
+  \caption{Sequence: a diagram is drawn.}
+  \label{fig:built-seq-draw}
+\end{figure}
+
+\section{What the Page and the Program Exchange}
+\label{sec:built-api}
+
+The types of \texttt{reqman-api} are the whole of what the two say to each
+other, as JSON. When it opens, the page asks for
+\hyperref[fig:built-api-spec]{the specification}: every artifact with its
+relationships, its obligations and its breaches, and its text to search in.
+Every two seconds it asks for \texttt{Now}, and for the specification again
+once the revision in it has changed.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{spec}{5.8, 0}{struct}{api}{Spec}
+      \+ revision: u64 \\
+      \+ title: String \\
+      \+ main: String \\
+      \+ root: String \\
+      \+ base: Option<String> \\
+      \+ trouble: Option<String> \\
+      \+ statuses: Vec<String> \\
+      \+ stereotypes: Vec<String> \\
+      \+ title\_limit: usize \\
+      \+ removed: Vec<Named> \\
+      \+ problems: Vec<Problem> \\
+      \+ undo: Option<String> \\
+      \+ redo: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{now}{0, 0}{struct}{api}{Now}
+      \+ revision: u64 \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{user}{now.south west}{struct}{api}{User}
+      \+ name: String \\
+      \+ role: String \\
+      \+ writes: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{type}{user.south west}{struct}{api}{TypeInfo}
+      \+ prefix: String \\
+      \+ name: String \\
+      \+ description: String \\
+      \+ stereotype: String \\
+      \+ role: String \\
+      \+ terminal: bool \\
+    \end{umlclass}
+    \begin{umlclass}{kind}{12, 0}{struct}{api}{KindInfo}
+      \+ name: String \\
+      \+ outgoing: String \\
+      \+ incoming: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{section}{kind.south west}{struct}{api}{SectionInfo}
+      \+ name: String \\
+      \+ title: String \\
+      \+ depth: usize \\
+      \+ artifacts: Vec<String> \\
+      \+ prose: bool \\
+      \+ open: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{artifact}{spec.south west}{struct}{api}{Artifact}
+      \+ key: String \\
+      \+ id: String \\
+      \+ prefix: String \\
+      \+ domain: String \\
+      \+ title: String \\
+      \+ status: String \\
+      \+ stereotype: String \\
+      \+ section: String \\
+      \+ file: String \\
+      \+ line: u32 \\
+      \+ terminal: Option<String> \\
+      \+ text: String \\
+      \+ affected\_by: Vec<String> \\
+      \+ citations: usize \\
+    \end{umlclass}
+    \begin{umlclass}{link}{0, -8.6}{struct}{api}{Link}
+      \+ kind: String \\
+      \+ to: String \\
+      \+ id: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{ob}{link.south west}{struct}{api}{Obligation}
+      \+ kind: String \\
+      \+ target: String \\
+      \+ of\_type: bool \\
+      \+ note: Option<String> \\
+      \+ met: bool \\
+    \end{umlclass}
+    \begin{umlclass}{problem}{12, 0 |- artifact.north west}{struct}{api}{Problem}
+      \+ rule: String \\
+      \+ summary: String \\
+      \+ field: Field \\
+      \+ message: String \\
+      \+ difference: String \\
+      \+ span: Option<(usize, usize)> \\
+      \+ place: String \\
+      \+ new: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{change}{artifact.south west}{enum}{api}{Change}
+      None \\
+      New \\
+      Altered \\
+      Edited \\
+    \end{umlclass}
+    \begin{umlclass}{severity}{11, 0 |- change.north west}{enum}{api}{Severity}
+      Error \\
+      Blocking \\
+      Breach \\
+      Open \\
+    \end{umlclass}
+    \begin{umlclass}{spot}{13.4, 0 |- change.north west}{enum}{api}{Spot}
+      Here \\
+      Artifact(String) \\
+      Section(String) \\
+      File(String, Option<u32>) \\
+    \end{umlclass}
+    \umlhas{now}{down=10mm}{user}{user 0..1}
+    \umlhas{spec}{left=32mm}{user}{user 0..1}
+    \umlhas{spec}{left=51mm}{type}{types *}
+    \umlhas{spec}{right=10mm}{kind}{kinds *}
+    \umlhas{spec}{right=40mm}{section}{sections *}
+    \umlhas{spec}{down=19mm}{artifact}{artifacts *}
+    \umlhas{artifact}{left=33mm}{link}{links *}
+    \umlhas{artifact}{left=53mm}{ob}{obligations *}
+    \umlhas{artifact}{right=19mm}{problem}{problems *}
+    \umlhas{artifact}{down=9mm}{change}{change}
+    \umlhas{problem}{down=4mm}{severity}{severity}
+    \umlhas{problem}{down=28mm}{spot}{spot}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the specification, as the page receives it.}
+  \label{fig:built-api-spec}
+\end{figure}
+
+It asks for a \hyperref[fig:built-api-edit]{\texttt{Document}} when the user
+opens an artifact, and sends a \texttt{Draft} to have it checked, and a
+\texttt{Save} to have it written. The \texttt{stamp} tells the state of the
+artifact that the edit started from. A \texttt{Refusal} holds the artifact as
+it is now, where that has changed.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{refusal}{0, 0}{struct}{api}{Refusal}
+      \+ message: String \\
+      \+ signed\_out: bool \\
+    \end{umlclass}
+    \begin{umlclass}{save}{0, -4.2}{struct}{api}{Save}
+      \+ stamp: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{delete}{save.south west}{struct}{api}{Delete}
+      \+ key: String \\
+      \+ stamp: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{saved}{delete.south west}{struct}{api}{Saved}
+      \+ spec: Spec \\
+      \+ key: Option<String> \\
+      \+ message: String \\
+      \+ undoable: bool \\
+    \end{umlclass}
+    \begin{umlclass}{doc}{5.6, 0}{struct}{api}{Document}
+      \+ key: String \\
+      \+ stamp: String \\
+      \+ html: String \\
+      \+ difference: Option<Difference> \\
+      \+ renamable: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{draft}{doc.south west}{struct}{api}{Draft}
+      \+ key: Option<String> \\
+      \+ prefix: String \\
+      \+ subid: String \\
+      \+ status: String \\
+      \+ stereotype: String \\
+      \+ relationships: Vec<Link> \\
+      \+ terminal: Option<Words> \\
+      \+ body: String \\
+    \end{umlclass}
+    \begin{umlclass}{cite}{12, 0}{struct}{api}{Citation}
+      \+ file: String \\
+      \+ line: u32 \\
+      \+ cited: String \\
+      \+ marker: Option<String> \\
+      \+ note: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{words}{12, 0 |- draft.north west}{struct}{api}{Words}
+      \+ text: String \\
+      \+ latex: bool \\
+      \umlops
+      \+ plain(text): Words \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{dob}{words.south west}{struct}{api}{DraftObligation}
+      \+ kind: String \\
+      \+ target: String \\
+      \+ of\_type: bool \\
+      \+ note: Words \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{place}{draft.south west}{enum}{api}{Place}
+      After(String) \\
+      In(String) \\
+    \end{umlclass}
+    \begin{umlclass}{checked}{0, -11.4}{struct}{api}{Checked}
+      \+ html: Option<String> \\
+      \+ id: String \\
+      \+ problems: Vec<Problem> \\
+      \+ elsewhere: Vec<Problem> \\
+      \+ settled: usize \\
+      \+ references: usize \\
+      \+ files: usize \\
+      \umlops
+      \+ saves(): bool \\
+    \end{umlclass}
+    \begin{umlclass}{sketch}{5.6, -11.4}{struct}{api}{Sketch}
+      \+ source: String \\
+      \+ line: u32 \\
+    \end{umlclass}
+    \begin{umlclass}{draw}{5.6, -13.6}{struct}{api}{Draw}
+      \+ source: String \\
+      \+ key: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{drawing}{10.2, -8.9}{enum}{api}{Drawing}
+      Picture \\
+      Stopped \{ message: String, line: Option<u32> \} \\
+      Unable(String) \\
+    \end{umlclass}
+    \begin{umlclass}{picture}{10.2, -12}{struct}{api}{Picture}
+      \+ svg: String \\
+      \+ width: f64 \\
+      \+ height: f64 \\
+    \end{umlclass}
+    \begin{umlclass}{part}{14.4, -12}{struct}{api}{Part}
+      \+ line: u32 \\
+      \+ x: f64 \\
+      \+ y: f64 \\
+      \+ width: f64 \\
+      \+ height: f64 \\
+    \end{umlclass}
+    \umlhas{refusal}{right=8mm}{doc}{current 0..1}
+    \umlhas{save}{right=6mm}{draft}{draft}
+    \umlhas{doc}{down=20mm}{draft}{draft}
+    \umlhas{doc}{right=14mm}{cite}{citations *}
+    \umlhas{draft}{right=8mm}{words}{title}
+    \umlhas{draft}{right=29mm}{dob}{obligations *}
+    \umlhas{draft}{down=9mm}{place}{place 0..1}
+    \umlhas{checked}{right=8mm}{sketch}{sketches *}
+    \umlhas{drawing}{down=9mm}{picture}{Picture}
+    \umlhas{picture}{right=10mm}{part}{parts *}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: an edit and a drawing, between the page and the program.}
+  \label{fig:built-api-edit}
+\end{figure}
+
+\section{The Page}
+\label{sec:built-page}
+
+\paragraph{Modules.} What needs no browser stands apart in
+\hyperref[fig:built-page-modules]{the modules of the page}, so that its tests
+run as those of any other crate: looking things up, choosing what a graph
+shows, finding what lies at a point. The modules under \texttt{page} draw,
+listen to the user, and talk to the program.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{dialogs}, \texttt{icons} & the window, its left pane, and what shows over everything\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices} & the graph: its canvas, its drawing, and what lies over it\\\texttt{reader}, \texttt{editor}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
+    \umlpackage[minimum width=24mm, minimum height=84mm]{api}{0, -5.6}{reqman-api}{}
+    \umlpackage[minimum width=24mm, minimum height=28mm]{layout}{14, -5.6}{reqman-layout}{}
+    \umlpackage[minimum width=42mm, minimum height=10mm]{drawing}{6.9, -5.6}{drawing}{what is asked for next}
+    \umlpackage[minimum width=42mm, minimum height=10mm]{scene}{6.9, -7.4}{scene}{where everything lies}
+    \umlpackage[minimum width=29mm, minimum height=10mm]{starts}{3.5, -9.2}{starts}{new artifacts}
+    \umlpackage[minimum width=46mm, minimum height=10mm]{view}{8.4, -9.2}{view}{what a graph shows}
+    \umlpackage[minimum width=66mm, minimum height=10mm]{index}{3.5, -11}{index}{the specification, to look things up}
+    \umlpackage[minimum width=18mm, minimum height=10mm]{route}{11.2, -11}{route}{places}
+    \umlpackage[minimum width=95mm, minimum height=10mm]{marks}{3.5, -12.8}{marks}{what stands out about an artifact}
+    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(starts)(view)(index)(route)(marks)}
+    \umluses{drawing}{down=20mm}{scene}{}
+    \umluses{scene}{down=8mm}{index}{}
+    \umluses{scene}{down=25mm}{view}{}
+    \umluses{view}{down=8mm}{index}{}
+    \umluses{view}{down=21mm}{marks}{}
+    \umluses{view}{down=37mm}{route}{}
+    \umluses{starts}{down=14mm}{index}{}
+    \umluses{index}{down=30mm}{marks}{}
+    \umluses{drawing}{right=5mm}{layout}{}
+    \umluses{scene}{right=5mm}{layout}{}
+    \umluses{drawing}{left=5mm}{api}{}
+    \umluses{starts}{left=5mm}{api}{}
+    \umluses{index}{left=5mm}{api}{}
+    \umluses{page}{down=12mm}{api}{}
+    \umluses{page}{down=152mm}{layout}{}
+    \umluses{[xshift=80mm]page.south west}{--}{[xshift=80mm]page.south west |- plain.north}{}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Packages: the modules of the page.}
+  \label{fig:built-page-modules}
+\end{figure}
+
+\paragraph{What the page knows.}
+\hyperref[fig:built-page-store]{The \texttt{Store}} holds it all, in signals:
+whatever shows one of them is drawn again when it changes. Each change of the
+specification, and each step to another place in it, is a method of the store.
+What only concerns the look of the page, such as the artifact under the
+pointer, its parts set there themselves. The place, a \texttt{Route}, stands
+in the page's address, so that the browser's back button leads through the
+specification. The edits that are open are its \texttt{drafts}.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{store}{0, 0}{struct}{ui::page::store}{Store}
+      \+ loaded: RwSignal<bool> \\
+      \+ away: RwSignal<Option<Failure>> \\
+      \+ filter: RwSignal<Filter> \\
+      \+ view: Memo<Shape> \\
+      \+ matches: Memo<Arc<Vec<Match>>> \\
+      \+ picking: RwSignal<Option<Picking>> \\
+      \+ saving: RwSignal<bool> \\
+      \+ dialog: RwSignal<Option<Dialog>> \\
+      \+ notices: RwSignal<Vec<Notice>> \\
+      \dots \\
+      \umlops
+      \+ load() \\
+      \+ poll() \\
+      \- take(spec) \\
+      \+ go(route) \\
+      \+ show(key) \\
+      \+ focus(key) \\
+      \+ expand(key) \\
+      \+ bring(part) \\
+      \+ front(): Part \\
+      \+ edit(key) \\
+      \+ relate(a, b) \\
+      \+ start(draft) \\
+      \+ check(e) \\
+      \+ save(e) \\
+      \+ delete(key) \\
+      \+ close(e) \\
+      \+ discard(shown) \\
+      \+ step\_back(redo) \\
+      \+ keep\_drafts() \\
+      \- restore() \\
+      \+ view\_drawing(v) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{index}{7.6, 0}{struct}{ui::index}{Index}
+      \+ domains: Vec<Domain> \\
+      \dots \\
+      \umlops
+      \+ writes(): bool \\
+      \+ find(key) \\
+      \+ search(text): Vec<Match> \\
+      \+ named(text) \\
+      \+ marks(i): Vec<Mark> \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{route}{index.south west}{struct}{ui::route}{Route}
+      \umlops
+      \+ parse(fragment): Route \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{editing}{route.south west}{struct}{ui::page::store}{Editing}
+      \+ was: RwSignal<Document> \\
+      \+ stale: RwSignal<bool> \\
+      \dots \\
+      \umlops
+      \+ changed(): bool \\
+      \+ name(): String \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{viewing}{editing.south west}{struct}{ui::page::store}{Viewing}
+      \+ name: String \\
+      \+ source: String \\
+      \+ key: Option<String> \\
+      \+ at: usize \\
+      \+ line: Option<u32> \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{spec}{13.8, 0}{struct}{api}{Spec}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{scope}{13.8, -2.6}{enum}{ui::route}{Scope}
+      Domains \\
+      Domain(String) \\
+      Around(Around) \\
+      Everything \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{shown}{scope.south west}{enum}{ui::route}{Shown}
+      Nothing \\
+      Artifact(String) \\
+      New(u32) \\
+      Section(String) \\
+      Between(String, String) \\
+      \umlops
+      \+ artifact(): Option<str> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-4mm]{draft}{shown.south west}{struct}{api}{Draft}
+      \dots \\
+    \end{umlclass}
+    \umlhas{store}{right=19mm}{index}{index}
+    \umlhas{store}{right=51mm}{route}{route}
+    \umlhas{store}{right=81mm}{editing}{drafts *}
+    \umlhas{store}{right=111mm}{viewing}{viewing 0..1}
+    \umlhas{index}{right=6mm}{spec}{spec}
+    \umlhas{route}{right=2mm}{scope}{scope}
+    \umlhas{route}{right=12mm}{shown}{show}
+    \umlhas{editing}{right=8mm}{shown}{shown}
+    \umlhas{editing}{right=26mm}{draft}{draft}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: what the page knows.}
+  \label{fig:built-page-store}
+\end{figure}
+
+\hyperref[fig:built-states-edit]{The states of an edit} start when the user opens the
+form of an artifact, and end when it is saved or discarded. Until then it
+survives the page: the browser keeps it, under the specification and the
+user's name.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \umlstart{start}{-4.6, -1.5}
+    \umlstate{stale}{0, 0}{\textbf{Changed}\\[1mm]waits for its check}
+    \umlstate{checked}{0, -3}{\textbf{Checked}\\[1mm]shows its effects\\and its breaches}
+    \umlstates[minimum width=68mm]{open}{\textbf{Open}}{(stale)(checked)}
+    \umlstate{saving}{9.6, 0}{\textbf{Saving}\\[1mm]the program writes}
+    \umlstate{conflict}{9.6, -3.2}{\textbf{In conflict}\\[1mm]shows what the file\\holds now}
+    \umlstate{asks}{0, 3.6}{\textbf{Closing}\\[1mm]asks whether to discard\\what was changed}
+    \umlstate{kept}{0, -6.9}{\textbf{Kept}\\[1mm]in the storage of the browser}
+    \umlend{end}{9.6, 2.6}
+    \umlgoes{start}{--}{open.west |- start}{edit(),\\start()}
+    \umlgoes{[xshift=5mm]stale.south}{--}{[xshift=5mm]stale.south |- checked.north}{check() answers\\for this very draft}
+    \umlgoes{[xshift=-5mm]checked.north}{--}{[xshift=-5mm]checked.north |- stale.south}{the draft or the\\files change}
+    \umlgoes{[yshift=2mm]open.east |- saving.west}{--}{[yshift=2mm]saving.west}{save()}
+    \umlgoes{[yshift=-2mm]saving.west}{--}{[yshift=-2mm]open.east |- saving.west}{refused: a\\notice says why}
+    \umlgoes[swap]{[xshift=-4mm]saving.south}{--}{[xshift=-4mm]conflict.north}{refused: the file\\has changed}
+    \umlgoes[swap]{[xshift=4mm]conflict.north}{--}{[xshift=4mm]saving.south}{“Save mine\\over it”}
+    \umlgoes{conflict.west}{--}{open.east |- conflict.west}{“Take the file's”,\\or “Cancel”}
+    \umlgoes[swap]{saving}{--}{end}{saved: took()}
+    \umlgoes{[xshift=-5mm]open.north}{--}{[xshift=-5mm]asks.south}{close(),\\if changed}
+    \umlgoes{[xshift=5mm]asks.south}{--}{[xshift=5mm]open.north}{“Keep\\editing”}
+    \umlgoes{asks.east}{-|}{end.north}{}
+    \node[uml word, anchor=south] at (5.6, 3.6) {“Discard”: discard()};
+    \umlgoes{[xshift=24mm]open.north}{|-}{end.west}{}
+    \node[uml word, anchor=south] at (5.9, 2.6) {close(), if not changed};
+    \umlgoes[swap]{[xshift=-5mm]open.south}{--}{[xshift=-5mm]kept.north}{the page goes:\\keep\_drafts()}
+    \umlgoes[swap]{[xshift=5mm]kept.north}{--}{[xshift=5mm]open.south}{the page comes\\back: restore()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{States: an edit, in the page.}
+  \label{fig:built-states-edit}
+\end{figure}
+
+\paragraph{The graph.} A graph comes about in three steps, of which
+\hyperref[fig:built-page-scene]{the first two} need no browser.
+\texttt{view} selects the artifacts and the relationships that the scope and
+the filters let through. A \texttt{Scene} gives them their places, with the
+layout of \texttt{reqman-layout}, and finds what lies at a point. The
+\hyperref[fig:built-page-stage]{\texttt{Stage}} holds the canvas: it follows
+the mouse, the fingers and the keyboard, moves the \texttt{Camera}, and has an
+\texttt{Artist} draw what the camera sees.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{view}{0, 0}{module}{ui}{view}
+      \+ select(ix, scope, filter, expanded) \\
+      \+ domains(ix, filter) \\
+      \+ neighbours(ix, i, direction, filter) \\
+    \end{umlclass}
+    \begin{umlclass}{seen}{0, -3.4}{struct}{ui::view}{View}
+      \+ nodes: Vec<Node> \\
+      \+ edges: Vec<Edge> \\
+      \+ types: Vec<usize> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{doms}{seen.south west}{struct}{ui::view}{Domains}
+      \+ nodes: Vec<Vec<usize>> \\
+      \+ edges: Vec<Between> \\
+      \+ types: Vec<usize> \\
+    \end{umlclass}
+    \begin{umlclass}{filter}{6.4, 0}{struct}{ui::view}{Filter}
+      \+ types: BTreeSet<String> \\
+      \+ kinds: BTreeSet<String> \\
+      \+ mark: Option<Mark> \\
+      \umlops
+      \+ is\_empty(): bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{scene}{filter.south west}{struct}{ui::scene}{Scene}
+      \+ width: f64 \\
+      \+ height: f64 \\
+      \- at: HashMap<String, usize> \\
+      \umlops
+      \+ artifacts(ix, view, before, aspect, measure) \\
+      \+ map(ix, view, aspect, measure) \\
+      \+ domains(ix, domains, aspect) \\
+      \+ node(key): Option<usize> \\
+      \+ node\_at(p): Option<usize> \\
+      \+ edge\_at(p, reach): Option<usize> \\
+      \+ frame\_at(p): Option<usize> \\
+      \+ linked(node) \\
+      \+ step(from, way): Option<usize> \\
+    \end{umlclass}
+    \begin{umlclass}{node}{13.4, -1.2}{struct}{ui::scene}{Node}
+      \+ what: What \\
+      \+ key: String \\
+      \+ at: Point \\
+      \+ size: Size \\
+      \+ more: usize \\
+      \+ own: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{edge}{node.south west}{struct}{ui::scene}{Edge}
+      \+ from: usize \\
+      \+ to: usize \\
+      \+ kind: Option<usize> \\
+      \+ path: Vec<Cubic> \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{frame}{edge.south west}{struct}{ui::scene}{Frame}
+      \+ domain: usize \\
+      \+ at: Point \\
+      \+ size: Size \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{layered}{scene.south west}{module}{layout}{layered}
+      \+ layered(nodes, edges, previous, spacing) \\
+    \end{umlclass}
+    \begin{umlclass}{layout}{0, 0 |- layered.north west}{struct}{layout}{Layout}
+      \+ nodes: Vec<Point> \\
+      \+ layers: Vec<usize> \\
+      \+ edges: Vec<Vec<Cubic>> \\
+      \+ width: f64 \\
+      \+ height: f64 \\
+      \umlops
+      \+ shift(dx, dy) \\
+    \end{umlclass}
+    \umluses{view}{right=10mm}{filter}{takes}
+    \umluses{view}{down=15mm}{seen}{gives}
+    \umluses{scene}{left=10mm}{seen}{artifacts()}
+    \umluses{scene}{left=36mm}{doms}{domains()}
+    \umlhas{scene}{right=4mm}{node}{nodes *}
+    \umlhas{scene}{right=27mm}{edge}{edges *}
+    \umlhas{scene}{right=48mm}{frame}{frames *}
+    \umluses{scene}{down=28mm}{layered}{lays out with}
+    \umluses{layered}{left=7mm}{layout}{gives}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: what a graph shows, and where.}
+  \label{fig:built-page-scene}
+\end{figure}
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{stage}{0, 0}{struct}{ui::page::graph}{Stage}
+      \- canvas: HtmlCanvasElement \\
+      \- ctx: CanvasRenderingContext2d \\
+      \- paint: Paint \\
+      \- window: Size \\
+      \- ratio: f64 \\
+      \- paths: Paths \\
+      \- domains: Option<Arc<Domains>> \\
+      \- scope: Option<Scope> \\
+      \- hover: Option<usize> \\
+      \- glow: Glow \\
+      \- fingers: Fingers \\
+      \- waiting: bool \\
+      \dots \\
+      \umlops
+      \- change(ix, scope, shape, selected) \\
+      \- draw(store): bool \\
+      \- resize(selected) \\
+      \- glide\_to(to) \\
+      \- settled(): Camera \\
+      \- reveal(key) \\
+      \- under(p) \\
+      \- handle\_at(p, selected) \\
+      \- button\_at(p, expanded) \\
+      \- hit(p, store): Hit \\
+    \end{umlclass}
+    \begin{umlclass}{scene}{7.2, 0}{struct}{ui::scene}{Scene}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{camera}{scene.south west}{struct}{ui::scene}{Camera}
+      \+ x: f64 \\
+      \+ y: f64 \\
+      \+ zoom: f64 \\
+      \umlops
+      \+ show(p): Point \\
+      \+ under(p): Point \\
+      \+ zoomed(p, factor): Camera \\
+      \+ pinched(p, farthest, nearest) \\
+      \+ whole(scene, window, margin, largest) \\
+      \+ between(from, to, t, window) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{motion}{camera.south west}{struct}{ui::scene}{Motion}
+      \+ from: Vec<Option<Point>> \\
+      \+ gone: Vec<(What, Point, Size)> \\
+      \umlops
+      \+ new(\dots): Motion \\
+    \end{umlclass}
+    \begin{umlclass}{fingers}{13.8, 0}{struct}{ui::scene}{Fingers}
+      \- 0: Vec<(i32, Point)> \\
+      \umlops
+      \+ down(id, at): bool \\
+      \+ up(id) \\
+      \+ moved(id, at) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{pinch}{fingers.south west}{struct}{ui::scene}{Pinch}
+      \+ from: Point \\
+      \+ to: Point \\
+      \+ factor: f64 \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{artist}{stage.south west}{struct}{ui::page::draw}{Artist}
+      \+ ctx: CanvasRenderingContext2d \\
+      \+ paint: Paint \\
+      \+ window: Size \\
+      \+ ratio: f64 \\
+      \umlops
+      \+ draw(scene, paths, look, pose) \\
+      \- node(look, what, place) \\
+      \- artifact(look, i, place) \\
+      \- domain(look, d, place) \\
+      \- frame(f, ix, zoom, alpha) \\
+      \- strong\_edge(ix, e, zoom, alpha) \\
+      \- breach(ix, e, zoom, alpha) \\
+      \- badge(m, x, y, r) \\
+    \end{umlclass}
+    \begin{umlclass}{look}{7.2, 0 |- artist.north west}{struct}{ui::page::draw}{Look}
+      \+ ix: Index \\
+      \+ selected: Option<usize> \\
+      \+ hover: Option<usize> \\
+      \+ lit: Option<usize> \\
+      \+ faded: f64 \\
+      \+ unsaved: HashSet<String> \\
+      \+ drafted: [(usize, usize, usize)] \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{pose}{13.2, -12.8}{struct}{ui::page::draw}{Pose}
+      \+ camera: Camera \\
+      \+ edges: f64 \\
+      \+ gone\_shows: f64 \\
+      \dots \\
+    \end{umlclass}
+    \umlhas{stage}{right=6mm}{scene}{scene}
+    \umlhas{stage}{right=40mm}{camera}{camera}
+    \umlhas{stage}{right=80mm}{motion}{motion 0..1}
+    \umlhas{motion}{up=24mm}{camera}{camera}
+    \umluses{fingers}{down=12mm}{pinch}{moved()}
+    \umluses{camera}{right=26mm}{pinch}{pinched()}
+    \umluses{stage}{down=23mm}{artist}{draw()}
+    \umluses{artist}{right=18mm}{look}{takes}
+    \umluses{artist}{right=45mm}{pose}{takes}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the graph on its canvas.}
+  \label{fig:built-page-stage}
+\end{figure}
+
+\paragraph{Drawings in the page.}
+\hyperref[fig:built-page-drawings]{The \texttt{Drawings} of the page} are known
+by their source. A text that shows one follows it (\texttt{Followed}): while
+the source changes, the last picture stays until the next one is there. The page
+asks for three at a time. Of one diagram it asks for a single state, and while
+that is being drawn, only the newest of the later ones waits
+(\hyperref[fig:built-states-drawing]{the states of a drawing}).
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{drawings}{0, 0}{struct}{ui::page::drawing}{Drawings}
+      \- 0: StoredValue<Desk, LocalStorage> \\
+      \umlops
+      \- want(wanted, revision) \\
+      \- ask() \\
+      \- answer(wanted, revision) \\
+      \- of(source): Answer \\
+      \- unable(source): bool \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{followed}{7.6, 0}{struct}{ui::page::drawing}{Followed}
+      \- now: Memo<Option<Arc<Outcome>>> \\
+      \- last: Memo<Option<Arc<Outcome>>> \\
+      \dots \\
+      \umlops
+      \- old(): bool \\
+      \- waits(): bool \\
+      \- unable(): Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{desk}{0, -5.2}{struct}{ui::page::drawing}{Desk}
+      \- revision: u64 \\
+      \- used: u64 \\
+      \umlops
+      \- of(source): Known \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=-12mm, yshift=-6mm]{queue}{followed.south west}{struct}{ui::drawing}{Queue}
+      \umlops
+      \+ want(wanted) \\
+      \+ ask(): Option<Wanted> \\
+      \+ done(source) \\
+      \+ holds(source): bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{known}{queue.south west}{struct}{ui::page::drawing}{Known}
+      \- revision: Option<u64> \\
+      \- used: u64 \\
+    \end{umlclass}
+    \begin{umlclass}{wanted}{12.8, 0 |- queue.north west}{struct}{ui::drawing}{Wanted}
+      \+ source: String \\
+      \+ key: Option<String> \\
+      \+ place: u32 \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{outcome}{wanted.south west}{enum}{ui::page::drawing}{Outcome}
+      Picture \\
+      Stopped(String, Option<u32>) \\
+      Unable(String) \\
+      \umlops
+      \- says(other): bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{shown}{outcome.south west}{struct}{ui::page::drawing}{Shown}
+      \- source: String \\
+      \- address: String \\
+      \- size: Size \\
+      \- parts: Vec<Part> \\
+      \dots \\
+    \end{umlclass}
+    \umluses{followed}{left=16mm}{drawings}{want()}
+    \umluses{drawings}{down=18mm}{desk}{keeps}
+    \umlhas{desk}{right=18mm}{known}{known *}
+    \umlhas{desk}{right=5mm}{queue}{queue}
+    \umlhas{known}{right=8mm}{outcome}{answer 0..1}
+    \umlhas{outcome}{down=18mm}{shown}{Picture}
+    \umlhas{queue}{right=10mm}{wanted}{waiting *}
+    \umlhas{queue}{right=17mm}{wanted}{asked *}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the drawings, in the page.}
+  \label{fig:built-page-drawings}
+\end{figure}
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \umlstart{start}{-3.4, 0}
+    \umlstate{waiting}{0, 0}{\textbf{Waiting}\\[1mm]in the queue}
+    \umlstate{asked}{0, -3.4}{\textbf{Asked for}\\[1mm]at most three are,\\and one state of a drawing}
+    \umlstate{picture}{9.8, 0.5}{\textbf{Drawn}\\[1mm]its picture shows}
+    \umlstate{stopped}{9.8, -1.5}{\textbf{Stopped}\\[1mm]the error and its line show}
+    \umlstate{unable}{9.8, -3.7}{\textbf{Unable}\\[1mm]its LaTeX shows as code,\\with the reason}
+    \umlstates{known}{\textbf{Answered}}{(picture)(stopped)(unable)}
+    \umlend{end}{-3.4, -3.4}
+    \umlgoes{start}{--}{waiting}{want()}
+    \umlgoes{waiting}{--}{asked}{ask(), once\\there is room}
+    \umlgoes[swap]{waiting}{--}{end}{a newer state\\takes its place}
+    \umlgoes{asked}{--}{known.west |- asked}{answer()}
+    \umlgoes{known.west |- waiting}{--}{waiting}{want(), if the files have\\changed, or it was unable}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{States: a drawing, in the page.}
+  \label{fig:built-states-drawing}
+\end{figure}
+
+\section{The Commands and the Agents' Server}
+\label{sec:built-commands}
+
+The program \texttt{reqman} reads a specification from its Markdown copy
+(\hyperref[sec:built-departures]{see below}), in the working copy or at any
+commit. \hyperref[fig:built-commands]{A \texttt{Workspace}} is that
+specification with its repository, and its methods are the operations. The
+commands (\texttt{Cmd}) and the tools for agents (\texttt{Tool}) call the same
+methods, and print the same Markdown.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{cli}{0, 0}{struct}{cli}{Cli}
+      \- spec: Option<PathBuf> \\
+      \- dir: PathBuf \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{cmd}{cli.south west}{enum}{cli}{Cmd}
+      Import \{ \dots \} \\
+      Check \{ \dots \} \\
+      Fix \{ \dots \} \\
+      Show \{ \dots \} \\
+      Search \{ \dots \} \\
+      Overview \\
+      Impact \{ \dots \} \\
+      Suspects \\
+      Review \{ \dots \} \\
+      Approve \{ \dots \} \\
+      Citations \{ \dots \} \\
+      Rules \{ \dots \} \\
+      History \{ \dots \} \\
+      Diff \{ \dots \} \\
+      Digest \{ \dots \} \\
+      Publish \{ \dots \} \\
+      Mcp \\
+    \end{umlclass}
+    \begin{umlclass}{ws}{6.4, 0}{struct}{ops}{Workspace}
+      \+ root: PathBuf \\
+      \+ spec\_dir: String \\
+      \umlops
+      \+ open(start, spec) \\
+      \+ load() \\
+      \+ load\_at(rev) \\
+      \+ citations(state, rev) \\
+      \+ marks(now) \\
+      \+ history(key, now) \\
+      \+ main\_ref(state) \\
+      \+ check(rev) \\
+      \+ check\_change(base, head, any\_release) \\
+      \+ write\_changed(before, after) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=9mm, yshift=-9mm]{cc}{ws.south west}{struct}{ops}{ChangeCheck}
+      \+ base: Option<Report> \\
+      \+ head: Report \\
+      \+ compared: Vec<Diagnostic> \\
+      \+ brought\_in: Vec<Diagnostic> \\
+      \umlops
+      \+ fails(): bool \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=-9mm, yshift=-9mm]{version}{cc.south west}{struct}{ops}{Version}
+      \+ id: Ident \\
+      \+ title: String \\
+      \+ body: String \\
+      \+ status: String \\
+      \+ commit: Commit \\
+    \end{umlclass}
+    \begin{umlclass}{repo}{13.4, 0}{struct}{git}{Repo}
+      \+ root: PathBuf \\
+      \umlops
+      \+ discover(start) \\
+      \+ merge\_base(a, b) \\
+      \+ read\_at(rev, paths) \\
+      \+ dir\_at(rev, dir) \\
+      \+ commits(range) \\
+      \+ changes(base, head, dir) \\
+      \+ first\_parent\_log(rev, dir) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=9mm, yshift=-9mm]{commit}{repo.south west}{struct}{git}{Commit}
+      \+ id: String \\
+      \+ parent: Option<String> \\
+      \+ author: String \\
+      \+ email: String \\
+      \+ time: String \\
+      \+ message: String \\
+      \umlops
+      \+ coauthors() \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=-9mm, yshift=-9mm]{change}{commit.south west}{struct}{git}{Change}
+      \+ status: char \\
+      \+ path: String \\
+      \+ old\_path: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{mcp}{0, -14.4}{module}{mcp}{mcp}
+      \+ serve(ws, input, output) \\
+      \+ call(ws, name, args) \\
+    \end{umlclass}
+    \begin{umlclass}{tool}{5.2, -14.4}{struct}{mcp}{Tool}
+      \- name: str \\
+      \- group: str \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{publish}{9.6, -14.4}{module}{publish}{publish}
+      \+ document(\dots) \\
+      \+ diagram(state, a) \\
+      \+ print\_pdf(html\_path, pdf\_path) \\
+    \end{umlclass}
+    \begin{umlclass}{code}{14.6, -14.4}{module}{code}{code}
+      \+ scan(\dots) \\
+      \+ excluded(\dots) \\
+      \dots \\
+    \end{umlclass}
+    \umlhas{cli}{down=11mm}{cmd}{command}
+    \umluses{cli}{right=8mm}{ws}{opens}
+    \umlhas{ws}{right=21mm}{repo}{repo 0..1}
+    \umluses{ws}{down=14mm}{cc}{check\_change()}
+    \umluses[pos=0.88]{ws}{down=4mm}{version}{history()}
+    \umluses{repo}{down=14mm}{commit}{commits()}
+    \umluses[pos=0.9]{repo}{down=4mm}{change}{changes()}
+    \umluses{mcp}{right=8mm}{tool}{offers}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the commands, the agents' server, and the operations.}
+  \label{fig:built-commands}
+\end{figure}
+
+\hyperref[fig:built-seq-change]{The check of a change} is what continuous
+integration runs for each pull request. It checks the specification with the
+change and without it, and compares the two states: a text that changed under
+the same version is a breach of the change itself. It fails if a blocking
+breach is new.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{sequencediagram}
+    \umlsequence
+    \newinst{cli}{reqman}
+    \newinst[3.6]{ws}{Workspace}
+    \newinst[4.0]{repo}{Repo}
+    \newinst[0.5]{code}{code}
+    \newinst[0.5]{check}{core::check}
+    \begin{call}{cli}{check\_change(base, head, any\_release)}{ws}{ChangeCheck}
+      \begin{sdblock}{loop}{[for the working copy, then for the base]}
+        \begin{call}{ws}{load(), or load\_at(rev)}{ws}{the specification as it is there}
+        \end{call}
+        \postlevel
+        \begin{call}{ws}{scan(files, spec\_dir, state)}{code}{the citations in the code}
+        \end{call}
+        \begin{call}{ws}{marks(now)}{ws}{the open suspect marks, from the main line}
+        \end{call}
+        \postlevel
+        \begin{call}{ws}{check(input)}{check}{Report}
+        \end{call}
+      \end{sdblock}
+      \begin{call}{ws}{changes(base, head, dir), commits(range)}{repo}{ChangeFacts}
+      \end{call}
+      \begin{call}{ws}{compare(base, head, facts)}{check}{the breaches of the change itself}
+      \end{call}
+      \begin{call}{ws}{brought\_in(base, head)}{check}{the breaches that the base does not have}
+      \end{call}
+    \end{call}
+  \end{sequencediagram}
+  \end{adjustbox}
+  \caption{Sequence: continuous integration checks a change.}
+  \label{fig:built-seq-change}
+\end{figure}
+
+\section{Departures from the Design}
+\label{sec:built-departures}
+
+Much of the design has no code yet: the Traceability Analysis lists it. The
+table below lists what the program does already, and does in another way than
+the design. Each entry is either work that is left to do, or a design to
+reconsider.
+
+{\small
+\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+\hline
+Design & What it says & What the program does \\
+\hline
+\endhead
+\reqref{ADR-ARCH.CLIENTS-01}, \reqref{SDS-ARCH.CLIENT-01} & The desktop client is a window of its own, in a Tauri shell. & The editor opens in the user's browser. \\
+\reqref{ADR-ARCH.TIERS-01}, \reqref{SDS-ARCH.WORKSTATION-03} & A service keeps its work in a store, tells its clients of events, and runs jobs. & The editor is a program of its own for one specification, which it holds in memory. It has no store and no jobs, and its page asks every two seconds whether anything is new. \\
+\reqref{SDS-ARCH.CRATES-02} & Crates for the store, the service, the shell, the model of code and the build. The client of the API is generated from its description. & None of these crates exists. \texttt{reqman-import}, \texttt{reqman-ops} and \texttt{reqman-editor} do, and \texttt{reqman-api} is written by hand. \\
+\reqref{ADR-INTEROP.FORMAT-02} & Everything reads the LaTeX sources. & The editor does. The commands and the agents' server read \texttt{spec/}, a copy in Markdown that \texttt{reqman import} writes. \\
+\reqref{ADR-AGENT.PROTOCOL-01}, \reqref{SDS-AGENT.SURFACES-01} & Commands and tools are made from the description of an HTTP API, and call it. & They are written by hand, and call the library of operations. \\
+\reqref{FDS-INTEROP.MAINLINE-02} & The service commits an edit to a branch of its author's, and pushes it. & The editor writes the files of the working copy. The user commits them. \\
+\reqref{ADR-EDIT.EDITOR-02}, \reqref{FDS-EDIT.VALIDATE-03} & The client checks an edit itself, with the core library, on the artifacts around it. & The program checks it, on the whole specification. \\
+\reqref{SDS-EDIT.CLIENTINDEX-02} & The index in the client holds no bodies. & It holds the text of each, to search in. \\
+\reqref{ADR-VIEW.GRAPH-01}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.DRAW-01} & WebGL2 draws the graph, and a web worker lays it out. & A two-dimensional canvas draws it, and the page lays it out itself. \\
+\reqref{FDS-VIEW.PICTURE-02} & LaTeX draws diagrams and formulas. & It draws the diagrams. Formulas show as they are written. \\
+\reqref{ADR-VIEW.PUBLISH-02}, \reqref{SDS-VIEW.DOCUMENT-02} & LaTeX sets the PDF, and draws the diagrams of the HTML. & \texttt{reqman publish} writes the HTML from the copy in Markdown, with the diagrams of the bodies as code, and a Chromium prints it. The PDF of this document comes from the toolchain. \\
+\reqref{FDS-CHECK.CICHECK-02} & The check of a change keeps the state of its base, and asks the code host for approvals. & It reads both states afresh, and knows nothing of approvals on the code host. \\
+\hline
+\end{xltabular}}

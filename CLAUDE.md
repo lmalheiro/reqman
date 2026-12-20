@@ -11,7 +11,8 @@ only master: reqman reads them as data, without running TeX, and edits them in p
 (ADR-INTEROP.FORMAT-02, ADR-EDIT.INPLACE-01). The repository has five parts:
 
 - `docs/tools/`: the toolchain. `reqman.sty` is the LaTeX package. `reqman-report.py` is the
-  post-processor. `reqman-html.py` renders an HTML reading copy.
+  post-processor. `reqman-html.py` renders an HTML reading copy. `reqman-uml.sty` draws source code
+  in UML.
   `sysml-requirement-diagram-reference.md` is a summary of the SysML standard.
 - `docs/requirements-manager-tool.tex`: this project's own specification (of reqman itself), built
   with the toolchain. The main file holds the preamble, the `\reqmantype` declarations and the chapter
@@ -20,9 +21,10 @@ only master: reqman reads them as data, without running TeX, and edits them in p
   High-Level Refinement: the use cases, then the functional requirements, one `\section` per
   domain), `detailed` (the Detailed Refinement: the foundational architecture decisions, then the
   other ADRs by domain, then the base requirements, REQ), `design` (the Structural and
-  Functional Design: the SDS and FDS that satisfy the ADRs and REQs, by area) and `testcases`
-  (the Test Case Specifications: the TCs that verify the UCs, FREs, REQs, SDS and FDS, one
-  `\section` per domain), then the appendices. `brief` maps each item of the stakeholder brief,
+  Functional Design: the SDS and FDS that satisfy the ADRs and REQs, by area), `built` (As Built:
+  the workspace as it stands, in UML; it holds no artifacts) and `testcases` (the Test Case
+  Specifications: the TCs that verify the UCs, FREs, REQs, SDS and FDS, one `\section` per
+  domain), then the appendices. `brief` maps each item of the stakeholder brief,
   and each answer to an open question, to the HLRs answering it. `rac` (requirements as code:
   the practice reqman's goal, HLR-SCOPE.RAC-01, builds on), `reqif`, `oslc`, `clients`, `tla`
   (TLA+ and tla-diagram) and `aeneas` (Charon and Aeneas) are background studies for the goal
@@ -75,6 +77,7 @@ python3 skills/reqman-context/scripts/reqman-context.py requirements-manager-too
 # The Rust implementation. Run from the repository root.
 cargo build --release && cargo test
 cargo test -p reqman-cli --test workflow suspects   # one test, by a part of its name
+cargo test -p reqman-code --test as_built   # the chapter "As Built" against the code
 cargo build -p reqman-core --target wasm32-unknown-unknown   # the core must stay WebAssembly-clean
 
 # Regenerate spec/ from the LaTeX sources, and compare its checks with the LaTeX export.
@@ -130,6 +133,14 @@ These rules are easy to break:
   `tests/data/`.
 - When a cited artifact takes a new version, update the markers that cite it: a stale citation
   blocks `reqman check`.
+- The chapter As Built (`docs/requirements-manager-tool-built.tex`) draws the workspace, and
+  `crates/reqman-code/tests/as_built.rs` compares it with the code. A change of a member, a module,
+  a dependency between crates or a function that a diagram names fails that test until the diagram
+  follows. The test cannot see that a new type deserves a diagram, that a sequence takes its steps in
+  another order, or that a sentence is no longer true: look at those yourself. The table at the start
+  of the chapter gives the notation, and `docs/tools/reqman-uml.sty` the macros. Where a class has
+  grown, look at its picture too: LaTeX refuses an arrow that passes beside its class, but not boxes
+  that overlap.
 - Which roles a relationship kind may connect is `RelKind::targets` in `model.rs`, and a project sets
   others in `reqman.toml`, under `[rules.roles.KIND]`. Ask `RulesConfig::allows`, which knows both.
   README.md and the two requirement skills repeat the default table.

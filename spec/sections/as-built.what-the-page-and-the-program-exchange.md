@@ -1,0 +1,248 @@
+---
+title: What the Page and the Program Exchange
+---
+
+The types of `reqman-api` are the whole of what the two say to each other, as JSON. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{spec}{5.8, 0}{struct}{api}{Spec}
+      \+ revision: u64 \\
+      \+ title: String \\
+      \+ main: String \\
+      \+ root: String \\
+      \+ base: Option<String> \\
+      \+ trouble: Option<String> \\
+      \+ statuses: Vec<String> \\
+      \+ stereotypes: Vec<String> \\
+      \+ title\_limit: usize \\
+      \+ removed: Vec<Named> \\
+      \+ problems: Vec<Problem> \\
+      \+ undo: Option<String> \\
+      \+ redo: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{now}{0, 0}{struct}{api}{Now}
+      \+ revision: u64 \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{user}{now.south west}{struct}{api}{User}
+      \+ name: String \\
+      \+ role: String \\
+      \+ writes: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{type}{user.south west}{struct}{api}{TypeInfo}
+      \+ prefix: String \\
+      \+ name: String \\
+      \+ description: String \\
+      \+ stereotype: String \\
+      \+ role: String \\
+      \+ terminal: bool \\
+    \end{umlclass}
+    \begin{umlclass}{kind}{12, 0}{struct}{api}{KindInfo}
+      \+ name: String \\
+      \+ outgoing: String \\
+      \+ incoming: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{section}{kind.south west}{struct}{api}{SectionInfo}
+      \+ name: String \\
+      \+ title: String \\
+      \+ depth: usize \\
+      \+ artifacts: Vec<String> \\
+      \+ prose: bool \\
+      \+ open: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{artifact}{spec.south west}{struct}{api}{Artifact}
+      \+ key: String \\
+      \+ id: String \\
+      \+ prefix: String \\
+      \+ domain: String \\
+      \+ title: String \\
+      \+ status: String \\
+      \+ stereotype: String \\
+      \+ section: String \\
+      \+ file: String \\
+      \+ line: u32 \\
+      \+ terminal: Option<String> \\
+      \+ text: String \\
+      \+ affected\_by: Vec<String> \\
+      \+ citations: usize \\
+    \end{umlclass}
+    \begin{umlclass}{link}{0, -8.6}{struct}{api}{Link}
+      \+ kind: String \\
+      \+ to: String \\
+      \+ id: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{ob}{link.south west}{struct}{api}{Obligation}
+      \+ kind: String \\
+      \+ target: String \\
+      \+ of\_type: bool \\
+      \+ note: Option<String> \\
+      \+ met: bool \\
+    \end{umlclass}
+    \begin{umlclass}{problem}{12, 0 |- artifact.north west}{struct}{api}{Problem}
+      \+ rule: String \\
+      \+ summary: String \\
+      \+ field: Field \\
+      \+ message: String \\
+      \+ difference: String \\
+      \+ span: Option<(usize, usize)> \\
+      \+ place: String \\
+      \+ new: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{change}{artifact.south west}{enum}{api}{Change}
+      None \\
+      New \\
+      Altered \\
+      Edited \\
+    \end{umlclass}
+    \begin{umlclass}{severity}{11, 0 |- change.north west}{enum}{api}{Severity}
+      Error \\
+      Blocking \\
+      Breach \\
+      Open \\
+    \end{umlclass}
+    \begin{umlclass}{spot}{13.4, 0 |- change.north west}{enum}{api}{Spot}
+      Here \\
+      Artifact(String) \\
+      Section(String) \\
+      File(String, Option<u32>) \\
+    \end{umlclass}
+    \umlhas{now}{down=10mm}{user}{user 0..1}
+    \umlhas{spec}{left=32mm}{user}{user 0..1}
+    \umlhas{spec}{left=51mm}{type}{types *}
+    \umlhas{spec}{right=10mm}{kind}{kinds *}
+    \umlhas{spec}{right=40mm}{section}{sections *}
+    \umlhas{spec}{down=19mm}{artifact}{artifacts *}
+    \umlhas{artifact}{left=33mm}{link}{links *}
+    \umlhas{artifact}{left=53mm}{ob}{obligations *}
+    \umlhas{artifact}{right=19mm}{problem}{problems *}
+    \umlhas{artifact}{down=9mm}{change}{change}
+    \umlhas{problem}{down=4mm}{severity}{severity}
+    \umlhas{problem}{down=28mm}{spot}{spot}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the specification, as the page receives it.}
+  \label{fig:built-api-spec}
+\end{figure}
+```
+
+*Figure: Classes: the specification, as the page receives it.*
+
+It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) when the user opens an artifact, and sends a `Draft` to have it checked, and a `Save` to have it written. The `stamp` tells the state of the artifact that the edit started from. A `Refusal` holds the artifact as it is now, where that has changed.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{refusal}{0, 0}{struct}{api}{Refusal}
+      \+ message: String \\
+      \+ signed\_out: bool \\
+    \end{umlclass}
+    \begin{umlclass}{save}{0, -4.2}{struct}{api}{Save}
+      \+ stamp: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{delete}{save.south west}{struct}{api}{Delete}
+      \+ key: String \\
+      \+ stamp: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{saved}{delete.south west}{struct}{api}{Saved}
+      \+ spec: Spec \\
+      \+ key: Option<String> \\
+      \+ message: String \\
+      \+ undoable: bool \\
+    \end{umlclass}
+    \begin{umlclass}{doc}{5.6, 0}{struct}{api}{Document}
+      \+ key: String \\
+      \+ stamp: String \\
+      \+ html: String \\
+      \+ difference: Option<Difference> \\
+      \+ renamable: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{draft}{doc.south west}{struct}{api}{Draft}
+      \+ key: Option<String> \\
+      \+ prefix: String \\
+      \+ subid: String \\
+      \+ status: String \\
+      \+ stereotype: String \\
+      \+ relationships: Vec<Link> \\
+      \+ terminal: Option<Words> \\
+      \+ body: String \\
+    \end{umlclass}
+    \begin{umlclass}{cite}{12, 0}{struct}{api}{Citation}
+      \+ file: String \\
+      \+ line: u32 \\
+      \+ cited: String \\
+      \+ marker: Option<String> \\
+      \+ note: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{words}{12, 0 |- draft.north west}{struct}{api}{Words}
+      \+ text: String \\
+      \+ latex: bool \\
+      \umlops
+      \+ plain(text): Words \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{dob}{words.south west}{struct}{api}{DraftObligation}
+      \+ kind: String \\
+      \+ target: String \\
+      \+ of\_type: bool \\
+      \+ note: Words \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{place}{draft.south west}{enum}{api}{Place}
+      After(String) \\
+      In(String) \\
+    \end{umlclass}
+    \begin{umlclass}{checked}{0, -11.4}{struct}{api}{Checked}
+      \+ html: Option<String> \\
+      \+ id: String \\
+      \+ problems: Vec<Problem> \\
+      \+ elsewhere: Vec<Problem> \\
+      \+ settled: usize \\
+      \+ references: usize \\
+      \+ files: usize \\
+      \umlops
+      \+ saves(): bool \\
+    \end{umlclass}
+    \begin{umlclass}{sketch}{5.6, -11.4}{struct}{api}{Sketch}
+      \+ source: String \\
+      \+ line: u32 \\
+    \end{umlclass}
+    \begin{umlclass}{draw}{5.6, -13.6}{struct}{api}{Draw}
+      \+ source: String \\
+      \+ key: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{drawing}{10.2, -8.9}{enum}{api}{Drawing}
+      Picture \\
+      Stopped \{ message: String, line: Option<u32> \} \\
+      Unable(String) \\
+    \end{umlclass}
+    \begin{umlclass}{picture}{10.2, -12}{struct}{api}{Picture}
+      \+ svg: String \\
+      \+ width: f64 \\
+      \+ height: f64 \\
+    \end{umlclass}
+    \begin{umlclass}{part}{14.4, -12}{struct}{api}{Part}
+      \+ line: u32 \\
+      \+ x: f64 \\
+      \+ y: f64 \\
+      \+ width: f64 \\
+      \+ height: f64 \\
+    \end{umlclass}
+    \umlhas{refusal}{right=8mm}{doc}{current 0..1}
+    \umlhas{save}{right=6mm}{draft}{draft}
+    \umlhas{doc}{down=20mm}{draft}{draft}
+    \umlhas{doc}{right=14mm}{cite}{citations *}
+    \umlhas{draft}{right=8mm}{words}{title}
+    \umlhas{draft}{right=29mm}{dob}{obligations *}
+    \umlhas{draft}{down=9mm}{place}{place 0..1}
+    \umlhas{checked}{right=8mm}{sketch}{sketches *}
+    \umlhas{drawing}{down=9mm}{picture}{Picture}
+    \umlhas{picture}{right=10mm}{part}{parts *}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: an edit and a drawing, between the page and the program.}
+  \label{fig:built-api-edit}
+\end{figure}
+```
+
+*Figure: Classes: an edit and a drawing, between the page and the program.*

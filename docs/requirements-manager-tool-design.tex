@@ -791,6 +791,36 @@ same state.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FDS-INTEROP.NOTICE-01}[draft][functionalRequirement]{Noticing changed files}
+On a workstation, the service displays a specification as its files hold it,
+whoever changes them (\reqref{ADR-ARCH.STORAGE-03}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item When it reads a specification, the service notes the time and the
+    length of each file that it read, of the project file, and of the
+    repository's records of its main line and of the branch at hand.
+  \item Every two seconds while a client has the specification open, and before
+    each edit, it compares them with the files. If one differs, it reads the
+    specification again (\reqref{FDS-INTEROP.READ-01}).
+  \item If the specification now says something else, its revision goes up, and
+    each client loads the index anew. What a user has open, and their unsaved
+    edits, stay.
+  \item The source code is read again when the user asks for it, since a
+    repository holds too much of it to compare so often.
+\end{enumerate}
+
+\textbf{Failures:} if the files can no longer be read, the client goes on
+displaying the last state that could be, says why with the file and the line,
+and writes no edit until they can be read again.
+
+\satisfy{ADR-ARCH.STORAGE-03}
+\trace{FDS-INTEROP.READ-01}
+\trace{SDS-ARCH.WORKSTATION-03}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{FDS-INTEROP.MAINLINE-02}[draft][functionalRequirement]{Change sets from the main line}
 In the bootstrap release, the repository's main line is the log: the service
 on the workstation takes each step of the main line that reaches the
@@ -1676,6 +1706,132 @@ which gives their earlier bytes.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FDS-EDIT.PREVIEW-01}[draft][functionalRequirement]{Drawing at the cursor}
+The form of an artifact shows the diagram that the cursor is in, beside its
+source (\reqref{ADR-EDIT.PREVIEW-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Each check of the edit (\reqref{FDS-EDIT.VALIDATE-03}) also yields the
+    diagrams of the body: the source of each, without its comments, and the
+    line of the body where it starts.
+  \item When the cursor enters the lines of a diagram, the client asks for its
+    picture (\reqref{FDS-VIEW.PICTURE-02}) and shows it in the place of the
+    graph. It asks again when the source has changed. It asks for up to three
+    pictures at a time, and for one place in the text only for the latest
+    source, so that what an author types quickly never queues up.
+  \item The texts of the picture that come from the cursor's line are outlined.
+    Where the line draws no text, those of the statement that the line belongs
+    to are.
+  \item Selecting a text of the picture moves the cursor to the line that it
+    comes from.
+  \item When the cursor leaves the diagram, or the author closes the picture,
+    the graph takes its place again. A picture that the author closed stays
+    closed until they ask for one.
+\end{enumerate}
+
+\textbf{Reading:} a text that is read holds each diagram as its source. The
+client puts the picture in its stead once it has it. Selecting the picture
+shows it alone, with a control that opens the form with the cursor at the
+diagram's source. A reference to a label carries the label and the place of
+what it names, so that the client can display that.
+
+\textbf{Failures:} while LaTeX stops at the source, or the body cannot be
+read, the last picture stays, faded, and the message stands under it and at
+its line in the text. Where the machine cannot draw at all, the client shows
+the source and why, and asks for no other diagram until the specification
+changes.
+
+\satisfy{ADR-EDIT.PREVIEW-01}
+\trace{FDS-EDIT.VALIDATE-03}
+\trace{FDS-VIEW.PICTURE-02}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-EDIT.PROPOSE-01}[draft][functionalRequirement]{Proposing from habits}
+The client computes what it proposes for a new artifact or relationship from
+its index of the specification (\reqref{ADR-EDIT.PROPOSE-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Two artifacts are joined: count the relationships between their two
+    types in each direction. Take the direction with more of them, and in it
+    the kind that occurs most. Without an example, the first artifact points at
+    the second, with the kind that its type uses most.
+  \item If the relationship exists already, say so, and display the artifact
+    that holds it. Otherwise, open that artifact for editing, with the
+    relationship added, and its row in view.
+  \item An artifact starts another one: offer the types and the kinds that most
+    often point at artifacts of its type, the most frequent first. From an
+    unmet obligation, take the type and the kind that it asks for and, if it
+    names an artifact, that one's SUBID.
+  \item Fill in the new artifact: the relationship; the SUBID of the artifact
+    that it points at if its own type has none of that name, and otherwise the
+    domain alone; the stereotype of its type; the first status; the set of
+    obligations that occurs most among the artifacts of its type that are not
+    deprecated; and, as its place, the one after the last artifact of its type
+    and domain, or else the end of the section that holds the last one of its
+    type.
+  \item Open the proposal as an unsaved edit. Nothing is written before the
+    author saves it.
+\end{enumerate}
+
+\textbf{Invariants:} the same specification gives the same proposals.
+
+\satisfy{ADR-EDIT.PROPOSE-01}
+\trace{SDS-EDIT.CLIENTINDEX-02}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-EDIT.KEEP-01}[draft][functionalRequirement]{Keeping and undoing edits}
+The client keeps the edits that are not saved, and the service what undoes
+the ones that are (\reqref{ADR-EDIT.KEEP-01}).
+
+\textbf{Keeping:}
+\begin{enumerate}
+  \item Half a second after the last change of an edit, and when the page
+    closes, the client writes all its unsaved edits to the browser's storage.
+    Each holds the artifact's key, what the files said when the edit started,
+    and the edit as it stands. They are kept under the main file's path and,
+    where several people share the service, the user's name.
+  \item When the client has loaded the specification, it opens the edits kept
+    for it and for its user again, says how many there are, and lists them. The
+    edit of an artifact that no longer exists becomes a new artifact.
+  \item An edit leaves the storage once it is saved or discarded. Discarding an
+    edit that holds a change takes a confirmation.
+  \item Signing out with unsaved edits asks whether the browser keeps them
+    (\reqref{FDS-TENANT.ENTRY-01}).
+\end{enumerate}
+
+\textbf{Undoing:}
+\begin{enumerate}
+  \item When the service writes an edit (\reqref{FDS-EDIT.INPLACE-02}), it
+    keeps the texts of the files that the edit changes, before and after, with
+    the name of the edit and of its author. Of more than a hundred, the oldest
+    goes.
+  \item To undo, it takes the latest edit of the user who asks, compares the
+    files with the texts after it, and writes those before it, all of them or
+    none. To make an edit again, it does the same the other way round.
+  \item Saving an edit forgets those of its author that were undone.
+  \item The client names the edit that can be undone and the one that can be
+    made again, and after each step displays the artifact concerned.
+\end{enumerate}
+
+\textbf{Failures:} where the browser gives no storage, the page asks before it
+closes with an unsaved edit. Where a file has changed since, the service
+refuses the step, names the file, and writes nothing.
+
+\textbf{Invariants:} undoing an edit gives each file back byte for byte what
+it held before. A user undoes their own edits alone.
+
+\satisfy{ADR-EDIT.KEEP-01}
+\trace{FDS-EDIT.INPLACE-02}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Views and Documents}
 
@@ -1725,6 +1881,64 @@ with the shapes of UML (\reqref{SDS-CODE.VIEWKINDS-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{SDS-VIEW.WORKSPACE-01}[draft][structuralRequirement]{Parts of a client's page}
+A client's page is made of parts that read one store
+(\reqref{ADR-VIEW.WORKSPACE-01}). Each change of the specification or of the
+address goes through an action of the store. What only concerns the look of the
+page, such as the artifact under the pointer, a part sets in the store itself.
+
+\textbf{Elements:}
+\begin{itemize}
+  \item The address: what the graph covers, which is the domains, one domain,
+    the whole project, or what lies around an artifact with a depth and a
+    direction; and what is open, which is nothing, an artifact, a new
+    artifact, a section, or the relationships between two domains. It is
+    written after the sign \texttt{\#} of the page's address, with artifacts
+    named by type and SUBID.
+  \item The store: the index (\reqref{SDS-EDIT.CLIENTINDEX-02}), the address,
+    the filters, the search and its matches, the unsaved edits, the pictures of
+    the diagrams, the choice that a form waits for, and what the page tells its
+    user.
+  \item The list, on the left: the search, the unsaved edits, and one of three
+    tabs: the outline, each section opening to its artifacts; the changes, the
+    artifacts new, altered or removed since the accepted state and those that
+    they affect; and the breaches, grouped by rule, the ones that fail the
+    check first.
+  \item The middle: the graph (\reqref{SDS-VIEW.SCENE-01}), the same as a
+    table, or a diagram shown large.
+  \item The panel, on the right: the reader of an artifact or a section, the
+    list of relationships between two domains, or the form of an edit.
+  \item The bar of a narrow window, with the names of the three parts.
+  \item The menu of an artifact, which the second button of a pointer opens
+    wherever the artifact is named, with what can be done with it. Each of
+    these operations also has a control of its own: in the panel, in the form,
+    or on the artifact's card.
+  \item The keys: those that search, edit, save, start an artifact, centre the
+    graph, and go to the artifact before or after; the arrow keys on the graph;
+    and a list of them all.
+\end{itemize}
+
+\textbf{Invariants:}
+\begin{itemize}
+  \item The index, the address, the filters, the scenes and the proposals need
+    no browser, so their tests run without one.
+  \item Below 900 CSS pixels, the page shows one part. Down to 320, no part is
+    wider than the window (\reqref{REQ-ARCH.NARROW-01}).
+  \item A gesture is never the only way to an operation
+    (\reqref{REQ-ARCH.TOUCH-01}): a relationship that a pointer draws on the
+    graph can be added in the form, and what shows where a pointer rests shows
+    also once the artifact is open.
+\end{itemize}
+
+\satisfy{ADR-VIEW.WORKSPACE-01}
+\satisfy{REQ-ARCH.NARROW-01}
+\satisfy{REQ-ARCH.TOUCH-01}
+\trace{SDS-ARCH.CLIENT-01}
+\trace{SDS-VIEW.SCENE-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{SDS-VIEW.DOCUMENT-02}[draft][structuralRequirement]{Structure of a published document}
 A published document is a PDF, which LaTeX sets, and one HTML file, which
 reqman renders from the same state (\reqref{ADR-VIEW.PUBLISH-02}). Each has
@@ -1766,7 +1980,7 @@ direction of derivation, and the front end draws it on the scene of
 \textbf{Steps:}
 \begin{enumerate}
   \item Select: apply the view's filters of types, kinds and marks
-    (\reqref{FRE-VIEW.FILTER-01}, \reqref{FRE-VIEW.MARKFILTER-01}) and its
+    (\reqref{FRE-VIEW.FILTER-01}, \reqref{FRE-VIEW.MARKFILTER-02}) and its
     focus, up from an artifact, down from it, or both
     (\reqref{FRE-VIEW.DIRECTION-01}). On the graph of domains, gather the
     artifacts of each domain into one node, and the relationships between
@@ -1801,6 +2015,46 @@ previous order, give the same layout, in the worker and in the service.
 \satisfy{ADR-VIEW.GRAPH-01}
 \trace{SDS-VIEW.SCENE-01}
 \trace{FDS-ARCH.JOBQUEUE-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-VIEW.NAVIGATE-01}[draft][functionalRequirement]{Going to an artifact}
+Whatever names an artifact on the page of a client leads to it, in the same
+way from everywhere (\reqref{ADR-VIEW.WORKSPACE-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item The user selects an artifact: on the graph, in a list, at the end of a
+    relationship, in a text or in the message of a breach; or goes to the next
+    match of a search, or to the artifact before or after in the document.
+  \item If a form waits for an artifact, as the target of a relationship or of
+    an obligation, the form takes it, and nothing else changes.
+  \item Otherwise the panel displays the artifact. If the graph does not show
+    it, the graph turns to its domain, to what lies around it with the depth
+    and the direction in use, or stays at the whole project
+    (\reqref{FRE-VIEW.FOLLOW-01}).
+  \item The page takes the address of the new view, and leaves the one before
+    to the browser's history. When the browser goes back or forward, the page
+    displays what the address says.
+  \item On the graph, an arrow key goes from the artifact that is open to the
+    nearest one in that direction. To the left and to the right, where the
+    relationships lead, an artifact that it is related to comes before the
+    others.
+  \item A breach opens its artifact with the breach in view or, if the artifact
+    is open for editing, with the field or the passage that the breach
+    concerns. One of a section opens the section. One in a file of source code
+    opens the file at its line, where the files lie on the user's machine.
+  \item A reference to a figure, a table or a section opens the text that holds
+    it, with it in view.
+\end{enumerate}
+
+\textbf{Failures:} where an address names an artifact that the specification
+does not hold, the panel says so, and the rest of the page works.
+
+\satisfy{ADR-VIEW.WORKSPACE-01}
+\trace{SDS-VIEW.WORKSPACE-01}
+\trace{FDS-VIEW.DRAW-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}

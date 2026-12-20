@@ -2,6 +2,7 @@
 //! a proxy.
 
 // IMP-TEST.SHARE-01: satisfy TC-TENANT.ENTRY-01 partial: steps 1 to 9 on a small specification, with the tests in access.rs and drawing.rs; the pages themselves have no automatic test yet
+// IMP-TEST.KEEPSHARED-01: satisfy TC-EDIT.KEEP-01 partial: step 6
 
 mod common;
 

@@ -2,6 +2,7 @@
 //! copies.
 
 // IMP-TEST.STRUCTURE-01: satisfy TC-CHECK.STRUCTURE-02 partial: in the core library, with the artifacts of a cycle but not the kinds of its relationships; the API is left for later
+// IMP-TEST.INVOLVEDCORE-01: satisfy TC-CHECK.INVOLVED-01 partial: step 1 for the roles, a cycle and a copy
 
 use reqman_core::State;
 use reqman_core::check::{Diagnostic, Input, check};

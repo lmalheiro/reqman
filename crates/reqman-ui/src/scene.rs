@@ -828,6 +828,8 @@ pub fn eased(t: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    // IMP-TEST.FINGERS-01: satisfy TC-ARCH.PHONE-01 partial: step 3, on the graph; the rest has no automatic test yet
+
     use super::*;
     use crate::index::tests::sample;
     use crate::route::{Around, Scope};

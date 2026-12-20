@@ -22,7 +22,7 @@ coverage:
 - It takes the links of the predecessor's hand-written file of external links, and those that the implementation markers in the source code declare ([FRE-INTEROP.IMPORTLINKS-01](../FRE/INTEROP.IMPORTLINKS.md)).
 - It compares its checks with the predecessor's JSON export of the same specification, and reports where the unmet obligations, the unaccounted artifacts and the orphans differ, beyond the differences that the High-Level Refinement makes ([FRE-INTEROP.IMPORTSAME-02](../FRE/INTEROP.IMPORTSAME.md)).
 
-**Context:** [HLR-INTEROP.IMPORT-01](../HLR/INTEROP.IMPORT.md) and [HLR-INTEROP.LOSSES-02](../HLR/INTEROP.LOSSES.md). This specification is the first to be imported, by the bootstrap release ([UC-SCOPE.BOOTSTRAP-03](../UC/SCOPE.BOOTSTRAP.md)).
+**Context:** [HLR-INTEROP.IMPORT-01](../HLR/INTEROP.IMPORT.md) and [HLR-INTEROP.LOSSES-02](../HLR/INTEROP.LOSSES.md). This specification is the first to be imported, by the bootstrap release ([UC-SCOPE.BOOTSTRAP-04](../UC/SCOPE.BOOTSTRAP.md)).
 
 **Alternatives:**
 

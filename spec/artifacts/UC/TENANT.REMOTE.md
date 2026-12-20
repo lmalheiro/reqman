@@ -5,6 +5,7 @@ title: Work from another device
 relationships:
   refine:
   - HLR-TENANT.REMOTE-01
+  - HLR-ARCH.PHONE-01
 coverage:
   verify:
   - TC

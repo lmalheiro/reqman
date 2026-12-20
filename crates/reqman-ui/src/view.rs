@@ -210,6 +210,8 @@ pub fn domains(ix: &Index, filter: &Filter) -> Domains {
 
 #[cfg(test)]
 mod tests {
+    // IMP-TEST.FILTER-01: satisfy TC-VIEW.FILTER-02 partial: steps 1 and 4, and one mark of step 3, on what the graph is to show
+
     use super::*;
     use crate::index::tests::sample;
 

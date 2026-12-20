@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Graph restricted by mark
 relationships:
@@ -12,4 +12,4 @@ coverage:
   - TC
 ---
 
-reqman shall let a human user restrict the graph to the artifacts that carry a mark that the user chooses: a status, suspect, in an open conflict, or with an unmet coverage obligation.
+reqman shall let a human user restrict the graph to the artifacts that carry a mark that the user chooses: a status, suspect, in an open conflict, with an unmet coverage obligation, or one of the marks of [FRE-VIEW.CHANGEMARKS-01](VIEW.CHANGEMARKS.md).

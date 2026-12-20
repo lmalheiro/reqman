@@ -6,6 +6,12 @@ These test cases verify that an author writes an artifact without markup outside
 
 [TC-EDIT.ARTIFACT-02](../artifacts/TC/EDIT.ARTIFACT.md)
 
+[TC-EDIT.RELATE-01](../artifacts/TC/EDIT.RELATE.md)
+
+[TC-EDIT.DIAGRAM-01](../artifacts/TC/EDIT.DIAGRAM.md)
+
+[TC-EDIT.RECOVER-01](../artifacts/TC/EDIT.RECOVER.md)
+
 [TC-EDIT.FORMS-02](../artifacts/TC/EDIT.FORMS.md)
 
 [TC-EDIT.VALIDATE-02](../artifacts/TC/EDIT.VALIDATE.md)
@@ -15,5 +21,11 @@ These test cases verify that an author writes an artifact without markup outside
 [TC-EDIT.BODY-01](../artifacts/TC/EDIT.BODY.md)
 
 [TC-EDIT.INPLACE-02](../artifacts/TC/EDIT.INPLACE.md)
+
+[TC-EDIT.PREVIEW-01](../artifacts/TC/EDIT.PREVIEW.md)
+
+[TC-EDIT.PROPOSE-01](../artifacts/TC/EDIT.PROPOSE.md)
+
+[TC-EDIT.KEEP-01](../artifacts/TC/EDIT.KEEP.md)
 
 [TC-EDIT.DELAY-01](../artifacts/TC/EDIT.DELAY.md)

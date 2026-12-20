@@ -12,6 +12,8 @@ These designs give the forms in which a specification is kept: its files in a re
 
 [FDS-INTEROP.READ-01](../artifacts/FDS/INTEROP.READ.md)
 
+[FDS-INTEROP.NOTICE-01](../artifacts/FDS/INTEROP.NOTICE.md)
+
 [FDS-INTEROP.MAINLINE-02](../artifacts/FDS/INTEROP.MAINLINE.md)
 
 [FDS-MODEL.OPENITEMS-02](../artifacts/FDS/MODEL.OPENITEMS.md)

@@ -172,6 +172,8 @@ impl Queue {
 
 #[cfg(test)]
 mod tests {
+    // IMP-TEST.QUEUE-01: satisfy TC-EDIT.PREVIEW-01 partial: step 2, and the statement of step 4
+
     use super::*;
 
     const CALLS: &str = "\\begin{sequencediagram}

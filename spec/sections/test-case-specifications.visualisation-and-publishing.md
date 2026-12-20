@@ -6,13 +6,17 @@ These test cases verify the graph views, from the graph of domains down to one a
 
 [TC-VIEW.EXPLORE-01](../artifacts/TC/VIEW.EXPLORE.md)
 
+[TC-VIEW.READ-01](../artifacts/TC/VIEW.READ.md)
+
 [TC-VIEW.PUBLISH-02](../artifacts/TC/VIEW.PUBLISH.md)
 
 [TC-VIEW.GRAPH-01](../artifacts/TC/VIEW.GRAPH.md)
 
-[TC-VIEW.FILTER-01](../artifacts/TC/VIEW.FILTER.md)
+[TC-VIEW.FILTER-02](../artifacts/TC/VIEW.FILTER.md)
 
 [TC-VIEW.DOMAINS-01](../artifacts/TC/VIEW.DOMAINS.md)
+
+[TC-VIEW.WORKSPACE-01](../artifacts/TC/VIEW.WORKSPACE.md)
 
 [TC-VIEW.LAYOUT-01](../artifacts/TC/VIEW.LAYOUT.md)
 

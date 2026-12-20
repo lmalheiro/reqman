@@ -19,3 +19,9 @@ These designs give the registry of rules, the diagnostics that the rules yield, 
 [FDS-EDIT.VALIDATE-03](../artifacts/FDS/EDIT.VALIDATE.md)
 
 [FDS-EDIT.INPLACE-02](../artifacts/FDS/EDIT.INPLACE.md)
+
+[FDS-EDIT.PREVIEW-01](../artifacts/FDS/EDIT.PREVIEW.md)
+
+[FDS-EDIT.PROPOSE-01](../artifacts/FDS/EDIT.PROPOSE.md)
+
+[FDS-EDIT.KEEP-01](../artifacts/FDS/EDIT.KEEP.md)

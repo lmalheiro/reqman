@@ -603,6 +603,7 @@ _SYMBOL_MACROS = {
     "texttrademark":  "\u2122",
     "textcopyright":  "\u00a9",
     "copyright":      "\u00a9",
+    "textasciitilde": "~",
 }
 _DROP_ENVIRONMENTS = {"figure", "center", "tikzpicture"}
 _LIST_ENVIRONMENTS = {"itemize", "enumerate"}
@@ -854,6 +855,10 @@ def _process_macros(text):
         if ch == "~":
             out.append(" ")
             i += 1
+            continue
+        if text.startswith("{}", i):
+            # An empty group only keeps two characters apart: `-{}-`.
+            i += 2
             continue
         out.append(ch)
         i += 1

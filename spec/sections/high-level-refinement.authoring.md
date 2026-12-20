@@ -6,9 +6,15 @@ title: Authoring
 
 [FRE-EDIT.LINKS-01](../artifacts/FRE/EDIT.LINKS.md)
 
+[FRE-EDIT.ONGRAPH-01](../artifacts/FRE/EDIT.ONGRAPH.md)
+
+[FRE-EDIT.STARTED-01](../artifacts/FRE/EDIT.STARTED.md)
+
 [FRE-EDIT.BREACHAT-01](../artifacts/FRE/EDIT.BREACHAT.md)
 
 [FRE-EDIT.BREACHWIDE-01](../artifacts/FRE/EDIT.BREACHWIDE.md)
+
+[FRE-EDIT.EFFECT-01](../artifacts/FRE/EDIT.EFFECT.md)
 
 [FRE-EDIT.FORMAT-01](../artifacts/FRE/EDIT.FORMAT.md)
 
@@ -16,11 +22,27 @@ title: Authoring
 
 [FRE-EDIT.DIAGRAM-01](../artifacts/FRE/EDIT.DIAGRAM.md)
 
+[FRE-EDIT.BESIDE-01](../artifacts/FRE/EDIT.BESIDE.md)
+
+[FRE-EDIT.DRAWSTOP-01](../artifacts/FRE/EDIT.DRAWSTOP.md)
+
+[FRE-EDIT.TOSOURCE-01](../artifacts/FRE/EDIT.TOSOURCE.md)
+
 [FRE-EDIT.INPLACE-01](../artifacts/FRE/EDIT.INPLACE.md)
 
 [FRE-EDIT.ADDITIONS-01](../artifacts/FRE/EDIT.ADDITIONS.md)
 
 [FRE-EDIT.BROKEN-01](../artifacts/FRE/EDIT.BROKEN.md)
+
+[FRE-EDIT.KEPTLIST-01](../artifacts/FRE/EDIT.KEPTLIST.md)
+
+[FRE-EDIT.KEPTOWN-01](../artifacts/FRE/EDIT.KEPTOWN.md)
+
+[FRE-EDIT.UNDODEPTH-01](../artifacts/FRE/EDIT.UNDODEPTH.md)
+
+[FRE-EDIT.REDO-01](../artifacts/FRE/EDIT.REDO.md)
+
+[FRE-EDIT.UNDOGUARD-01](../artifacts/FRE/EDIT.UNDOGUARD.md)
 
 [FRE-EDIT.OFFER-01](../artifacts/FRE/EDIT.OFFER.md)
 

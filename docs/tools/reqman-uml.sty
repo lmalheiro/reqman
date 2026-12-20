@@ -1,0 +1,195 @@
+% reqman-uml.sty -- UML diagrams of a program, drawn with TikZ: its packages,
+% its classes, its state machines, and the machines that it runs on. For
+% sequence diagrams there is pgf-umlsd; \umlsequence gives them the same look.
+%
+%   \begin{tikzpicture}[uml]
+%     \begin{umlclass}[options]{node}{place}{kind}{module}{Name}
+%       \+ public: Type \\
+%       \- private: Option<Type> \\
+%       \umlops
+%       \+ operation(argument): Type \\
+%     \end{umlclass}
+%     \umlhas{from}{right=8mm}{to}{field 0..1}
+%   \end{tikzpicture}
+%
+% The kind of a class is struct, enum, trait or module (the functions that
+% belong to no type). Its place is the one of its upper left corner, such as
+% `0, 0' or `above.south west', and the options move it: yshift=-6mm. Each
+% member ends with \\, and starts with \+ if it is public, \~ if its package
+% sees it, or \- if it is private. The variants of an enum have no such sign.
+% \umlops draws the line between the attributes and the operations.
+%
+% To make a picture fit, put it into the environment adjustbox, and not into
+% the argument of a macro: a class reads its members line by line, so that the
+% >> of Vec<Vec<u8>> stays two signs, and SyncTeX finds the line of each.
+%
+% An arrow leads from one class to another: right=12mm goes to the right, from
+% 12 mm below the upper corner of the first, until it meets the second; left=
+% goes the other way. down=4mm goes down, from 4 mm beside the left corner of
+% the first, and up= goes up. Such an arrow is an error where it passes beside
+% one of the two, as it may once a class has grown. Any TikZ path does too,
+% between two places: -- for a straight line, |- or -| for one with a corner,
+% to[bend left] for a curve.
+%
+%   \umlhas    a field whose type is the other class: `field', `field 0..1'
+%              for one that may be missing, or `field *' for many
+%   \umluses   a dependency
+%   \umlis     the implementation of a trait
+%   \umlgoes   a transition from one state to another
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{reqman-uml}[2026/12/20 UML diagrams of a program, in TikZ]
+\RequirePackage[T1]{fontenc}
+\RequirePackage{xcolor}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta, calc, fit, backgrounds}
+
+\tikzset{
+  uml/.style={
+    font=\reqman@umlfont, line width=0.5pt, draw=black!75,
+    >={Straight Barb[length=1.5mm, width=1.7mm]}},
+  uml box/.style={draw=black!75, inner sep=0pt, outer sep=0pt, anchor=north west},
+  % The word above the name tells the kinds apart; the colour only helps.
+  uml struct/.style={fill=blue!6},
+  uml enum/.style={fill=yellow!16},
+  uml trait/.style={fill=green!9},
+  uml module/.style={fill=black!4},
+  uml package/.style={uml box, fill=blue!6, inner sep=4pt, align=center},
+  % What is not the program's own, and what only surrounds other boxes.
+  uml outside/.style={fill=black!4, dashed},
+  uml around/.style={uml box, fill=black!1},
+  uml device/.style={fill=black!1},
+  uml program/.style={fill=blue!6},
+  uml files/.style={fill=yellow!16},
+  uml state/.style={draw=black!75, rounded corners=2.4mm, fill=green!7, inner sep=4pt,
+                    minimum height=7mm, align=center},
+  % Beside its line: above one to the right, to the right of one downwards.
+  % The option `swap' puts it on the other side.
+  uml word/.style={auto, inner sep=1.6pt, align=center},
+  uml has/.style={draw, ->},
+  uml uses/.style={draw, ->, dash pattern=on 2.4pt off 1.6pt},
+  uml is/.style={draw, dash pattern=on 2.4pt off 1.6pt, -{Triangle[open, length=2.2mm, width=2.4mm]}},
+  uml goes/.style={draw, ->},
+}
+
+% At 8 and 9 points, also where TeX makes its fonts as it goes, from METAFONT:
+% bold sans serif fails there at 7.
+\newcommand{\reqman@umlfont}{\sffamily\fontsize{8}{9.8}\selectfont}
+
+% A class. The box is set first, row by row, and placed at the end.
+\newsavebox{\reqman@umlbox}
+\newcommand{\reqman@umlsign}[1]{\makebox[1.05em][l]{#1}\ignorespaces}
+% The T1 fonts make one quotation mark of >>.
+\begingroup\catcode`\>=\active
+\gdef\reqman@umlreads{\catcode`\>=\active \def>{\char62{}}}\endgroup
+\newenvironment{umlclass}[6][]{%
+  \def\reqman@umlplace{\node[uml box, uml #4, #1] (#2) at (#3)}%
+  \begin{lrbox}{\reqman@umlbox}\pgfinterruptpicture\reqman@umlfont
+  \reqman@umlreads
+  \def\+{\reqman@umlsign{+}}\def\-{\reqman@umlsign{\textminus}}\def\~{\reqman@umlsign{\textasciitilde}}%
+  \begin{tabular}{@{\hskip3pt}l@{\hskip3pt}}%
+    \multicolumn{1}{@{\hskip3pt}c@{\hskip3pt}}{%
+      \rule{0pt}{9pt}\guillemotleft #4\guillemotright\ \textcolor{black!60}{#5}}\\%
+    \multicolumn{1}{@{\hskip3pt}c@{\hskip3pt}}{\fontsize{9}{11}\selectfont\bfseries #6}\\%
+    \umlops
+}{%
+  \noalign{\vskip1.5pt}\end{tabular}\endpgfinterruptpicture\end{lrbox}%
+  \reqman@umlplace {\usebox\reqman@umlbox};%
+}
+\newcommand{\umlops}{\noalign{\vskip1.5pt\hrule height0.4pt\vskip2pt}}
+
+% \umlpackage[options]{node}{place}{name}{what it holds}: a package, a program
+% or a machine. And one around others, which are drawn already:
+% \umlaround[options]{node}{name}{(one)(another)}
+\newcommand{\umlpackage}[5][]{%
+  \node[uml package, #1] (#2) at (#3) {\reqman@umlname{#4}\reqman@umlsays{#5}};%
+  \reqman@umltab{#2}}
+\newcommand{\umlaround}[4][]{%
+  \reqman@umlframe{#1}{#2}{#4}{\reqman@umlname{#3}}%
+  \begin{scope}[on background layer]\reqman@umltab{#2}\end{scope}}
+% \umlnode[options]{node}{place}{kind}{name}{what it does}: in a deployment
+% diagram, a device, a program that runs there, or files that lie there. And
+% one around others: \umlnodes[options]{node}{kind}{name}{(one)(another)}
+\newcommand{\umlnode}[6][]{%
+  \node[uml package, uml #4, #1] (#2) at (#3) {\reqman@umlkind{#4}\reqman@umlname{#5}\reqman@umlsays{#6}};}
+\newcommand{\umlnodes}[5][]{\reqman@umlframe{uml #3, #1}{#2}{#5}{\reqman@umlkind{#3}\reqman@umlname{#4}}}
+\newcommand{\reqman@umlkind}[1]{\guillemotleft #1\guillemotright\ }
+\newcommand{\reqman@umlsays}[1]{\def\reqman@umltext{#1}\ifx\reqman@umltext\@empty\else\\#1\fi}
+\newcommand{\reqman@umlframe}[4]{%
+  \begin{scope}[on background layer]%
+    \node[fit={#3}, inner sep=3mm] (#2 within) {};%
+    \node[uml around, anchor=center, #1, fit={(#2 within) ([yshift=4.5mm]#2 within.north)}] (#2) {};%
+  \end{scope}%
+  \node[anchor=north west, inner sep=4pt] (#2 name) at (#2.north west) {#4};}
+\newcommand{\reqman@umlname}[1]{{\fontsize{9}{11}\selectfont\bfseries #1}}
+\newcommand{\reqman@umltab}[1]{\draw[fill=blue!14] (#1.north west) rectangle ++(8mm, 1.8mm);}
+
+% \umlstate[options]{node}{place}{name}, and \umlstates[options]{node}{name}{(one)(another)}
+% for a state that holds others. \umlstart{node}{place} is where a state
+% machine starts, and \umlend where it ends.
+\newcommand{\umlstate}[4][]{\node[uml state, #1] (#2) at (#3) {#4};}
+\newcommand{\umlstates}[4][]{%
+  \begin{scope}[on background layer]%
+    \node[fit={#4}, inner sep=3mm] (#2 within) {};%
+    \node[uml state, fill=green!2, inner sep=0pt, #1, fit={(#2 within) ([yshift=3.5mm]#2 within.north)}] (#2) {};%
+  \end{scope}%
+  \node[anchor=north, inner sep=4pt] (#2 name) at (#2.north) {#3};}
+\newcommand{\umlstart}[2]{\node[circle, fill=black!75, inner sep=0pt, minimum size=2.4mm] (#1) at (#2) {};}
+\newcommand{\umlend}[2]{%
+  \node[circle, draw=black!75, inner sep=0pt, minimum size=3.2mm] (#1) at (#2) {};%
+  \fill[black!75] (#1) circle (1mm);}
+
+% \umlhas[where its words stand]{from}{path}{to}{words}, and the others alike.
+\newcommand{\umlhas}[5][]{\reqman@umlarrow{uml has}{#1}{#2}{#3}{#4}{#5}}
+\newcommand{\umluses}[5][]{\reqman@umlarrow{uml uses}{#1}{#2}{#3}{#4}{#5}}
+\newcommand{\umlis}[4][]{\reqman@umlarrow{uml is}{#1}{#2}{#3}{#4}{}}
+\newcommand{\umlgoes}[5][]{\reqman@umlarrow{uml goes}{#1}{#2}{#3}{#4}{#5}}
+
+\newcommand{\reqman@umlarrow}[6]{\reqman@umlway#4==\@nil{#1}{#2}{#3}{#4}{#5}{#6}}
+\def\reqman@umlway#1=#2=#3\@nil#4#5#6#7#8#9{%
+  \ifcsname reqman@uml@#1\endcsname
+    \csname reqman@uml@#1\endcsname{#2}{#6}{#8}{#4}{#5}{#9}%
+  \else
+    \reqman@umldraw{#4}{#5}{#6}{#7}{#8}{#9}%
+  \fi}
+\newcommand{\reqman@uml@right}[6]{%
+  \reqman@umldraw{#4}{#5}{[yshift=-#1]#2.north east}{--}{[yshift=-#1]#2.north east -| #3.west}{#6}%
+  \reqman@umlmeets{[yshift=-#1]#2.north east}{#2}{#3}{y}{south}{north}}
+\newcommand{\reqman@uml@left}[6]{%
+  \reqman@umldraw{#4}{swap, #5}{[yshift=-#1]#2.north west}{--}{[yshift=-#1]#2.north west -| #3.east}{#6}%
+  \reqman@umlmeets{[yshift=-#1]#2.north west}{#2}{#3}{y}{south}{north}}
+\newcommand{\reqman@uml@down}[6]{%
+  \reqman@umldraw{#4}{#5}{[xshift=#1]#2.south west}{--}{[xshift=#1]#2.south west |- #3.north}{#6}%
+  \reqman@umlmeets{[xshift=#1]#2.south west}{#2}{#3}{x}{west}{east}}
+\newcommand{\reqman@uml@up}[6]{%
+  \reqman@umldraw{#4}{#5}{[xshift=#1]#2.north west}{--}{[xshift=#1]#2.north west |- #3.south}{#6}%
+  \reqman@umlmeets{[xshift=#1]#2.north west}{#2}{#3}{x}{west}{east}}
+\newcommand{\reqman@umldraw}[6]{\draw[#1] (#3) #4 node[uml word, #2] {#6} (#5);}
+
+% When a class grows, an arrow may come to pass beside it, and to end at the
+% edge of another: \reqman@umlmeets{start}{from}{to}{x or y}{side}{other side}
+\newcommand{\reqman@umlmeets}[6]{%
+  \path let \p0=(#1), \p1=(#2.#5), \p2=(#2.#6), \p3=(#3.#5), \p4=(#3.#6) in
+    \pgfextra{\@tempswatrue
+      \ifdim\csname #4\endcsname0<\csname #4\endcsname1 \@tempswafalse\fi
+      \ifdim\csname #4\endcsname0>\csname #4\endcsname2 \@tempswafalse\fi
+      \ifdim\csname #4\endcsname0<\csname #4\endcsname3 \@tempswafalse\fi
+      \ifdim\csname #4\endcsname0>\csname #4\endcsname4 \@tempswafalse\fi
+      \if@tempswa\else
+        \PackageError{reqman-uml}{The arrow from `#2' to `#3' passes beside one of them}%
+          {Choose another distance for the arrow, or move the class.}%
+      \fi};}
+
+% \umlmess{one}{words}{another}: a message in a sequencediagram of pgf-umlsd,
+% whose own \mess takes no words with parentheses.
+\newcommand{\umlmess}[3]{%
+  \stepcounter{seqlevel}%
+  \draw[->] ($(#1)+(0, -\theseqlevel*\unitfactor-0.7*\unitfactor)$)
+    -- node[midway, above] {#2} ($(#3)+(0, -\theseqlevel*\unitfactor-0.7*\unitfactor)$);}
+
+% First in a sequencediagram of pgf-umlsd: smaller, and without shadows.
+\newcommand{\umlsequence}{%
+  \let\small\reqman@umlfont
+  \tikzset{uml, every node/.append style={font=\reqman@umlfont},
+    inststyle/.style={rectangle, draw=black!75, fill=blue!6, anchor=west, inner sep=4pt,
+                      minimum height=0.7cm, minimum width=1.4cm, align=center}}%
+  \gdef\unitfactor{0.52}}

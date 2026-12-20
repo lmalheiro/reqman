@@ -12,6 +12,7 @@ relationships:
   - FRE-CHECK.ORPHAN-01
   - FRE-CHECK.WORDS-01
   - FRE-CHECK.OPEN-01
+  - FRE-CHECK.INVOLVED-01
   trace:
   - ADR-CHECK.RULES-01
 coverage:

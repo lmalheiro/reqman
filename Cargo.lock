@@ -1572,7 +1572,10 @@ dependencies = [
 name = "reqman-code"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
+ "quote",
  "reqman-core",
+ "syn 2.0.119",
 ]
 
 [[package]]

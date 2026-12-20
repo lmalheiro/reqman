@@ -4,7 +4,7 @@ title: Use Cases
 
 Each use case names its actors and goal, then gives a main flow, the alternative flows that branch from its steps, and the outcome. The steps say what the actors do and what reqman does in response; the requirements the use case refines say what reqman must do.
 
-[UC-SCOPE.BOOTSTRAP-03](../artifacts/UC/SCOPE.BOOTSTRAP.md)
+[UC-SCOPE.BOOTSTRAP-04](../artifacts/UC/SCOPE.BOOTSTRAP.md)
 
 [UC-SCOPE.MIGRATE-01](../artifacts/UC/SCOPE.MIGRATE.md)
 
@@ -12,7 +12,15 @@ Each use case names its actors and goal, then gives a main flow, the alternative
 
 [UC-EDIT.ARTIFACT-03](../artifacts/UC/EDIT.ARTIFACT.md)
 
+[UC-EDIT.RELATE-01](../artifacts/UC/EDIT.RELATE.md)
+
+[UC-EDIT.DIAGRAM-01](../artifacts/UC/EDIT.DIAGRAM.md)
+
+[UC-EDIT.RECOVER-01](../artifacts/UC/EDIT.RECOVER.md)
+
 [UC-CHECK.AUDIT-01](../artifacts/UC/CHECK.AUDIT.md)
+
+[UC-CHECK.MEND-01](../artifacts/UC/CHECK.MEND.md)
 
 [UC-CHECK.RULES-01](../artifacts/UC/CHECK.RULES.md)
 
@@ -25,6 +33,8 @@ Each use case names its actors and goal, then gives a main flow, the alternative
 [UC-CONFLICT.SETTLE-02](../artifacts/UC/CONFLICT.SETTLE.md)
 
 [UC-VIEW.EXPLORE-01](../artifacts/UC/VIEW.EXPLORE.md)
+
+[UC-VIEW.READ-01](../artifacts/UC/VIEW.READ.md)
 
 [UC-VIEW.PUBLISH-02](../artifacts/UC/VIEW.PUBLISH.md)
 
@@ -58,7 +68,7 @@ Each use case names its actors and goal, then gives a main flow, the alternative
 
 [UC-INTEROP.REPO-01](../artifacts/UC/INTEROP.REPO.md)
 
-[UC-INTEROP.IMPORT-02](../artifacts/UC/INTEROP.IMPORT.md)
+[UC-INTEROP.IMPORT-03](../artifacts/UC/INTEROP.IMPORT.md)
 
 [UC-INTEROP.EXCHANGE-01](../artifacts/UC/INTEROP.EXCHANGE.md)
 

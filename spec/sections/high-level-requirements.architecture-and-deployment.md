@@ -12,6 +12,8 @@ title: Architecture and Deployment
 
 [HLR-ARCH.WEB-01](../artifacts/HLR/ARCH.WEB.md)
 
+[HLR-ARCH.PHONE-01](../artifacts/HLR/ARCH.PHONE.md)
+
 [HLR-ARCH.ONECODE-01](../artifacts/HLR/ARCH.ONECODE.md)
 
 [HLR-ARCH.SCALE-01](../artifacts/HLR/ARCH.SCALE.md)

@@ -149,6 +149,8 @@ impl fmt::Display for Route {
 
 #[cfg(test)]
 mod tests {
+    // IMP-TEST.ADDRESS-01: satisfy TC-VIEW.WORKSPACE-01 partial: the addresses of step 3; the page itself has no automatic test yet
+
     use super::*;
 
     #[test]

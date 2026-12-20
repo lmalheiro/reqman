@@ -12,4 +12,8 @@ title: Visualisation and Publishing
 
 [HLR-VIEW.STATUS-01](../artifacts/HLR/VIEW.STATUS.md)
 
+[HLR-VIEW.NAVIGATE-01](../artifacts/HLR/VIEW.NAVIGATE.md)
+
+[HLR-VIEW.READ-01](../artifacts/HLR/VIEW.READ.md)
+
 [HLR-VIEW.DOCUMENT-01](../artifacts/HLR/VIEW.DOCUMENT.md)

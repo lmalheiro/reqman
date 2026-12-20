@@ -44,7 +44,9 @@ This version of the document holds the high-level requirements (HLR), their
 refinement into use cases and functional requirements, the architecture
 decisions and base requirements that follow, the structural and functional
 designs that realise them, and the test cases that verify the use cases,
-requirements and designs. Its appendices map the stakeholder's brief to
+requirements and designs. After the designs,
+\hyperref[ch:built]{As Built} draws in UML the program that there is so
+far. The appendices map the stakeholder's brief to
 the requirements, and gather the background that the first decisions will
 draw on: requirements as code, the Requirements Interchange Format, Open
 Services for Lifecycle Collaboration, the technology that can give both
@@ -184,7 +186,7 @@ into these domains:
   \item \textbf{CHECK:} reports of gaps and rule breaches in a specification, on request and in continuous integration.
   \item \textbf{IMPACT:} what a change reaches, and how it is carried to what it reaches.
   \item \textbf{CONFLICT:} finding, recording and resolving incompatible artifacts.
-  \item \textbf{VIEW:} graphs of the specification, and the published document.
+  \item \textbf{VIEW:} graphs of the specification, reading it in a client, and the published document.
   \item \textbf{CODE:} the source code of the governed system, its views and languages, and its links to the artifacts.
   \item \textbf{TEST:} the results of a governed system's tests against its test cases, and the automated tests that verify reqman itself.
   \item \textbf{FORMAL:} formal models and proofs in a specification: their links to the requirements they formalise, their checks, the axioms they rest on, and the diagrams drawn from them.
@@ -346,6 +348,18 @@ Each can be reversed.
     is in the user's files at once. This access is not part of the bootstrap
     release as confirmed (\reqref{HLR-SCOPE.BOOTSTRAP-01}), though the editor
     that comes before that release has it.
+  \item Six high-level requirements state what the editor was given as the
+    stakeholder worked with it: \reqref{HLR-EDIT.PREVIEW-01},
+    \reqref{HLR-EDIT.KEPT-01}, \reqref{HLR-EDIT.UNDO-01},
+    \reqref{HLR-VIEW.NAVIGATE-01}, \reqref{HLR-VIEW.READ-01} and
+    \reqref{HLR-ARCH.PHONE-01}. They are not part of the bootstrap release as
+    confirmed (\reqref{HLR-SCOPE.BOOTSTRAP-01}) either, though the editor that
+    comes before it meets them. Their figures are assumed too: the last hundred
+    edits that can be undone (\reqref{FRE-EDIT.UNDODEPTH-01}), and the 320
+    pixels of the narrowest window (\reqref{REQ-ARCH.NARROW-01}).
+  \item An edit that is not saved stays in the browser in which it was made,
+    and does not follow its author to another machine
+    (\reqref{ADR-EDIT.KEEP-01}).
   \item Showing test results (\reqref{HLR-TEST.RESULTS-01},
     \reqref{HLR-TEST.STATUS-01}) is not part of the bootstrap release, whose
     own automated tests run in continuous integration without it.

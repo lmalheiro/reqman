@@ -80,7 +80,7 @@ each specification in its version-control repository only
 change sets (\reqref{HLR-INTEROP.EXTERNAL-01}). The requirements not listed
 are met by later releases.
 
-\reqexpect{refine}{UC-SCOPE.BOOTSTRAP-03}{Show the reqman development team taking this specification over from the LaTeX toolchain into the bootstrap release, then writing, checking and tracing the next release's specification with it.}
+\reqexpect{refine}{UC-SCOPE.BOOTSTRAP-04}{Show the reqman development team taking this specification over from the LaTeX toolchain into the bootstrap release, then writing, checking and tracing the next release's specification with it.}
 \end{requirement}
 
 \begin{requirement}{HLR-SCOPE.SELFHOST-01}[draft][stakeholderRequirement]{Self-hosted specification}
@@ -255,8 +255,11 @@ agents write in the text format of the specification, a format that a
 decision will choose.
 
 \reqexpect{refine}{UC-EDIT.ARTIFACT-03}{Show an author adding an artifact, and altering another, in a client: setting their attributes, writing their bodies, relating them to other artifacts and declaring their coverage, without writing markup.}
+\reqexpect{refine}{UC-EDIT.RELATE-01}{Show an author adding an artifact and a relationship from the graph, where they see that the specification lacks them.}
 \reqexpect{deriveReqt}{FRE-EDIT.ATTRIBUTES-01}{Specify how a human user sets identifier, type, stereotype, status and title, choosing type, stereotype and status among the values the project allows.}
 \reqexpect{deriveReqt}{FRE-EDIT.LINKS-01}{Specify how a human user adds and removes relationships and coverage obligations by choosing their kind and their target or type, and writing their note or reason.}
+\reqexpect{deriveReqt}{FRE-EDIT.ONGRAPH-01}{Let a human user add a relationship on the graph, by a line from one artifact to the other.}
+\reqexpect{deriveReqt}{FRE-EDIT.STARTED-01}{Settle what a new artifact starts with when it is started from another one, or from an obligation that nothing meets.}
 \end{requirement}
 
 \begin{requirement}{HLR-EDIT.VALIDATE-01}[draft][stakeholderRequirement]{Validation while editing}
@@ -270,9 +273,11 @@ an edit and the display of its breaches is left to a derived performance
 requirement.
 
 \reqexpect{refine}{UC-EDIT.ARTIFACT-03}{Show the author seeing breaches of the model rules as they write, and removing them before they submit.}
+\reqexpect{refine}{UC-CHECK.MEND-01}{Show an author removing a breach that the specification holds already, and seeing in the edit that it is gone.}
 \reqexpect{deriveReqt}{FRE-EDIT.BREACHAT-01}{Specify where and how a breach is shown: at the part of the edited content that holds it, naming the rule breached.}
 \reqexpect{deriveReqt}{FRE-EDIT.BREACHWIDE-01}{Settle the reach of validation: breaches that the edit brings in through other artifacts, such as a cycle of relationships or a reference to an artifact removed meanwhile, are shown too.}
 \reqexpect{deriveReqt}{FRE-EDIT.BROKEN-01}{Settle which edits are refused rather than shown as breaches: those that would keep the specification from being read or published.}
+\reqexpect{deriveReqt}{FRE-EDIT.EFFECT-01}{Show also what saving the edit would do: the identifier that the artifact would have, the references that would follow it, and the breaches that it would settle.}
 \reqcover{deriveReqt}{REQ}
 \end{requirement}
 
@@ -299,6 +304,56 @@ depends on, whose identifier or title contains the text typed so far.
 \reqexpect{deriveReqt}{FRE-EDIT.PICK-01}{Settle what picking an offered artifact inserts: a reference to its current version.}
 \end{requirement}
 
+\begin{requirement}{HLR-EDIT.PREVIEW-01}[draft][stakeholderRequirement]{Body previewed while edited}
+WHILE a human user edits the body of an artifact, reqman shall display the
+body as its readers will see it, its diagrams drawn.
+
+\emph{Rationale:} a body is written as text, and so are its diagrams
+(\reqref{FRE-EDIT.DIAGRAM-01}). From the source of a sequence diagram,
+nobody reads whether it shows what its author meant. With the predecessor,
+an author builds the whole document to see that.
+
+\reqexpect{refine}{UC-EDIT.DIAGRAM-01}{Show an author changing a diagram of a body, and seeing at each change what its readers will see.}
+\reqexpect{deriveReqt}{FRE-EDIT.BESIDE-01}{Settle where the diagram that the author works on shows: beside its source, drawn again as the source changes.}
+\reqexpect{deriveReqt}{FRE-EDIT.DRAWSTOP-01}{Settle what shows while a diagram cannot be drawn: the reason, at the line of the source that it concerns, and the last picture that could be drawn.}
+\reqexpect{deriveReqt}{FRE-EDIT.TOSOURCE-01}{Lead the author from a part of the picture to the line of the source that draws it.}
+\end{requirement}
+
+\begin{requirement}{HLR-EDIT.KEPT-01}[draft][stakeholderRequirement]{Unsaved edits kept}
+IF a client stops while it holds an unsaved edit, THEN reqman shall show the
+edit again, as its user left it, when that user next opens the project in
+the client.
+
+An edit is unsaved as long as the client alone holds it: no change set, and
+no file of the repository, has it yet.
+
+\emph{Rationale:} a browser closes a page, a workstation restarts, a session
+ends. An author who has written for an hour must not lose that hour to it.
+
+\reqexpect{refine}{UC-EDIT.RECOVER-01}{Show an author who was interrupted coming back to the edits that they had not saved.}
+\reqexpect{deriveReqt}{FRE-EDIT.KEPTLIST-01}{Let the author see which unsaved edits a client holds, and go to each.}
+\reqexpect{deriveReqt}{FRE-EDIT.KEPTOWN-01}{Settle to whom a client shows the unsaved edits that it keeps: to the user who made them, and to nobody else.}
+\end{requirement}
+
+\begin{requirement}{HLR-EDIT.UNDO-01}[draft][stakeholderRequirement]{Saved edits undone}
+WHEN a human user undoes an edit that they saved, reqman shall give the
+specification back what it held before the edit, the updates that the edit
+brought to other artifacts included.
+
+An edit can be undone until the change set that holds it is submitted. What
+an accepted change set altered, a later one alters again.
+
+\emph{Rationale:} one edit can change several files, since the references to
+an altered artifact follow its new version
+(\reqref{HLR-IMPACT.REFERENCES-01}). An author who takes an edit back by
+hand leaves some of them behind. One who can undo it dares to try.
+
+\reqexpect{refine}{UC-EDIT.RECOVER-01}{Show an author finding that an edit they saved was a mistake, and undoing it.}
+\reqexpect{deriveReqt}{FRE-EDIT.UNDODEPTH-01}{Settle how far back an author can go: through the last hundred edits that they saved, the latest first.}
+\reqexpect{deriveReqt}{FRE-EDIT.REDO-01}{Let an author make again the edit that they undid, as long as they have saved no other.}
+\reqexpect{deriveReqt}{FRE-EDIT.UNDOGUARD-01}{Settle what happens when somebody has changed since what the edit wrote: reqman refuses to undo it, and overwrites nothing.}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Consistency Checks}
 
@@ -311,6 +366,7 @@ This includes obligations that name an artifact not yet written: together,
 they are the plan of the artifacts still to write.
 
 \reqexpect{refine}{UC-CHECK.AUDIT-01}{Show a user, human or agent, requesting the checks of a specification and working through the unmet obligations and the plan of artifacts still to write.}
+\reqexpect{refine}{UC-EDIT.RELATE-01}{Show an author writing the artifact that an unmet obligation asks for.}
 \reqexpect{deriveReqt}{FRE-CHECK.UNMET-01}{Specify each entry of the report (the declaring artifact, the relationship kind, and the type or named artifact required), and settle that the obligations of deprecated artifacts are left out.}
 \reqexpect{deriveReqt}{FRE-CHECK.PLAN-01}{Specify the plan: each artifact that obligations name but the specification does not yet hold, with every obligation that names it and the note of each.}
 \end{requirement}
@@ -332,10 +388,13 @@ kind as the Refinement Model describes, and forbid a cycle of deriveReqt and
 refine relationships, a copy whose title or body differs from its master's,
 and an artifact with neither a relationship nor a coverage obligation.
 
+\reqexpect{refine}{UC-CHECK.MEND-01}{Show an author going from the list of the breaches to one of them, seeing the artifacts that it lies between, and removing it.}
 \reqexpect{deriveReqt}{FRE-CHECK.ROLES-01}{Report each relationship whose source or target plays a role that the rules do not allow for its kind, the role of an artifact being that of its type (FRE-MODEL.TYPEROLE-01).}
 \reqexpect{deriveReqt}{FRE-CHECK.CYCLE-01}{Specify how a cycle of deriveReqt and refine relationships is reported: with the artifacts and relationships along it.}
 \reqexpect{deriveReqt}{FRE-CHECK.COPYDIFF-01}{Specify how a copy that differs from its master is reported: with the differences.}
 \reqexpect{deriveReqt}{FRE-CHECK.ORPHAN-01}{Settle what an artifact with neither a relationship nor a coverage obligation is: the source of no relationship, the target of none, and without an obligation or a terminal marker.}
+\reqexpect{deriveReqt}{FRE-CHECK.INVOLVED-01}{Name in each breach every artifact that has a part in it, since an author can only mend what lies between artifacts that they know.}
+\reqexpect{deriveReqt}{FRE-CHECK.GOTO-01}{Lead from a breach in a list to the place where it lies.}
 \end{requirement}
 
 \begin{requirement}{HLR-CHECK.QUALITY-01}[draft][stakeholderRequirement]{Mechanical writing checks}
@@ -460,6 +519,7 @@ identifiers (\reqref{HLR-MODULE.UPGRADE-01}).
 
 \reqexpect{deriveReqt}{FRE-IMPACT.REFSHOWN-01}{Show the reference updates that reqman makes in a change set apart from the edits of its author, so that a reviewer can tell the two apart.}
 \reqexpect{deriveReqt}{FRE-IMPACT.REFPAST-01}{Settle that earlier versions and releases keep the references they held: only the current state of the specification is updated.}
+\reqexpect{deriveReqt}{FRE-EDIT.EFFECT-01}{Tell the author, before the edit is saved, how many references would follow it.}
 \end{requirement}
 
 \begin{requirement}{HLR-IMPACT.COPIES-01}[draft][stakeholderRequirement]{Propagation to copies}
@@ -590,7 +650,42 @@ whether it is suspect or in an open conflict, and whether each of its
 coverage obligations is met.
 
 \reqexpect{deriveReqt}{FRE-VIEW.NOCOLOUR-01}{Make each mark readable without colour, by a shape or a word as well.}
-\reqexpect{deriveReqt}{FRE-VIEW.MARKFILTER-01}{Let the user restrict the graph to the artifacts that carry a chosen mark: a status, suspect, in an open conflict, or with an unmet obligation.}
+\reqexpect{deriveReqt}{FRE-VIEW.MARKFILTER-02}{Let the user restrict the graph to the artifacts that carry a chosen mark: a status, suspect, in an open conflict, or with an unmet obligation.}
+\end{requirement}
+
+\begin{requirement}{HLR-VIEW.NAVIGATE-01}[draft][stakeholderRequirement]{Navigation between artifacts}
+WHEN a human user selects an artifact in a place where a client names it,
+reqman shall display that artifact.
+
+A client names an artifact on a graph, in the text of another one, at the end
+of a relationship, in a list, and in the message of a breach.
+
+\emph{Rationale:} the stakeholder asks to edit the requirements and to
+navigate between them with a graph. The graph shows the neighbours of an
+artifact, and a reader meets others by name in what they read.
+
+\reqexpect{refine}{UC-VIEW.READ-01}{Show a reader going from artifact to artifact by the names that they meet, and coming back.}
+\reqexpect{deriveReqt}{FRE-VIEW.FOLLOW-01}{Keep the graph with the reader: an artifact opened elsewhere shows on it too.}
+\reqexpect{deriveReqt}{FRE-VIEW.ADDRESS-01}{Give each view an address, so that a reader can go back to it, keep it, or send it to somebody.}
+\reqexpect{deriveReqt}{FRE-VIEW.KEYS-01}{Let a user go between artifacts with the keyboard alone.}
+\end{requirement}
+
+\begin{requirement}{HLR-VIEW.READ-01}[draft][stakeholderRequirement]{Reading in document order}
+reqman shall let a human user read a project's specification in a client in
+the order of its document, section by section, each with its text and its
+artifacts.
+
+\emph{Rationale:} the graph shows what depends on what. The order of the
+document is its authors' account of it: the text of a section introduces the
+artifacts that it places (\reqref{HLR-MODEL.NARRATIVE-01}). A reader who is
+new to a specification starts there, and should need no published document
+to do so.
+
+\reqexpect{refine}{UC-VIEW.READ-01}{Show a reader reading a section of a specification and its artifacts, its diagrams and figures included.}
+\reqexpect{deriveReqt}{FRE-VIEW.OUTLINE-01}{Show the order of the document: the outline of its sections, each with its artifacts.}
+\reqexpect{deriveReqt}{FRE-VIEW.PICTURES-01}{Settle how a diagram shows in a text that is read: drawn, in its place.}
+\reqexpect{deriveReqt}{FRE-VIEW.LARGE-01}{Let the reader see a diagram larger than the column of its text allows.}
+\reqexpect{deriveReqt}{FRE-VIEW.REFNAMES-01}{Settle how a reference to a figure, a table or a section reads where it has no number.}
 \end{requirement}
 
 \begin{requirement}{HLR-VIEW.DOCUMENT-01}[draft][stakeholderRequirement]{Published specification}
@@ -1216,6 +1311,7 @@ account can accompany the pull request that carries the change
 \reqexpect{deriveReqt}{FRE-COLLAB.DIGESTPR-01}{Attach the same account, artifact by artifact, to the pull request that carries a change of the specification in its repository.}
 \reqexpect{deriveReqt}{FRE-COLLAB.DIGESTORDER-01}{Settle the order of the account: along the refinement chain, the most abstract artifact first.}
 \reqexpect{deriveReqt}{FRE-COLLAB.DIGESTPARTS-01}{Show apart, for each artifact, the changes of its status, relationships and obligations, and those of its text.}
+\reqexpect{deriveReqt}{FRE-VIEW.CHANGEMARKS-01}{Show on a graph too what a change set does: what it adds and alters, the breaches that it brings in, and the dependents that it would make suspect.}
 \end{requirement}
 
 \begin{requirement}{HLR-COLLAB.CONCURRENT-01}[draft][stakeholderRequirement]{No lost concurrent edits}
@@ -1281,6 +1377,7 @@ a specification; from a later release the service holds one too
 \reqexpect{deriveReqt}{FRE-INTEROP.EDITABLE-01}{Keep the files readable and editable in a text editor, so that developers and agents can change the specification outside reqman (HLR-INTEROP.EXTERNAL-01).}
 \reqexpect{deriveReqt}{FRE-EDIT.INPLACE-01}{Settle what writing an edit does to the artifact that it alters: only the passages that state what the edit changes are rewritten, and comments and layout stay.}
 \reqexpect{deriveReqt}{FRE-EDIT.ADDITIONS-01}{Settle how what an edit adds is laid out: as the specification lays out the rest, since each project has its own way of writing.}
+\reqexpect{deriveReqt}{FRE-INTEROP.NOTICED-01}{Settle what a client does when the files that it displays change outside reqman: it displays what they then hold.}
 \reqexpect{satisfy}{ADR-INTEROP.FORMAT-02}{Choose the text format of a specification in a repository. Candidates include the reqman.sty LaTeX format, Markdown with structured front matter, and a purpose-built language; the requirements-as-code appendix surveys the formats in use.}
 \reqexpect{satisfy}{ADR-ARCH.STORAGE-03}{Decide how reqman reads and writes a specification in its repository while the repository holds the only copy, including what is not text of the specification: suspect marks, conflicts, reviews, findings, threads and provenance.}
 \end{requirement}
@@ -1333,7 +1430,7 @@ document, and how other projects that use the predecessor toolchain move to
 reqman. What the import cannot keep, it reports
 (\reqref{HLR-INTEROP.LOSSES-02}).
 
-\reqexpect{refine}{UC-INTEROP.IMPORT-02}{Show a project's maintainer importing a specification written with reqman.sty, reading the losses reported, and comparing the result with the predecessor's tracing report.}
+\reqexpect{refine}{UC-INTEROP.IMPORT-03}{Show a project's maintainer importing a specification written with reqman.sty, reading the losses reported, and comparing the result with the predecessor's tracing report.}
 \reqexpect{deriveReqt}{FRE-INTEROP.IMPORTLINKS-01}{Import also the links kept outside the document: the hand-written file of external links, and the implementation markers in the source code.}
 \reqexpect{deriveReqt}{FRE-INTEROP.IMPORTSAME-02}{Settle how an import is known to be faithful: reqman's checks of the imported specification report what the predecessor's tracing report reports.}
 \end{requirement}
@@ -1439,6 +1536,20 @@ reserve.
 
 \reqcover{deriveReqt}{REQ}
 \reqcover{satisfy}{ADR}
+\end{requirement}
+
+\begin{requirement}{HLR-ARCH.PHONE-01}[draft][stakeholderRequirement]{Web client on a phone}
+The web client shall let a human user perform on the touch screen of a phone
+every operation that it offers.
+
+\emph{Rationale:} the stakeholder asks to reach a specification from a
+phone. The window of a phone is a fraction as wide as a workstation's, and a
+finger neither hovers nor has a second button.
+
+\reqexpect{refine}{UC-TENANT.REMOTE-01}{Show a developer reading and editing a specification from a phone.}
+\reqexpect{deriveReqt}{REQ-ARCH.NARROW-01}{Settle the narrowest window in which the web client offers its operations.}
+\reqexpect{deriveReqt}{REQ-ARCH.TOUCH-01}{Settle that no operation takes more than a finger.}
+\reqexpect{satisfy}{ADR-VIEW.WORKSPACE-01}{Decide how the parts of a client that stand side by side on a workstation share the window of a phone.}
 \end{requirement}
 
 \begin{requirement}{HLR-ARCH.ONECODE-01}[draft][designConstraint]{One code base for both clients}

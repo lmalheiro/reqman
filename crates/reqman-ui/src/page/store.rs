@@ -2,6 +2,9 @@
 //! every part of the page reads, and the actions that change them.
 
 // IMP-UI.SHARE-01: satisfy FDS-TENANT.ENTRY-01 step 7: no edit offered to a reader, the role asked for again, and the unsaved edits of each user kept apart; navigator.rs shows who is signed in
+// IMP-UI.WORKSPACE-01: satisfy SDS-VIEW.WORKSPACE-01 the store; the address is in route.rs, the list in navigator.rs, the middle in graph.rs, overlay.rs and drawing.rs, the panel in reader.rs and editor.rs, and the bar and the keys in mod.rs
+// IMP-UI.NAVIGATE-01: satisfy FDS-VIEW.NAVIGATE-01 steps 1 to 4, 6 and 7, and the failures; step 5 is in scene.rs and graph.rs
+// IMP-UI.KEEP-01: satisfy FDS-EDIT.KEEP-01 the keeping; the undoing is in the session of reqman-editor
 
 use super::drawing::Drawings;
 use super::net::{self, Failure};

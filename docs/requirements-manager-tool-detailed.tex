@@ -145,6 +145,7 @@ repository do. The desktop client works on a local clone
 \satisfy{HLR-ARCH.TIERS-01}
 \satisfy{HLR-ARCH.DURABLE-01}
 \satisfy{FRE-AGENT.REPOPROV-01}
+\satisfy{FRE-INTEROP.NOTICED-01}
 \trace{ADR-ARCH.TIERS-01}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
@@ -788,6 +789,158 @@ the edit states, and the service writes the files.
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
+\begin{requirement}{ADR-EDIT.PREVIEW-01}[draft][designConstraint]{Diagram at the cursor drawn}
+\textbf{Decision:} while an author edits a body, the client draws the
+diagram that their cursor is in, again after each change.
+\begin{itemize}
+  \item The picture is the one that LaTeX draws
+    (\reqref{ADR-INTEROP.FORMAT-02}), so the author sees what the document
+    will hold. It takes the place of the graph, and gives it back once the
+    cursor leaves the diagram (\reqref{FRE-EDIT.BESIDE-01}).
+  \item While LaTeX cannot draw the source, the last picture stays, shown as
+    out of date, and LaTeX's message stands at the line where it stopped
+    (\reqref{FRE-EDIT.DRAWSTOP-01}).
+  \item LaTeX tells of each text in the picture which line of the source it
+    comes from. Selecting the text moves the cursor to that line, and the
+    cursor's line has its texts in the picture outlined
+    (\reqref{FRE-EDIT.TOSOURCE-01}).
+  \item Where a body or a section is read, the same pictures stand at their
+    places in the text (\reqref{FRE-VIEW.PICTURES-01}), and a reference to a
+    figure, a table or a section shows the opening words of its caption or
+    title (\reqref{FRE-VIEW.REFNAMES-01}).
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-EDIT.PREVIEW-01} and \reqref{HLR-VIEW.READ-01}.
+A body is LaTeX, and most diagrams in it are sequence diagrams, whose source
+does not look like what it draws.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A button that previews a diagram: simple, but one more step after
+    each change, which is when the author needs the picture.
+  \item The page of the PDF beside the text, as editors for LaTeX show it:
+    exact in everything, but it takes a run over the whole document at each
+    change, and the author looks for the diagram on the page.
+  \item Diagrams drawn in the page by a JavaScript library: at once, and
+    without LaTeX, but not as the document shows them, or from a source that
+    is not LaTeX.
+\end{itemize}
+
+\textbf{Consequences:} the service runs LaTeX on what an author types, which
+\reqref{REQ-INTEROP.SANDBOX-01} confines. A diagram that was drawn before
+shows at once, and a changed one takes a run of LaTeX. Where the service's
+machine has no LaTeX, the client shows the source of each diagram.
+
+\satisfy{FRE-EDIT.BESIDE-01}
+\satisfy{FRE-EDIT.DRAWSTOP-01}
+\satisfy{FRE-EDIT.TOSOURCE-01}
+\satisfy{FRE-VIEW.PICTURES-01}
+\satisfy{FRE-VIEW.REFNAMES-01}
+\trace{ADR-EDIT.EDITOR-02}
+\trace{ADR-INTEROP.FORMAT-02}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-EDIT.PROPOSE-01}[draft][designConstraint]{Proposals from the spec's habits}
+\textbf{Decision:} reqman proposes what a new artifact or a new relationship
+starts with from what most artifacts of the specification do, and writes
+nothing until the author saves it.
+\begin{itemize}
+  \item Between two artifacts, it proposes the kind and the direction that
+    most relationships between their two types have
+    (\reqref{FRE-EDIT.ONGRAPH-01}).
+  \item For a new artifact, it proposes the obligations that most artifacts
+    of its type declare, and the place after the last artifact of its type
+    and domain. If the new artifact answers another one, it takes that one's
+    SUBID, where no artifact of its type has it
+    (\reqref{FRE-EDIT.STARTED-01}).
+  \item A proposal opens in the same form as any edit, where the author
+    changes, saves or discards it.
+\end{itemize}
+
+\textbf{Context:} a specification has habits that no rule states: a design
+satisfies the decisions, a test case verifies the design, and each takes the
+name of what it answers. Two specifications do not have the same ones.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A template for each type, in the project file: exact, but one more
+    thing to write and to keep in step, and missing from a specification
+    that has just been opened.
+  \item A question, as soon as the author draws a line, of which kind the
+    relationship is: never wrong, but asked each time, with nearly always
+    the same answer, when the form shows the kind and lets the author change
+    it.
+  \item Proposals from a language model: it could propose the text as well,
+    but not foreseeably, and not on a workstation alone. Agents propose text
+    through an interface of their own (\reqref{HLR-AGENT.ACCESS-01}).
+\end{itemize}
+
+\textbf{Consequences:} the proposals get better as a specification grows, and
+are poor in an empty one. reqman also proposes a habit that breaches a rule;
+the form then shows the breach (\reqref{FRE-EDIT.BREACHAT-01}).
+
+\satisfy{FRE-EDIT.ONGRAPH-01}
+\satisfy{FRE-EDIT.STARTED-01}
+\trace{ADR-EDIT.EDITOR-02}
+\trace{ADR-VIEW.GRAPH-01}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-EDIT.KEEP-01}[draft][designConstraint]{Drafts in the client, undo by text}
+\textbf{Decision:} an edit stays in the client that it is made in until its
+author saves it, and a saved one is undone by giving the files back the text
+that they held before it.
+\begin{itemize}
+  \item A moment after each change, the client writes its unsaved edits to
+    the storage that its host gives it, under the name of the specification
+    and of the user. It lists those of its user
+    (\reqref{FRE-EDIT.KEPTLIST-01}), shows those of no other
+    (\reqref{FRE-EDIT.KEPTOWN-01}), and forgets each once it is saved or
+    discarded.
+  \item With a change set that is being written, the service keeps, for each
+    of its author's last hundred edits, the texts of the files that the edit
+    wrote, as they were before it and after it. Undoing the edit writes the
+    earlier texts (\reqref{FRE-EDIT.UNDODEPTH-01}), and making it again the
+    later ones (\reqref{FRE-EDIT.REDO-01}).
+  \item It writes neither if one of the files no longer holds what the edit
+    left in it (\reqref{FRE-EDIT.UNDOGUARD-01}).
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-EDIT.KEPT-01} and \reqref{HLR-EDIT.UNDO-01}.
+What an author is typing is incomplete most of the time: half an identifier,
+an open brace. What they have saved is text in a clone of the repository,
+where developers, agents and Git work as well.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item Each change saved at once, as editors on the web do: nothing to keep
+    in the client, but the clone would hold half-written artifacts, and the
+    references would follow versions that the author never meant.
+  \item Unsaved edits kept by the service: they would follow their author to
+    another machine, but each pause in the typing would cross the network,
+    and nothing would be kept while the connection is down.
+  \item Undoing by the opposite of each edit: possible even after another
+    change of the same file, but comments and line breaks would not come back
+    by themselves, and a mistake in it would show to nobody.
+  \item Undoing through Git, with a commit for each edit: nothing to keep,
+    but the commits of a clone are its developer's own.
+\end{itemize}
+
+\textbf{Consequences:} an unsaved edit waits on the machine where it was
+made, and is lost with the browser's storage. Once another program has
+changed a file, an edit of that file is undone with Git or by hand.
+
+\satisfy{FRE-EDIT.KEPTLIST-01}
+\satisfy{FRE-EDIT.KEPTOWN-01}
+\satisfy{FRE-EDIT.UNDODEPTH-01}
+\satisfy{FRE-EDIT.REDO-01}
+\satisfy{FRE-EDIT.UNDOGUARD-01}
+\trace{ADR-EDIT.INPLACE-01}
+\trace{ADR-COLLAB.CHANGESETS-01}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Consistency Checks}
 
@@ -919,6 +1072,7 @@ integration compares the breaches of two revisions
 \satisfy{FRE-CHECK.ORPHAN-01}
 \satisfy{FRE-CHECK.WORDS-01}
 \satisfy{FRE-CHECK.OPEN-01}
+\satisfy{FRE-CHECK.INVOLVED-01}
 \trace{ADR-CHECK.RULES-01}
 \reqcover{satisfy}{SDS}
 \end{requirement}
@@ -1172,6 +1326,7 @@ change set show both kinds, labelled (\reqref{ADR-MODEL.DIFF-02}).
 \satisfy{FRE-MODULE.UPREFS-01}
 \satisfy{FRE-MODULE.UPREMOVED-01}
 \satisfy{FRE-INTEROP.FIXUP-01}
+\satisfy{FRE-EDIT.EFFECT-01}
 \trace{ADR-MODEL.CORE-02}
 \trace{ADR-MODEL.LOG-02}
 \reqcover{satisfy}{FDS}
@@ -1205,7 +1360,7 @@ computes.
   \item Filters hide and show the artifacts of chosen types and the
     relationships of chosen kinds (\reqref{FRE-VIEW.FILTER-01}), and keep
     only the artifacts that carry a chosen mark
-    (\reqref{FRE-VIEW.MARKFILTER-01}). A focus keeps the chain up from an
+    (\reqref{FRE-VIEW.MARKFILTER-02}). A focus keeps the chain up from an
     artifact, down from it, or both (\reqref{FRE-VIEW.DIRECTION-01}). A
     search brings its matches into view one after the other
     (\reqref{FRE-VIEW.MATCHES-01}).
@@ -1251,9 +1406,71 @@ measures. The layout and the drawing also serve the diagrams of documents
 \satisfy{FRE-VIEW.DRILLDOWN-01}
 \satisfy{FRE-VIEW.CROSSLINKS-01}
 \satisfy{FRE-VIEW.NOCOLOUR-01}
-\satisfy{FRE-VIEW.MARKFILTER-01}
+\satisfy{FRE-VIEW.MARKFILTER-02}
+\satisfy{FRE-VIEW.CHANGEMARKS-01}
 \satisfy{FRE-TEST.MARK-01}
 \trace{ADR-ARCH.CLIENTS-01}
+\reqcover{satisfy}{SDS}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-VIEW.WORKSPACE-01}[draft][designConstraint]{One page of three parts}
+\textbf{Decision:} a client displays a project on one page, in three parts
+that stay in step.
+\begin{itemize}
+  \item On the left are the ways into the specification: a search, the
+    unsaved edits, and the outline of the document
+    (\reqref{FRE-VIEW.OUTLINE-01}), whose place the changes or the breaches
+    can take. In the middle is the graph. On the right is what the user has
+    opened: an artifact, a section, the relationships between two domains, or
+    the form of an edit.
+  \item Wherever an artifact is named, selecting the name opens it on the
+    right, and the graph turns to it (\reqref{FRE-VIEW.FOLLOW-01}). A breach
+    opens with its place in view (\reqref{FRE-CHECK.GOTO-01}). A diagram that
+    is shown large takes the place of the graph until the user closes it
+    (\reqref{FRE-VIEW.LARGE-01}).
+  \item The address of the page says what the graph covers and what is open
+    (\reqref{FRE-VIEW.ADDRESS-01}), so the back button, the history and the
+    bookmarks of a browser work as on any page.
+  \item In a window too narrow for three parts, the page shows one at a time,
+    and a bar that leads to the others. Each action brings to the front the
+    part where its outcome shows.
+  \item Each operation has a control that a finger and the keyboard reach.
+    Shortcuts, double clicks, the second button and dragging only shorten the
+    way (\reqref{FRE-VIEW.KEYS-01}).
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-VIEW.NAVIGATE-01}, \reqref{HLR-VIEW.READ-01}
+and \reqref{HLR-ARCH.PHONE-01}. The three parts answer what there is, where
+it stands, and what it says. A user goes from one question to the next all
+the time.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A page for each artifact, as issue trackers have: easy to link to and
+    to fit to a phone, but at each step the reader loses the graph.
+  \item Windows that the user arranges, as in an editor for code: room for
+    every habit, but more to learn, to keep and to test, and no help on a
+    phone.
+  \item A client of its own for phones: made for their screens, but each
+    operation would be written twice.
+\end{itemize}
+
+\textbf{Consequences:} \reqref{REQ-ARCH.NARROW-01} and
+\reqref{REQ-ARCH.TOUCH-01} bind each view that is added to a client. An
+address names artifacts without their versions, so it still leads to an
+artifact that has taken a new one. It holds neither the filters nor the
+zoom.
+
+\satisfy{FRE-VIEW.FOLLOW-01}
+\satisfy{FRE-VIEW.ADDRESS-01}
+\satisfy{FRE-VIEW.KEYS-01}
+\satisfy{FRE-VIEW.OUTLINE-01}
+\satisfy{FRE-VIEW.LARGE-01}
+\satisfy{FRE-CHECK.GOTO-01}
+\satisfy{HLR-ARCH.PHONE-01}
+\trace{ADR-ARCH.CLIENTS-01}
+\trace{ADR-VIEW.GRAPH-01}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -2282,7 +2499,7 @@ reading its LaTeX sources as they are, and adds to them only a project file.
 
 \textbf{Context:} \reqref{HLR-INTEROP.IMPORT-01} and
 \reqref{HLR-INTEROP.LOSSES-02}. This specification is the first to be
-imported, by the bootstrap release (\reqref{UC-SCOPE.BOOTSTRAP-03}).
+imported, by the bootstrap release (\reqref{UC-SCOPE.BOOTSTRAP-04}).
 
 \textbf{Alternatives:}
 \begin{itemize}
@@ -3015,6 +3232,37 @@ front end needs WebAssembly and WebGL2, which all four provide
 
 \deriveReqt{HLR-ARCH.WEB-01}
 \deriveReqt{ADR-ARCH.CLIENTS-01}
+\reqcover{satisfy}{SDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-ARCH.NARROW-01}[draft][requirement]{A window of 320 pixels}
+The web client shall offer every operation that it has in a window 320 CSS
+pixels wide, without the user scrolling the page sideways.
+
+\emph{Rationale:} 320 CSS pixels is the width down to which the Web Content
+Accessibility Guidelines, version 2.2, ask content to reflow (success
+criterion 1.4.10). Phones in use are as wide or wider, and so is a window of
+1280 pixels on a workstation whose user zooms its page to 400 per cent.
+Graphs, diagrams and tables need two directions, and scroll or pan in their
+own frames. The figure is an assumed answer
+(\hyperref[sec:open-questions]{Open Questions}).
+
+\deriveReqt{HLR-ARCH.PHONE-01}
+\deriveReqt{ADR-VIEW.WORKSPACE-01}
+\reqcover{satisfy}{SDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-ARCH.TOUCH-01}[draft][requirement]{Operations by touch alone}
+The web client shall offer every operation that it has to a human user whose
+only pointer is a finger on a touch screen.
+
+No operation then depends on a pointer that hovers, on a second button, on a
+wheel, or on a key that the keyboard on the screen lacks.
+
+\deriveReqt{HLR-ARCH.PHONE-01}
+\deriveReqt{ADR-VIEW.WORKSPACE-01}
 \reqcover{satisfy}{SDS}
 \reqcover{verify}{TC}
 \end{requirement}

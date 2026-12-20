@@ -36,7 +36,7 @@ alternative flows that branch from its steps, and the outcome. The steps say
 what the actors do and what reqman does in response; the requirements the
 use case refines say what reqman must do.
 
-\begin{requirement}{UC-SCOPE.BOOTSTRAP-03}[draft][useCase]{Develop reqman with reqman}
+\begin{requirement}{UC-SCOPE.BOOTSTRAP-04}[draft][useCase]{Develop reqman with reqman}
 The reqman development team takes this specification over from the LaTeX
 toolchain into the bootstrap release, and specifies the next release with
 it.
@@ -51,7 +51,7 @@ repository, written with \texttt{reqman.sty}.
 \textbf{Main flow:}
 \begin{enumerate}
   \item A developer imports this specification into a project of the
-    bootstrap release (\reqref{UC-INTEROP.IMPORT-02}), and compares the
+    bootstrap release (\reqref{UC-INTEROP.IMPORT-03}), and compares the
     result with the predecessor's tracing report.
   \item The sources stay in the repository as they are, in the text format
     that the bootstrap release reads and writes. From then on, the developers
@@ -71,8 +71,9 @@ repository, written with \texttt{reqman.sty}.
 \textbf{Alternative flows:}
 \begin{itemize}
     \item At step 1, the import reports constructs that reqman's text format
-    cannot express, such as a macro that this document defines. The developers
-    rewrite them in reqman's text format before going on.
+    cannot express, such as a macro that this document defines. They stay in
+    the sources, and the developers rewrite those that readers of the clients
+    should see otherwise.
 \end{itemize}
 
 \textbf{Outcome:} the next release of reqman is specified, checked and
@@ -208,6 +209,132 @@ bodies only.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{UC-EDIT.RELATE-01}[draft][useCase]{Fill a gap from the graph}
+An author finds on the graph what a specification lacks, and adds it from
+there.
+
+\textbf{Actor:} an author, a human user.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The author restricts the graph to the artifacts with an unmet
+    obligation, and selects one. reqman displays it, with the obligation that
+    nothing meets.
+  \item The author starts from that obligation the artifact that is to meet it.
+    reqman opens a new artifact, and proposes what the project's artifacts of
+    that type usually have: its relationship to the first artifact, its SUBID,
+    its own obligations and its place in the document.
+  \item The author writes the title and the body, changes what the proposal got
+    wrong, and saves the artifact. The obligation is met, and the graph shows
+    the new artifact beside the first.
+  \item On the graph, the author sees that an older artifact belongs with the
+    new one. They draw a line from one to the other. reqman opens for editing
+    the one that is to hold the relationship, and proposes the kind that
+    artifacts of these two types usually have.
+  \item The author keeps the kind. reqman tells what saving does: the artifact
+    keeps its version, since its text stays. The author saves it.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 4, the other artifact is not on the graph, or the author has no
+    pointer with which to draw a line. The author chooses to relate the first
+    artifact to another, and picks that one from any list, or from a search.
+\end{itemize}
+
+\textbf{Outcome:} the obligation is met and the two artifacts are related,
+and the author typed neither an identifier in full nor markup.
+
+\refine{HLR-EDIT.STRUCTURED-01}
+\refine{HLR-CHECK.COVERAGE-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{UC-EDIT.DIAGRAM-01}[draft][useCase]{Change a diagram}
+An author changes a sequence diagram in the body of an artifact, and sees at
+each change what its readers will see.
+
+\textbf{Actor:} an author, a human user.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The author displays the artifact, whose text shows the diagram drawn.
+    They select the diagram. reqman shows it alone, and the author zooms in on
+    the part that they mean to change.
+  \item The author chooses to edit it. reqman opens the artifact for editing
+    with the cursor in the source of the diagram, and shows the diagram beside
+    the source.
+  \item The author selects a message in the picture. reqman moves the cursor to
+    the line of the source that draws the message.
+  \item The author changes that line and adds another. reqman draws the diagram
+    again after each change.
+  \item The author misspells a macro. reqman says so at the line, and goes on
+    showing the last picture. The author corrects the line, and the picture
+    follows.
+  \item The author saves the edit. reqman displays the artifact with the diagram
+    as changed.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 2, the author moves the cursor to the source of another diagram
+    of the body. reqman shows that one. They move it to a paragraph, and
+    reqman shows the graph again.
+  \item The machine lacks a program that drawing takes. reqman shows the source
+    of each diagram in its place, and names what is missing. The author edits
+    and saves the artifact as before.
+\end{itemize}
+
+\textbf{Outcome:} the diagram shows what the author meant, and they saw so
+without building the document.
+
+\refine{HLR-EDIT.PREVIEW-01}
+\refine{HLR-EDIT.RICH-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{UC-EDIT.RECOVER-01}[draft][useCase]{Resume an edit, and undo one}
+An author comes back to edits that were interrupted, and later finds that one
+they saved was a mistake.
+
+\textbf{Actor:} an author, a human user.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The author edits two artifacts, and has saved neither when the
+    workstation restarts.
+  \item The author opens the project again in the same client. reqman tells
+    that two unsaved edits are still open, and lists them.
+  \item The author goes to the first, finds it as they left it, completes it
+    and saves it. The artifact takes its next version, and the references to it
+    follow in three files.
+  \item The author goes to the second, and discards it.
+  \item The author finds that the edit they saved was wrong, and undoes it.
+    The three files hold again what they held before, and reqman names the edit
+    that it undid.
+  \item The author undoes the edit before that one too, sees that it was right,
+    and makes it again.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 2, another user opens the project in that client. reqman shows
+    them none of the author's unsaved edits.
+  \item At step 3, the artifact has changed meanwhile. reqman does not save the
+    edit: it shows the author the artifact as it now is beside theirs, and they
+    choose which text to go on from.
+  \item At step 5, somebody has changed one of the three files since. reqman
+    refuses to undo the edit, names the file, and changes none.
+\end{itemize}
+
+\textbf{Outcome:} nothing that the author wrote was lost, and nothing that
+they regret is left.
+
+\refine{HLR-EDIT.KEPT-01}
+\refine{HLR-EDIT.UNDO-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{UC-CHECK.AUDIT-01}[draft][useCase]{Audit a specification}
 A reviewer audits a specification, or part of it, against the project's
 rules.
@@ -250,6 +377,51 @@ removed, or recorded as an unmet obligation or an open finding.
 \refine{HLR-CHECK.COVERAGE-01}
 \refine{HLR-CHECK.QUALITY-01}
 \refine{HLR-CHECK.FINDINGS-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{UC-CHECK.MEND-01}[draft][useCase]{Mend a breach}
+An author goes through the breaches of a specification, and removes one.
+
+\textbf{Actor:} an author, a human user.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The author opens the list of the specification's breaches. reqman
+    groups them by rule, with the number of each, and says what each rule asks
+    for.
+  \item The author selects a breach of the roles that a relationship kind
+    joins. reqman displays the artifact with the breach in view. Its message
+    names the two artifacts, with the role of each, and the roles that the rule
+    allows.
+  \item The author selects the name of the other artifact, reads it, and goes
+    back.
+  \item The author chooses to mend the breach. reqman opens the artifact for
+    editing, with the relationship at fault in view.
+  \item The author gives the relationship another kind. reqman checks the edit,
+    and tells that it settles the breach and brings in none.
+  \item The author saves the edit, and the breach leaves the list.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 2, the breach lies between several artifacts, such as those
+    along a cycle. The message names them all, and each name leads to its
+    artifact.
+  \item At step 2, the breach lies in the source code: a citation of a version
+    that a later one supersedes. reqman names the file and the line and, where
+    the files are on the author's machine, opens them there in the editor
+    for code.
+  \item At step 3, the author finds that the project means such a relationship.
+    A maintainer allows the roles in the project's rules
+    (\reqref{UC-CHECK.RULES-01}), and all breaches of that sort leave the list.
+\end{itemize}
+
+\textbf{Outcome:} the breach is gone, and the author knew from the list alone
+where it lay and which artifacts had a part in it.
+
+\refine{HLR-CHECK.STRUCTURE-01}
+\refine{HLR-EDIT.VALIDATE-01}
 \reqcover{verify}{TC}
 \end{requirement}
 
@@ -483,6 +655,47 @@ artifacts around it.
 \refine{HLR-VIEW.SEARCH-01}
 \refine{HLR-VIEW.FOCUS-01}
 \refine{HLR-VIEW.DOMAIN-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{UC-VIEW.READ-01}[draft][useCase]{Read a specification}
+A reader reads a part of a specification in the order of its document, and
+goes from there to what it rests on.
+
+\textbf{Actors:} a reader, a human user; a colleague of theirs.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The reader opens a section in the outline of the document. reqman
+    displays the text of the section, and the outline lists the artifacts that
+    the section places.
+  \item The reader opens the first of these artifacts, reads it, and goes on to
+    the one after it.
+  \item In its text, the reader meets a reference to a figure, which reads as
+    the opening words of the figure's caption. They follow it. reqman displays
+    the text that holds the figure, with the figure in view.
+  \item The reader selects a diagram. reqman shows it alone, and the reader
+    zooms in on a part of it.
+  \item The reader goes back to the artifact, and selects one that it derives
+    from. reqman displays that one, and shows it on the graph.
+  \item The reader sends a colleague the address of this view. The colleague
+    opens it, and finds the same artifact beside the same graph.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item The reader reads on a phone. The client shows the outline, the graph or
+    the text, one at a time, and what the reader selects comes to the front.
+  \item The reader uses the keyboard alone. They search for an artifact, go to
+    its neighbours on the graph with the arrow keys, and open the one that
+    they reach.
+\end{itemize}
+
+\textbf{Outcome:} the reader has read the part in its authors' order, knows
+what it rests on, and can lead somebody else to the same place.
+
+\refine{HLR-VIEW.NAVIGATE-01}
+\refine{HLR-VIEW.READ-01}
 \reqcover{verify}{TC}
 \end{requirement}
 
@@ -1096,37 +1309,53 @@ one history.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{UC-INTEROP.IMPORT-02}[draft][useCase]{Import a LaTeX specification}
-A project's maintainer imports a specification written with
-\texttt{reqman.sty}.
+\begin{requirement}{UC-INTEROP.IMPORT-03}[draft][useCase]{Take over a LaTeX specification}
+A project's maintainer takes over with reqman a specification that was
+written with \texttt{reqman.sty}, where it is and as it is.
 
-\textbf{Actor:} a maintainer, a human user.
+\textbf{Actors:} a maintainer, a human user; an author.
 
 \textbf{Preconditions:} the specification builds with the predecessor
 toolchain, and its tracing report is at hand.
 
 \textbf{Main flow:}
 \begin{enumerate}
-  \item The maintainer requests the import of the specification.
-  \item reqman imports its artifact types, its narrative sections, and its
-    artifacts with their identifiers, types, stereotypes, statuses, titles,
-    relationships, obligations and bodies; and the links of its file of
-    external links and of the markers in its source code.
-    \item reqman reports each construct of a body or a section that its text
-    format cannot express, with the artifact or section, the construct's
-    place and what was kept in its stead, and keeps the original text with
-    it.
+  \item The maintainer opens the repository that holds the specification. reqman
+    reads its artifact types, its narrative sections, and its artifacts with
+    their identifiers, types, stereotypes, statuses, titles, relationships,
+    obligations and bodies; and the links of its file of external links and of
+    the markers in its source code. It changes no file.
+  \item reqman reports each construct of a body or a section that its text
+    format cannot express, with the artifact or section, the construct's place
+    and what readers see in its stead. The construct stays where it is.
   \item The maintainer requests reqman's checks, and compares them with the
     predecessor's tracing report: the same unmet obligations, unaccounted
     artifacts and orphans.
-    \item The maintainer rewrites the lost constructs in reqman's text format,
-    in a change set.
+  \item reqman also reports the relationships that its default rules do not
+    allow. Where the project means them, the maintainer sets its own rules
+    (\reqref{UC-CHECK.RULES-01}).
+  \item An author edits an artifact. In the repository, the maintainer sees that
+    only the lines that state the edit have changed, and that they are laid out
+    like the rest.
+  \item The project goes on building its document with the predecessor's
+    toolchain.
 \end{enumerate}
 
-\textbf{Outcome:} the specification lives in reqman, and nothing was lost
-unknowingly.
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 1, a file holds what reqman cannot read, such as an environment
+    that does not end. reqman names the file and the line. Once the maintainer
+    has corrected it in a text editor, reqman displays the specification.
+  \item At step 5, somebody changes the specification in a text editor
+    meanwhile. The client displays what the files then hold, and keeps the
+    author's unsaved edit.
+\end{itemize}
+
+\textbf{Outcome:} the project reads, checks and edits its specification with
+reqman, nothing was lost unknowingly, and it can stop doing so at any time.
 
 \refine{HLR-INTEROP.IMPORT-01}
+\refine{HLR-INTEROP.VCS-01}
 \reqcover{verify}{TC}
 \end{requirement}
 
@@ -1291,6 +1520,7 @@ colleague.
 by the people whom the developer named, and by nobody else.
 
 \refine{HLR-TENANT.REMOTE-01}
+\refine{HLR-ARCH.PHONE-01}
 \reqcover{verify}{TC}
 \end{requirement}
 
@@ -1601,6 +1831,43 @@ plain text.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FRE-EDIT.ONGRAPH-01}[draft][functionalRequirement]{Relationship drawn on the graph}
+WHEN a human user draws a line on a graph from one artifact to another,
+reqman shall propose a relationship between the two, in the artifact that is
+to hold it, open for editing.
+
+reqman proposes the kind and the direction that most relationships of the
+project between artifacts of those two types have. Where there is none, the
+relationship points from the first artifact to the second.
+
+\emph{Rationale:} an author sees on the graph which two artifacts belong
+together. Which of the two holds the relationship, and of what kind it is,
+follows from their types nearly every time.
+
+\deriveReqt{HLR-EDIT.STRUCTURED-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.STARTED-01}[draft][functionalRequirement]{New artifact started from another}
+WHEN a human user starts a new artifact from another one, or from an
+obligation that no artifact meets, reqman shall propose the new artifact's
+type, its relationship to the other one, its SUBID, its obligations and its
+place in the document.
+
+The type and the relationship are those that the obligation asks for, or
+those that the user chooses among the ones which most often point at
+artifacts of the other one's type. The obligations and the place are those
+that artifacts of the new one's type usually have.
+
+\emph{Rationale:} the artifacts of one type are alike in all but their text.
+What the author would otherwise copy from a neighbour, reqman can propose.
+
+\deriveReqt{HLR-EDIT.STRUCTURED-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{FRE-EDIT.BREACHAT-01}[draft][functionalRequirement]{Breaches shown where they are}
 reqman shall display each breach of a model rule in an edited artifact at the
 part of the content that holds it, naming the rule breached.
@@ -1619,6 +1886,24 @@ Such breaches include a cycle of deriveReqt and refine relationships that the
 edit closes, and a reference to an artifact that a change set accepted
 meanwhile removed.
 
+\deriveReqt{HLR-EDIT.VALIDATE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.EFFECT-01}[draft][functionalRequirement]{Effect shown before saving}
+WHILE a human user edits an artifact, reqman shall show what saving the edit
+would do: the identifier that the artifact would have, the number of
+references to it that would follow and of files that hold them, and the
+number of breaches that the edit would settle or bring in.
+
+\emph{Rationale:} an edit of one artifact reaches others, through the
+references that follow its version (\reqref{HLR-IMPACT.REFERENCES-01}) and
+through the rules that join artifacts (\reqref{HLR-EDIT.VALIDATE-01}). Its
+author decides whether to save it, and so must know how far it reaches
+first.
+
+\deriveReqt{HLR-IMPACT.REFERENCES-01}
 \deriveReqt{HLR-EDIT.VALIDATE-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
@@ -1658,6 +1943,47 @@ does: line by line in the repository (\reqref{HLR-INTEROP.VCS-01}), and
 readable by agents (\reqref{FRE-AGENT.DIAGRAMS-01}).
 
 \deriveReqt{HLR-EDIT.RICH-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.BESIDE-01}[draft][functionalRequirement]{Diagram drawn beside its source}
+WHILE the cursor of a human user who edits a body is in the source of a
+diagram, reqman shall show beside the source the diagram that it draws.
+
+\emph{Rationale:} the author needs to ask for nothing: the diagram that they
+are working on is the one that their cursor is in. It shows apart from the
+preview of the body, where it is as large as the author needs.
+
+\deriveReqt{HLR-EDIT.PREVIEW-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.DRAWSTOP-01}[draft][functionalRequirement]{Diagram that cannot be drawn}
+IF the source of a diagram that a human user edits cannot be drawn, THEN
+reqman shall show the reason at the line of the source that it concerns, and
+keep showing the last picture that the diagram had.
+
+\emph{Rationale:} half of what an author types cannot be drawn until the
+other half follows. A picture that went each time would take away what the
+author is working on.
+
+\deriveReqt{HLR-EDIT.PREVIEW-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.TOSOURCE-01}[draft][functionalRequirement]{From a picture to its source}
+WHEN a human user who edits a body selects a text in the picture of one of
+its diagrams, reqman shall move the cursor to the line of the source that
+draws the text.
+
+\emph{Rationale:} the source of a sequence diagram runs to a hundred lines
+and more, which do not look like what they draw. The author sees in the
+picture what to change.
+
+\deriveReqt{HLR-EDIT.PREVIEW-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1716,6 +2042,59 @@ the whole specification, and today an author finds it only when the document
 is built (\reqref{HLR-EDIT.STRUCTURED-01}).
 
 \deriveReqt{HLR-EDIT.VALIDATE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.KEPTLIST-01}[draft][functionalRequirement]{Unsaved edits listed}
+WHILE a client holds unsaved edits of its user, reqman shall list them, each
+leading to the artifact open for editing, as the user left it.
+
+\deriveReqt{HLR-EDIT.KEPT-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.KEPTOWN-01}[draft][functionalRequirement]{Unsaved edits of each user}
+reqman shall show an unsaved edit that a client keeps to no user but the one
+who made it.
+
+\emph{Rationale:} several people may use one browser, one after the other.
+An unsaved edit is nobody's business but its author's, and its text may
+quote what another user may not read.
+
+\deriveReqt{HLR-EDIT.KEPT-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.UNDODEPTH-01}[draft][functionalRequirement]{A hundred edits undone}
+reqman shall let a human user undo, one after the other, the last hundred
+edits that they saved in a project, the latest first.
+
+\deriveReqt{HLR-EDIT.UNDO-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.REDO-01}[draft][functionalRequirement]{Undone edit made again}
+WHILE a human user has saved no edit since they undid one, reqman shall let
+them make again the edit that they undid.
+
+\deriveReqt{HLR-EDIT.UNDO-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.UNDOGUARD-01}[draft][functionalRequirement]{No later change undone}
+IF what an edit wrote has changed since, THEN reqman shall refuse to undo
+the edit, and name the file that has changed.
+
+\emph{Rationale:} undoing gives files back the text that they held before
+the edit. Where somebody has changed one since, that would take away their
+change too.
+
+\deriveReqt{HLR-EDIT.UNDO-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1874,6 +2253,34 @@ finding. A breach reported by the rule's name alone leaves the author to
 find the words.
 
 \deriveReqt{HLR-CHECK.QUALITY-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-CHECK.INVOLVED-01}[draft][functionalRequirement]{Artifacts of a breach named}
+reqman shall name, in each breach that it reports, every artifact that has a
+part in the breach, by its identifier with its version.
+
+\emph{Rationale:} a relationship that a rule does not allow, a cycle or a
+copy that differs lies between artifacts. An artifact can have twenty
+relationships, so a breach reported on the artifact alone leaves its author
+to search for the one at fault. The stakeholder could not mend such a breach
+of another project's specification until the message named both ends.
+
+\deriveReqt{HLR-CHECK.STRUCTURE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-CHECK.GOTO-01}[draft][functionalRequirement]{From a breach to its place}
+WHEN a human user selects a breach in a client, reqman shall display the
+place where the breach lies: the attribute, the relationship, the obligation
+or the passage of the body of its artifact, or the text of its section.
+
+Of a breach in the source code, reqman names the file and the line. A client
+on the machine that holds the files opens them there.
+
+\deriveReqt{HLR-CHECK.STRUCTURE-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2353,12 +2760,122 @@ prints the graph in black and white, still reads every mark.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-VIEW.MARKFILTER-01}[draft][functionalRequirement]{Graph restricted by mark}
+\begin{requirement}{FRE-VIEW.CHANGEMARKS-01}[draft][functionalRequirement]{Changes marked on the graph}
+WHILE a project holds changes that are not accepted yet, reqman shall mark
+on a graph each artifact that they add, each whose title or body they alter,
+each whose status, relationships or obligations alone they change, each that
+they would make suspect, and each that breaches a rule.
+
+\emph{Rationale:} \reqref{HLR-COLLAB.DIGEST-01} has a change set reviewed
+artifact by artifact. On the graph, its author and its reviewer see where in
+the specification it lies, and whether the dependents of what it alters have
+been looked after.
+
+\deriveReqt{HLR-COLLAB.DIGEST-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.MARKFILTER-02}[draft][functionalRequirement]{Graph restricted by mark}
 reqman shall let a human user restrict the graph to the artifacts that carry
-a mark that the user chooses: a status, suspect, in an open conflict, or with
-an unmet coverage obligation.
+a mark that the user chooses: a status, suspect, in an open conflict, with an
+unmet coverage obligation, or one of the marks of
+\reqref{FRE-VIEW.CHANGEMARKS-01}.
 
 \deriveReqt{HLR-VIEW.STATUS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.FOLLOW-01}[draft][functionalRequirement]{Graph follows the reader}
+WHEN a client displays an artifact that its graph does not show, reqman shall
+turn the graph to one of the same extent that shows the artifact.
+
+The extent of a graph is the whole project, one domain, or what lies around
+one artifact up to a depth and in a direction
+(\reqref{FRE-VIEW.DIRECTION-01}). From the graph of domains, reqman turns to
+the graph of the artifact's domain.
+
+\emph{Rationale:} the graph stays the map of where the reader is, and the
+extent that they chose stays theirs.
+
+\deriveReqt{HLR-VIEW.NAVIGATE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.ADDRESS-01}[draft][functionalRequirement]{Address of each view}
+reqman shall give each view of a project in a client an address that, when a
+user opens it, displays the same view: the extent of the graph, and what is
+displayed beside it.
+
+\emph{Rationale:} a reader goes back through the addresses of the views they
+came by, keeps the one of a view that they need again, and sends it to a
+colleague, who then sees what they saw.
+
+\deriveReqt{HLR-VIEW.NAVIGATE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.KEYS-01}[draft][functionalRequirement]{Navigation by keyboard}
+reqman shall let a human user, with the keyboard alone, search for an
+artifact, go from an artifact on the graph to the nearest one in each
+direction, and open, edit and save an artifact.
+
+\emph{Rationale:} the hands of an author are on the keyboard, and some users
+cannot use a pointer.
+
+\deriveReqt{HLR-VIEW.NAVIGATE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.OUTLINE-01}[draft][functionalRequirement]{Outline of the document}
+reqman shall display in a client the outline of a specification: the titles
+of its narrative sections, nested and ordered as in its document, each
+opening to the artifacts that the section places.
+
+\deriveReqt{HLR-VIEW.READ-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.PICTURES-01}[draft][functionalRequirement]{Diagrams drawn in the text}
+WHEN a client displays a body or the text of a section that holds a diagram,
+reqman shall show the diagram drawn, at its place in the text.
+
+\emph{Rationale:} the published document shows it so
+(\reqref{FRE-EDIT.DIAGRAM-01}). The source of a diagram tells its reader
+nothing.
+
+\deriveReqt{HLR-VIEW.READ-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.LARGE-01}[draft][functionalRequirement]{Diagram shown large}
+WHEN a human user selects a diagram in a text, reqman shall show the diagram
+alone, where the user can zoom and pan it.
+
+\emph{Rationale:} a diagram made for the width of a page is too small to
+read in a column beside a graph, or on a phone.
+
+\deriveReqt{HLR-VIEW.READ-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.REFNAMES-01}[draft][functionalRequirement]{References read as names}
+WHEN a client displays a text that refers to a figure, a table or a section,
+reqman shall show the reference as the opening words of that one's caption
+or title, as a link that displays it.
+
+\emph{Rationale:} a client displays one artifact or one section at a time.
+The number that a figure has in the printed document says nothing there, and
+changes with each figure added before it.
+
+\deriveReqt{HLR-VIEW.READ-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -3540,6 +4057,23 @@ text editor, without any other tool.
 \emph{Rationale:} developers and agents can then change the specification
 outside reqman, with the tools they already use
 (\reqref{HLR-INTEROP.EXTERNAL-01}).
+
+\deriveReqt{HLR-INTEROP.VCS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-INTEROP.NOTICED-01}[draft][functionalRequirement]{Changed files noticed}
+WHEN a file of a specification that a client displays changes outside
+reqman, reqman shall display in the client what the files then hold.
+
+An unsaved edit stays as its author left it. If the artifact that it alters
+has changed, the author reconciles the two before the edit is saved
+(\reqref{HLR-COLLAB.CONCURRENT-01}).
+
+\emph{Rationale:} developers and agents change the files with the tools that
+they use already, while a client is open beside them. A client that went on
+showing an earlier state would mislead its user.
 
 \deriveReqt{HLR-INTEROP.VCS-01}
 \reqcover{satisfy}{ADR}

@@ -20,6 +20,10 @@ title: Consistency Checks
 
 [FRE-CHECK.WORDS-01](../artifacts/FRE/CHECK.WORDS.md)
 
+[FRE-CHECK.INVOLVED-01](../artifacts/FRE/CHECK.INVOLVED.md)
+
+[FRE-CHECK.GOTO-01](../artifacts/FRE/CHECK.GOTO.md)
+
 [FRE-CHECK.FINDING-01](../artifacts/FRE/CHECK.FINDING.md)
 
 [FRE-CHECK.RESOLVE-01](../artifacts/FRE/CHECK.RESOLVE.md)

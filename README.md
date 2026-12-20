@@ -25,7 +25,9 @@ specification of the tool that is to succeed it.
   program does not read it directly yet: it works on a copy converted to
   Markdown, in [`spec/`](spec/), which `reqman import` writes.
   [`docs/bootstrap-implementation-2026-12-06.md`](docs/bootstrap-implementation-2026-12-06.md)
-  evaluates it against the bootstrap release.
+  evaluates it against the bootstrap release. The specification's chapter
+  *As Built* draws the program in UML, and a test compares the drawings
+  with the code.
 - **The editor.** `reqman-editor`, also in `crates/`, edits the LaTeX
   sources of the specification in forms, beside a graph of its artifacts:
   see [Editing the specification](#editing-the-specification).
@@ -37,6 +39,7 @@ specification of the tool that is to succeed it.
 | `docs/tools/reqman.sty` | The LaTeX package: the `requirement` environment, artifact types, relationships and coverage obligations. |
 | `docs/tools/reqman-report.py` | The post-processor: the tracing report, coverage tables, relationship diagrams (through Graphviz) and the JSON exports. |
 | `docs/tools/reqman-html.py` | Renders an HTML reading copy of a built specification. |
+| `docs/tools/reqman-uml.sty` | A LaTeX package for UML diagrams of source code: classes, packages, states, deployment and sequences. |
 | `docs/tools/sysml-requirement-diagram-reference.md` | A summary of the SysML requirement diagrams on which the model draws. |
 | `docs/latexmkrc` | Build rules, which run the post-processor after each `pdflatex` pass until the output is stable. |
 | `docs/requirements-manager-tool*.tex` | The specification of reqman: the main file and one file per chapter. |

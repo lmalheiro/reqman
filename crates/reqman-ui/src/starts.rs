@@ -1,6 +1,8 @@
 //! What a new artifact starts with: the place, the obligations and the
 //! relationship that those of its type usually have.
 
+// IMP-UI.STARTS-01: satisfy FDS-EDIT.PROPOSE-01 steps 1, 3 and 4; store.rs opens what is proposed as an unsaved edit
+
 use crate::index::Index;
 use reqman_api::{Artifact, Draft, DraftObligation, Link, Place, SectionInfo, Words};
 use std::collections::{BTreeMap, HashMap};
@@ -133,6 +135,8 @@ pub fn usual_sources(ix: &Index, prefix: &str) -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
+    // IMP-TEST.STARTS-01: satisfy TC-EDIT.PROPOSE-01 partial: steps 1, 3 and 4
+
     use super::*;
     use crate::index::tests::sample;
 

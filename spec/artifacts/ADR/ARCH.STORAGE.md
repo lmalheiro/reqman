@@ -10,6 +10,7 @@ relationships:
   - HLR-ARCH.TIERS-01
   - HLR-ARCH.DURABLE-01
   - FRE-AGENT.REPOPROV-01
+  - FRE-INTEROP.NOTICED-01
   trace:
   - ADR-ARCH.TIERS-01
 coverage:

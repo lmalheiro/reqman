@@ -1,0 +1,54 @@
+---
+title: Where It Runs
+---
+
+The programs run on the user's own machine, as [the deployment diagram](as-built.where-it-runs.md) shows. The editor is one process for each open specification. It listens on the loopback interface alone. Its address holds a key that it draws at each start and that the page sends with each request, so that no other page of the browser, and no other user of the machine, reaches the specification through it. Started with `--share`, it knows people by a session instead, and a proxy of the user's answers for it on the internet ([FDS-TENANT.ENTRY-01](../artifacts/FDS/TENANT.ENTRY.md)).
+
+LaTeX draws in a temporary directory. On Linux, the kernel holds it to the files of the one specification ([REQ-INTEROP.SANDBOX-01](../artifacts/REQ/INTEROP.SANDBOX.md)). `python3` runs the toolchain's own post-processor, which lays out the overview of the domains. Where one of these programs is missing, the editor shows the source of a diagram instead.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \umlnode[minimum width=46mm, minimum height=12mm]{theirs}{3.9, 3.6}{program}{browser}{\texttt{reqman-ui}, as WebAssembly}
+    \umlnodes{other}{device}{another person’s machine}{(theirs)}
+    \umlnode[minimum width=45mm, minimum height=12mm]{checks}{11.8, 3.6}{program}{reqman}{\texttt{reqman check -{}-base}}
+    \umlnodes{ci}{device}{continuous integration}{(checks)}
+    \umlnode[minimum width=36mm, minimum height=14mm]{proxy}{4.4, 0}{program}{a proxy}{brings the TLS, if the\\editor is shared}
+    \umlnode[minimum width=36mm, minimum height=14mm]{browser}{0, 0}{program}{browser}{\texttt{reqman-ui},\\as WebAssembly}
+    \umlnode[minimum width=29mm, minimum height=14mm]{users}{8.5, 0}{files}{users.toml}{names, roles, and\\passwords’ digests}
+    \umlnode[minimum width=39mm, minimum height=14mm]{agent}{12.4, 0}{program}{an agent’s host}{has an agent work on\\the specification}
+    \umlnode[minimum width=114mm, minimum height=12mm]{editor}{0, -3}{program}{reqman-editor}{one process for each open specification, on the loopback interface}
+    \umlnode[minimum width=39mm, minimum height=12mm]{reqman}{12.4, -3}{program}{reqman}{a command, or the\\MCP server}
+    \umlnode[minimum width=33mm, minimum height=14mm]{latex}{0, -5.8}{program}{pdflatex}{and \texttt{pdftocairo}: draw\\a diagram, confined}
+    \umlnode[minimum width=30mm, minimum height=14mm]{python}{3.7, -5.8}{program}{python3}{and \texttt{dot}: lay out\\the overview}
+    \umlnode[minimum width=49mm, minimum height=14mm]{git}{8.1, -5.8}{program}{git}{reads the history, for both}
+    \umlnode[minimum width=24mm, minimum height=14mm]{chromium}{13.6, -5.8}{program}{chromium}{prints a PDF}
+    \umlnode[minimum width=25mm, minimum height=14mm]{temp}{0, -8.8}{files}{temporary}{gone when the\\editor stops}
+    \umlnode[minimum width=131mm, minimum height=14mm]{project}{2.9, -8.8}{files}{the repository}{\texttt{docs/*.tex}, the master; \texttt{spec/}, the copy that the commands read;\\\texttt{reqman.toml}; the code; and \texttt{.git}}
+    \umlnodes{own}{device}{the user’s machine}{(proxy)(browser)(users)(agent)(editor)(reqman)(latex)(python)(git)(chromium)(temp)(project)}
+    \umluses[pos=0.3]{theirs}{--}{theirs.south |- proxy.north}{HTTPS}
+    \umluses{proxy}{--}{proxy.south |- editor.north}{HTTP}
+    \umluses{browser}{--}{browser.south |- editor.north}{HTTP, JSON}
+    \umluses{users.south |- editor.north}{--}{users}{reads}
+    \umluses{agent}{--}{reqman}{JSON-RPC}
+    \umluses{latex.north |- editor.south}{--}{latex}{starts}
+    \umluses{python.north |- editor.south}{--}{python}{starts}
+    \umluses{[xshift=-12mm]git.north |- editor.south}{--}{[xshift=-12mm]git.north}{starts}
+    \umluses{[xshift=3mm]reqman.south west}{--}{[xshift=3mm]reqman.south west |- git.north}{}
+    \umluses{chromium.north |- reqman.south}{--}{chromium.north}{starts}
+    \umluses{[xshift=72mm]editor.south west}{--}{[xshift=72mm]editor.south west |- project.north}{reads,\\writes}
+    \umluses[pos=0.83]{[xshift=8mm]reqman.south west}{--}{[xshift=8mm]reqman.south west |- project.north}{reads,\\writes}
+    \umluses{[xshift=10mm]latex.south west}{--}{[xshift=10mm]latex.south west |- temp.north}{writes}
+    \umluses{git}{--}{git.south |- project.north}{reads}
+    \umluses{[xshift=31mm]latex.south west}{--}{[xshift=31mm]latex.south west |- project.north}{reads}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Deployment: the programs, where they run, and the files that they use.}
+  \label{fig:built-deployment}
+\end{figure}
+```
+
+*Figure: Deployment: the programs, where they run, and the files that they use.*
+
+What reqman keeps lies in the repository, apart from two things: `users.toml`, the list of the people who may open a shared editor, in the user's data directory; and the edits that are not saved yet, in the storage of the browser.

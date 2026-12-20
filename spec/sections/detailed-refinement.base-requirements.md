@@ -46,6 +46,10 @@ The base requirements below derive from the high-level requirements that expect 
 
 [REQ-ARCH.BROWSERS-01](../artifacts/REQ/ARCH.BROWSERS.md)
 
+[REQ-ARCH.NARROW-01](../artifacts/REQ/ARCH.NARROW.md)
+
+[REQ-ARCH.TOUCH-01](../artifacts/REQ/ARCH.TOUCH.md)
+
 [REQ-ARCH.OSLIST-01](../artifacts/REQ/ARCH.OSLIST.md)
 
 [REQ-ARCH.DEBPKG-01](../artifacts/REQ/ARCH.DEBPKG.md)

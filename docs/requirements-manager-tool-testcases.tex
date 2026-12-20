@@ -78,7 +78,7 @@ These test cases verify that reqman takes its own specification over from
 the LaTeX toolchain, that a project moves to a later release of reqman
 with all it holds, and that the check of a change keeps pace with agents.
 
-\begin{requirement}{TC-SCOPE.BOOTSTRAP-03}[draft][verify]{Taking this specification over}
+\begin{requirement}{TC-SCOPE.BOOTSTRAP-04}[draft][verify]{Taking this specification over}
 \textbf{Method:} acceptance, with the bootstrap release, under Debian
 GNU/Linux 13.
 
@@ -109,11 +109,12 @@ made of it.
   \item Alternative flow at step 1: import a specification of which a
     chapter uses a macro that the specification defines itself. Expect the
     import to report each use, with its section and its line, as a construct
-    that reqman's text format cannot express. Write these passages again in
-    that format, and expect the next reading to report nothing.
+    that reqman's text format cannot express, and the passage unchanged in
+    its source. Write one of these passages again in that format, and expect
+    the next reading to report the others alone.
 \end{enumerate}
 
-\verify{UC-SCOPE.BOOTSTRAP-03}
+\verify{UC-SCOPE.BOOTSTRAP-04}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -592,6 +593,100 @@ project, and declares no parameter yet.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-EDIT.RELATE-01}[draft][verify]{Filling a gap from the graph}
+\textbf{Method:} acceptance; client, for the line drawn on the graph.
+
+\textbf{Setup:} the sample project, with an artifact whose obligation nothing
+meets, and an older artifact of another type beside it.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Main flow, step 1: request the graph of the artifacts with an unmet
+    obligation. Expect the artifact there, and its obligation shown as unmet.
+  \item Main flow, step 2: start an artifact from the obligation. Expect the
+    proposal to hold the type and the relationship that the obligation asks
+    for, the SUBID of the first artifact, the obligations that most artifacts
+    of that type declare, and a place after the last artifact of that type
+    and domain. Expect no file changed.
+  \item Main flow, step 3: give the artifact a title and a body, and save it.
+    Expect the obligation met, and both artifacts on the graph.
+  \item Main flow, steps 4 and 5: draw a line between the new artifact and the
+    older one. Expect the artifact of the type that usually holds such a
+    relationship open for editing, with the kind that is usual between the two
+    types. Save it. Expect its version unchanged, and the relationship held.
+  \item Alternative flow at step 4: choose to relate an artifact to another,
+    and pick that one in the outline, and then in the matches of a search.
+    Expect each taken as the target.
+\end{enumerate}
+
+\verify{UC-EDIT.RELATE-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.DIAGRAM-01}[draft][verify]{Changing a diagram}
+\textbf{Method:} acceptance; client, for the display; on a machine with
+LaTeX, and on one without it.
+
+\textbf{Setup:} the sample project, with an artifact whose body holds a
+sequence diagram, a paragraph and a state machine diagram.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Main flow, step 1: display the artifact. Expect both diagrams drawn in
+    its text. Select the first, and expect it alone, and larger once zoomed.
+  \item Main flow, step 2: choose to edit it. Expect the artifact open for
+    editing, the cursor in the first diagram's source, and the diagram beside
+    the source.
+  \item Main flow, step 3: select a message in the picture. Expect the cursor
+    at the line that draws it.
+  \item Main flow, step 4: change that line, then add a message. Expect the
+    picture to hold the changed message, then the added one.
+  \item Main flow, step 5: misspell a macro. Expect LaTeX's message at its
+    line, and the picture as before. Correct the line, and expect the message
+    gone.
+  \item Main flow, step 6: save the edit. Expect the artifact displayed with
+    the diagram as changed.
+  \item First alternative flow: move the cursor to the source of the second
+    diagram, then to the paragraph. Expect the second diagram, then the graph.
+  \item Second alternative flow: carry out steps 2 and 6 on the machine
+    without LaTeX. Expect each diagram's source in its place, the name of what
+    is missing, and the edit saved.
+\end{enumerate}
+
+\verify{UC-EDIT.DIAGRAM-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.RECOVER-01}[draft][verify]{Resuming and undoing an edit}
+\textbf{Method:} acceptance; client, for the unsaved edits.
+
+\textbf{Setup:} the sample project, with an artifact to which artifacts in
+three files refer.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Main flow, steps 1 and 2: edit two artifacts, close the client without
+    saving, and open it again. Expect it to tell of two unsaved edits, and to
+    list both.
+  \item Main flow, steps 3 and 4: open the first, expect it as it was left, and
+    save it. Expect its next version, and the references in three files at that
+    version. Open the second, and discard it. Expect no edit listed.
+  \item Main flow, step 5: undo the edit. Expect the files byte for byte as
+    they were before it, and the edit named.
+  \item Main flow, step 6: undo the edit before it, and make it again. Expect
+    the files as they were before this step.
+  \item First alternative flow: with an unsaved edit of one user kept, open the
+    project in the same client as another user. Expect no unsaved edit listed.
+  \item Second alternative flow: change the artifact of an unsaved edit in its
+    file, then save the edit. Expect it refused, and both texts shown.
+  \item Third alternative flow: save an edit, change one of its files, and undo
+    it. Expect the undoing refused, the file named, and no file changed.
+\end{enumerate}
+
+\verify{UC-EDIT.RECOVER-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 \begin{requirement}{TC-EDIT.FORMS-02}[draft][verify]{Forms and index of the editor}
 \textbf{Method:} client, with the desktop and the web client.
 
@@ -752,6 +847,110 @@ bodies.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-EDIT.PREVIEW-01}[draft][verify]{Diagrams beside their source}
+\textbf{Method:} client; crate tests of the front end, and of the program
+that draws.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item In the form of an artifact whose body holds two diagrams, move the
+    cursor through each line of the body. Expect the diagram whose source holds
+    the line beside the text, and the graph where none does
+    (\reqref{FRE-EDIT.BESIDE-01}).
+  \item Change the source ten times in quick succession while a picture is
+    being drawn. Expect the picture that shows at the end to be that of the
+    last source (\reqref{FDS-EDIT.PREVIEW-01}).
+  \item Break the source on its third line, in turn with a macro that nothing
+    defines and with an open brace. Expect each time a message at the line, and
+    the last picture still there (\reqref{FRE-EDIT.DRAWSTOP-01}).
+  \item For each text of the pictures of this specification's diagrams, select
+    it. Expect the cursor at the line that writes it
+    (\reqref{FRE-EDIT.TOSOURCE-01}). Move the cursor to a line that draws no
+    text, such as the options of a node. Expect the texts of its statement
+    outlined (\reqref{FDS-EDIT.PREVIEW-01}).
+  \item Display an artifact and a section that hold diagrams. Expect each
+    drawn, at its place in the text (\reqref{FRE-VIEW.PICTURES-01}).
+  \item Display a text that refers to a figure, a table, a section and an
+    artifact by their labels. Expect each reference to read as the opening
+    words of the caption or the title, and to lead to what it names
+    (\reqref{FRE-VIEW.REFNAMES-01}).
+\end{enumerate}
+
+\verify{FRE-EDIT.BESIDE-01}
+\verify{FRE-EDIT.DRAWSTOP-01}
+\verify{FRE-EDIT.TOSOURCE-01}
+\verify{FRE-VIEW.PICTURES-01}
+\verify{FRE-VIEW.REFNAMES-01}
+\verify{FDS-EDIT.PREVIEW-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.PROPOSE-01}[draft][verify]{Proposals and effects of an edit}
+\textbf{Method:} crate tests of the front end; client, for the line drawn on
+the graph; API, for the effects.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item In a specification whose designs satisfy its requirements, join a
+    requirement and a design, in either order. Expect the design proposed as
+    the source of a satisfy relationship (\reqref{FRE-EDIT.ONGRAPH-01}).
+  \item Join two artifacts that are joined that way already. Expect no second
+    relationship, and a message that says so (\reqref{FDS-EDIT.PROPOSE-01}).
+  \item Start an artifact from an obligation that names a type, from one that
+    names an artifact, and from a type chosen among those offered. Expect the
+    type, the relationship, the SUBID, the obligations and the place that the
+    design gives (\reqref{FRE-EDIT.STARTED-01},
+    \reqref{FDS-EDIT.PROPOSE-01}).
+  \item Start one where an artifact of its type has the SUBID already. Expect
+    the domain alone (\reqref{FDS-EDIT.PROPOSE-01}).
+  \item Alter the body of an artifact to which two others refer, in two files,
+    so that the edit settles one breach and brings in another. Expect the next
+    version, two references in two files, one breach settled and one brought in,
+    all before the edit is saved (\reqref{FRE-EDIT.EFFECT-01}).
+\end{enumerate}
+
+\verify{FRE-EDIT.ONGRAPH-01}
+\verify{FRE-EDIT.STARTED-01}
+\verify{FRE-EDIT.EFFECT-01}
+\verify{FDS-EDIT.PROPOSE-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.KEEP-01}[draft][verify]{Keeping and undoing edits}
+\textbf{Method:} client, for the unsaved edits; API, for the undoing.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Make unsaved edits of two artifacts and of a new one, and load the page
+    again. Expect the three listed, and each open for editing as it was left
+    (\reqref{FRE-EDIT.KEPTLIST-01}). Save one, discard another, and load the
+    page again. Expect the third alone (\reqref{FDS-EDIT.KEEP-01}).
+  \item In a service that several people share, sign in as a second author in
+    the same browser. Expect none of the first one's unsaved edits, and expect
+    them back once the first signs in again
+    (\reqref{FRE-EDIT.KEPTOWN-01}).
+  \item Save a hundred and one edits, and undo as long as reqman lets you.
+    Expect a hundred undone, the latest first, and the files as the first edit
+    left them (\reqref{FRE-EDIT.UNDODEPTH-01}).
+  \item Make the last of them again, and expect what it wrote. Save another
+    edit, and expect none to make again (\reqref{FRE-EDIT.REDO-01}).
+  \item Save an edit that changes two files, change one of them with another
+    program, and undo. Expect a refusal that names the file, and neither
+    changed (\reqref{FRE-EDIT.UNDOGUARD-01}).
+  \item As two authors in turn, save an edit each, and undo as the first one.
+    Expect the first one's edit undone, and the second one's kept
+    (\reqref{FDS-EDIT.KEEP-01}).
+\end{enumerate}
+
+\verify{FRE-EDIT.KEPTLIST-01}
+\verify{FRE-EDIT.KEPTOWN-01}
+\verify{FRE-EDIT.UNDODEPTH-01}
+\verify{FRE-EDIT.REDO-01}
+\verify{FRE-EDIT.UNDOGUARD-01}
+\verify{FDS-EDIT.KEEP-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 \begin{requirement}{TC-EDIT.DELAY-01}[draft][verify]{Delay before breaches show}
 \textbf{Method:} measurement, with the desktop client on the workstation
 that \reqref{REQ-EDIT.DELAY-01} names.
@@ -809,6 +1008,38 @@ open conflict.
 \end{enumerate}
 
 \verify{UC-CHECK.AUDIT-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-CHECK.MEND-01}[draft][verify]{Mending a breach}
+\textbf{Method:} acceptance; client, for the places displayed.
+
+\textbf{Setup:} the sample project, with a relationship whose kind does not
+join the roles of its two ends, a cycle of derivation through three
+artifacts, and a citation in the code of a version that a later one
+supersedes.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Main flow, step 1: request the list of breaches. Expect them grouped by
+    rule, with the number of each and what the rule asks for.
+  \item Main flow, steps 2 and 3: select the breach of the roles. Expect the
+    artifact displayed, with the breach in view, and a message that names both
+    ends, their roles, and the roles that the rule allows. Select the other
+    end, and expect it displayed.
+  \item Main flow, steps 4 and 5: choose to mend the breach. Expect the form with
+    the relationship at fault in view. Give it a kind that joins the two roles.
+    Expect one breach settled, and none brought in.
+  \item Main flow, step 6: save the edit. Expect the breach gone from the list.
+  \item First alternative flow: select the cycle. Expect its three artifacts
+    named, each leading to its artifact.
+  \item Second alternative flow: select the citation. Expect its file and line,
+    and, on the machine that holds the files, the file opened there.
+  \item Third alternative flow: allow the two roles for the kind in the
+    project's rules. Expect every breach of that sort gone.
+\end{enumerate}
+
+\verify{UC-CHECK.MEND-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -926,6 +1157,30 @@ conflict.
 \verify{FRE-CHECK.ROLES-01}
 \verify{FRE-CHECK.CYCLE-01}
 \verify{FRE-CHECK.COPYDIFF-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-CHECK.INVOLVED-01}[draft][verify]{Artifacts named in each breach}
+\textbf{Method:} crate tests of the core library.
+
+\textbf{Setup:} a specification that breaches each rule which concerns more
+than one artifact, or an artifact and something that it names.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Check the specification. Expect each breach's message to name the
+    artifact that it lies in and every other one that has a part in it, by
+    identifier with version: both ends of a relationship whose kind does not
+    join their roles, each artifact along a cycle, a copy and its master, and
+    the target of a relationship that no artifact is
+    (\reqref{FRE-CHECK.INVOLVED-01}).
+  \item Do the same with this specification, having given one of its
+    relationships a kind that its ends do not allow. Expect the message to tell
+    which of the artifact's relationships is at fault
+    (\reqref{FRE-CHECK.INVOLVED-01}).
+\end{enumerate}
+
+\verify{FRE-CHECK.INVOLVED-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -1406,6 +1661,38 @@ unmet obligation.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-VIEW.READ-01}[draft][verify]{Reading a specification}
+\textbf{Method:} acceptance; client, for the display.
+
+\textbf{Setup:} the sample project, with a section that has a text of its own
+and two artifacts, the first of which refers to a figure in another section.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Main flow, steps 1 and 2: open the section in the outline. Expect its
+    text, and its two artifacts listed under it. Open the first, then go on to
+    the next. Expect each displayed in turn.
+  \item Main flow, step 3: in the first artifact, follow the reference to the
+    figure. Expect it to read as the caption's opening words, and the section
+    that holds the figure displayed with the figure in view.
+  \item Main flow, step 4: select the figure's diagram. Expect it alone, and
+    zoomed at request.
+  \item Main flow, step 5: go back to the artifact, and select one that it
+    derives from. Expect that one displayed, and shown on the graph.
+  \item Main flow, step 6: open the address of the view in another client.
+    Expect the same artifact beside the same graph.
+  \item First alternative flow: carry out steps 1 to 4 in a window 320 pixels
+    wide. Expect one part of the page at a time, and each selection to bring
+    the part that it concerns to the front.
+  \item Second alternative flow: with the keyboard alone, search for the first
+    artifact, go from it to a neighbour on the graph, and open the neighbour.
+    Expect it displayed.
+\end{enumerate}
+
+\verify{UC-VIEW.READ-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 \begin{requirement}{TC-VIEW.PUBLISH-02}[draft][verify]{Publishing a specification}
 \textbf{Method:} acceptance.
 
@@ -1464,23 +1751,30 @@ of the front end.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-VIEW.FILTER-01}[draft][verify]{Filters and focus on the graph}
+\begin{requirement}{TC-VIEW.FILTER-02}[draft][verify]{Filters and focus on the graph}
 \textbf{Method:} client, with the desktop and the web client.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item Hide the test cases and the trace relationships, then show them
     again. Expect them gone, then back (\reqref{FRE-VIEW.FILTER-01}).
+  \item In a change set, add an artifact, alter the title of a second, change
+    the status of a third, and give a fourth a relationship that its kind does
+    not allow. Expect each marked on the graph as what it is, and the
+    dependents of the second marked as those it would make suspect
+    (\reqref{FRE-VIEW.CHANGEMARKS-01}).
   \item Restrict the graph to each of the marks draft, suspect, in an open
-    conflict, and with an unmet obligation. Expect, each time, only the
-    artifacts that carry the mark (\reqref{FRE-VIEW.MARKFILTER-01}).
+    conflict, with an unmet obligation, new, altered, changed in its status or
+    relationships, and in breach of a rule. Expect, each time, only the
+    artifacts that carry the mark (\reqref{FRE-VIEW.MARKFILTER-02}).
   \item Focus on an artifact up the chain, down the chain, and both.
     Expect, each time, the artifacts in that direction alone
     (\reqref{FRE-VIEW.DIRECTION-01}).
 \end{enumerate}
 
 \verify{FRE-VIEW.FILTER-01}
-\verify{FRE-VIEW.MARKFILTER-01}
+\verify{FRE-VIEW.CHANGEMARKS-01}
+\verify{FRE-VIEW.MARKFILTER-02}
 \verify{FRE-VIEW.DIRECTION-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
@@ -1502,6 +1796,51 @@ of the front end.
 \verify{FRE-VIEW.DRILLDOWN-01}
 \verify{FRE-VIEW.CROSSLINKS-01}
 \verify{FRE-VIEW.MATCHES-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-VIEW.WORKSPACE-01}[draft][verify]{Going about the page of a client}
+\textbf{Method:} client, with the desktop and the web client; crate tests of
+the front end, for the addresses.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Open the outline. Expect the sections of the document, nested and in
+    its order, each opening to its artifacts
+    (\reqref{FRE-VIEW.OUTLINE-01}).
+  \item With, in turn, the graph of a domain, the graph around an artifact up
+    to depth three and down the chain, and the whole project, open from a list
+    an artifact that the graph does not show. Expect the graph of its domain,
+    the graph around it with the same depth and direction, and the whole
+    project (\reqref{FRE-VIEW.FOLLOW-01}).
+  \item For each extent of the graph and each thing that can be open, take the
+    address, and open it in a new window. Expect the same view. Go back through
+    the views, and expect each as it was (\reqref{FRE-VIEW.ADDRESS-01}).
+  \item Open an address that names an artifact which does not exist. Expect
+    that said, and the rest of the page at work
+    (\reqref{FDS-VIEW.NAVIGATE-01}).
+  \item With the keyboard alone, search for an artifact, go from it to the
+    nearest one in each direction, open one, alter its status, and save it.
+    Expect each step to work (\reqref{FRE-VIEW.KEYS-01}).
+  \item Select a diagram in a text. Expect it alone, and zoom and pan it. Close
+    it, and expect the graph (\reqref{FRE-VIEW.LARGE-01}).
+  \item Select a breach of an attribute, of a relationship, of an obligation, of
+    a passage of a body and of the text of a section, with the artifact closed
+    and then open for editing. Expect each in view at its place
+    (\reqref{FRE-CHECK.GOTO-01}).
+  \item While a relationship waits for its target, select an artifact in each
+    list. Expect the form to take it, and the view unchanged
+    (\reqref{FDS-VIEW.NAVIGATE-01}).
+\end{enumerate}
+
+\verify{FRE-VIEW.OUTLINE-01}
+\verify{FRE-VIEW.FOLLOW-01}
+\verify{FRE-VIEW.ADDRESS-01}
+\verify{FRE-VIEW.KEYS-01}
+\verify{FRE-VIEW.LARGE-01}
+\verify{FRE-CHECK.GOTO-01}
+\verify{SDS-VIEW.WORKSPACE-01}
+\verify{FDS-VIEW.NAVIGATE-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -2966,31 +3305,39 @@ integration in the fixtures.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-INTEROP.IMPORT-03}[draft][verify]{Importing a LaTeX specification}
+\begin{requirement}{TC-INTEROP.IMPORT-04}[draft][verify]{Taking over a LaTeX specification}
 \textbf{Method:} acceptance.
 
-\textbf{Setup:} a specification written with \texttt{reqman.sty}, with
-its file of external links, source code with markers, a body and a
-section that each use a macro of the specification's own, and the
-predecessor's tracing report.
+\textbf{Setup:} a repository with a specification written with
+\texttt{reqman.sty}, its file of external links, source code with markers, a
+body and a section that each use a macro of the specification's own, a
+relationship that the default rules do not allow, and the predecessor's
+tracing report.
 
 \textbf{Steps:}
 \begin{enumerate}
-  \item Main flow, steps 1 and 2: import the specification. Expect its
-    types, sections and artifacts with all their attributes, the links of
-    its file of external links and of its markers, and its LaTeX sources
-    unchanged.
-  \item Main flow, step 3: expect each use of the macro reported, with its
-    artifact or section, its place and what readers see in its stead, and
-    its original text still there.
-  \item Main flow, step 4: request the checks. Expect the unmet
-    obligations, unaccounted artifacts and orphans of the tracing report.
-  \item Main flow, step 5: write the two passages again in reqman's text
-    format, in a change set. Expect it accepted, and nothing reported in the
-    body or the section.
+  \item Main flow, step 1: open the repository. Expect the specification's
+    types, sections and artifacts with all their attributes, the links of its
+    file of external links and of its markers, and no file changed.
+  \item Main flow, step 2: expect each use of the macro reported, with its
+    artifact or section, its place and what readers see in its stead, and its
+    original text still there.
+  \item Main flow, step 3: request the checks. Expect the unmet obligations,
+    unaccounted artifacts and orphans of the tracing report.
+  \item Main flow, step 4: expect the relationship reported. Allow its roles in
+    the project's rules, and expect it reported no longer.
+  \item Main flow, steps 5 and 6: edit an artifact. Expect the difference of the
+    repository to hold the lines of the edit alone, and the predecessor's
+    toolchain to build the document.
+  \item First alternative flow: open the repository with an environment that
+    does not end. Expect the file and the line named. Correct it, and expect the
+    specification displayed.
+  \item Second alternative flow: with an unsaved edit in a client, change
+    another artifact with a text editor. Expect the client to display the
+    change, and to keep the edit.
 \end{enumerate}
 
-\verify{UC-INTEROP.IMPORT-02}
+\verify{UC-INTEROP.IMPORT-03}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3078,6 +3425,34 @@ repository in the fixtures.
 
 \verify{FRE-INTEROP.EXTVERSION-02}
 \verify{FRE-INTEROP.FIXUP-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-INTEROP.NOTICE-01}[draft][verify]{Changed files noticed}
+\textbf{Method:} API; client, for the unsaved edit.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item With a specification open in a client, change the title of an artifact
+    in its file with a text editor. Expect the client to display the new title
+    within five seconds, without a request of its user
+    (\reqref{FRE-INTEROP.NOTICED-01}).
+  \item Do the same while the client holds an unsaved edit of that artifact, and
+    of another one. Expect both edits as they were left
+    (\reqref{FRE-INTEROP.NOTICED-01}).
+  \item Write an environment that does not end into a file. Expect the client to
+    display the last state that could be read, with the file and the line, and
+    an edit refused. Correct the file, and expect the client to display it
+    (\reqref{FDS-INTEROP.NOTICE-01}).
+  \item Commit on the main line, so that the specification differs from it no
+    longer. Expect the client to show no changes
+    (\reqref{FDS-INTEROP.NOTICE-01}).
+  \item Write a file again with the bytes that it holds. Expect the revision
+    unchanged (\reqref{FDS-INTEROP.NOTICE-01}).
+\end{enumerate}
+
+\verify{FRE-INTEROP.NOTICED-01}
+\verify{FDS-INTEROP.NOTICE-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3543,6 +3918,33 @@ PostgreSQL that its project supports.
 \verify{REQ-ARCH.SHELL-01}
 \verify{REQ-ARCH.WEBOPS-01}
 \verify{SDS-ARCH.CLIENT-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-ARCH.PHONE-01}[draft][verify]{The web client on a phone}
+\textbf{Method:} client, with the web client in a window of a phone's size
+that reports a touch screen and no pointer that hovers; on a phone, for the
+last step.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item In a window 320 CSS pixels wide, open each thing that the web client can
+    display: the outline, the changes, the breaches, the graph, its table, an
+    artifact, a section, the form of an edit, a diagram shown large, each menu
+    and each question. Expect the page never wider than the window, and no
+    control cut off or covered by another (\reqref{REQ-ARCH.NARROW-01}).
+  \item With taps and drags of a finger alone, carry out each operation that the
+    web client offers with a pointer and a keyboard: search, filter, open,
+    centre the graph, show more neighbours, zoom, add, edit, relate, delete,
+    undo. Expect each to succeed (\reqref{REQ-ARCH.TOUCH-01}).
+  \item Zoom the graph and a diagram with two fingers. Expect the point between
+    them to stay under them (\reqref{REQ-ARCH.TOUCH-01}).
+  \item On a phone, carry out the main flow of \reqref{UC-EDIT.DIAGRAM-01}.
+    Expect its outcome.
+\end{enumerate}
+
+\verify{REQ-ARCH.NARROW-01}
+\verify{REQ-ARCH.TOUCH-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 

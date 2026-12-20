@@ -1,0 +1,65 @@
+---
+title: Packages
+---
+
+Two programs come out of the workspace. `reqman-editor` is the editor with its graph: a program with a small HTTP server, and a page that the browser shows. `reqman` holds the commands, and the server for agents. Both stand on one core library, which holds the model and every rule, and which reads no file, opens no connection and asks for no time ([SDS-ARCH.CRATES-02](../artifacts/SDS/ARCH.CRATES.md)). [The diagram of the packages](as-built.packages.md) has an arrow for each dependency between two crates, and the table below it lists the modules of each, with the designs that it serves most.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \umlpackage[minimum width=116mm, minimum height=10mm]{cli}{0, 0}{reqman-cli}{the program \texttt{reqman}}
+    \umlpackage[minimum width=28mm, minimum height=14mm]{mcp}{0, -2.1}{reqman-mcp}{the tools that it\\offers to agents}
+    \umlpackage[minimum width=30mm, minimum height=14mm]{publish}{8.6, -2.1}{reqman-publish}{one HTML page, and\\a PDF printed of it}
+    \umlpackage[minimum width=49mm, minimum height=14mm]{ops}{0, -4.8}{reqman-ops}{what commands and tools do\\with a working copy}
+    \umlpackage[minimum width=34mm, minimum height=14mm]{import}{5.6, -5.8}{reqman-import}{reads the LaTeX sources,\\and edits them}
+    \umlpackage[minimum width=21mm, minimum height=14mm]{git}{0, -7.6}{reqman-git}{runs the\\program \texttt{git}}
+    \umlpackage[minimum width=22mm, minimum height=14mm]{code}{2.7, -7.6}{reqman-code}{finds citations\\in the code}
+    \umlpackage[minimum width=162mm, minimum height=10mm]{editor}{0, -10.4}{reqman-editor}{the program \texttt{reqman-editor}}
+    \umlpackage[minimum width=28mm, minimum height=90mm]{core}{13.4, 0}{reqman-core}{the model, its\\files, and every\\rule: no input,\\no output, and\\no clock}
+    \umlpackage[minimum width=28mm, minimum height=14mm]{layout}{0, -12.6}{reqman-layout}{the positions\\of a graph}
+    \umlpackage[minimum width=42mm, minimum height=14mm]{ui}{4.8, -12.6}{reqman-ui}{the page of the editor, in\\the browser}
+    \umlpackage[minimum width=46mm, minimum height=14mm]{api}{11.6, -12.6}{reqman-api}{what the page and the program\\say to each other}
+    \umluses{cli}{down=20mm}{mcp}{}
+    \umluses{cli}{down=39mm}{ops}{}
+    \umluses{cli}{down=70mm}{import}{}
+    \umluses{cli}{down=101mm}{publish}{}
+    \umluses{mcp}{down=20mm}{ops}{}
+    \umluses{ops}{down=12mm}{git}{}
+    \umluses{ops}{down=38mm}{code}{}
+    \umluses{ops}{right=4mm}{core}{}
+    \umluses{publish}{right=7mm}{core}{}
+    \umluses{import}{right=7mm}{core}{}
+    \umluses{code}{right=7mm}{core}{}
+    \umluses{editor}{up=12mm}{git}{}
+    \umluses{editor}{up=24mm}{ops}{}
+    \umluses{editor}{up=38mm}{code}{}
+    \umluses{editor}{up=73mm}{import}{}
+    \umluses{editor}{up=148mm}{core}{}
+    \umluses{editor}{down=139mm}{api}{}
+    \umluses{ui}{left=7mm}{layout}{}
+    \umluses{ui}{right=7mm}{api}{}
+    \umluses{editor}{down=69mm}{ui}{is built with}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Packages: the crates of the workspace.}
+  \label{fig:built-crates}
+\end{figure}
+```
+
+*Figure: Packages: the crates of the workspace.*
+
+| Crate | Modules | What it holds |
+| --- | --- | --- |
+| `reqman-core` | `model`, `ident`, `state`, `format`, `rules`, `check`, `marks`, `impact`, `edits`, `cite`, `records`, `diff`, `render` | The model, its files and its rules, and every computation over them ([SDS-MODEL.CORE-02](../artifacts/SDS/MODEL.CORE.md), [SDS-CHECK.REGISTRY-02](../artifacts/SDS/CHECK.REGISTRY.md), [SDS-CHECK.DIAGNOSTIC-01](../artifacts/SDS/CHECK.DIAGNOSTIC.md), [FDS-IMPACT.MARKS-01](../artifacts/FDS/IMPACT.MARKS.md), [FDS-IMPACT.TRAVERSE-01](../artifacts/FDS/IMPACT.TRAVERSE.md)). |
+| `reqman-import` | `latex`, `convert`, `label`, `source` | The LaTeX sources, read as data and edited in place ([FDS-INTEROP.READ-01](../artifacts/FDS/INTEROP.READ.md), [FDS-EDIT.INPLACE-02](../artifacts/FDS/EDIT.INPLACE.md)). |
+| `reqman-editor` | `server`, `http`, `access`, `session`, `problems`, `text`, `drawing`, `overview`, `confine` | The editor's program: its server, the specification that it has open, and the drawings that LaTeX makes ([FDS-EDIT.KEEP-01](../artifacts/FDS/EDIT.KEEP.md), [FDS-INTEROP.NOTICE-01](../artifacts/FDS/INTEROP.NOTICE.md), [FDS-VIEW.PICTURE-02](../artifacts/FDS/VIEW.PICTURE.md), [FDS-TENANT.ENTRY-01](../artifacts/FDS/TENANT.ENTRY.md)). |
+| `reqman-ui` | `index`, `route`, `marks`, `view`, `scene`, `starts`, `drawing`, `page` | The editor's page, compiled to WebAssembly ([SDS-VIEW.WORKSPACE-01](../artifacts/SDS/VIEW.WORKSPACE.md), [SDS-VIEW.SCENE-01](../artifacts/SDS/VIEW.SCENE.md), [FDS-VIEW.NAVIGATE-01](../artifacts/FDS/VIEW.NAVIGATE.md), [FDS-EDIT.PREVIEW-01](../artifacts/FDS/EDIT.PREVIEW.md), [FDS-EDIT.PROPOSE-01](../artifacts/FDS/EDIT.PROPOSE.md)). |
+| `reqman-api` |  | What the page and the program say to each other, as JSON. |
+| `reqman-layout` | `layered`, `pack`, `ring` | The positions of a graph's nodes and edges ([FDS-VIEW.DRAW-01](../artifacts/FDS/VIEW.DRAW.md)). |
+| `reqman-git` |  | The history of a repository, read with the program `git` ([FDS-INTEROP.MAINLINE-02](../artifacts/FDS/INTEROP.MAINLINE.md)). |
+| `reqman-code` |  | The scan of the code for citations ([FDS-CODE.SCAN-02](../artifacts/FDS/CODE.SCAN.md)). |
+| `reqman-ops` | `text` | What the commands and the agents' tools do with a working copy ([FDS-CHECK.CICHECK-02](../artifacts/FDS/CHECK.CICHECK.md)). |
+| `reqman-publish` |  | The specification as one HTML page, and its print as a PDF ([SDS-VIEW.DOCUMENT-02](../artifacts/SDS/VIEW.DOCUMENT.md)). |
+| `reqman-mcp` |  | The tools for agents, over the Model Context Protocol ([SDS-AGENT.SURFACES-01](../artifacts/SDS/AGENT.SURFACES.md)). |
+| `reqman-cli` |  | The commands of the program `reqman` ([ADR-AGENT.PROTOCOL-01](../artifacts/ADR/AGENT.PROTOCOL.md)). |

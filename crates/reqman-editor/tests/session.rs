@@ -2,6 +2,10 @@
 
 // IMP-TEST.EDITCHECK-01: satisfy TC-EDIT.VALIDATE-02 partial: steps 1 and 2, on what the editor's local server answers; the page itself has no automatic test yet
 // IMP-TEST.INPLACE-01: satisfy TC-EDIT.INPLACE-02 partial: steps 2, 3 and 5 to 7 on two small specifications, each laid out in its own way; step 4 for some constructs, without LaTeX's word on them
+// IMP-TEST.KEEP-01: satisfy TC-EDIT.KEEP-01 partial: steps 3 to 5; step 6 is in shared.rs, and steps 1 and 2, in the browser, have no automatic test yet
+// IMP-TEST.PROPOSE-01: satisfy TC-EDIT.PROPOSE-01 partial: step 5, in three tests; steps 1, 3 and 4 are in starts.rs of reqman-ui, and the message of step 2 has no automatic test yet
+// IMP-TEST.INVOLVED-01: satisfy TC-CHECK.INVOLVED-01 partial: step 2, on a small specification; step 1 is in the tests of reqman-core
+// IMP-TEST.NOTICE-01: satisfy TC-INTEROP.NOTICE-01 partial: steps 1 and 3 to 5, on what the session says; step 2 is in the browser
 
 mod common;
 
@@ -108,6 +112,37 @@ fn the_last_hundred_edits_can_be_undone() {
     }
     assert!(s.step_back(true).is_err());
     assert_eq!(s.spec().undo.as_deref(), Some("the edit of NEED-STORE.KEEP-01"));
+}
+
+#[test]
+fn an_edit_is_made_again_until_another_one_is_saved() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    edit(&mut s, "NEED-FIND.WORD", |d| d.status = "accepted".into());
+    edit(&mut s, "NEED-STORE.KEEP", |d| d.title = api::Words::plain("Keep every thing"));
+    let written = (f.read("doc/needs.tex"), f.read("doc/designs.tex"));
+    s.step_back(false).unwrap();
+    assert_eq!(f.read("doc/designs.tex"), DESIGNS);
+    assert_eq!(s.spec().redo.as_deref(), Some("the edit that made NEED-STORE.KEEP-02"));
+    s.step_back(true).unwrap();
+    assert_eq!((f.read("doc/needs.tex"), f.read("doc/designs.tex")), written);
+    s.step_back(false).unwrap();
+    edit(&mut s, "NEED-FIND.WORD", |d| d.status = "proposed".into());
+    assert_eq!(s.spec().redo, None);
+    assert_eq!(s.step_back(true).unwrap_err().message, "nothing to redo");
+}
+
+#[test]
+fn an_edit_of_a_file_that_changed_since_is_not_undone() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    // Its new version changes the references to it in the other file.
+    edit(&mut s, "NEED-STORE.KEEP", |d| d.title = api::Words::plain("Keep every thing"));
+    f.write("doc/designs.tex", &format!("{}% From another program.\n", f.read("doc/designs.tex")));
+    let now = (f.read("doc/needs.tex"), f.read("doc/designs.tex"));
+    let refused = s.step_back(false).unwrap_err();
+    assert_eq!(refused.message, "doc/designs.tex changed on the disk meanwhile, so this edit can no longer be undone");
+    assert_eq!((f.read("doc/needs.tex"), f.read("doc/designs.tex")), now);
 }
 
 #[test]
@@ -948,6 +983,26 @@ fn changes_made_outside_are_noticed() {
 
 /// Where no file may be added to a directory, none in it can be replaced.
 #[cfg(unix)]
+#[test]
+fn only_what_says_something_else_is_a_new_revision() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    edit(&mut s, "NEED-FIND.WORD", |d| d.body.push_str(" Fast."));
+    let revision = s.revision();
+    // Written again with the bytes that it holds, but at another time.
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+    let file = std::fs::File::options().write(true).open(f.path().join("doc/needs.tex")).unwrap();
+    file.set_modified(later).unwrap();
+    assert!(!s.refresh());
+    assert_eq!(s.revision(), revision);
+    // The main line takes the edit: nothing differs from it any more.
+    assert_eq!(artifact(&s.spec(), "NEED-FIND.WORD").change, Change::Altered);
+    f.git(&["commit", "-q", "-a", "-m", "Alter it"]);
+    assert!(s.refresh());
+    assert_eq!(s.revision(), revision + 1);
+    assert_eq!(artifact(&s.spec(), "NEED-FIND.WORD").change, Change::None);
+}
+
 #[test]
 fn an_edit_of_two_files_is_written_whole_or_not_at_all() {
     use std::os::unix::fs::PermissionsExt;

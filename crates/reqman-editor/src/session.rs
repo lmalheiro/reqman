@@ -9,6 +9,8 @@
 
 // IMP-EDITOR.OPEN-01: satisfy FDS-INTEROP.READ-01 partial: step 1, the main file and the project file, and the last state that could be read
 // IMP-EDITOR.SAVE-01: satisfy FDS-EDIT.INPLACE-02 partial: steps 5 to 8, the failures, and the refusal of what the specification does not know: an edit applied in memory, read again, checked, and written to the files, all or none; and taken back
+// IMP-EDITOR.UNDO-01: satisfy FDS-EDIT.KEEP-01 the undoing, its failures and its invariants; the keeping is in store.rs of reqman-ui
+// IMP-EDITOR.NOTICE-01: satisfy FDS-INTEROP.NOTICE-01 the files compared and read again; store.rs of reqman-ui asks every two seconds, and loads the index again
 
 use crate::overview::Overview;
 use crate::problems::{self, Placed};

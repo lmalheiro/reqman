@@ -11,3 +11,9 @@ These decisions settle how reqman compares versions, holds parameters, lets a hu
 [ADR-EDIT.EDITOR-02](../artifacts/ADR/EDIT.EDITOR.md)
 
 [ADR-EDIT.INPLACE-01](../artifacts/ADR/EDIT.INPLACE.md)
+
+[ADR-EDIT.PREVIEW-01](../artifacts/ADR/EDIT.PREVIEW.md)
+
+[ADR-EDIT.PROPOSE-01](../artifacts/ADR/EDIT.PROPOSE.md)
+
+[ADR-EDIT.KEEP-01](../artifacts/ADR/EDIT.KEEP.md)

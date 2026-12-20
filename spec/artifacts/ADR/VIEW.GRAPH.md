@@ -12,7 +12,8 @@ relationships:
   - FRE-VIEW.DRILLDOWN-01
   - FRE-VIEW.CROSSLINKS-01
   - FRE-VIEW.NOCOLOUR-01
-  - FRE-VIEW.MARKFILTER-01
+  - FRE-VIEW.MARKFILTER-02
+  - FRE-VIEW.CHANGEMARKS-01
   - FRE-TEST.MARK-01
   trace:
   - ADR-ARCH.CLIENTS-01
@@ -27,7 +28,7 @@ coverage:
 - The layout is written in Rust, and places artifacts in layers along the direction of derivation. It runs in a web worker for the graph in view, or, for a large graph, as a job of the service, which keeps the layout of each state of a specification for the clients that ask for it again.
 - Each artifact is a card with its identifier, title and type; each relationship an arrow from its source to its target, labelled with its kind; each conflict a line without arrow-heads between its two artifacts ([FRE-VIEW.NOTATION-01](../FRE/VIEW.NOTATION.md)). Zoomed out, cards give way to shapes with labels, and then to dots.
 - Each mark, such as a status, suspect, an open conflict, an unmet obligation or a test case's latest result ([FRE-TEST.MARK-01](../FRE/TEST.MARK.md)), is drawn with a shape and a word as well as a colour ([FRE-VIEW.NOCOLOUR-01](../FRE/VIEW.NOCOLOUR.md)).
-- Filters hide and show the artifacts of chosen types and the relationships of chosen kinds ([FRE-VIEW.FILTER-01](../FRE/VIEW.FILTER.md)), and keep only the artifacts that carry a chosen mark ([FRE-VIEW.MARKFILTER-01](../FRE/VIEW.MARKFILTER.md)). A focus keeps the chain up from an artifact, down from it, or both ([FRE-VIEW.DIRECTION-01](../FRE/VIEW.DIRECTION.md)). A search brings its matches into view one after the other ([FRE-VIEW.MATCHES-01](../FRE/VIEW.MATCHES.md)).
+- Filters hide and show the artifacts of chosen types and the relationships of chosen kinds ([FRE-VIEW.FILTER-01](../FRE/VIEW.FILTER.md)), and keep only the artifacts that carry a chosen mark ([FRE-VIEW.MARKFILTER-02](../FRE/VIEW.MARKFILTER.md)). A focus keeps the chain up from an artifact, down from it, or both ([FRE-VIEW.DIRECTION-01](../FRE/VIEW.DIRECTION.md)). A search brings its matches into view one after the other ([FRE-VIEW.MATCHES-01](../FRE/VIEW.MATCHES.md)).
 - Selecting an artifact displays its content beside the graph ([FRE-VIEW.DETAIL-01](../FRE/VIEW.DETAIL.md)). On the graph of domains, selecting a domain opens the graph of its artifacts ([FRE-VIEW.DRILLDOWN-01](../FRE/VIEW.DRILLDOWN.md)), and selecting the link between two domains lists the relationships it counts ([FRE-VIEW.CROSSLINKS-01](../FRE/VIEW.CROSSLINKS.md)).
 - Beside the canvas, the view keeps a description of what it draws, for the platform's accessibility interface.
 

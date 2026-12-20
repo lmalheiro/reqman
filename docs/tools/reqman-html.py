@@ -237,7 +237,11 @@ def narrative_to_markdown(tex: str) -> str:
         tex = re.sub(r"\\" + macro + r"\*?(\[[^\]]*\])?(\{[^{}]*\})*", "", tex)
     tex = re.sub(r"\\section\*?\{([^{}]*)\}", r"\n\n### \1\n\n", tex)
     tex = re.sub(r"\\subsection\*?\{([^{}]*)\}", r"\n\n#### \1\n\n", tex)
-    return REQMAN.strip_latex(tex)
+    # A group that only sets the size of a table: `{\small ... }`.
+    tex = re.sub(r"\{\s*(@@TABLE\d+@@)\s*\}", r"\n\n\1\n\n", tex)
+    # `strip_latex` reads the bodies as the build writes them, where \par
+    # ends a paragraph. In the sources, a blank line does.
+    return REQMAN.strip_latex(re.sub(r"\n[ \t]*\n", r"\n\\par\n", tex))
 
 
 # ── Markdown → HTML ───────────────────────────────────────────────────────

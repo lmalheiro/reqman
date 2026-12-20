@@ -8,3 +8,9 @@ rust-version.workspace = true
 
 [dependencies]
 reqman-core = { workspace = true }
+
+# The test that compares the specification's chapter "As Built" with the code.
+[dev-dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", features = ["full"] }

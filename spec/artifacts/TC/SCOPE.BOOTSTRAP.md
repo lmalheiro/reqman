@@ -1,10 +1,10 @@
 ---
-version: 3
+version: 4
 status: draft
 title: Taking this specification over
 relationships:
   verify:
-  - UC-SCOPE.BOOTSTRAP-03
+  - UC-SCOPE.BOOTSTRAP-04
 coverage:
   satisfy:
   - IMP
@@ -20,4 +20,4 @@ coverage:
 2. Main flow, steps 3 and 4: submit a change set that adds an artifact of the next release, then a pull request whose code cites it. Expect the change set accepted, the pull request's check passed, and the citation listed with the artifact.
 3. Main flow, step 5: alter an accepted artifact. Expect the impact of the change set to list the artifact's dependents, and each of them marked suspect. Review one of them, and expect its mark cleared and the others' kept.
 4. Main flow, step 6: publish the specification. Expect a PDF and an HTML document, each with every artifact of the project, made without the predecessor's post-processor and scripts.
-5. Alternative flow at step 1: import a specification of which a chapter uses a macro that the specification defines itself. Expect the import to report each use, with its section and its line, as a construct that reqman's text format cannot express. Write these passages again in that format, and expect the next reading to report nothing.
+5. Alternative flow at step 1: import a specification of which a chapter uses a macro that the specification defines itself. Expect the import to report each use, with its section and its line, as a construct that reqman's text format cannot express, and the passage unchanged in its source. Write one of these passages again in that format, and expect the next reading to report the others alone.

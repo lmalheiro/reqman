@@ -4,7 +4,7 @@ status: draft
 title: Import of reqman.sty specs
 coverage:
   refine:
-  - UC-INTEROP.IMPORT-02: Show a project's maintainer importing a specification written with reqman.sty, reading the losses reported, and comparing the result with the predecessor's tracing report.
+  - UC-INTEROP.IMPORT-03: Show a project's maintainer importing a specification written with reqman.sty, reading the losses reported, and comparing the result with the predecessor's tracing report.
   deriveReqt:
   - FRE-INTEROP.IMPORTLINKS-01: "Import also the links kept outside the document: the hand-written file of external links, and the implementation markers in the source code."
   - FRE-INTEROP.IMPORTSAME-02: "Settle how an import is known to be faithful: reqman's checks of the imported specification report what the predecessor's tracing report reports."

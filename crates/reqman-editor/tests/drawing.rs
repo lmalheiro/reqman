@@ -2,6 +2,7 @@
 //! `pdftocairo`, these tests check nothing.
 
 // IMP-TEST.PICTURE-01: satisfy TC-VIEW.PICTURE-02 partial: steps 4 and 5 and the lines of step 3, on small documents; the limit of time and a service's accounts are left for later
+// IMP-TEST.PREVIEW-01: satisfy TC-EDIT.PREVIEW-01 partial: step 3 with a macro that nothing defines, and the lines of step 4; step 2 is in drawing.rs of reqman-ui, and step 6 in session.rs beside this file
 
 mod common;
 

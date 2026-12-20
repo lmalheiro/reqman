@@ -6,13 +6,15 @@ These test cases verify the files of a specification in its repository, the chan
 
 [TC-INTEROP.REPO-01](../artifacts/TC/INTEROP.REPO.md)
 
-[TC-INTEROP.IMPORT-03](../artifacts/TC/INTEROP.IMPORT.md)
+[TC-INTEROP.IMPORT-04](../artifacts/TC/INTEROP.IMPORT.md)
 
 [TC-INTEROP.EXCHANGE-01](../artifacts/TC/INTEROP.EXCHANGE.md)
 
 [TC-INTEROP.FILES-02](../artifacts/TC/INTEROP.FILES.md)
 
 [TC-INTEROP.OUTSIDE-02](../artifacts/TC/INTEROP.OUTSIDE.md)
+
+[TC-INTEROP.NOTICE-01](../artifacts/TC/INTEROP.NOTICE.md)
 
 [TC-INTEROP.MAINLINE-02](../artifacts/TC/INTEROP.MAINLINE.md)
 

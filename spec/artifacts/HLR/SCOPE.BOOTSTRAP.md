@@ -4,7 +4,7 @@ status: draft
 title: Bootstrap release content
 coverage:
   refine:
-  - UC-SCOPE.BOOTSTRAP-03: Show the reqman development team taking this specification over from the LaTeX toolchain into the bootstrap release, then writing, checking and tracing the next release's specification with it.
+  - UC-SCOPE.BOOTSTRAP-04: Show the reqman development team taking this specification over from the LaTeX toolchain into the bootstrap release, then writing, checking and tracing the next release's specification with it.
 ---
 
 The bootstrap release of reqman shall meet each high-level requirement listed below, by domain:

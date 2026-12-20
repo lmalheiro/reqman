@@ -38,6 +38,8 @@
   \expandafter\xdef\csname sdpartlevel\thesdpart\endcsname{\theblocklevel}%
   \stepcounter{seqlevel}%
 }
+% The packages, classes, states and machines of the chapter As Built.
+\usepackage{reqman-uml}
 \usepackage{float}
  % Necessary for subfigures; supports \ContinuedFloat
 \usepackage{subcaption}
@@ -129,10 +131,15 @@
 \chapter{Structural and Functional Design}
 \input{requirements-manager-tool-design}
 
+\chapter{As Built}
+\label{ch:built}
+\input{requirements-manager-tool-built}
+
 \chapter{Test Case Specifications}
 \input{requirements-manager-tool-testcases}
 
 \chapter{Traceability Analysis}
+\label{ch:traceability}
 This chapter is generated from the artifacts above: their coverage, the
 obligations still unmet, and the planned artifacts that other artifacts
 already expect by identifier.
