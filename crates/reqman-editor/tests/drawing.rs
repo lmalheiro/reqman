@@ -1,7 +1,7 @@
 //! Drawings as LaTeX itself draws them. Where a machine has no LaTeX, or no
 //! `pdftocairo`, these tests check nothing.
 
-// IMP-TEST.PICTURE-01: satisfy TC-VIEW.PICTURE-01 partial: steps 4 and 5 and the lines of step 3, on small documents; the limit of time and a service's accounts are left for later
+// IMP-TEST.PICTURE-01: satisfy TC-VIEW.PICTURE-02 partial: steps 4 and 5 and the lines of step 3, on small documents; the limit of time and a service's accounts are left for later
 
 mod common;
 
@@ -154,6 +154,62 @@ fn a_drawing_reads_and_writes_only_where_it_may() {
         assert!(matches!(drawing, Drawing::Stopped { .. }), "{drawing:?}");
         assert!(!made.exists());
     }
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn the_system_closes_the_ways_that_latex_leaves_open() {
+    use reqman_editor::confine::{self, Reach};
+    let Some((dir, mut document)) = document(PLAIN) else { return };
+    let everything = Reach { programs: vec!["/".into()], ..Default::default() };
+    if let Err(why) = confine::within(&everything, || ()) {
+        return eprintln!("Not checked: {why}.");
+    }
+    document.directory = dir.path().join("doc");
+    document.packages = vec![dir.path().join("packages")];
+    for (file, text) in [
+        ("secret", "A key of this user."),
+        ("doc/.env", "Another one."),
+        ("doc/parts/two/.env", "One more, in a directory that shows nothing of it."),
+        ("doc/parts/two/.hidden/known", "And this is hidden."),
+        ("doc/known", "A file of the document."),
+        ("doc/parts/one/known", "Another of its files."),
+        ("doc/parts/two/known", "One beside hidden ones."),
+        ("packages/known", "A file of its packages."),
+        ("elsewhere", "A file that the document has a link to."),
+    ] {
+        std::fs::create_dir_all(dir.path().join(file).parent().unwrap()).unwrap();
+        std::fs::write(dir.path().join(file), text).unwrap();
+    }
+    std::os::unix::fs::symlink("../elsewhere", dir.path().join("doc/link")).unwrap();
+    let drawings = Drawings::for_others();
+    // pdfTeX takes this file into the PDF, whatever `openin_any` says.
+    let embeds = |file: &str| {
+        let file = dir.path().join(file);
+        let source = "\\begin{picture}(9,9)\\immediate\\pdfobj stream file{FILE}\\put(1,1){x}\\end{picture}";
+        drawings.draw(&document, &source.replace("FILE", file.to_str().unwrap()))
+    };
+    for file in ["doc/known", "doc/parts/one/known", "doc/parts/two/known", "doc/link", "packages/known"] {
+        picture(embeds(file));
+    }
+    for file in ["secret", "doc/../secret", "doc/.env", "doc/parts/two/.env", "doc/parts/two/.hidden/known"] {
+        let drawing = embeds(file);
+        assert!(matches!(drawing, Drawing::Stopped { .. }), "{file}: {drawing:?}");
+    }
+}
+
+#[test]
+fn a_font_without_outlines_is_made_on_the_way() {
+    let Some((_dir, document)) = document(PLAIN) else { return };
+    let has = |file: &str| Command::new("kpsewhich").arg(file).output().is_ok_and(|o| o.status.success());
+    if !has("ecrm1000.tfm") || !has("ecrm1000.mf") {
+        return eprintln!("Not checked: this LaTeX lacks the font.");
+    }
+    // At a size that nobody has it in. LaTeX runs other programs to make it,
+    // and would keep it in the user's home.
+    let source = "\\begin{picture}(90,40)\\font\\x=ecrm1000 at 23.7pt \\put(0,5){\\mbox{\\x Alpha}}\\end{picture}";
+    let p = picture(Drawings::for_others().draw(&document, source));
+    assert_eq!(p.svg.contains("<image"), !has("sfrm1000.pfb"));
 }
 
 #[test]

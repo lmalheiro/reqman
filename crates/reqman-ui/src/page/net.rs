@@ -13,11 +13,17 @@ thread_local! {
     static KEY: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
+/// What it shows without a key. A shared editor knows its users by other
+/// means, and wants to see only that its page asks.
+const NO_KEY: &str = "none";
+
 /// Why a request came to nothing.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Failure {
     /// The server answered, and refused.
     Refused(Refusal),
+    /// It answers nobody who is not signed in.
+    SignedOut,
     /// No server answered.
     Away,
 }
@@ -26,6 +32,10 @@ impl Failure {
     pub fn message(&self) -> String {
         match self {
             Failure::Refused(r) => r.message.clone(),
+            Failure::SignedOut => "You are signed out.".to_string(),
+            Failure::Away if KEY.with_borrow(|k| k == NO_KEY) => {
+                "The editor does not answer. You may be offline, or its program has stopped.".to_string()
+            }
             Failure::Away => "The editor's program does not answer. Is it still running?".to_string(),
         }
     }
@@ -55,8 +65,8 @@ pub fn take_key() {
             let _ = h.replace_state_with_url(&JsValue::NULL, "", Some(&address));
         }
     }
-    let key = given.or_else(|| kept.and_then(|s| s.get_item(KEPT).ok().flatten())).unwrap_or_default();
-    KEY.set(key);
+    let key = given.or_else(|| kept.and_then(|s| s.get_item(KEPT).ok().flatten()));
+    KEY.set(key.unwrap_or_else(|| NO_KEY.to_string()));
 }
 
 pub async fn get<T: DeserializeOwned>(path: &str) -> Result<T, Failure> {
@@ -69,7 +79,7 @@ pub async fn post<B: Serialize, T: DeserializeOwned>(path: &str, body: &B) -> Re
 }
 
 fn refused(message: String) -> Failure {
-    Failure::Refused(Refusal { message, current: None })
+    Failure::Refused(Refusal { message, ..Default::default() })
 }
 
 async fn call<T: DeserializeOwned>(method: &str, path: &str, body: Option<String>) -> Result<T, Failure> {
@@ -88,8 +98,11 @@ async fn call<T: DeserializeOwned>(method: &str, path: &str, body: Option<String
         return serde_json::from_str(&text)
             .map_err(|e| refused(format!("an answer that this page does not know: {e}")));
     }
-    Err(match serde_json::from_str(&text) {
+    Err(match serde_json::from_str::<Refusal>(&text) {
+        Ok(r) if r.signed_out => Failure::SignedOut,
         Ok(r) => Failure::Refused(r),
+        // A proxy in front of the editor answers for it.
+        Err(_) if (502..=504).contains(&response.status()) => Failure::Away,
         Err(_) => refused(format!("the server answered {}", response.status())),
     })
 }

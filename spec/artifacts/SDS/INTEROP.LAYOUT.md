@@ -36,6 +36,6 @@ A specification is a LaTeX document in a directory of a repository, with a proje
 **Invariants:**
 
 - The project file and records are validated against schemas that each release of reqman publishes; a key that a schema does not know is a breach.
-- Writing an edit replaces only the passages that state what it changes ([FDS-EDIT.INPLACE-01](../FDS/EDIT.INPLACE.md)), and the rest of the files keeps its bytes ([FRE-INTEROP.STABLE-01](../FRE/INTEROP.STABLE.md)).
+- Writing an edit replaces only the passages that state what it changes ([FDS-EDIT.INPLACE-02](../FDS/EDIT.INPLACE.md)), and the rest of the files keeps its bytes ([FRE-INTEROP.STABLE-01](../FRE/INTEROP.STABLE.md)).
 - What a build writes goes to a directory of its own, which version control leaves out.
 - A change that alters or removes a record's file breaches a default rule, blocking by default: records are only added.

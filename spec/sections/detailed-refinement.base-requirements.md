@@ -53,3 +53,5 @@ The base requirements below derive from the high-level requirements that expect 
 [REQ-ARCH.SHELL-01](../artifacts/REQ/ARCH.SHELL.md)
 
 [REQ-ARCH.STABLE-01](../artifacts/REQ/ARCH.STABLE.md)
+
+[REQ-TENANT.REACH-01](../artifacts/REQ/TENANT.REACH.md)

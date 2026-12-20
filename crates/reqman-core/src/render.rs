@@ -316,9 +316,25 @@ pub fn escape_html(text: &str) -> String {
     out
 }
 
+/// Whether a text may lead to an address: to a page, to a mail address, or to
+/// a place near its own. Others, such as `javascript:`, do something to whoever
+/// follows them.
+fn leads(address: &str) -> bool {
+    // A browser reads an address without its control characters.
+    let address: String = address.chars().filter(|c| !c.is_ascii_control()).collect();
+    let Some((scheme, _)) = address.trim_start().split_once(':') else {
+        return true;
+    };
+    let is_scheme = scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+        && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c));
+    !is_scheme || ["http", "https", "mailto"].iter().any(|s| scheme.eq_ignore_ascii_case(s))
+}
+
 /// Markdown written in the file at `from`, as HTML. A link to an artifact's
 /// file becomes a link to `#KEY`, with the artifact's title as its tip, and
-/// one to a section's file a link to `#section-NAME`.
+/// one to a section's file a link to `#section-NAME`. A link that no text may
+/// hold keeps its words alone. What looks like HTML is shown as it is written:
+/// whoever writes a text adds nothing to the page around it.
 pub fn markdown_to_html(md: &str, from: &str, state: &State) -> String {
     use pulldown_cmark::{CowStr, Event, Options, Parser, Tag};
     let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH;
@@ -340,6 +356,9 @@ pub fn markdown_to_html(md: &str, from: &str, state: &State) -> String {
                 title,
                 id,
             }),
+            _ if !leads(&dest_url) => {
+                Event::InlineHtml(CowStr::from(format!("<a title=\"Not followed: {}\">", escape_html(&dest_url))))
+            }
             _ => Event::Start(Tag::Link {
                 link_type,
                 dest_url,
@@ -347,6 +366,7 @@ pub fn markdown_to_html(md: &str, from: &str, state: &State) -> String {
                 id,
             }),
         },
+        Event::Html(text) | Event::InlineHtml(text) => Event::Text(text),
         other => other,
     });
     let mut html = String::new();
@@ -409,6 +429,53 @@ pub fn markdown_to_text(md: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn html(md: &str) -> String {
+        let project = format::parse_project("").unwrap();
+        let state = State::new(project, Default::default(), Default::default(), Vec::new());
+        markdown_to_html(md, "a/b.md", &state)
+    }
+
+    #[test]
+    fn a_link_leads_to_a_page_or_nowhere() {
+        for good in [
+            "https://example.org/a?b=c#d",
+            "HTTP://example.org",
+            "mailto:someone@example.org",
+            "//example.org/a",
+            "file.pdf",
+            "notes/a:b.txt",
+            "#place",
+        ] {
+            let html = html(&format!("[here](<{good}>)"));
+            assert!(html.contains("href="), "{good}: {html}");
+        }
+        for bad in [
+            "javascript:alert(1)",
+            "JavaScript:alert(1)",
+            "  javascript:alert(1)",
+            "java\tscript:alert(1)",
+            "\u{1}javascript:alert(1)",
+            "data:text/html,hello",
+            "vbscript:x",
+            "file:///etc/passwd",
+        ] {
+            let html = html(&format!("[here](<{bad}>)"));
+            assert!(!html.contains("href"), "{bad}: {html}");
+            assert!(html.contains("<a title=\"Not followed: ") && html.contains(">here</a>"), "{bad}: {html}");
+        }
+        assert_eq!(html("<javascript:alert(1)>").matches("href").count(), 0);
+    }
+
+    #[test]
+    fn a_text_adds_no_html_to_its_page() {
+        for tag in ["<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "<meta http-equiv=refresh content=0>"] {
+            for md in [tag.to_string(), format!("Text {tag} text."), format!("- {tag}"), format!("|a|\n|-|\n|{tag}|")] {
+                let html = html(&md);
+                assert!(!html.contains(&tag[..5]) && html.contains(&escape_html(&tag[..5])), "{md}: {html}");
+            }
+        }
+    }
 
     #[test]
     fn markdown_reads_as_plain_text() {

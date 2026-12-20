@@ -32,4 +32,4 @@ Both clients are the crate `reqman-ui`, compiled to WebAssembly. The desktop cli
 **Invariants:**
 
 - A view offers an operation on a clone of a repository only when the shell reports a service on the workstation, which the browsers' implementation never does. Every other operation is offered in both hosts ([REQ-ARCH.WEBOPS-01](../REQ/ARCH.WEBOPS.md)).
-- The desktop shell starts the workstation's service, or finds it running, and the views reach it as they reach a service in a cloud, so every operation of the desktop client works on a local clone ([SDS-ARCH.WORKSTATION-02](ARCH.WORKSTATION.md)).
+- The desktop shell starts the workstation's service, or finds it running, and the views reach it as they reach a service in a cloud, so every operation of the desktop client works on a local clone ([SDS-ARCH.WORKSTATION-03](ARCH.WORKSTATION.md)).

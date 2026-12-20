@@ -11,7 +11,7 @@ relationships:
   - FRE-TENANT.AGENTSCOPE-01
   - FRE-AGENT.APPROVER-01
   trace:
-  - ADR-TENANT.AUTH-01
+  - ADR-TENANT.AUTH-02
   - ADR-AGENT.PROTOCOL-01
 coverage:
   satisfy:

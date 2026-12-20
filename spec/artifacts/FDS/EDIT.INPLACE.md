@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Rewriting an artifact in place
 relationships:
@@ -35,8 +35,8 @@ reqman writes an edit into the LaTeX sources by replacing the passages that stat
 - verbatim text, another requirement, a heading, an input, or one of the statements within the body;
 - one of the signs that LaTeX reserves, such as an underscore or an ampersand, where nothing takes it as such; or, in a title, a note or a reason, a percent sign that starts a comment.
 
-A macro, an environment or a character that reqman does not know is shown as a doubt.
+Nor is an edit written that gives a type, a status, a stereotype or a kind of relationship that the specification does not know, or an identifier that is not well formed, since what stands there could be any LaTeX. A macro, an environment or a character that reqman does not know is shown as a doubt.
 
 **Failures:** if the artifact's text is no longer the one from which the edit started, updates of references aside, reqman refuses the edit and shows the author the current text beside theirs. If another part of a file has changed, the edit applies to the file as it now is.
 
-**Invariants:** an edit that changes nothing writes nothing. An edit can be taken back while the files are as it left them, which gives their earlier bytes.
+**Invariants:** an edit that changes nothing writes nothing. Each of the last hundred edits can be taken back while the files are as it left them, which gives their earlier bytes.

@@ -2,7 +2,7 @@
 title: Items of the Brief
 ---
 
-The four rows before the last were added to the brief later: the goal on 1 December 2026; on 4 December 2026, the specification as a module of its source project, automated tests of reqman from its bootstrap release on, and test results for every project. The last row lists the requirements this document adds beyond the brief.
+The five rows before the last were added to the brief later: the goal on 1 December 2026; on 4 December 2026, the specification as a module of its source project, automated tests of reqman from its bootstrap release on, and test results for every project; and on 19 December 2026, access to the editor over the internet. The last row lists the requirements this document adds beyond the brief.
 
 | Item of the brief | Answered by |
 | --- | --- |
@@ -25,4 +25,5 @@ The four rows before the last were added to the brief later: the goal on 1 Decem
 | The specification is itself a module of the governed system's source project | [HLR-MODULE.PACKAGE-01](../artifacts/HLR/MODULE.PACKAGE.md) |
 | reqman's programmatic interfaces, clients and use cases verified by automated tests, from the bootstrap release on | [HLR-TEST.API-01](../artifacts/HLR/TEST.API.md), [HLR-TEST.GUI-01](../artifacts/HLR/TEST.GUI.md), [HLR-TEST.ACCEPT-01](../artifacts/HLR/TEST.ACCEPT.md), [HLR-SCOPE.BOOTSTRAP-01](../artifacts/HLR/SCOPE.BOOTSTRAP.md) |
 | Test results shown against test cases, for every project | [HLR-TEST.RESULTS-01](../artifacts/HLR/TEST.RESULTS.md), [HLR-TEST.STATUS-01](../artifacts/HLR/TEST.STATUS.md) |
+| Simple authentication and authorisation in the editor, so that it can be opened to the internet and used from a phone | [HLR-TENANT.REMOTE-01](../artifacts/HLR/TENANT.REMOTE.md) |
 | Added beyond the brief | [HLR-MODEL.VERSION-01](../artifacts/HLR/MODEL.VERSION.md), [HLR-MODEL.HISTORY-01](../artifacts/HLR/MODEL.HISTORY.md), [HLR-MODEL.NARRATIVE-01](../artifacts/HLR/MODEL.NARRATIVE.md), [HLR-COLLAB.CHANGESET-01](../artifacts/HLR/COLLAB.CHANGESET.md), [HLR-COLLAB.REVIEW-01](../artifacts/HLR/COLLAB.REVIEW.md), [HLR-INTEROP.VCS-01](../artifacts/HLR/INTEROP.VCS.md), [HLR-VIEW.DOCUMENT-01](../artifacts/HLR/VIEW.DOCUMENT.md) |

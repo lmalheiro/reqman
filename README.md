@@ -110,10 +110,11 @@ also takes Graphviz and `python3` with `jinja2`, as it does in the PDF. Where
 one of them is missing, the editor shows a diagram's code and says what is
 missing; everything else works. LaTeX runs so that a document cannot start
 other programs through it, nor open files outside the project and the TeX
-installation.
+installation. On Linux, the system itself holds it to those.
 
 The server behind the page answers only this machine, and only a page that
-holds the key in the address that the program prints.
+holds the key in the address that the program prints, unless you
+[share the editor](#sharing-the-editor).
 
 ### Opening another project's specification
 
@@ -136,6 +137,61 @@ main files of the others. To have two open at once, start it twice.
 - **Layout**: what an edit adds follows the way that project's sources are
   written, such as their indentation and the order of their relationships and
   obligations.
+
+### Sharing the editor
+
+You can open the editor to other people, or to yourself on a phone. They sign
+in, and each can do what their role allows. Name them first, then start the
+editor with the address at which they will reach it:
+
+```bash
+target/release/reqman-editor users add maria author   # prints a password, once
+target/release/reqman-editor users add john reader
+target/release/reqman-editor --share https://reqman.example.org
+```
+
+- **Roles**: a `reader` reads the specification, and an `author` also edits
+  it. `users role NAME ROLE` gives somebody another one.
+- **Passwords** are drawn by the program, which keeps only a digest. Hand each
+  one over in private. `users password NAME` draws a new one, and
+  `users remove NAME` takes somebody off. Either ends their sessions at once.
+- **Sessions** also end when people sign out, after 12 hours without use
+  (`--idle-hours` sets another number), and after 30 days.
+- **The list** is kept for each specification, outside the repository, in
+  `~/.local/share/reqman/users.toml` on Linux. `users` alone shows it.
+
+The program itself goes on listening to this machine only, on port 7313 or the
+one that `--port` names. What answers at the address is for you to set up: a
+reverse proxy or a tunnel, which brings the TLS and hands the requests on to
+that port. It must hand on the `Host` header as it came. Caddy does so by
+itself, nginx with `proxy_set_header Host $host;`, and Apache with
+`ProxyPreserveHost On`. To try it without a proxy, share the editor at
+`http://localhost:7313`.
+
+Before you open it to the internet, consider what it leaves to you:
+
+- **Authors write into your files.** What they save is in your working copy at
+  once, uncommitted, and the program's output says who saved what. Read
+  `git diff` before you commit it, under your name, and before you build the
+  PDF: there, nothing holds LaTeX to the project's files. So make authors only
+  of people whom you would let commit to the repository.
+- **Authors can read the files around the document**, through the LaTeX of a
+  diagram: those beside the main `.tex` file or below it, and those beside the
+  project's LaTeX packages. Hidden files are left out, such as `.env`. Keep no
+  other secret there.
+- **Diagrams need Linux**, with a kernel of version 5.13 or later. Elsewhere
+  the system cannot hold LaTeX to its files, and a shared editor shows the
+  diagrams' code instead.
+- **Whoever ends the TLS can read what passes**, such as the operator of a
+  tunnel.
+- **The program's libraries age.** `cargo audit` names those with a known
+  vulnerability (`cargo install cargo-audit` installs it). After an update,
+  build the editor and start it again.
+- **A flood of requests** can still keep people waiting, as with any small
+  server.
+
+If it is for your own devices only, a private network between them, such as a
+VPN, serves as well, and opens nothing to the internet.
 
 ### Setting a project's rules
 

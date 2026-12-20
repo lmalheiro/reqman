@@ -67,3 +67,5 @@ Each use case names its actors and goal, then gives a main flow, the alternative
 [UC-TENANT.SHARE-01](../artifacts/UC/TENANT.SHARE.md)
 
 [UC-TENANT.ACCESS-01](../artifacts/UC/TENANT.ACCESS.md)
+
+[UC-TENANT.REMOTE-01](../artifacts/UC/TENANT.REMOTE.md)

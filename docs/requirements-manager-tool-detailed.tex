@@ -2418,7 +2418,7 @@ their roles, and keeps accounts apart. The bootstrap release runs on one
 workstation for one user, and takes from them only the authentication of
 that user and of the user's agents.
 
-\begin{requirement}{ADR-TENANT.AUTH-01}[draft][designConstraint]{OpenID Connect and agent tokens}
+\begin{requirement}{ADR-TENANT.AUTH-02}[draft][designConstraint]{OpenID Connect and agent tokens}
 \textbf{Decision:}
 \begin{itemize}
   \item Human users sign in through OpenID Connect, with an identity
@@ -2440,7 +2440,8 @@ that user and of the user's agents.
   \item On a workstation, the service listens to the machine itself only,
     and authenticates with a secret that it writes to a file that only the
     user can read. The desktop client and the command-line program read it;
-    agents get tokens of their own.
+    agents get tokens of their own. People whom the user lets in from other
+    machines sign in as \reqref{ADR-TENANT.PASSWORD-01} decides.
 \end{itemize}
 
 \textbf{Context:} \reqref{HLR-TENANT.AUTH-01} authenticates every request,
@@ -2518,13 +2519,13 @@ that agents learn it with the operation (\reqref{ADR-AGENT.PROTOCOL-01}).
 \satisfy{FRE-TENANT.OFFERED-01}
 \satisfy{FRE-TENANT.AGENTSCOPE-01}
 \satisfy{FRE-AGENT.APPROVER-01}
-\trace{ADR-TENANT.AUTH-01}
+\trace{ADR-TENANT.AUTH-02}
 \trace{ADR-AGENT.PROTOCOL-01}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-TENANT.ACCOUNTS-01}[draft][designConstraint]{Accounts in one shared database}
+\begin{requirement}{ADR-TENANT.ACCOUNTS-02}[draft][designConstraint]{Accounts in one shared database}
 \textbf{Decision:}
 \begin{itemize}
   \item All accounts share one database, and each row of an account's data
@@ -2559,8 +2560,8 @@ that agents learn it with the operation (\reqref{ADR-AGENT.PROTOCOL-01}).
 
 \textbf{Consequences:} one database to run and to migrate
 (\reqref{ADR-SCOPE.MIGRATION-01}). Isolation rests on two guards, which
-tests exercise across accounts. A workstation holds one account with one
-user.
+tests exercise across accounts. A workstation holds one account, with its
+user and the people whom that user lets in (\reqref{HLR-TENANT.REMOTE-01}).
 
 \satisfy{FRE-TENANT.NEWACCOUNT-01}
 \satisfy{FRE-TENANT.NEWPROJECT-01}
@@ -2569,6 +2570,69 @@ user.
 \satisfy{FRE-TENANT.UNSHARE-01}
 \trace{ADR-ARCH.TIERS-01}
 \reqcover{satisfy}{SDS}
+\end{requirement}
+
+\begin{requirement}{ADR-TENANT.PASSWORD-01}[draft][designConstraint]{Drawn passwords, no provider}
+\textbf{Decision:}
+\begin{itemize}
+  \item The user of a workstation names each person who may open a
+    specification there, and gives them a role in it. reqman draws the
+    person's password at random, shows it to the user once, and keeps only
+    its digest.
+  \item The person signs in with the name and the password, on a page of the
+    service. The service then keeps a session for them, and ends it after a
+    period without use (\reqref{FRE-TENANT.EXPIRY-01}).
+  \item The roles are reader and author: those of
+    \reqref{FRE-TENANT.ROLES-01} whose operations a working copy knows. They
+    are read again at each request, as \reqref{ADR-TENANT.ACCESS-01}
+    decides.
+  \item The service goes on listening to the machine itself only. A reverse
+    proxy or a tunnel that the user runs answers on the internet, over TLS,
+    and hands the requests on. reqman accepts no address without TLS, other
+    than one of the workstation itself.
+  \item Nobody is let in unless the user names them, and the service is open
+    to other machines only while the user runs it so.
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-TENANT.REMOTE-01} opens a workstation to the
+internet, often for one person and their phone. A workstation has no
+identity provider (\reqref{ADR-TENANT.AUTH-02}). Whoever scans the internet
+finds the address sooner or later, and tries what is usual.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item OpenID Connect here as well: no password in reqman's care, but the
+    user would register reqman with a provider, or run one, before a phone
+    could open the specification. It stays the way to sign in to a service
+    that a team shares.
+  \item Passwords that people choose: easier to remember, but also to guess,
+    and often those of another site, which may have lost them. They need a
+    slow digest and a limit to the attempts, and such a limit lets a
+    stranger lock people out.
+  \item A secret in the address, as on the workstation itself: nothing to
+    type, but browsers, proxies and messages keep addresses, and one secret
+    for all tells nobody apart.
+  \item The access control of the proxy or the tunnel alone: no sign-in in
+    reqman, but then reqman knows neither who edits nor what each may do, and
+    a mistake in the proxy's settings opens the specification to everybody.
+  \item TLS in reqman itself: no proxy to run, but certificates to obtain and
+    to renew, and a port of the workstation open to the network.
+\end{itemize}
+
+\textbf{Consequences:} nobody guesses a password of 100 random bits, so that
+wrong ones need no limit, and a fast digest keeps the right ones safely. A
+password that is lost cannot be looked up: the user has a new one drawn. The
+user hands each password over, in a way that others do not read, and runs
+the proxy or the tunnel. Where the operator of a tunnel ends the TLS, they
+can read what passes. The files that people edit are the user's, and so is
+the commit that follows: only the output of the service tells who edited
+what.
+
+\satisfy{HLR-TENANT.REMOTE-01}
+\satisfy{FRE-TENANT.NAMED-01}
+\refine{ADR-TENANT.AUTH-02}
+\trace{ADR-TENANT.ACCESS-01}
+\reqcover{satisfy}{FDS}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -3023,5 +3087,24 @@ that package it (\reqref{REQ-ARCH.DEBPKG-01}).
 
 \deriveReqt{HLR-ARCH.RUST-01}
 \reqcover{satisfy}{SDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-TENANT.REACH-01}[draft][requirement]{Nothing else within reach}
+reqman shall keep every file of a workstation from the people whom its user
+lets in, other than the files of the specification and those that the system
+installs for all its users.
+
+The files of the specification are those from which its document is built:
+what lies in the directory of the main file or below it, and with the LaTeX
+packages of its repository, but for hidden files.
+
+\emph{Rationale:} \reqref{HLR-TENANT.REMOTE-01} gives people a
+specification, and a workstation holds keys, messages and other projects as
+well. An author writes LaTeX, in which an input names any file, and which is
+a program once LaTeX draws it (\reqref{REQ-INTEROP.SANDBOX-01}).
+
+\deriveReqt{HLR-TENANT.REMOTE-01}
+\reqcover{satisfy}{FDS}
 \reqcover{verify}{TC}
 \end{requirement}

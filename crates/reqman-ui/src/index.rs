@@ -83,6 +83,11 @@ impl Index {
         }
     }
 
+    /// Whether its reader may edit it.
+    pub fn writes(&self) -> bool {
+        self.spec.user.as_ref().is_none_or(|u| u.writes)
+    }
+
     pub fn artifact(&self, i: usize) -> &Artifact {
         &self.spec.artifacts[i]
     }
@@ -303,7 +308,7 @@ fn passage(text: &str, small: &str, at: usize) -> String {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use reqman_api::{KindInfo, Obligation, SectionInfo};
+    use reqman_api::{KindInfo, Obligation, SectionInfo, User};
 
     /// A small specification: needs, designs that satisfy them, and tests.
     pub fn sample() -> Index {
@@ -487,6 +492,17 @@ pub(crate) mod tests {
         let ix = Index::new(spec);
         assert_eq!(ix.breach(3, 1).unwrap().message, "Relationship(1)");
         assert_eq!((ix.breach(3, 0), ix.breach(4, 0)), (None, None));
+    }
+
+    #[test]
+    fn a_reader_writes_nothing() {
+        let mut ix = sample();
+        // Whoever runs the editor for themselves has no role in it.
+        assert!(ix.writes());
+        for writes in [true, false] {
+            ix.spec.user = Some(User { writes, ..Default::default() });
+            assert_eq!(ix.writes(), writes);
+        }
     }
 
     #[test]

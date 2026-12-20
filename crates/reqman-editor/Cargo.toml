@@ -10,7 +10,12 @@ rust-version = "1.88"
 [dependencies]
 clap = { workspace = true }
 ctrlc = { workspace = true }
+form_urlencoded = { workspace = true }
 getrandom = { workspace = true }
+http-body-util = { workspace = true }
+httpdate = { workspace = true }
+hyper = { workspace = true }
+hyper-util = { workspace = true }
 reqman-api = { workspace = true }
 reqman-code = { workspace = true }
 reqman-core = { workspace = true }
@@ -21,7 +26,11 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 tempfile = { workspace = true }
-tiny_http = { workspace = true }
+tokio = { workspace = true }
+toml = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+landlock = { workspace = true }
 
 [build-dependencies]
 wasm-bindgen-cli-support = { workspace = true }

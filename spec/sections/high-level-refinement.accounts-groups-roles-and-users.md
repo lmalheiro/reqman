@@ -29,3 +29,5 @@ title: Accounts, Groups, Roles and Users
 [FRE-TENANT.AGENTCRED-01](../artifacts/FRE/TENANT.AGENTCRED.md)
 
 [FRE-TENANT.EXPIRY-01](../artifacts/FRE/TENANT.EXPIRY.md)
+
+[FRE-TENANT.NAMED-01](../artifacts/FRE/TENANT.NAMED.md)

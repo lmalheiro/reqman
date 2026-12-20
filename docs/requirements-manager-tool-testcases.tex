@@ -700,7 +700,7 @@ preview.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-EDIT.INPLACE-01}[draft][verify]{Edits written in place}
+\begin{requirement}{TC-EDIT.INPLACE-02}[draft][verify]{Edits written in place}
 \textbf{Method:} crate tests of the core library; API, for the steps that
 write files.
 
@@ -713,13 +713,13 @@ bodies.
 \begin{enumerate}
   \item Write each artifact of both specifications back as it was read.
     Expect every file byte for byte as it was
-    (\reqref{FDS-EDIT.INPLACE-01}).
+    (\reqref{FDS-EDIT.INPLACE-02}).
   \item In turn, alter an artifact's status, a word of its title, a line of
     its body, the target of a relationship and the note of an obligation.
     Expect only the passage that states it changed and, for the title and
     the body, the artifact's version and the references to it
     (\reqref{FRE-EDIT.INPLACE-01}). Take each edit back, and expect the
-    files' first bytes (\reqref{FDS-EDIT.INPLACE-01}).
+    files' first bytes (\reqref{FDS-EDIT.INPLACE-02}).
   \item In both specifications, add a relationship, an obligation with a
     long note, and an artifact. Expect each laid out as most of that
     specification: the order of its statements, the blank line between them,
@@ -729,7 +729,10 @@ bodies.
     a note that holds it. Expect the edit refused, with the construct and its
     place, and the files unchanged. Write the construct by hand into a copy
     of the files, and expect LaTeX to stop at it, or the reading not to give
-    back what was written (\reqref{FRE-EDIT.BROKEN-01}).
+    back what was written (\reqref{FRE-EDIT.BROKEN-01}). Give an artifact, in
+    turn, a status, a stereotype, a kind of relationship and an identifier
+    that hold a brace and an input, and expect each edit refused
+    (\reqref{FDS-EDIT.INPLACE-02}).
   \item Write a macro that the document does not define. Expect a doubt
     shown, and the edit written. Then give an artifact a construct of step 4
     by hand, and alter its status. Expect the edit written
@@ -737,15 +740,15 @@ bodies.
   \item Edit an artifact whose body changes in its file meanwhile. Expect
     the edit refused, with the current text beside the author's. Edit it
     while another artifact of the same file changes there. Expect the edit
-    written, and the other change kept (\reqref{FDS-EDIT.INPLACE-01}).
+    written, and the other change kept (\reqref{FDS-EDIT.INPLACE-02}).
   \item Make an edit that changes two files, of which one cannot be written.
-    Expect both as they were (\reqref{FDS-EDIT.INPLACE-01}).
+    Expect both as they were (\reqref{FDS-EDIT.INPLACE-02}).
 \end{enumerate}
 
 \verify{FRE-EDIT.INPLACE-01}
 \verify{FRE-EDIT.ADDITIONS-01}
 \verify{FRE-EDIT.BROKEN-01}
-\verify{FDS-EDIT.INPLACE-01}
+\verify{FDS-EDIT.INPLACE-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -1579,37 +1582,42 @@ relationships.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-VIEW.PICTURE-01}[draft][verify]{Passages drawn by LaTeX}
+\begin{requirement}{TC-VIEW.PICTURE-02}[draft][verify]{Passages drawn by LaTeX}
 \textbf{Method:} API; client, for the display; on a machine with LaTeX, and
 on one without it.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item Draw each diagram and each formula of this specification. Expect
-    each drawn as the published PDF shows it (\reqref{FDS-VIEW.PICTURE-01}).
+    each drawn as the published PDF shows it (\reqref{FDS-VIEW.PICTURE-02}).
   \item Draw a diagram again, then once a comment in its source has changed,
     then once the preamble has. Expect LaTeX run for the last alone
-    (\reqref{FDS-VIEW.PICTURE-01}).
+    (\reqref{FDS-VIEW.PICTURE-02}).
   \item Pick a text of a sequence diagram. Expect the line of the source
-    that writes it shown (\reqref{FDS-VIEW.PICTURE-01}).
+    that writes it shown (\reqref{FDS-VIEW.PICTURE-02}).
   \item Draw a diagram whose third line uses a macro that nothing defines.
     Expect LaTeX's message with line 3, and the diagram's source in the
-    place of the picture (\reqref{FDS-VIEW.PICTURE-01}).
+    place of the picture (\reqref{FDS-VIEW.PICTURE-02}).
   \item Draw, in turn, a passage that reads a file outside the
-    specification, one that writes a file outside the directory of its run,
-    one that starts a program, and one that never ends. Expect the first
-    three refused, the last stopped after 20 seconds, and nothing of the runs
-    left on the machine (\reqref{REQ-INTEROP.SANDBOX-01}).
+    specification, one that has pdfTeX embed such a file in the PDF, one that
+    writes a file outside the directory of its run, one that starts a
+    program, and one that never ends. Expect the first four refused, the last
+    stopped after 20 seconds, and nothing of the runs left on the machine
+    (\reqref{REQ-INTEROP.SANDBOX-01}).
   \item In a service that holds two accounts, draw in one a passage that
     reads a file of the other's specification. Expect it refused, and the run
     without a network (\reqref{REQ-INTEROP.SANDBOX-01}).
   \item On the machine without LaTeX, open the specification. Expect each
     diagram as its source, with the name of what is missing, and all else
     displayed, edited and checked as on the other machine
-    (\reqref{FDS-VIEW.PICTURE-01}).
+    (\reqref{FDS-VIEW.PICTURE-02}).
+  \item On a system that cannot confine LaTeX, draw a diagram for the user
+    of the workstation, and for a person whom that user let in. Expect the
+    first drawn, and the second refused, with the reason
+    (\reqref{FDS-VIEW.PICTURE-02}).
 \end{enumerate}
 
-\verify{FDS-VIEW.PICTURE-01}
+\verify{FDS-VIEW.PICTURE-02}
 \verify{REQ-INTEROP.SANDBOX-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
@@ -3490,25 +3498,25 @@ PostgreSQL that its project supports.
     (\reqref{REQ-ARCH.SINGLE-01}).
   \item Connect to the process from another machine. Expect it refused:
     the process listens on the loopback interface alone
-    (\reqref{SDS-ARCH.WORKSTATION-02}).
+    (\reqref{SDS-ARCH.WORKSTATION-03}).
   \item Read the file that names the port and the secret, as the user and
     as another user. Expect it readable by the user alone, and its secret
-    drawn again at each start (\reqref{SDS-ARCH.WORKSTATION-02}).
+    drawn again at each start (\reqref{SDS-ARCH.WORKSTATION-03}).
     \item Run a command, and the MCP server for an agent. Expect each to
     find the process through the file, the command to authenticate with
     the file's secret, and the MCP server with the agent's token
-    (\reqref{SDS-ARCH.WORKSTATION-02}).
+    (\reqref{SDS-ARCH.WORKSTATION-03}).
   \item Open a project from a clone, and carry out each operation that the
     desktop client offers. Expect each to work on the clone
     (\reqref{REQ-ARCH.LOCALREPO-01}).
   \item Watch the process's network traffic during the steps above.
     Expect connections only to the remotes of the clone and of its
-    dependencies (\reqref{SDS-ARCH.WORKSTATION-02}).
+    dependencies (\reqref{SDS-ARCH.WORKSTATION-03}).
 \end{enumerate}
 
 \verify{REQ-ARCH.SINGLE-01}
 \verify{REQ-ARCH.LOCALREPO-01}
-\verify{SDS-ARCH.WORKSTATION-02}
+\verify{SDS-ARCH.WORKSTATION-03}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3573,9 +3581,10 @@ release; client.
 \section{Accounts, Groups, Roles and Users}
 
 These test cases verify accounts and their projects, the roles and the
-operations they allow, sign-in, the credentials and limits of agents, and
-the separation of accounts in the store. Their fixtures hold an identity
-provider, and users who belong to one account, to two, or to none.
+operations they allow, sign-in, the credentials and limits of agents, the
+separation of accounts in the store, and access to a workstation from other
+machines. Their fixtures hold an identity provider, and users who belong to
+one account, to two, or to none.
 
 \begin{requirement}{TC-TENANT.ADMIN-01}[draft][verify]{Administering an account}
 \textbf{Method:} acceptance.
@@ -3648,6 +3657,40 @@ project of the first, and a third account.
 \end{enumerate}
 
 \verify{UC-TENANT.ACCESS-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-TENANT.REMOTE-01}[draft][verify]{Working from another device}
+\textbf{Method:} acceptance.
+
+\textbf{Setup:} a workstation with a specification in a clone, and a proxy
+that answers at an address over TLS; a phone, and a second machine.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Main flow, steps 1 and 2: name an author and a reader, and start the
+    service with the address. Expect a password shown for each, and the two
+    names in the service's output.
+  \item Main flow, step 3: open the address on the phone, and sign in as the
+    author. Expect the specification as on the workstation, and nothing that
+    the phone's window cuts off.
+  \item Main flow, step 4: edit an artifact on the phone. Expect the edit in
+    the workstation's files.
+  \item Main flow, step 5: sign in as the reader on the second machine.
+    Expect the artifact as edited, and no edit offered.
+  \item Main flow, step 6: take the reader off the list. Expect the reader's
+    next request refused.
+  \item Main flow, step 7: list the changes in the clone, then stop the
+    service. Expect the edit among the changes, not yet committed, and no
+    answer at the address.
+  \item Alternative flow, somebody else: open the address, and do not sign
+    in. Expect a page that asks for a name and a password, and holds no word
+    of the specification.
+  \item Alternative flow, a reader's edit without the client: expect it
+    refused, with the role that it takes.
+\end{enumerate}
+
+\verify{UC-TENANT.REMOTE-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3782,5 +3825,67 @@ for the desktop client's sign-in.
 \end{enumerate}
 
 \verify{SDS-TENANT.SCHEMA-02}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-TENANT.ENTRY-01}[draft][verify]{Entry to a workstation}
+\textbf{Method:} API, as a proxy hands the requests on; client, for the page.
+
+\textbf{Setup:} a small specification that holds a diagram, open to other
+machines at an address with TLS; a file outside the specification's
+directory.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Open the service while nobody is on the list, with an address without
+    TLS, and on a port that is taken. Expect each refused, with the reason
+    (\reqref{FDS-TENANT.ENTRY-01}).
+  \item Without a session, request the page, each of its files, the
+    specification's data and a path that does not exist, then the page under
+    another host. Expect the page to sign in for the first, the rest refused,
+    and nothing of the specification in any answer
+    (\reqref{FRE-TENANT.NAMED-01}).
+  \item Sign in with a wrong name, with a wrong password, and with both right
+    but typed in capitals and without hyphens. Expect the first two refused
+    with the same answer, and a session from the third. Read the list. Expect
+    no password in it, and only the user able to read it
+    (\reqref{FDS-TENANT.ENTRY-01}).
+  \item Send the session's cookie without the header of the service's page,
+    and send a sign-in from the page of another site. Expect both refused
+    (\reqref{FDS-TENANT.ENTRY-01}).
+  \item As a reader and as an author, request each operation, and have a
+    diagram of one's own drawn. Expect what the role allows served, and the
+    rest refused, with the role that it takes. Exchange the two roles between
+    two requests. Expect the second request answered by the new role
+    (\reqref{FDS-TENANT.ENTRY-01}).
+  \item End a session in each of the ways that the design lists. Expect the
+    next request refused. Make the list unreadable. Expect everybody refused,
+    and the reason in the service's output alone
+    (\reqref{FDS-TENANT.ENTRY-01}).
+  \item As two authors, save one edit each, then take back the one made
+    first, as its author. Expect the other author's edit kept. Read the
+    service's output. Expect who saved what, and no password
+    (\reqref{FDS-TENANT.ENTRY-01}).
+  \item Hold 60 requests half sent, and send one that declares a terabyte.
+    Expect an author served within 3 seconds, and the large request refused
+    (\reqref{FDS-TENANT.ENTRY-01}).
+  \item As an author, bring an input of the file outside the specification
+    into each field of an artifact, in turn, and draw a passage that embeds
+    the file. Expect each refused, the sources as they were, and nothing of
+    the file in an answer (\reqref{REQ-TENANT.REACH-01}).
+  \item As an author, save a body that holds HTML, a script, and a link of
+    each scheme that browsers know. Open it as a reader, and follow the
+    links. Expect the text as it was written, links to web pages and mail
+    addresses alone, and no script run (\reqref{FDS-TENANT.ENTRY-01}).
+  \item Open the page as a reader. Expect no edit offered. Make the reader an
+    author, and expect the edits offered without another sign-in. Leave an
+    edit unsaved, sign out and have it kept, and sign in under another name,
+    then under the first. Expect the edit shown under the first name alone
+    (\reqref{FRE-TENANT.OFFERED-01}, \reqref{FDS-TENANT.ENTRY-01}).
+\end{enumerate}
+
+\verify{FRE-TENANT.NAMED-01}
+\verify{REQ-TENANT.REACH-01}
+\verify{FDS-TENANT.ENTRY-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}

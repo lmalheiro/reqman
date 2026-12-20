@@ -4,9 +4,10 @@
 // IMP-UI.SEARCH-01: satisfy FRE-VIEW.MATCHES-01
 
 use super::icons::{Icon, MarkIcon, Swatch};
+use super::net::Failure;
 use super::picker::into_view;
 use super::store::{Dialog, Store, Tab, store};
-use super::{artifact_name, count, message, message_in_list, open_menu, phrase, spot};
+use super::{artifact_name, close_menus, count, message, message_in_list, open_menu, phrase, spot};
 use crate::index::{Index, marked};
 use crate::marks::Mark;
 use crate::route::Shown;
@@ -565,6 +566,42 @@ fn Problems() -> impl IntoView {
     view! { <div class="problems">{rows}</div> }
 }
 
+/// Who is signed in to an editor that several people share, and the way out.
+#[component]
+fn Account() -> impl IntoView {
+    let store = store();
+    let user = Memo::new(move |_| store.index.with(|ix| ix.spec.user.clone()));
+    move || {
+        user.get().map(|u| {
+            let may =
+                if u.writes { "you can read and edit this specification" } else { "you can read this specification" };
+            view! {
+                <details class="menu">
+                    <summary class="button" title=format!("Signed in as {}", u.name)>
+                        <Icon name="user" />
+                        <span class="word cut">{u.name.clone()}</span>
+                        <Icon name="down" />
+                    </summary>
+                    <div class="sheet right account">
+                        <h4>{u.name.clone()}</h4>
+                        <p class="note">{format!("As {}, {may}.", u.role)}</p>
+                        <button
+                            class="choice"
+                            on:click=move |_| {
+                                close_menus(store, None);
+                                store.sign_out();
+                            }
+                        >
+                            <Icon name="leave" />
+                            "Sign out"
+                        </button>
+                    </div>
+                </details>
+            }
+        })
+    }
+}
+
 /// The bar over the whole page.
 #[component]
 pub fn TopBar() -> impl IntoView {
@@ -587,22 +624,30 @@ pub fn TopBar() -> impl IntoView {
             </button>
         }
     };
+    let path = move || {
+        store.index.with(|ix| match ix.spec.root.as_str() {
+            "" => ix.spec.main.clone(),
+            root => format!("{root}/{}", ix.spec.main),
+        })
+    };
     view! {
         <header class="top">
             <img src="icon.svg" alt="" width="20" height="20" />
             <h1>{move || store.index.with(|ix| ix.spec.title.clone())}</h1>
-            <span class="quiet" title=move || store.index.with(|ix| format!("{}/{}", ix.spec.root, ix.spec.main))>
+            <span class="quiet" title=path>
                 {move || store.index.with(|ix| ix.spec.main.clone())}
             </span>
             <span class="spacer"></span>
-            <div class="group" role="group" aria-label="Saved edits">
-                {step(false)}
-                {step(true)}
-            </div>
-            <button class="button" title="New artifact (N)" on:click=move |_| store.start_blank()>
-                <Icon name="plus" />
-                <span class="word">"New artifact"</span>
-            </button>
+            <Show when=move || store.writes()>
+                <div class="group" role="group" aria-label="Saved edits">
+                    {step(false)}
+                    {step(true)}
+                </div>
+                <button class="button" title="New artifact (N)" on:click=move |_| store.start_blank()>
+                    <Icon name="plus" />
+                    <span class="word">"New artifact"</span>
+                </button>
+            </Show>
             <button class="tool" title="Read the files again" on:click=move |_| store.reload()>
                 <Icon name="reload" />
             </button>
@@ -622,17 +667,37 @@ pub fn TopBar() -> impl IntoView {
                     }
                 }}
             </button>
+            <Account />
         </header>
         {move || {
             store
                 .away
                 .get()
-                .map(|m| {
+                .map(|f| {
+                    let signed_out = f == Failure::SignedOut;
+                    let writes = store.writes();
                     view! {
                         <div class="alert" role="alert">
                             <MarkIcon mark=Mark::Breach />
-                            {m}
-                            " What you have not saved stays in this browser."
+                            <span>
+                                {f.message()} {writes.then_some(" What you have not saved stays in this browser.")} " "
+                                {signed_out
+                                    .then(|| {
+                                        // The page to sign in at takes the
+                                        // place of this one, and leads back
+                                        // to it.
+                                        view! {
+                                            <button
+                                                class="link"
+                                                on:click=move |_| {
+                                                    let _ = location().reload();
+                                                }
+                                            >
+                                                "Sign in again"
+                                            </button>
+                                        }
+                                    })}
+                            </span>
                         </div>
                     }
                 })

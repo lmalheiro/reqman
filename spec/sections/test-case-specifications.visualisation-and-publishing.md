@@ -20,4 +20,4 @@ These test cases verify the graph views, from the graph of domains down to one a
 
 [TC-VIEW.DOCUMENT-02](../artifacts/TC/VIEW.DOCUMENT.md)
 
-[TC-VIEW.PICTURE-01](../artifacts/TC/VIEW.PICTURE.md)
+[TC-VIEW.PICTURE-02](../artifacts/TC/VIEW.PICTURE.md)

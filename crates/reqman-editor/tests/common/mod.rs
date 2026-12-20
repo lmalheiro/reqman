@@ -2,9 +2,14 @@
 
 #![allow(dead_code)]
 
+use reqman_editor::server::Server;
 use reqman_editor::session::Session;
+use std::io::{Read, Write};
+use std::net::TcpStream;
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
+use std::thread::JoinHandle;
 
 pub const MAIN: &str = r"\documentclass{report}
 \usepackage{reqman}
@@ -111,5 +116,55 @@ impl Fixture {
 
     pub fn open(&self) -> Session {
         Session::open(self.path(), None).unwrap()
+    }
+}
+
+/// A server at work, which ends with the test.
+pub struct Running {
+    pub server: Arc<Server>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Running {
+    pub fn start(server: Arc<Server>) -> Running {
+        let running = server.clone();
+        Running { server, thread: Some(std::thread::spawn(move || running.run().unwrap())) }
+    }
+
+    pub fn connect(&self) -> TcpStream {
+        TcpStream::connect(self.server.local().strip_prefix("http://").unwrap()).unwrap()
+    }
+
+    /// The status of an answer, and all of it.
+    pub fn ask(&self, what: &str, headers: &[(&str, &str)], body: &str) -> (u16, String) {
+        let mut stream = self.connect();
+        let headers: String = headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
+        let length = body.len();
+        write!(stream, "{what} HTTP/1.1\r\nConnection: close\r\n{headers}Content-Length: {length}\r\n\r\n{body}")
+            .unwrap();
+        answer(stream)
+    }
+}
+
+/// What comes back on a connection.
+pub fn answer(mut stream: TcpStream) -> (u16, String) {
+    let mut answer = Vec::new();
+    stream.read_to_end(&mut answer).unwrap();
+    let answer = String::from_utf8_lossy(&answer).into_owned();
+    let status = answer.split(' ').nth(1).and_then(|s| s.parse().ok()).unwrap_or_default();
+    (status, answer)
+}
+
+/// The value that an answer carries.
+pub fn read<T: serde::de::DeserializeOwned>(answer: &str) -> T {
+    serde_json::from_str(answer.split_once("\r\n\r\n").unwrap().1).unwrap_or_else(|e| panic!("{e}: {answer}"))
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.server.stop();
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
     }
 }

@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Drawing a passage with LaTeX
 relationships:
@@ -27,6 +27,6 @@ LaTeX draws each passage that reqman does not render itself, such as a diagram o
 4. Take from the file that SyncTeX writes the line of the source from which each text of the picture comes, so that the author goes from the picture to its source and back.
 5. Keep the picture under its source, so that a passage is drawn again only once it changes.
 
-**Confinement:** LaTeX works in a directory made for the run, which reqman removes afterwards. It is started so that it runs no other program, opens no file by an absolute path or above the directories that it is given, and is stopped after 20 seconds. Where a service runs it for several accounts, the run also has only the files of the one specification and of the TeX installation in view, and no network ([REQ-INTEROP.SANDBOX-01](../REQ/INTEROP.SANDBOX.md)).
+**Confinement:** LaTeX works in a directory made for the run, which reqman removes afterwards. It is started so that no document has it run another program, or open a file by an absolute path or above the directories that it is given, and is stopped after 20 seconds. These settings leave ways to other files open, such as the primitive of pdfTeX that embeds a file in the PDF. So the operating system also holds the run, and the programs that make the picture, to the files of the one specification, the TeX installation, the system's programs and the run's own directory, and gives it no network ([REQ-INTEROP.SANDBOX-01](../REQ/INTEROP.SANDBOX.md)); on Linux, Landlock does this. Where the system cannot, reqman draws nothing for anybody but the user at whose own workstation it runs.
 
 **Failures:** where LaTeX stops at an error, reqman shows its message, with the line of the passage, and the passage's source in the place of the picture. Where the machine lacks LaTeX or `pdftocairo`, reqman shows the source, and names what is missing; everything else works.

@@ -92,6 +92,7 @@ cargo build -p reqman-core --target wasm32-unknown-unknown   # the core must sta
 
 # The editor, in the browser. It writes docs/*.tex: try a change to it on a copy of the repository.
 cargo run --release -p reqman-editor               # or [PATH] [--port N] [--no-browser]
+cargo run --release -p reqman-editor -- users --help    # who may sign in to a shared one (--share)
 cargo test -p reqman-editor -p reqman-import -p reqman-ui -p reqman-layout
 cargo clippy -p reqman-ui --target wasm32-unknown-unknown   # src/page/ compiles for this target only
 cargo fmt -p reqman-api -p reqman-editor -p reqman-layout -p reqman-ui   # only these crates
@@ -152,6 +153,19 @@ as the drawing, `pdftocairo` makes the SVG, and SyncTeX gives the source line of
 page (`reqman-ui/src/page/drawing.rs`) asks for a drawing by its source, keeps the answers, and shows
 the picture in the text and large in the place of the graph.
 
+The user of the machine can share the editor (`--share`, FDS-TENANT.ENTRY-01): `access.rs` keeps the
+users, their roles and the sessions, `http.rs` limits what a request may take, and a proxy of the
+user's brings the TLS. The server listens on the loopback interface in any case.
+
+- Every request passes `Server::admit` (`server.rs`), which settles from its head alone who sends it
+  and whether they may. A new request of the page goes into `Call::parse`, with its permission in
+  `Call::takes`. The page offers an edit only where `Index::writes` allows it, and every other second
+  it asks for the revision and the role (`api::Now`).
+- What an author sends may be hostile. A field of a draft that becomes LaTeX is checked in `parts_of`
+  (`session.rs`): a type, a status, a stereotype or a kind must be one that the specification knows.
+  `markdown_to_html` shows HTML as text, and follows links to web pages and mail addresses alone.
+- A shared page is not told where the files lie (`Spec::root` is empty): use `source_place` for a
+  link to a source.
 - `crates/reqman-editor/build.rs` builds the page: it runs cargo again for `reqman-ui`, into
   `target/ui`, and writes the bindings. `wasm-bindgen` and `wasm-bindgen-cli-support` must therefore be
   pinned to one version in `Cargo.toml`. With `REQMAN_UI_DIST=<dir>` the server reads the page's files
@@ -194,7 +208,9 @@ the picture in the text and large in the place of the graph.
   of an `adjustbox`) is therefore taken off (`one_box` in `drawing.rs`): a wide one would stick out.
 - Nothing of LaTeX's work stays in the project: it runs in a temporary directory, without shell
   escape, and opens no file by an absolute path or above its directories (`openin_any`,
-  REQ-INTEROP.SANDBOX-01). It finds the project's files before the editor's own, whose names
+  REQ-INTEROP.SANDBOX-01). pdfTeX's `\pdfobj file` ignores that setting, so on Linux Landlock holds
+  LaTeX to what `Drawings::reach` lists (`confine.rs`). A shared editor draws only where this works.
+  It finds the project's files before the editor's own, whose names
   therefore start with `./`. A machine without LaTeX keeps everything else of the editor
   (`Drawing::Unable`), and one without Python, `jinja2` or `dot` every drawing but the overview. The
   tests that run these programs check nothing where one is missing, as on CI.

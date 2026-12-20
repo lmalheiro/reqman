@@ -7,8 +7,9 @@
 //! then holds to a format, from which each drawing starts. Its SyncTeX file
 //! says which line of the source each text of the picture comes from.
 
-// IMP-EDITOR.DRAWING-01: satisfy FDS-VIEW.PICTURE-01 partial: the diagrams, for the editor's preview; formulas stand as their LaTeX, and LaTeX's own settings confine it, without the system's help, which a service needs
+// IMP-EDITOR.DRAWING-01: satisfy FDS-VIEW.PICTURE-02 partial: the diagrams, for the editor's preview; formulas stand as their LaTeX
 
+use crate::confine::{self, Reach};
 use crate::overview::{self, Overview};
 use crate::problems::sentence;
 use reqman_api::{self as api, Drawing};
@@ -118,6 +119,8 @@ pub struct Drawings {
     free: Mutex<usize>,
     freed: Condvar,
     stopping: AtomicBool,
+    /// Whether it draws only where the system holds LaTeX to its files.
+    strict: bool,
 }
 
 /// Why LaTeX, or the program that turns its page into a picture, gave none.
@@ -152,7 +155,15 @@ impl Drawings {
             free: Mutex::new((cores / 2).clamp(1, 4)),
             freed: Condvar::new(),
             stopping: AtomicBool::new(false),
+            strict: false,
         }
+    }
+
+    /// Draws what others write. LaTeX's own settings do not keep their
+    /// drawings from the other files of this machine, so that nothing is
+    /// drawn unless the system does.
+    pub fn for_others() -> Drawings {
+        Drawings { strict: true, ..Drawings::new() }
     }
 
     /// Ends what LaTeX is at, and draws no more.
@@ -358,10 +369,52 @@ impl Drawings {
     /// Runs a program in a directory of its own. Says whether it found
     /// nothing wrong.
     fn run(&self, program: &str, args: &[&str], dir: &Path, document: &Document) -> Result<bool, Failure> {
+        let work = || self.work(program, args, dir, document);
+        // The toolchain is reqman's own, and runs nothing of the document.
+        if program == "python3" {
+            return work();
+        }
+        match confine::within(&self.reach(dir, document), work) {
+            Ok(done) => done,
+            Err(why) if self.strict => Err(Failure::Unable(format!(
+                "A shared editor draws only where the system holds LaTeX to the files of the specification: {why}."
+            ))),
+            Err(_) => work(),
+        }
+    }
+
+    /// The bitmaps of fonts that LaTeX has made on the way, which it would
+    /// keep in the user's home otherwise.
+    fn fonts(&self) -> PathBuf {
+        self.bench.as_ref().map(|b| b.path().join("fonts")).unwrap_or_default()
+    }
+
+    /// What a program that draws opens: itself and LaTeX, the files of the
+    /// document, and what was made for its drawings. It writes beside the
+    /// drawing alone.
+    fn reach(&self, dir: &Path, document: &Document) -> Reach {
+        let fonts = self.fonts();
+        let _ = std::fs::create_dir(&fonts);
+        let mut read: Vec<PathBuf> =
+            std::iter::once(&document.directory).chain(&document.packages).flat_map(|d| visible(d)).collect();
+        read.extend(self.bench.iter().map(|b| b.path().to_path_buf()));
+        // Those that the user of this machine has LaTeX look in.
+        let more = std::env::var_os("TEXINPUTS").unwrap_or_default();
+        read.extend(std::env::split_paths(&more).filter(|p| p.is_absolute()));
+        Reach {
+            programs: SYSTEM.iter().map(PathBuf::from).chain(installation()).collect(),
+            read,
+            write: vec![dir.to_path_buf(), fonts, PathBuf::from("/dev/null")],
+        }
+    }
+
+    fn work(&self, program: &str, args: &[&str], dir: &Path, document: &Document) -> Result<bool, Failure> {
         let mut child = Command::new(program)
             .args(args)
             .current_dir(dir)
             .env("TEXINPUTS", inputs(document))
+            .envs([("VARTEXFONTS", self.fonts().as_path()), ("TMPDIR", dir)])
+            .env("MT_FEATURES", "varfonts")
             // Whole messages, which are cut at 79 characters otherwise.
             .envs([("max_print_line", "10000"), ("error_line", "254"), ("half_error_line", "238")])
             // Whoever opens a specification has not read its macros. They may
@@ -419,6 +472,80 @@ impl Drop for Turn<'_> {
 
 /// LaTeX asks nothing, runs no other program, and names a line by its file.
 const ARGUMENTS: [&str; 3] = ["-interaction=nonstopmode", "-file-line-error", "-no-shell-escape"];
+
+/// Where a system keeps its programs, with their libraries, their settings and
+/// their fonts. `/etc` as a whole holds more than that.
+const SYSTEM: &[&str] = &[
+    "/usr",
+    "/bin",
+    "/sbin",
+    "/lib",
+    "/lib32",
+    "/lib64",
+    "/opt",
+    "/nix/store",
+    "/gnu/store",
+    "/run/current-system",
+    "/etc/alternatives",
+    "/etc/fonts",
+    "/etc/ld.so.cache",
+    "/etc/ld.so.conf",
+    "/etc/ld.so.conf.d",
+    "/etc/libpaper.d",
+    "/etc/localtime",
+    "/etc/papersize",
+    "/etc/texmf",
+    "/var/cache/fontconfig",
+    "/var/lib/texmf",
+];
+
+/// Where else this machine has LaTeX: the trees of its files, the settings
+/// that name them, and its programs.
+fn installation() -> Vec<PathBuf> {
+    static FOUND: OnceLock<Vec<PathBuf>> = OnceLock::new();
+    if let Some(found) = FOUND.get() {
+        return found.clone();
+    }
+    let ask = |args: &[&str]| {
+        let out = Command::new("kpsewhich").args(args).stdin(Stdio::null()).stderr(Stdio::null()).output();
+        out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+    };
+    // A machine without LaTeX may have it later.
+    let Ok(trees) = ask(&["-expand-braces=$TEXMF"]) else { return Vec::new() };
+    let mut out: Vec<PathBuf> =
+        std::env::split_paths(trees.trim()).map(|p| p.to_string_lossy().trim_start_matches('!').into()).collect();
+    out.extend(ask(&["-all", "texmf.cnf"]).unwrap_or_default().lines().map(PathBuf::from));
+    let paths = std::env::var_os("PATH").unwrap_or_default();
+    let program = std::env::split_paths(&paths).find_map(|p| std::fs::canonicalize(p.join("pdflatex")).ok());
+    out.extend(program.and_then(|p| Some(p.parent()?.to_path_buf())));
+    // A tree around the user's whole home is none of LaTeX's.
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    out.retain(|p| p.is_absolute() && !home.starts_with(p));
+    FOUND.get_or_init(|| out).clone()
+}
+
+/// What a directory shows, down to its last file. What is hidden there, such
+/// as `.git` or `.env`, is no file of a document, and neither is what build
+/// tools fill. A directory that holds none of these counts as a whole.
+fn visible(dir: &Path) -> Vec<PathBuf> {
+    let (mut out, mut whole) = (Vec::new(), true);
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let (path, name, kind) = (entry.path(), entry.file_name(), entry.file_type());
+        let name = name.to_string_lossy();
+        if name.starts_with('.') || name == "target" || name == "node_modules" {
+            whole = false;
+        } else if kind.as_ref().is_ok_and(|k| k.is_dir()) {
+            let below = visible(&path);
+            out.extend_from_slice(&below);
+            whole &= below == [path];
+        } else {
+            // A link leads to what its user put there for the document.
+            whole &= !kind.is_ok_and(|k| k.is_symlink());
+            out.push(path);
+        }
+    }
+    if whole { vec![dir.to_path_buf()] } else { out }
+}
 
 /// Where LaTeX looks for its files: beside the main file first, as it does
 /// when it builds the document, then in its own installation, and for what

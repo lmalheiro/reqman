@@ -1252,6 +1252,48 @@ accounts stay apart.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{UC-TENANT.REMOTE-01}[draft][useCase]{Work from another device}
+A developer works from a phone on the specification that is open on their
+workstation, and lets a colleague read it.
+
+\textbf{Actors:} a developer, who runs the service on their workstation; a
+colleague.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item On the workstation, the developer names themselves as an author of
+    the specification and the colleague as a reader, and hands the colleague
+    what they need to sign in.
+  \item The developer starts the service, and gives it the address at which
+    it is reached from the internet.
+  \item On the phone, the developer opens the address, signs in, and finds
+    the specification as the workstation has it.
+  \item The developer edits an artifact there. The files on the workstation
+    hold the edit at once.
+  \item The colleague signs in on their own machine, and reads the artifact
+    as edited. The client offers the colleague no edit.
+  \item The developer takes the colleague off again. The colleague's next
+    request is refused.
+  \item Back at the workstation, the developer reviews in the repository what
+    was edited, commits it, and stops the service. Nothing answers at the
+    address any more.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item Somebody else finds the address. They are asked to sign in, and learn
+    nothing of the specification, not even its title.
+  \item The colleague requests an edit without the client. reqman refuses it,
+    and names the role that it takes.
+\end{itemize}
+
+\textbf{Outcome:} the specification was read and edited from other machines
+by the people whom the developer named, and by nobody else.
+
+\refine{HLR-TENANT.REMOTE-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Goal, Scope and Releases}
 
@@ -3819,6 +3861,21 @@ user's own access.
 reqman shall end a session after a period without requests that the
 operator sets.
 
+\deriveReqt{HLR-TENANT.AUTH-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-TENANT.NAMED-01}[draft][functionalRequirement]{Only named people let in}
+IF somebody whom the user of a workstation has not named sends its service a
+request from another machine, THEN reqman shall refuse the request without
+telling anything of the specification.
+
+\emph{Rationale:} an address on the internet is soon found by people whom
+nobody gave it to. The title of a specification, or the name of one of its
+artifacts, can already tell them what a project is about.
+
+\deriveReqt{HLR-TENANT.REMOTE-01}
 \deriveReqt{HLR-TENANT.AUTH-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}

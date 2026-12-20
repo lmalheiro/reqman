@@ -7,7 +7,7 @@
 //! as it was, so that a difference shows the edit and nothing else
 //! (FRE-EDIT.INPLACE-01).
 
-// IMP-IMPORT.SOURCE-01: satisfy FDS-EDIT.INPLACE-01 partial: steps 1 to 5 and the refusals: the passages of an artifact, the texts that replace them, and what would break the document
+// IMP-IMPORT.SOURCE-01: satisfy FDS-EDIT.INPLACE-02 partial: steps 1 to 5 and the refusals: the passages of an artifact, the texts that replace them, and what would break the document
 
 use crate::convert::LOSS_ENVS;
 use crate::latex;

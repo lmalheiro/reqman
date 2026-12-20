@@ -922,7 +922,7 @@ fn Large() -> impl IntoView {
                         <Icon name="plus" />
                     </button>
                 </div>
-                <Show when=move || !editing && key.with(Option::is_some)>
+                <Show when=move || !editing && key.with(Option::is_some) && store.writes()>
                     <button
                         type="button"
                         class="button small"

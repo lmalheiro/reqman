@@ -42,6 +42,8 @@ pub fn Icon(name: &'static str) -> impl IntoView {
         "check" => "M3.5 8.5l3 3l6-7",
         "filter" => "M2.5 4h11M4.5 8h7M6.5 12h3",
         "picture" => "M2.5 3h11v10h-11ZM5 5.5h2.5v2H5ZM8.5 8.5H11v2H8.5ZM6.2 7.5v2h2.3",
+        "user" => "M8 2.3a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6M2.6 13.6c.5-2.5 2.5-3.9 5.4-3.9s4.9 1.4 5.4 3.9",
+        "leave" => "M6.5 2.5h-4v11h4M6.5 8h7M10.5 5l3 3l-3 3",
         "copy" => "M5.5 5.5h8v8h-8ZM5.5 10.5h-3v-8h8v3",
         _ => "",
     };

@@ -1,6 +1,8 @@
 //! What the page knows, and what its user can do: one set of signals that
 //! every part of the page reads, and the actions that change them.
 
+// IMP-UI.SHARE-01: satisfy FDS-TENANT.ENTRY-01 step 7: no edit offered to a reader, the role asked for again, and the unsaved edits of each user kept apart; navigator.rs shows who is signed in
+
 use super::drawing::Drawings;
 use super::net::{self, Failure};
 use crate::index::{Index, Match};
@@ -10,7 +12,7 @@ use crate::starts;
 use crate::view::{self, Domains, Filter, View};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use reqman_api::{Checked, Delete, Document, Draft, Field, Link, Problem, Refusal, Save, Saved, Spec};
+use reqman_api::{Checked, Delete, Document, Draft, Field, Link, Now, Problem, Refusal, Save, Saved, Spec, User};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -23,8 +25,8 @@ pub struct Store {
     pub index: RwSignal<Arc<Index>>,
     /// Whether the server has sent it yet.
     pub loaded: RwSignal<bool>,
-    /// Why the server does not answer, if it does not.
-    pub away: RwSignal<Option<String>>,
+    /// Why the server has nothing to say to this page, if it has not.
+    pub away: RwSignal<Option<Failure>>,
 
     pub route: RwSignal<Route>,
     pub scope: Memo<Scope>,
@@ -227,6 +229,8 @@ pub enum Dialog {
         current: Box<Document>,
     },
     Discard(Shown),
+    /// Edits are not saved, and their user signs out.
+    Leave,
     Keys,
 }
 
@@ -375,6 +379,12 @@ impl Store {
 
     pub fn now(self) -> Arc<Index> {
         self.index.get_untracked()
+    }
+
+    /// Whether the page offers its user to edit the specification, which
+    /// takes the server's word.
+    pub fn writes(self) -> bool {
+        self.loaded.get() && self.index.with(|ix| ix.writes())
     }
 
     pub fn number(self) -> u32 {
@@ -611,16 +621,23 @@ impl Store {
         });
     }
 
-    /// Asks whether the files changed, and takes what they say now.
+    /// Asks whether the files changed, or what the user may do with them, and
+    /// takes what they say now.
     pub fn poll(self) {
         if document().hidden() || self.saving.get_untracked() {
             return;
         }
         spawn_local(async move {
-            match net::get::<u64>("revision").await {
-                Ok(r) => {
-                    self.away.set(None);
-                    if r != self.index.with_untracked(|ix| ix.spec.revision) {
+            match net::get::<Now>("revision").await {
+                Ok(now) => {
+                    self.found();
+                    let ix = self.now();
+                    let name = |u: &Option<User>| u.as_ref().map(|u| u.name.clone());
+                    if self.loaded.get_untracked() && name(&now.user) != name(&ix.spec.user) {
+                        // Somebody else signed in, in another tab. What is
+                        // open here is not theirs.
+                        let _ = location().reload();
+                    } else if (now.revision, &now.user) != (ix.spec.revision, &ix.spec.user) {
                         self.load();
                     }
                 }
@@ -630,17 +647,51 @@ impl Store {
     }
 
     fn lost(self, e: Failure) {
-        if self.away.with_untracked(Option::is_none) {
-            self.away.set(Some(e.message()));
+        if self.away.with_untracked(|a| a.as_ref() != Some(&e)) {
+            self.away.set(Some(e));
         }
     }
 
+    fn found(self) {
+        if self.away.with_untracked(Option::is_some) {
+            self.away.set(None);
+        }
+    }
+
+    /// Signs the user out, after a question if edits are not saved.
+    pub fn sign_out(self) {
+        if self.unsaved().is_empty() { self.leave(true) } else { self.dialog.set(Some(Dialog::Leave)) }
+    }
+
+    /// Signs the user out. The browser keeps the edits that are not saved for
+    /// when they come back, or forgets them.
+    pub fn leave(self, keep: bool) {
+        spawn_local(async move {
+            match net::post::<_, ()>("leave", &()).await {
+                // Whose session ended meanwhile is out already.
+                Ok(()) | Err(Failure::SignedOut) => {
+                    if !keep {
+                        self.drafts.set(Vec::new());
+                    }
+                    self.keep_drafts();
+                    let _ = location().replace("/");
+                }
+                Err(e) => self.failed(&e),
+            }
+        });
+    }
+
     fn take(self, spec: Spec) {
-        self.away.set(None);
+        self.found();
         document().set_title(&format!("{} · reqman", spec.title));
+        let wrote = self.loaded.get_untracked().then(|| self.now().writes());
         self.index.set(Arc::new(Index::new(spec)));
-        if !self.loaded.get_untracked() {
+        if wrote.is_none() {
             self.loaded.set(true);
+        }
+        // A reader who becomes an author finds what they left as one.
+        let again = wrote == Some(false) && self.now().writes() && self.drafts.with_untracked(Vec::is_empty);
+        if wrote.is_none() || again {
             self.restore();
         }
     }
@@ -670,6 +721,10 @@ impl Store {
 
     /// The edit of an artifact, opened if it is not.
     async fn opened(self, key: &str) -> Option<Editing> {
+        // No key that a reader presses opens a form.
+        if !self.now().writes() {
+            return None;
+        }
         let shown = Shown::Artifact(key.to_string());
         if let Some(e) = untrack(|| self.editing(&shown)) {
             return Some(e);
@@ -814,6 +869,9 @@ impl Store {
 
     /// Starts an artifact that the files do not hold.
     pub fn start(self, draft: Draft) {
+        if !self.now().writes() {
+            return;
+        }
         let shown = Shown::New(self.number());
         let was = Document { draft: draft.clone(), renamable: true, ..Default::default() };
         self.open(shown.clone(), was, draft);
@@ -894,7 +952,7 @@ impl Store {
                     }
                     self.keep_drafts();
                 }
-                Err(Failure::Refused(Refusal { message, current: Some(current) })) => {
+                Err(Failure::Refused(Refusal { message, current: Some(current), .. })) => {
                     self.dialog.set(Some(Dialog::Conflict { shown, message, current }))
                 }
                 Err(e) => self.failed(&e),
@@ -974,7 +1032,6 @@ impl Store {
                         e.stale.set(false);
                     }
                 }
-                Err(Failure::Away) => self.lost(Failure::Away),
                 Err(f) => self.failed(&f),
             }
         });
@@ -983,20 +1040,29 @@ impl Store {
     /// The place in the browser where the drafts of this specification are
     /// kept.
     fn shelf(self) -> String {
-        self.index.with_untracked(|ix| format!("reqman-drafts:{}/{}", ix.spec.root, ix.spec.main))
+        self.index.with_untracked(|ix| {
+            let whose = ix.spec.user.as_ref().map(|u| format!("{}:", u.name)).unwrap_or_default();
+            format!("reqman-drafts:{whose}{}/{}", ix.spec.root, ix.spec.main)
+        })
+    }
+
+    /// The edits that the files do not hold.
+    pub fn unsaved(self) -> Vec<Editing> {
+        let open = |e: &&Editing| e.changed_now() || matches!(e.shown.get_untracked(), Shown::New(_));
+        self.drafts.with_untracked(|d| d.iter().filter(open).copied().collect())
     }
 
     pub fn keep_drafts(self) {
-        let kept: Vec<Kept> = self.drafts.with_untracked(|d| {
-            d.iter()
-                .filter(|e| e.changed_now() || matches!(e.shown.get_untracked(), Shown::New(_)))
-                .map(|e| Kept {
-                    key: e.shown.get_untracked().artifact().map(str::to_string),
-                    was: e.was.get_untracked(),
-                    draft: e.draft.get_untracked(),
-                })
-                .collect()
-        });
+        // Those of an author who became a reader stay as they were.
+        if !self.now().writes() {
+            return;
+        }
+        let keep = |e: Editing| Kept {
+            key: e.shown.get_untracked().artifact().map(str::to_string),
+            was: e.was.get_untracked(),
+            draft: e.draft.get_untracked(),
+        };
+        let kept: Vec<Kept> = self.unsaved().into_iter().map(keep).collect();
         if let Some(s) = local_storage() {
             let _ = match serde_json::to_string(&kept) {
                 Ok(text) if !kept.is_empty() => s.set_item(&self.shelf(), &text),
@@ -1007,7 +1073,8 @@ impl Store {
 
     /// Opens the drafts that the browser kept when the page was last closed.
     fn restore(self) {
-        let kept: Vec<Kept> = kept(&self.shelf()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let text = if self.now().writes() { kept(&self.shelf()) } else { None };
+        let kept: Vec<Kept> = text.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         let mut opened = 0;
         for k in kept {
             let shown = match k.key {
@@ -1085,6 +1152,10 @@ impl Store {
     }
 
     pub fn failed(self, e: &Failure) {
-        self.say(e.message(), true, false);
+        match e {
+            Failure::Refused(_) => self.say(e.message(), true, false),
+            // The bar at the top says so for as long as it lasts.
+            Failure::SignedOut | Failure::Away => self.lost(e.clone()),
+        }
     }
 }

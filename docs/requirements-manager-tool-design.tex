@@ -111,7 +111,7 @@ and the text of files (\reqref{ADR-MODEL.CORE-02}).
     SUBID; a version is a number, written with two digits or more.
   \item \texttt{format}: the reading of the files of
     \reqref{SDS-INTEROP.LAYOUT-02} (\reqref{FDS-INTEROP.READ-01}), their
-    rewriting in place (\reqref{FDS-EDIT.INPLACE-01}), and the reading and
+    rewriting in place (\reqref{FDS-EDIT.INPLACE-02}), and the reading and
     writing of the project file of
     \reqref{SDS-INTEROP.PROJECTFILE-02}, with a reader for each format
     version that a release of reqman has written
@@ -293,7 +293,7 @@ client is the same build, which the service serves to browsers
   \item The desktop shell starts the workstation's service, or finds it
     running, and the views reach it as they reach a service in a cloud, so
     every operation of the desktop client works on a local clone
-    (\reqref{SDS-ARCH.WORKSTATION-02}).
+    (\reqref{SDS-ARCH.WORKSTATION-03}).
 \end{itemize}
 
 \satisfy{ADR-ARCH.CLIENTS-01}
@@ -354,7 +354,7 @@ connect again (\reqref{FDS-ARCH.EVENTS-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-ARCH.WORKSTATION-02}[draft][structuralRequirement]{The service on a workstation}
+\begin{requirement}{SDS-ARCH.WORKSTATION-03}[draft][structuralRequirement]{The service on a workstation}
 On a workstation, the service is one process of the reqman program, run by
 the user. It needs no other service: its store is an SQLite database in the
 user's data directory (\reqref{REQ-ARCH.SINGLE-01}).
@@ -362,13 +362,14 @@ user's data directory (\reqref{REQ-ARCH.SINGLE-01}).
 \textbf{Elements:}
 \begin{itemize}
   \item The process listens on the loopback interface only, on a port that
-    the system assigns. It writes the port and a secret, drawn at random at
-    each start, to a file in the user's runtime directory that only the
-    user can read (\reqref{ADR-TENANT.AUTH-01}).
+    the system assigns, or on one that the user names for a proxy in front
+    of it (\reqref{FDS-TENANT.ENTRY-01}). It writes the port and a secret,
+    drawn at random at each start, to a file in the user's runtime directory
+    that only the user can read (\reqref{ADR-TENANT.AUTH-02}).
   \item The desktop client and the reqman program's commands read that file to
     find the service and to authenticate to it. The MCP server reads it to
     find the service only, and authenticates with the token of the agent
-    that runs it (\reqref{ADR-TENANT.AUTH-01}).
+    that runs it (\reqref{ADR-TENANT.AUTH-02}).
     The desktop shell starts the process when the file names none that
     answers.
   \item The store holds the agents' tokens, the jobs, the events and the
@@ -379,8 +380,10 @@ user's data directory (\reqref{REQ-ARCH.SINGLE-01}).
     the specification from it: the main line as the project's accepted
     state, and the working tree for the user's drafts
     (\reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-COLLAB.REVIEW-02}).
-  \item One account with one user, who runs the process. Agents obtain
-    their tokens from it as from a service in a cloud.
+  \item One account, of the user who runs the process. Agents obtain their
+    tokens from it as from a service in a cloud. The user may let other
+    people in to a specification that is open there
+    (\reqref{FDS-TENANT.ENTRY-01}).
 \end{itemize}
 
 \textbf{Invariants:} every operation of the desktop client applies to a
@@ -390,7 +393,7 @@ clones and of the specifications they depend on.
 
 \satisfy{ADR-ARCH.TIERS-01}
 \satisfy{ADR-ARCH.STORAGE-03}
-\satisfy{ADR-TENANT.AUTH-01}
+\satisfy{ADR-TENANT.AUTH-02}
 \satisfy{REQ-ARCH.SINGLE-01}
 \satisfy{REQ-ARCH.LOCALREPO-01}
 \trace{SDS-ARCH.INSTANCE-01}
@@ -418,7 +421,7 @@ below, from one revision, with the stable compiler that the workspace names
     (\reqref{REQ-ARCH.DEBPKG-01}).
   \item The packages for macOS and Windows hold no TeX installation, and the
     client uses the one that it finds on the machine
-    (\reqref{FDS-VIEW.PICTURE-01}).
+    (\reqref{FDS-VIEW.PICTURE-02}).
   \item A disk image of the application for macOS 14 and later on Apple
     silicon, and an installer for Windows 11 on x86-64, which uses the
     WebView2 that Windows 11 includes.
@@ -595,7 +598,7 @@ follows.
     release of reqman publishes; a key that a schema does not know is a
     breach.
   \item Writing an edit replaces only the passages that state what it
-    changes (\reqref{FDS-EDIT.INPLACE-01}), and the rest of the files keeps
+    changes (\reqref{FDS-EDIT.INPLACE-02}), and the rest of the files keeps
     its bytes (\reqref{FRE-INTEROP.STABLE-01}).
   \item What a build writes goes to a directory of its own, which version
     control leaves out.
@@ -767,7 +770,7 @@ running TeX (\reqref{ADR-INTEROP.FORMAT-02}).
   \item Keep each construct outside the text format with its original text,
     and report it with its artifact or section, its line, and what readers
     see in its stead: the picture that LaTeX draws
-    (\reqref{FDS-VIEW.PICTURE-01}), or the text that the construct holds.
+    (\reqref{FDS-VIEW.PICTURE-02}), or the text that the construct holds.
 \end{enumerate}
 
 \textbf{Failures:} an environment that does not end, an argument that is
@@ -850,7 +853,7 @@ repository's origin as one accepted change set (\reqref{ADR-ARCH.STORAGE-03},
 \satisfy{ADR-ARCH.STORAGE-03}
 \satisfy{ADR-MODEL.LOG-02}
 \satisfy{REQ-ARCH.COMMIT-01}
-\trace{SDS-ARCH.WORKSTATION-02}
+\trace{SDS-ARCH.WORKSTATION-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1113,7 +1116,7 @@ transaction of the store, which applies all its edits or none
   \item Append to the log one entry for each artifact and section changed,
     with its complete new state, and the new text of each source file that
     holds them, rewritten in place from its current one
-    (\reqref{FDS-EDIT.INPLACE-01}). Record the time of acceptance and, for each
+    (\reqref{FDS-EDIT.INPLACE-02}). Record the time of acceptance and, for each
     suspect mark that the change set answers, a review that revises the
     dependent with it (\reqref{FRE-IMPACT.PROPOSED-01}). Update the derived
     indexes, and write the event of the acceptance.
@@ -1131,7 +1134,7 @@ learns the outcome of the transaction, which took place once or not at all
 \satisfy{ADR-COLLAB.CHANGESETS-01}
 \satisfy{REQ-ARCH.COMMIT-01}
 \trace{FDS-IMPACT.GENERATE-01}
-\trace{FDS-EDIT.INPLACE-01}
+\trace{FDS-EDIT.INPLACE-02}
 \trace{FDS-COLLAB.REVIEW-02}
 \trace{SDS-MODEL.STORE-03}
 \reqcover{satisfy}{IMP}
@@ -1419,7 +1422,7 @@ checks each edit against an index of the whole project that it holds
     of completions that the index feeds, decorations that mark breaches in
     the text, and a preview that the core library renders, with the pictures
     that LaTeX draws of mathematics and diagrams
-    (\reqref{FDS-VIEW.PICTURE-01}).
+    (\reqref{FDS-VIEW.PICTURE-02}).
   \item The checker: the core library in a web worker, which holds a copy
     of the index.
 \end{itemize}
@@ -1602,7 +1605,7 @@ milliseconds of \reqref{REQ-EDIT.DELAY-01}.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-EDIT.INPLACE-01}[draft][functionalRequirement]{Rewriting an artifact in place}
+\begin{requirement}{FDS-EDIT.INPLACE-02}[draft][functionalRequirement]{Rewriting an artifact in place}
 reqman writes an edit into the LaTeX sources by replacing the passages that
 state what the edit changes (\reqref{ADR-EDIT.INPLACE-01}). The core library
 computes the new texts. The service writes them, and so does the program
@@ -1651,17 +1654,19 @@ title, a body, a note or a reason (\reqref{FRE-EDIT.BROKEN-01}):
     ampersand, where nothing takes it as such; or, in a title, a note or a
     reason, a percent sign that starts a comment.
 \end{itemize}
-A macro, an environment or a character that reqman does not know is shown as
-a doubt.
+Nor is an edit written that gives a type, a status, a stereotype or a kind of
+relationship that the specification does not know, or an identifier that is
+not well formed, since what stands there could be any LaTeX. A macro, an
+environment or a character that reqman does not know is shown as a doubt.
 
 \textbf{Failures:} if the artifact's text is no longer the one from which
 the edit started, updates of references aside, reqman refuses the edit and
 shows the author the current text beside theirs. If another part of a file
 has changed, the edit applies to the file as it now is.
 
-\textbf{Invariants:} an edit that changes nothing writes nothing. An edit
-can be taken back while the files are as it left them, which gives their
-earlier bytes.
+\textbf{Invariants:} an edit that changes nothing writes nothing. Each of
+the last hundred edits can be taken back while the files are as it left them,
+which gives their earlier bytes.
 
 \satisfy{ADR-EDIT.INPLACE-01}
 \trace{SDS-INTEROP.LAYOUT-02}
@@ -1813,7 +1818,7 @@ set the PDF from the sources, and renders the HTML from the same state
     date of the state, each artifact's obligations, marked as met or not, the
     diagrams of the relationships, laid out by \texttt{reqman-layout}, each
     test case's latest result, and the reports of the checks.
-  \item Run LaTeX on the main file, confined as \reqref{FDS-VIEW.PICTURE-01}
+  \item Run LaTeX on the main file, confined as \reqref{FDS-VIEW.PICTURE-02}
     confines it, and again while the files that it reads back change. This is
     the published PDF, with an outline of its chapters and sections.
   \item Render, with the core library, the HTML of
@@ -1821,7 +1826,7 @@ set the PDF from the sources, and renders the HTML from the same state
     reference as a link to its anchor, each artifact's relationships laid out
     by \texttt{reqman-layout} and drawn as SVG, and each test case's latest
     result. Have LaTeX draw each formula, each diagram and each construct
-    outside the text format (\reqref{FDS-VIEW.PICTURE-01}).
+    outside the text format (\reqref{FDS-VIEW.PICTURE-02}).
 \end{enumerate}
 
 \textbf{Failures:} if LaTeX stops at an error, the job fails, and names the
@@ -1834,12 +1839,12 @@ that no passage of the sources is missing from either
 
 \satisfy{ADR-VIEW.PUBLISH-02}
 \trace{SDS-VIEW.DOCUMENT-02}
-\trace{FDS-VIEW.PICTURE-01}
+\trace{FDS-VIEW.PICTURE-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-VIEW.PICTURE-01}[draft][functionalRequirement]{Drawing a passage with LaTeX}
+\begin{requirement}{FDS-VIEW.PICTURE-02}[draft][functionalRequirement]{Drawing a passage with LaTeX}
 LaTeX draws each passage that reqman does not render itself, such as a
 diagram or a formula, alone and as a picture, for the editor's preview and
 for the HTML of a published document (\reqref{ADR-INTEROP.FORMAT-02}).
@@ -1862,12 +1867,16 @@ for the HTML of a published document (\reqref{ADR-INTEROP.FORMAT-02}).
 \end{enumerate}
 
 \textbf{Confinement:} LaTeX works in a directory made for the run, which
-reqman removes afterwards. It is started so that it runs no other program,
-opens no file by an absolute path or above the directories that it is given,
-and is stopped after 20 seconds. Where a service runs it for several
-accounts, the run also has only the files of the one specification and of
-the TeX installation in view, and no network
-(\reqref{REQ-INTEROP.SANDBOX-01}).
+reqman removes afterwards. It is started so that no document has it run
+another program, or open a file by an absolute path or above the directories
+that it is given, and is stopped after 20 seconds. These settings leave ways to
+other files open, such as the primitive of pdfTeX that embeds a file in the
+PDF. So the operating system also holds the run, and the programs that make
+the picture, to the files of the one specification, the TeX installation, the
+system's programs and the run's own directory, and gives it no network
+(\reqref{REQ-INTEROP.SANDBOX-01}); on Linux, Landlock does this. Where the
+system cannot, reqman draws nothing for anybody but the user at whose own
+workstation it runs.
 
 \textbf{Failures:} where LaTeX stops at an error, reqman shows its message,
 with the line of the passage, and the passage's source in the place of the
@@ -2637,7 +2646,7 @@ authorise each request.
 
 \begin{requirement}{SDS-TENANT.SCHEMA-02}[draft][structuralRequirement]{Accounts, grants and tokens}
 The tables of accounts and access lie in the store, beside those of the
-specifications (\reqref{ADR-TENANT.ACCOUNTS-01}).
+specifications (\reqref{ADR-TENANT.ACCOUNTS-02}).
 
 \textbf{Elements:}
 \begin{itemize}
@@ -2654,7 +2663,7 @@ specifications (\reqref{ADR-TENANT.ACCOUNTS-01}).
     digest of its secret, never by the secret itself. A session holds its
     user and the time of its last request. A token holds its user, its
     agent's name, the permissions that the user chose, and the time of its
-    revocation, if any (\reqref{ADR-TENANT.AUTH-01}).
+    revocation, if any (\reqref{ADR-TENANT.AUTH-02}).
   \item An index of grants by user and project, which gives a user's roles
     in a project, directly and through groups, in one query
     (\reqref{ADR-TENANT.ACCESS-01}).
@@ -2665,10 +2674,10 @@ and a row-level security policy of PostgreSQL limits every query to the
 rows of the account in which the request acts. The service reaches the
 database with a role that owns no table, so that the policies bind it.
 SQLite, which serves the one account of a workstation
-(\reqref{SDS-ARCH.WORKSTATION-02}), needs no such policy.
+(\reqref{SDS-ARCH.WORKSTATION-03}), needs no such policy.
 
-\satisfy{ADR-TENANT.ACCOUNTS-01}
-\satisfy{ADR-TENANT.AUTH-01}
+\satisfy{ADR-TENANT.ACCOUNTS-02}
+\satisfy{ADR-TENANT.AUTH-02}
 \satisfy{ADR-TENANT.ACCESS-01}
 \trace{SDS-MODEL.STORE-03}
 \reqcover{satisfy}{IMP}
@@ -2677,7 +2686,7 @@ SQLite, which serves the one account of a workstation
 
 \begin{requirement}{FDS-TENANT.SIGNIN-02}[draft][functionalRequirement]{Sign-in and agent tokens}
 People sign in through OpenID Connect; agents obtain tokens through the
-device authorisation grant of OAuth 2.0 (\reqref{ADR-TENANT.AUTH-01}).
+device authorisation grant of OAuth 2.0 (\reqref{ADR-TENANT.AUTH-02}).
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -2699,7 +2708,7 @@ device authorisation grant of OAuth 2.0 (\reqref{ADR-TENANT.AUTH-01}).
     (\reqref{FRE-TENANT.AGENTCRED-01}). On a workstation, where no identity
     provider signs the user in, the user approves in the desktop client or
     with a command of the reqman program, either of which authenticates
-    with the secret file (\reqref{SDS-ARCH.WORKSTATION-02}).
+    with the secret file (\reqref{SDS-ARCH.WORKSTATION-03}).
   \item Each request of an agent carries its token, and a header with the
     name and version that the agent declares, which the service records
     with each change set that the agent submits
@@ -2710,10 +2719,10 @@ device authorisation grant of OAuth 2.0 (\reqref{ADR-TENANT.AUTH-01}).
 \end{enumerate}
 
 \textbf{Invariants:} a look-up's result serves its own request only. On a
-workstation, the secret file of \reqref{SDS-ARCH.WORKSTATION-02} takes the
+workstation, the secret file of \reqref{SDS-ARCH.WORKSTATION-03} takes the
 place of the identity provider for the user.
 
-\satisfy{ADR-TENANT.AUTH-01}
+\satisfy{ADR-TENANT.AUTH-02}
 \trace{SDS-TENANT.SCHEMA-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -2753,6 +2762,83 @@ between requests, a change of role applies from the next request
 \satisfy{ADR-TENANT.ACCESS-01}
 \trace{SDS-TENANT.SCHEMA-02}
 \trace{SDS-ARCH.API-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-TENANT.ENTRY-01}[draft][functionalRequirement]{Entry to a workstation}
+The user of a workstation opens its service to other machines, for one
+specification and for the people whom they name
+(\reqref{ADR-TENANT.PASSWORD-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Naming people: a command of the program adds a person to the list of
+    a specification, by a name and a role. It draws a password of 20 letters
+    and digits, 100 random bits, shows it once, and keeps its SHA-256 digest.
+    Other commands give a person another role, draw a new password, and take
+    a person off. The list lies in the user's data directory, outside every
+    repository, where only the user can read it.
+  \item Opening: the user starts the service with the address at which
+    browsers reach it. reqman takes an address with TLS, or, to try it out,
+    one of the workstation itself. It listens on the loopback interface, on
+    the port to which the user's proxy hands the requests. It does not start
+    if that port is taken, or if nobody is on the list.
+  \item Signing in: whoever has no session gets a page that asks for a name
+    and a password, and tells nothing of the specification. If the two are
+    right, the service opens a session: it draws a secret of 256 bits, keeps
+    its digest, and sets the secret in a cookie, which the browser sends to
+    this address alone, over TLS, and shows to no script. A wrong name and a
+    wrong password get the same answer.
+  \item Each request: the service refuses a request that names another host
+    than the address, and one without a session. It reads the person's entry
+    in the list again, and refuses an operation that the role there does not
+    allow, with the role that does (\reqref{FDS-TENANT.AUTHORISE-01}). It
+    also refuses a request for data without a header that only its own page
+    sends, since a browser sends the cookie with the requests of other sites'
+    pages too.
+  \item The end of a session: when the person signs out; when nobody has
+    used it for the period that the user sets, 12 hours by default, not
+    counting what an open page asks by itself; after 30 days; and once the
+    person is off the list or has a new password.
+  \item Limits: a connection brings one request. Its head and its body each
+    have a time and a size, small ones as long as the sender has not signed
+    in. Up to 512 connections are open at a time, and drawings take up to 8
+    of the 32 requests that the service works on at once. LaTeX draws only
+    within the confinement of \reqref{FDS-VIEW.PICTURE-02}, and for a reader
+    only what the specification holds.
+  \item The page: it says who is signed in, and offers them only the
+    operations of their role (\reqref{FRE-TENANT.OFFERED-01}), which it asks
+    for every two seconds. Who signs out with edits unsaved has the browser
+    keep them or discard them. It shows the ones it keeps to nobody who signs
+    in there under another name.
+\end{enumerate}
+
+\textbf{Reach:} the service sends no file but those of its page, which are
+part of the program. An author's edit brings no input into the sources
+(\reqref{FDS-EDIT.INPLACE-02}), so the service reads no file on their behalf
+that it did not read before, and LaTeX is confined. The page is not told in
+which directory of the workstation the files lie.
+
+\textbf{Failures:} if the list cannot be read, the service lets nobody in,
+those with a session included. It tells them that it cannot, and the user
+why. When it stops, every session ends.
+
+\textbf{Invariants:}
+\begin{itemize}
+  \item What people write is shown as text: it adds no element and no script
+    to a page, and its links lead to web pages and mail addresses, or
+    nowhere.
+  \item A person takes back only their own edits.
+  \item The service's output tells the user who signed in and out, who saved
+    what, and what was refused; the last at most once a minute, since a
+    stranger can cause it at any rate. It never holds a password.
+\end{itemize}
+
+\satisfy{ADR-TENANT.PASSWORD-01}
+\satisfy{REQ-TENANT.REACH-01}
+\trace{SDS-ARCH.WORKSTATION-03}
+\trace{FDS-TENANT.AUTHORISE-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}

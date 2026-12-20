@@ -2,8 +2,8 @@
 //! say what happened.
 
 use super::icons::{Icon, MarkIcon};
-use super::phrase;
 use super::store::{Dialog, store};
+use super::{count, phrase};
 use crate::marks::Mark;
 use leptos::html;
 use leptos::prelude::*;
@@ -124,32 +124,57 @@ fn Modal(dialog: Dialog) -> impl IntoView {
             }
             .into_any()
         }
+        Dialog::Leave => {
+            let n = store.unsaved().len();
+            let out = move |keep: bool| {
+                close();
+                store.leave(keep);
+            };
+            view! {
+                <h2>{format!("Sign out with {}?", count(n, "unsaved edit", "unsaved edits"))}</h2>
+                <p>
+                    "This browser can keep what you did not save until you sign in here again. If other people use \
+                    this browser, discard it."
+                </p>
+                <div class="line end">
+                    {cancel()} <button class="button danger" on:click=move |_| out(false)>
+                        "Discard and sign out"
+                    </button> <button class="button main" autofocus on:click=move |_| out(true)>
+                        "Keep and sign out"
+                    </button>
+                </div>
+            }
+            .into_any()
+        }
         Dialog::Keys => {
+            // Whether an entry is about an edit, and what it says.
+            let writes = store.now().writes();
             let keys = [
-                ("Ctrl K  /", "Search; Enter goes to the next match"),
-                ("← → ↑ ↓", "Move along the graph, once it is clicked"),
-                ("F", "Centre the graph on the artifact that is open"),
-                ("E", "Edit it"),
-                ("Ctrl S", "Save"),
-                ("N", "New artifact"),
-                ("[  ]", "The artifact before or after, in the document"),
-                ("+  −  0", "Zoom the graph or a drawing, or fit it to the window"),
-                ("Esc", "Close what is open"),
-                ("Alt ←  Alt →", "Back and forward, as in any page"),
+                (false, "Ctrl K  /", "Search; Enter goes to the next match"),
+                (false, "← → ↑ ↓", "Move along the graph, once it is clicked"),
+                (false, "F", "Centre the graph on the artifact that is open"),
+                (true, "E", "Edit it"),
+                (true, "Ctrl S", "Save"),
+                (true, "N", "New artifact"),
+                (false, "[  ]", "The artifact before or after, in the document"),
+                (false, "+  −  0", "Zoom the graph or a drawing, or fit it to the window"),
+                (false, "Esc", "Close what is open"),
+                (false, "Alt ←  Alt →", "Back and forward, as in any page"),
             ];
             let mouse = [
-                ("Click", "Open an artifact, a domain, or the link between two domains"),
-                ("Double click", "Centre the graph on an artifact"),
-                ("Right click", "What can be done with an artifact"),
-                ("Drag the knob", "Draw a relationship, from the left side of a card to another card"),
-                ("Drag  Wheel", "Move the graph, and zoom it"),
+                (false, "Click", "Open an artifact, a domain, or the link between two domains"),
+                (false, "Double click", "Centre the graph on an artifact"),
+                (false, "Right click", "What can be done with an artifact"),
+                (true, "Drag the knob", "Draw a relationship, from the left side of a card to another card"),
+                (false, "Drag  Wheel", "Move the graph, and zoom it"),
             ];
             let drawings = [
-                ("Click", "Open it large; while you edit, go to the line that draws what you click"),
-                ("Drag  Wheel", "Move it, and zoom it"),
+                (false, "Click", "Open it large"),
+                (true, "Click", "While you edit, go to the line that draws what you click"),
+                (false, "Drag  Wheel", "Move it, and zoom it"),
             ];
-            let list = |entries: &[(&'static str, &'static str)]| {
-                let entry = |&(how, what): &(&'static str, &'static str)| {
+            let list = |entries: &[(bool, &'static str, &'static str)]| {
+                let entry = |&(_, how, what): &(bool, &'static str, &'static str)| {
                     let how = how
                         .split("  ")
                         .map(|k| {
@@ -164,7 +189,8 @@ fn Modal(dialog: Dialog) -> impl IntoView {
                         <dd>{what}</dd>
                     }
                 };
-                view! { <dl class="keys">{entries.iter().map(entry).collect_view()}</dl> }
+                let offered = entries.iter().filter(|(edits, ..)| writes || !edits);
+                view! { <dl class="keys">{offered.map(entry).collect_view()}</dl> }
             };
             view! {
                 <h2>"Keys and mouse"</h2>

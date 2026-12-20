@@ -3,9 +3,14 @@
 //!
 //! The editor is a program that runs on the user's machine: a local server
 //! that reads and writes the sources, and a front end, `reqman-ui`, that it
-//! shows in the browser. Nothing leaves the machine.
+//! shows in the browser. Nothing leaves the machine, unless its user shares
+//! the editor: then the people whom that user lists sign in, through a proxy
+//! or a tunnel of that user's.
 
+pub mod access;
+pub mod confine;
 pub mod drawing;
+pub mod http;
 pub mod overview;
 pub mod problems;
 pub mod server;

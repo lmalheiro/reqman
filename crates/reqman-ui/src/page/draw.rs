@@ -357,6 +357,7 @@ impl Artist<'_> {
             self.relating(scene, r, zoom, (a, b));
         } else if let (Detail::Cards, Some(n)) = (Detail::at(zoom), look.hover.and_then(|n| scene.nodes.get(n)))
             && matches!(n.what, What::Artifact(_))
+            && look.ix.writes()
         {
             self.handle(n);
         }

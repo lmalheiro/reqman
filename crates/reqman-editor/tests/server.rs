@@ -2,52 +2,31 @@
 
 mod common;
 
-use common::{Fixture, MAIN, NEEDS};
+use common::{Fixture, MAIN, NEEDS, Running, answer, read};
 use reqman_api as api;
 use reqman_editor::server::Server;
 use std::io::{Read, Write};
 use std::net::TcpStream;
-use std::sync::Arc;
-use std::thread::JoinHandle;
 
-/// A server over a specification of its own, which ends with the test.
-struct Running {
-    server: Arc<Server>,
-    thread: Option<JoinHandle<()>>,
+/// The editor of one user, over a specification of its own.
+struct Own {
+    running: Running,
     host: String,
     key: String,
 }
 
-impl Running {
-    fn new(f: &Fixture) -> Running {
+impl Own {
+    fn new(f: &Fixture) -> Own {
         let server = Server::new(f.open(), 0).unwrap();
         let address = server.address();
         let (host, key) = address.strip_prefix("http://").unwrap().split_once("/?key=").unwrap();
-        let running = server.clone();
-        Running {
-            thread: Some(std::thread::spawn(move || running.run())),
-            host: host.to_string(),
-            key: key.to_string(),
-            server,
-        }
+        Own { host: host.to_string(), key: key.to_string(), running: Running::start(server) }
     }
 
-    /// The status and the rest of an answer.
     fn ask(&self, what: &str, key: Option<&str>, body: &str) -> (u16, String) {
-        let mut stream = TcpStream::connect(&self.host).unwrap();
-        let key = key.map(|k| format!("{}: {k}\r\n", api::HEADER)).unwrap_or_default();
-        write!(
-            stream,
-            "{what} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n{key}Content-Length: {}\r\n\r\n{body}",
-            self.host,
-            body.len()
-        )
-        .unwrap();
-        let mut answer = Vec::new();
-        stream.read_to_end(&mut answer).unwrap();
-        let answer = String::from_utf8_lossy(&answer).into_owned();
-        let status = answer.split(' ').nth(1).and_then(|s| s.parse().ok()).unwrap();
-        (status, answer)
+        let key = key.map(|k| (api::HEADER, k));
+        let headers: Vec<_> = [("Host", self.host.as_str())].into_iter().chain(key).collect();
+        self.running.ask(what, &headers, body)
     }
 
     fn get(&self, path: &str) -> (u16, String) {
@@ -59,23 +38,10 @@ impl Running {
     }
 }
 
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.server.stop();
-        if let Some(t) = self.thread.take() {
-            let _ = t.join();
-        }
-    }
-}
-
-fn read<T: serde::de::DeserializeOwned>(answer: &str) -> T {
-    serde_json::from_str(answer.split_once("\r\n\r\n").unwrap().1).unwrap()
-}
-
 #[test]
 fn the_page_loads_nothing_from_elsewhere() {
     let f = Fixture::new();
-    let s = Running::new(&f);
+    let s = Own::new(&f);
     assert!(s.host.starts_with("127.0.0.1:"), "{}", s.host);
     for (path, kind) in [
         ("/", "text/html"),
@@ -87,6 +53,7 @@ fn the_page_loads_nothing_from_elsewhere() {
         assert_eq!(status, 200, "{path}");
         assert!(answer.contains(&format!("Content-Type: {kind}")), "{path}");
         assert!(answer.contains("Content-Security-Policy: default-src 'none'"), "{path}");
+        assert!(answer.contains("frame-ancestors 'none'"), "{path}");
     }
     for path in ["/../Cargo.toml", "/src/lib.rs", "/nothing"] {
         assert_eq!(s.ask(&format!("GET {path}"), None, "").0, 404, "{path}");
@@ -97,7 +64,7 @@ fn the_page_loads_nothing_from_elsewhere() {
 #[test]
 fn only_who_holds_the_key_is_answered() {
     let f = Fixture::new();
-    let s = Running::new(&f);
+    let s = Own::new(&f);
     for key in [None, Some(""), Some("0123456789abcdef0123456789abcdef")] {
         for what in ["GET /api/spec", "GET /api/artifact/NEED-STORE.KEEP", "POST /api/undo"] {
             let (status, answer) = s.ask(what, key, "");
@@ -109,13 +76,13 @@ fn only_who_holds_the_key_is_answered() {
     assert_eq!(status, 200);
     assert_eq!(read::<api::Spec>(&answer).artifacts.len(), 4);
     // Another start, another key.
-    assert_ne!(Running::new(&f).key, s.key);
+    assert_ne!(Own::new(&f).key, s.key);
 }
 
 #[test]
 fn an_edit_goes_through_and_a_late_one_is_refused() {
     let f = Fixture::new();
-    let s = Running::new(&f);
+    let s = Own::new(&f);
     let document: api::Document = read(&s.get("/api/artifact/NEED-FIND.WORD").1);
     let mut draft = document.draft.clone();
     draft.body = "The tool shall find every thing.".into();
@@ -141,7 +108,7 @@ fn an_edit_goes_through_and_a_late_one_is_refused() {
 #[test]
 fn what_is_no_request_changes_nothing() {
     let f = Fixture::new();
-    let s = Running::new(&f);
+    let s = Own::new(&f);
     assert_eq!(s.ask("POST /api/save", Some(&s.key), "{\"draft\": 3}").0, 400);
     assert_eq!(s.ask("POST /api/save", Some(&s.key), "").0, 400);
     assert_eq!(s.ask("GET /api/save", Some(&s.key), "").0, 404);
@@ -156,7 +123,7 @@ fn a_drawing_that_cannot_be_had_says_why() {
     let f = Fixture::new();
     let without = MAIN.replace("\\usepackage{reqman}", "\\usepackage{reqman}\\usepackage{nothing-of-this-name}");
     f.write("doc/main.tex", &without);
-    let s = Running::new(&f);
+    let s = Own::new(&f);
     let source = "\\begin{picture}(9,9)\\end{picture}".to_string();
     let (status, answer) = s.post("/api/drawing", &api::Draw { source, key: Some("NEED-STORE.KEEP".into()) });
     assert_eq!(status, 200);
@@ -165,4 +132,61 @@ fn a_drawing_that_cannot_be_had_says_why() {
     assert!(known.iter().any(|k| reason.starts_with(k)), "{reason}");
     assert_eq!(s.ask("POST /api/drawing", Some(&s.key), "{}").0, 400);
     assert_eq!(s.ask("POST /api/drawing", None, "{}").0, 403);
+}
+
+#[test]
+fn it_answers_this_machine_by_its_own_names_alone() {
+    let f = Fixture::new();
+    let s = Own::new(&f);
+    let ask = |host: &str| s.running.ask("GET /api/spec", &[("Host", host), (api::HEADER, &s.key)], "");
+    let port = s.host.rsplit_once(':').unwrap().1;
+    for host in [&s.host, &format!("localhost:{port}"), &format!("[::1]:{port}"), "127.0.0.1"] {
+        assert_eq!(ask(host).0, 200, "{host}");
+    }
+    // As through a tunnel, or where a page has the name of its host changed.
+    for host in ["reqman.example.org", "127.0.0.1.example.org", ""] {
+        let (status, answer) = ask(host);
+        assert!(status == 403 && answer.contains("This editor is not shared."), "{host}: {answer}");
+    }
+    assert_eq!(s.running.ask("GET /", &[("Host", "reqman.example.org")], "").0, 403);
+}
+
+#[test]
+fn nobody_holds_it_up_or_brings_it_down() {
+    let f = Fixture::new();
+    let s = Own::new(&f);
+    // Requests that never end, with the key and without it.
+    let halves: Vec<TcpStream> = (0..60)
+        .map(|i| {
+            let mut stream = s.running.connect();
+            let key = if i % 3 == 0 { format!("{}: {}\r\n", api::HEADER, s.key) } else { String::new() };
+            let half = format!("POST /api/check HTTP/1.1\r\nHost: {}\r\n{key}Content-Length: 5000\r\n\r\n{{", s.host);
+            stream.write_all(if i % 2 == 0 { half.as_bytes() } else { b"GET / HT" }).unwrap();
+            stream
+        })
+        .collect();
+    let begun = std::time::Instant::now();
+    assert_eq!(s.get("/api/revision").0, 200);
+    assert!(begun.elapsed() < std::time::Duration::from_secs(3), "{:?}", begun.elapsed());
+    drop(halves);
+    // One that claims to be larger than any memory.
+    for key in [String::new(), format!("{}: {}\r\n", api::HEADER, s.key)] {
+        let mut stream = s.running.connect();
+        let head =
+            format!("POST /api/save HTTP/1.1\r\nHost: {}\r\n{key}Content-Length: 1000000000000\r\n\r\n{{}}", s.host);
+        stream.write_all(head.as_bytes()).unwrap();
+        stream.shutdown(std::net::Shutdown::Write).unwrap();
+        let (status, _) = answer(stream);
+        assert!([0, 400, 403, 413].contains(&status), "{status}");
+    }
+    // One that is larger than any draft. It may hang up before all is there.
+    let large = "x".repeat(9 * 1024 * 1024);
+    let mut stream = s.running.connect();
+    let head = format!("POST /api/save HTTP/1.1\r\nHost: {}\r\n{}: {}\r\n", s.host, api::HEADER, s.key);
+    let _ = write!(stream, "{head}Content-Length: {}\r\n\r\n{large}", large.len());
+    let mut answer = Vec::new();
+    let _ = stream.read_to_end(&mut answer);
+    assert!(answer.is_empty() || answer.starts_with(b"HTTP/1.1 413 "), "{}", String::from_utf8_lossy(&answer));
+    assert_eq!(s.get("/api/revision").0, 200);
+    assert_eq!(f.read("doc/needs.tex"), NEEDS);
 }

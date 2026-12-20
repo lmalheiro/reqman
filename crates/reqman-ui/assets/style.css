@@ -222,6 +222,7 @@ kbd {
 }
 .sheet.right { left: auto; right: 0; }
 .sheet h4 { padding: 7px 8px 3px; }
+.account .note { padding: 0 8px 7px; }
 .card-menu { position: fixed; z-index: 40; top: auto; left: auto; max-height: none; }
 .card-menu .icon { color: var(--ink-3); }
 .card-menu .swatch { margin: 0 3.5px; }
@@ -508,11 +509,11 @@ button.name:hover { background: var(--hover); box-shadow: 0 0 0 3px var(--hover)
 .coverage li { display: flex; gap: 8px; padding: 3px 0; }
 .coverage li > .icon { color: var(--good); }
 .coverage li > .mark { height: 18px; padding: 0 2.5px; }
-.coverage li > a { flex: none; min-width: 58px; color: var(--ink-2); text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.coverage li > a, .coverage li > .afar { flex: none; min-width: 58px; color: var(--ink-2); text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .coverage .link { align-self: flex-start; }
 .file { margin-top: 8px; font-weight: 600; font-size: 12px; overflow-wrap: anywhere; }
 .source { margin-top: 24px; }
-.source a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); text-decoration: none; overflow-wrap: anywhere; }
+.source a, .source .afar { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); text-decoration: none; overflow-wrap: anywhere; }
 .source a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .difference { white-space: pre-wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; line-height: 1.6; }
 .difference del { background: color-mix(in srgb, var(--critical) 18%, transparent); text-decoration-color: var(--critical); }
@@ -594,7 +595,7 @@ textarea.field { display: block; resize: none; line-height: 1.5; overflow: hidde
 .modal .sheet-body { display: grid; gap: 10px; padding: 20px 22px 18px; }
 .modal h2 { font-size: 17px; }
 .modal h3 { margin-top: 8px; }
-.modal .line.end { margin-top: 8px; }
+.modal .line.end { flex-wrap: wrap; margin-top: 8px; }
 .modal .current { max-height: 300px; overflow: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
 .modal pre { margin: 6px 0 0; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; }
 .keys { display: grid; grid-template-columns: 92px 1fr; gap: 8px 14px; }

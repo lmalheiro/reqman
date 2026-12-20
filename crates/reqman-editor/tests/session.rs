@@ -1,7 +1,7 @@
 //! The editor's work on LaTeX sources, in a small repository of its own.
 
 // IMP-TEST.EDITCHECK-01: satisfy TC-EDIT.VALIDATE-02 partial: steps 1 and 2, on what the editor's local server answers; the page itself has no automatic test yet
-// IMP-TEST.INPLACE-01: satisfy TC-EDIT.INPLACE-01 partial: steps 2, 3 and 5 to 7 on two small specifications, each laid out in its own way; step 4 for some constructs, without LaTeX's word on them
+// IMP-TEST.INPLACE-01: satisfy TC-EDIT.INPLACE-02 partial: steps 2, 3 and 5 to 7 on two small specifications, each laid out in its own way; step 4 for some constructs, without LaTeX's word on them
 
 mod common;
 
@@ -88,6 +88,26 @@ fn a_status_changes_nothing_but_itself_and_undoing_gives_the_bytes_back() {
     s.step_back(true).unwrap();
     assert_eq!(f.read("doc/needs.tex"), NEEDS.replacen("[draft]", "[accepted]", 1));
     assert!(s.step_back(true).is_err());
+}
+
+#[test]
+fn the_last_hundred_edits_can_be_undone() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    for i in 0..101 {
+        edit(&mut s, "NEED-STORE.KEEP", |d| d.status = if i % 2 == 0 { "accepted" } else { "draft" }.into());
+    }
+    for _ in 0..100 {
+        s.step_back(false).unwrap();
+    }
+    assert_eq!(s.step_back(false).unwrap_err().message, "nothing to undo");
+    assert_eq!(f.read("doc/needs.tex"), NEEDS.replacen("[draft]", "[accepted]", 1), "the first edit stays");
+    // What is redone is kept to be undone in its turn.
+    for _ in 0..100 {
+        s.step_back(true).unwrap();
+    }
+    assert!(s.step_back(true).is_err());
+    assert_eq!(s.spec().undo.as_deref(), Some("the edit of NEED-STORE.KEEP-01"));
 }
 
 #[test]
@@ -606,6 +626,38 @@ fn what_would_break_the_document_is_not_written() {
             broken(&|d| d.relationships.push(api::Link { kind: "refine".into(), ..Default::default() })),
             Field::Relationship(0),
         ),
+        // What no text of the form may bring into the source.
+        (
+            broken(&|d| {
+                d.stereotype =
+                    "need]{Find}x\\end{requirement}\\input{other}\\begin{requirement}{NEED-A.B-01}[draft][need".into()
+            }),
+            Field::Whole,
+        ),
+        (broken(&|d| d.stereotype = "wish".into()), Field::Whole),
+        (broken(&|d| d.status = "draft][need]{Find}\\input{other}".into()), Field::Status),
+        (
+            broken(&|d| {
+                d.obligations.push(api::DraftObligation {
+                    kind: "satisfy}{DES}\\input{other}\\reqcover{satisfy".into(),
+                    target: "DES".into(),
+                    of_type: true,
+                    ..Default::default()
+                })
+            }),
+            Field::Obligation(1),
+        ),
+        (
+            broken(&|d| {
+                d.obligations.push(api::DraftObligation {
+                    kind: "satisfy".into(),
+                    target: "DES}\\input{other}\\reqcover{satisfy}{DES".into(),
+                    of_type: true,
+                    ..Default::default()
+                })
+            }),
+            Field::Obligation(1),
+        ),
         (broken(&|d| d.subid = "STORE.KEEP".into()), Field::Identifier),
         (broken(&|d| d.subid = "FIND.OTHER".into()), Field::Identifier),
     ];
@@ -620,6 +672,67 @@ fn what_would_break_the_document_is_not_written() {
         assert!(s.save(&api::Save { draft, stamp: doc.stamp.clone() }).is_err());
     }
     assert_eq!(f.read("doc/needs.tex"), NEEDS);
+}
+
+#[test]
+fn no_text_adds_anything_to_the_page_around_it() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let doc = s.document("NEED-FIND.WORD").unwrap();
+    let within = [
+        "@",
+        "` @",
+        "``@''",
+        "\\texttt{@}",
+        "\\emph{a @}",
+        "\\url{@}",
+        "\\href{@}{words}",
+        "\\href{https://example.org}{@}",
+        "\\footnote{@}",
+        "\\cite{@}",
+        "\\ref{@} \\autoref{@}",
+        "\\hyperref[@]{@}",
+        "\\reqref{@}",
+        "\\srcref{@}{@}{@}",
+        "\\textcolor{@}{@}",
+        "$@$ \\[@\\] \\begin{equation}@\\end{equation}",
+        "\\begin{tabular}{l}@ & @\\\\ @\\end{tabular}",
+        "\\begin{itemize}\\item[@] @\\end{itemize}",
+        "\\begin{description}\\item[@] @\\end{description}",
+        "\\begin{figure}\\includegraphics{@}\\caption{@}\\label{@}\\end{figure} \\ref{@}",
+        "\\begin{figure}\\begin{tikzpicture}@\\end{tikzpicture}\\end{figure}",
+        "\\begin{quote}@\\end{quote} \\begin{center}@\\end{center}",
+        "\\unheard{@}[@] \\begin{unheard}@\\end{unheard}",
+    ];
+    let hostile = [
+        "<img src=x onerror=alert(1)>",
+        "img src=x onerror=alert(1)",
+        "x\" onerror=\"alert(1)",
+        "x' onerror='alert(1)",
+        "</code></pre></p><script>alert(1)</script>",
+        "javascript:alert(1)",
+        "[a](javascript:alert(1))",
+        "![a](x \"b\" onerror=alert(1))",
+        "a](javascript:alert(1)) [b",
+    ];
+    for text in within.iter().flat_map(|w| hostile.iter().map(move |h| w.replace('@', h))) {
+        let mut draft = doc.draft.clone();
+        draft.body = format!("{text} {}", doc.draft.body);
+        let checked = s.check(&draft).unwrap();
+        for tag in checked.html.iter().flat_map(|h| h.split('<').skip(1)) {
+            let tag = tag.split('>').next().unwrap_or_default();
+            // Between the quoted values stand the names.
+            let names = tag.split('"').step_by(2).collect::<String>();
+            let (name, attributes) = names.trim_start_matches('/').split_once(' ').unwrap_or((&names, ""));
+            assert!(!["img", "script"].contains(&name) && !attributes.contains("onerror"), "{text}: <{tag}>");
+            assert!(!tag.contains("href=\"javascript"), "{text}: <{tag}>");
+        }
+    }
+    // Nor does what changed, which is shown apart.
+    edit(&mut s, "NEED-FIND.WORD", |d| d.body = format!("{} {}", hostile[0], hostile[4]));
+    let shown = s.document("NEED-FIND.WORD").unwrap();
+    let difference = shown.difference.unwrap().html;
+    assert!(difference.contains("&lt;script&gt;") && !difference.contains("<script") && !difference.contains("<img"));
 }
 
 #[test]
@@ -641,6 +754,18 @@ fn what_the_source_holds_already_stops_no_edit() {
     assert_eq!(latex(&draft), [(Severity::Error, true)]);
     edit(&mut s, "NEED-FIND.WORD", |d| d.status = "accepted".into());
     assert_eq!(f.read("doc/needs.tex").matches("a_b").count(), 1);
+
+    // Nor do its other parts: a stereotype, a kind and a type that the
+    // specification does not declare.
+    let held = NEEDS.replace("[draft][stakeholderRequirement]{Find things}", "[draft][wish]{Find things}");
+    assert_ne!(held, NEEDS);
+    f.write(
+        "doc/needs.tex",
+        &held.replace("\\reqcover{satisfy}{DES}", "\\reqcover{fulfil}{DES}\n\\reqcover{satisfy}{XYZ}"),
+    );
+    assert!(s.refresh());
+    edit(&mut s, "NEED-FIND.WORD", |d| d.body.push_str(" And more."));
+    edit(&mut s, "NEED-FIND.WORD", |d| d.body.push_str(" And yet more."));
 
     // The form marks no passage of a note: the message says which it is.
     let mut draft = s.document("NEED-STORE.KEEP").unwrap().draft;

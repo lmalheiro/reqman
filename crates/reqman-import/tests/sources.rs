@@ -1,6 +1,6 @@
 //! This specification's own LaTeX sources, read and rewritten in place.
 
-// IMP-TEST.SOURCES-01: satisfy TC-EDIT.INPLACE-01 partial: step 1, and step 2 for a body and a relationship, on each artifact of this specification
+// IMP-TEST.SOURCES-01: satisfy TC-EDIT.INPLACE-02 partial: step 1, and step 2 for a body and a relationship, on each artifact of this specification
 
 use reqman_core::render::markdown_to_text;
 use reqman_import::convert::{CAPTION, drawable};

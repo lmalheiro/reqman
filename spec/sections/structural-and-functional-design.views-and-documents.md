@@ -12,4 +12,4 @@ These designs give the scene that a graph view draws and the structure of a publ
 
 [FDS-VIEW.PUBLISH-02](../artifacts/FDS/VIEW.PUBLISH.md)
 
-[FDS-VIEW.PICTURE-01](../artifacts/FDS/VIEW.PICTURE.md)
+[FDS-VIEW.PICTURE-02](../artifacts/FDS/VIEW.PICTURE.md)

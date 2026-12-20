@@ -7,7 +7,7 @@ use super::drawing::Figures;
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::net;
 use super::store::{Cited, Dialog, Goal, Part, Store, Viewing, narrow, store};
-use super::{artifact_name, count, message, phrase, source_link};
+use super::{artifact_name, count, message, phrase, source_place};
 use crate::index::Index;
 use crate::marks::Mark;
 use crate::route::{Scope, Shown};
@@ -272,18 +272,21 @@ pub fn Reader(key: String) -> impl IntoView {
                 <p class="source">
                     {around(|_, ix, i| {
                         let a = ix.artifact(i);
-                        view! {
-                            <a href=source_link(ix, &a.file, a.line) title="Open in Visual Studio Code">
-                                <Icon name="file" />
-                                {format!("{}:{}", a.file, a.line)}
-                            </a>
-                        }
-                            .into_any()
+                        file_line(ix, &a.file, a.line)
                     })}
                 </p>
             </div>
         </Show>
     }
+}
+
+/// A line of a source file, by its name.
+fn file_line(ix: &Index, file: &str, line: u32) -> AnyView {
+    let words = view! {
+        <Icon name="file" />
+        {format!("{file}:{line}")}
+    };
+    source_place(ix, file, line, None, words.into_any())
 }
 
 #[component]
@@ -323,6 +326,7 @@ fn Head(i: usize) -> impl IntoView {
         }
     };
     let name = ix.type_info(&a.prefix).map(|t| t.name.clone()).unwrap_or_else(|| a.prefix.clone());
+    let writes = ix.writes();
     let add = starts::usual_sources(&ix, &a.prefix)
         .into_iter()
         .map(|(prefix, kind)| {
@@ -379,10 +383,19 @@ fn Head(i: usize) -> impl IntoView {
                 {ix.marks(i).into_iter().map(mark).collect_view()}
             </div>
             <div class="line actions">
-                <button class="button main" title="Edit (E)" on:click=move |_| key.with_value(|k| store.edit(k))>
-                    <Icon name="edit" />
-                    "Edit"
-                </button>
+                {writes
+                    .then(|| {
+                        view! {
+                            <button
+                                class="button main"
+                                title="Edit (E)"
+                                on:click=move |_| key.with_value(|k| store.edit(k))
+                            >
+                                <Icon name="edit" />
+                                "Edit"
+                            </button>
+                        }
+                    })}
                 <button
                     class="button"
                     title="Only this artifact and those around it on the graph (F)"
@@ -392,22 +405,27 @@ fn Head(i: usize) -> impl IntoView {
                     <Icon name="target" />
                     "Centre"
                 </button>
-                <details class="menu">
-                    <summary class="button">
-                        <Icon name="plus" />
-                        "Add"
-                        <Icon name="down" />
-                    </summary>
-                    <div class="sheet">{add}</div>
-                </details>
-                <span class="spacer"></span>
-                <button
-                    class="tool"
-                    title="Delete"
-                    on:click=move |_| store.dialog.set(Some(Dialog::Delete(key.get_value())))
-                >
-                    <Icon name="trash" />
-                </button>
+                {writes
+                    .then(|| {
+                        view! {
+                            <details class="menu">
+                                <summary class="button">
+                                    <Icon name="plus" />
+                                    "Add"
+                                    <Icon name="down" />
+                                </summary>
+                                <div class="sheet">{add}</div>
+                            </details>
+                            <span class="spacer"></span>
+                            <button
+                                class="tool"
+                                title="Delete"
+                                on:click=move |_| store.dialog.set(Some(Dialog::Delete(key.get_value())))
+                            >
+                                <Icon name="trash" />
+                            </button>
+                        }
+                    })}
             </div>
         </header>
     }
@@ -534,7 +552,7 @@ fn coverage(store: Store, ix: &Arc<Index>, a: &Artifact) -> AnyView {
             };
             // What is missing can be started from here. Markers are written
             // in the code.
-            let missing = (!o.met && written && o.target != "IMP").then(|| {
+            let missing = (!o.met && written && o.target != "IMP" && ix.writes()).then(|| {
                 let (to, kind, target, of_type) = (a.key.clone(), o.kind.clone(), o.target.clone(), o.of_type);
                 let exists = !of_type && target.rsplit_once('-').is_some_and(|(k, _)| ix.find(k).is_some());
                 (!exists).then(|| {
@@ -629,13 +647,19 @@ fn problems(store: Store, ix: &Arc<Index>, a: &Artifact) -> AnyView {
                         {message(store, ix, &p.message)} <span class="passage">{phrase(&p.summary)}</span>
                         {difference(p)}
                     </div>
-                    <button
-                        class="link"
-                        title="Open the form where this is"
-                        on:click=move |_| store.edit_problem(&key, &here)
-                    >
-                        "Edit"
-                    </button>
+                    {ix
+                        .writes()
+                        .then(|| {
+                            view! {
+                                <button
+                                    class="link"
+                                    title="Open the form where this is"
+                                    on:click=move |_| store.edit_problem(&key, &here)
+                                >
+                                    "Edit"
+                                </button>
+                            }
+                        })}
                 </li>
             }
         })
@@ -671,12 +695,10 @@ fn extras(ix: &Arc<Index>, d: &Document) -> AnyView {
                 let lines = cited
                     .into_iter()
                     .map(|c| {
-                        let link = source_link(ix, &c.file, c.line);
+                        let line = format!("line {}", c.line);
                         view! {
                             <li>
-                                <a href=link title="Open in Visual Studio Code">
-                                    {format!("line {}", c.line)}
-                                </a>
+                                {source_place(ix, &c.file, c.line, None, line.into_any())}
                                 <div class="grow">
                                     {c
                                         .marker
@@ -743,17 +765,18 @@ pub fn SectionReader(name: String) -> impl IntoView {
             {move || {
                 text.get()
                     .map(|t| {
-                        let link = store.index.with(|ix| source_link(ix, &t.file, t.line));
+                        let ix = store.index.get();
                         view! {
-                            <p class="note">
-                                "This editor changes artifacts. A section's own text is edited in its file."
-                            </p>
-                            <p class="source">
-                                <a href=link title="Open in Visual Studio Code">
-                                    <Icon name="file" />
-                                    {format!("{}:{}", t.file, t.line)}
-                                </a>
-                            </p>
+                            {ix
+                                .writes()
+                                .then(|| {
+                                    view! {
+                                        <p class="note">
+                                            "This editor changes artifacts. A section's own text is edited in its file."
+                                        </p>
+                                    }
+                                })}
+                            <p class="source">{file_line(&ix, &t.file, t.line)}</p>
                         }
                     })
             }}

@@ -19,3 +19,5 @@ title: Accounts, Groups, Roles and Users
 [HLR-TENANT.DELEGATE-01](../artifacts/HLR/TENANT.DELEGATE.md)
 
 [HLR-TENANT.AUTH-01](../artifacts/HLR/TENANT.AUTH.md)
+
+[HLR-TENANT.REMOTE-01](../artifacts/HLR/TENANT.REMOTE.md)

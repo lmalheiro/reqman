@@ -18,8 +18,11 @@ pub struct Spec {
     pub title: String,
     /// The main file, relative to `root`.
     pub main: String,
-    /// The repository's directory on this machine.
+    /// The repository's directory on the user's machine. Empty where the
+    /// editor runs on another one.
     pub root: String,
+    /// Who is signed in, where several people share the editor.
+    pub user: Option<User>,
     /// What versions and changes are counted from, if there is an earlier
     /// state.
     pub base: Option<String>,
@@ -39,10 +42,26 @@ pub struct Spec {
     pub removed: Vec<Named>,
     /// Breaches that lie outside the artifacts, such as in the code.
     pub problems: Vec<Problem>,
-    /// The last edit saved, if it can be undone, and the last one undone, in
-    /// words such as “the edit of ABC-X.Y-01”.
+    /// The user's last edit saved, if it can be undone, and the last one
+    /// undone, in words such as “the edit of ABC-X.Y-01”.
     pub undo: Option<String>,
     pub redo: Option<String>,
+}
+
+/// What the page asks every other second: whether its index still holds.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Now {
+    pub revision: u64,
+    pub user: Option<User>,
+}
+
+/// Somebody signed in to an editor that several people share.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct User {
+    pub name: String,
+    pub role: String,
+    /// Whether the role lets them edit the specification.
+    pub writes: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -420,4 +439,6 @@ pub struct Refusal {
     pub message: String,
     /// The artifact as the files have it now, where it changed meanwhile.
     pub current: Option<Box<Document>>,
+    /// Whether it takes signing in, or doing so again.
+    pub signed_out: bool,
 }

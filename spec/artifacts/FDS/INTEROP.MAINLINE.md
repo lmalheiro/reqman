@@ -8,7 +8,7 @@ relationships:
   - ADR-MODEL.LOG-02
   - REQ-ARCH.COMMIT-01
   trace:
-  - SDS-ARCH.WORKSTATION-02
+  - SDS-ARCH.WORKSTATION-03
 coverage:
   satisfy:
   - IMP

@@ -128,19 +128,24 @@ fn spot(store: Store, ix: &Arc<Index>, p: &Problem) -> AnyView {
             }
             .into_any()
         }
-        Spot::File(path, line) => view! {
-            <a class="link" href=source_link(ix, path, line.unwrap_or(1)) title="Open in Visual Studio Code">
-                {name}
-            </a>
-        }
-        .into_any(),
+        Spot::File(path, line) => source_place(ix, path, line.unwrap_or(1), Some("link"), name.into_any()),
         Spot::Here => view! { <b>{name}</b> }.into_any(),
     }
 }
 
-/// The address that opens a source file in the user's editor.
-fn source_link(ix: &Index, file: &str, line: u32) -> String {
-    format!("vscode://file{}/{file}:{line}", ix.spec.root)
+/// Words for a place in a source file. They open it in the user's code
+/// editor, unless the files are on another machine.
+fn source_place(ix: &Index, file: &str, line: u32, class: Option<&'static str>, words: AnyView) -> AnyView {
+    if ix.spec.root.is_empty() {
+        return view! { <span class="afar">{words}</span> }.into_any();
+    }
+    let at = format!("vscode://file{}/{file}:{line}", ix.spec.root);
+    view! {
+        <a class=class href=at title="Open in Visual Studio Code">
+            {words}
+        </a>
+    }
+    .into_any()
 }
 
 /// An artifact by its identifier and its title, to read.

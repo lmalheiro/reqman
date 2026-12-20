@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Accounts in one shared database
 relationships:
@@ -30,4 +30,4 @@ coverage:
 - A database per account: the strongest isolation, but as many databases to run, migrate and back up as there are accounts.
 - A schema per account: isolation by name, but each change of schema is made once per account.
 
-**Consequences:** one database to run and to migrate ([ADR-SCOPE.MIGRATION-01](SCOPE.MIGRATION.md)). Isolation rests on two guards, which tests exercise across accounts. A workstation holds one account with one user.
+**Consequences:** one database to run and to migrate ([ADR-SCOPE.MIGRATION-01](SCOPE.MIGRATION.md)). Isolation rests on two guards, which tests exercise across accounts. A workstation holds one account, with its user and the people whom that user lets in ([HLR-TENANT.REMOTE-01](../HLR/TENANT.REMOTE.md)).

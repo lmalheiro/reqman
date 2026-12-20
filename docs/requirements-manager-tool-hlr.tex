@@ -1635,3 +1635,20 @@ user or agent, before serving the request.
 \reqexpect{deriveReqt}{FRE-TENANT.EXPIRY-01}{End a session after a period without requests that the operator sets.}
 \reqcover{satisfy}{ADR}
 \end{requirement}
+
+\begin{requirement}{HLR-TENANT.REMOTE-01}[draft][stakeholderRequirement]{Remote access to a workstation}
+reqman shall let the human user who runs the service on a workstation give
+people access, from other machines, to a specification that is open there,
+each in a role.
+
+\emph{Rationale:} a user may want to read or edit a specification from a
+phone, or show it to a colleague, before there is a service that a team
+shares. What answers on the internet is then a workstation, which holds much
+besides the specification. So the user decides who is let in, and those who
+are reach the specification alone.
+
+\reqexpect{refine}{UC-TENANT.REMOTE-01}{Show a developer working from a phone on the specification that is open on their workstation, and letting a colleague read it.}
+\reqexpect{deriveReqt}{FRE-TENANT.NAMED-01}{Settle who is let in: the people whom the workstation's user has named, and what a request from anybody else is answered.}
+\reqexpect{deriveReqt}{REQ-TENANT.REACH-01}{Bound what the people let in reach of the workstation.}
+\reqcover{satisfy}{ADR}
+\end{requirement}

@@ -74,6 +74,8 @@ struct Stage {
     /// The last step that the arrow keys took, so that the way back leads
     /// where it came from.
     came: Option<(String, Way, String)>,
+    /// Whether the user may draw relationships on it.
+    relates: bool,
     /// The relationship being drawn: its first artifact, where the pointer
     /// is in the window, and the artifact there.
     relating: Option<(usize, Point, Option<usize>)>,
@@ -159,6 +161,7 @@ impl Stage {
             panned: false,
             clicked: None,
             came: None,
+            relates: false,
             relating: None,
             widths: RefCell::default(),
             waiting: false,
@@ -226,6 +229,7 @@ impl Stage {
     fn change(&mut self, ix: &Index, scope: &Scope, shape: &Shape, selected: Option<&str>) {
         // The panes beside the graph may have come or gone with the change.
         self.take_size();
+        self.relates = ix.writes();
         let aspect = if self.window.h > 0.0 { (self.window.w / self.window.h).clamp(0.6, 2.4) } else { 1.5 };
         let (scene, domains) = match (shape, scope) {
             (Shape::Domains(d), _) => (Scene::domains(ix, d, aspect), Some(d.clone())),
@@ -430,7 +434,7 @@ impl Stage {
     /// The artifact whose handle lies at a point: that of the card under the
     /// pointer, or of the one selected.
     fn handle_at(&self, p: Point, selected: Option<&str>) -> Option<usize> {
-        if Detail::at(self.camera.zoom) != Detail::Cards {
+        if !self.relates || Detail::at(self.camera.zoom) != Detail::Cards {
             return None;
         }
         let at = self.camera.under(p);

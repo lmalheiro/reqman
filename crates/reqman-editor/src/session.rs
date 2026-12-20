@@ -8,7 +8,7 @@
 //! reference to it.
 
 // IMP-EDITOR.OPEN-01: satisfy FDS-INTEROP.READ-01 partial: step 1, the main file and the project file, and the last state that could be read
-// IMP-EDITOR.SAVE-01: satisfy FDS-EDIT.INPLACE-01 partial: steps 5 to 8 and the failures: an edit applied in memory, read again, checked, and written to the files, all or none; and taken back
+// IMP-EDITOR.SAVE-01: satisfy FDS-EDIT.INPLACE-02 partial: steps 5 to 8, the failures, and the refusal of what the specification does not know: an edit applied in memory, read again, checked, and written to the files, all or none; and taken back
 
 use crate::overview::Overview;
 use crate::problems::{self, Placed};
@@ -28,7 +28,7 @@ use reqman_import::source::{self, Found, Layout, Parts, Statement};
 use reqman_import::{Imported, Options, convert, latex};
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -68,6 +68,8 @@ struct Sources {
     found: HashMap<Key, (String, Found)>,
     layout: Layout,
     imported: Imported,
+    /// The drawings in them, by their sources.
+    drawings: HashSet<String>,
     citations: Vec<Citation>,
     report: Vec<Diagnostic>,
     /// The directories that hold LaTeX packages.
@@ -80,8 +82,14 @@ impl Sources {
     }
 }
 
+/// How many edits can be undone. Each is kept as the whole texts of its files,
+/// and an editor that people share may run for weeks.
+const STEPS: usize = 100;
+
 /// An edit that was written, as the texts of its files before and after.
 struct Step {
+    /// Whose it is, where several people share the editor.
+    by: Option<String>,
     label: String,
     key: String,
     before: Files,
@@ -104,6 +112,8 @@ pub struct Session {
     /// Why the files as they are now cannot be read. The last ones that
     /// could stay in view.
     trouble: Option<String>,
+    /// Whom it works for at the moment, where several people share it.
+    user: Option<api::User>,
     undo: Vec<Step>,
     redo: Vec<Step>,
 }
@@ -135,7 +145,7 @@ impl Applied {
 pub type Answer<T> = Result<T, api::Refusal>;
 
 fn refuse(message: impl Into<String>) -> api::Refusal {
-    api::Refusal { message: message.into(), current: None }
+    api::Refusal { message: message.into(), ..Default::default() }
 }
 
 fn parse_key(key: &str) -> Answer<Key> {
@@ -328,10 +338,20 @@ fn locate(files: &Files) -> Result<HashMap<Key, (String, Found)>, String> {
     Ok(out)
 }
 
-impl Session {
-    /// Opens the specification whose main file is `main`, or else the first
-    /// one found in the repository around `start`, or under `start`.
-    pub fn open(start: &Path, main: Option<&Path>) -> Result<Session, String> {
+/// Where a specification is on this machine.
+struct Site {
+    root: PathBuf,
+    repo: Option<Repo>,
+    /// Its main file, from the root.
+    main: String,
+    /// The main files of the other specifications found with it.
+    others: Vec<PathBuf>,
+}
+
+impl Site {
+    /// The specification whose main file is `main`, or else the first one
+    /// found in the repository around `start`, or under `start`.
+    fn find(start: &Path, main: Option<&Path>) -> Result<Site, String> {
         let real = |p: &Path| std::fs::canonicalize(p).map_err(|e| format!("{}: {e}", p.display()));
         let repo_of = |dir: &Path| Repo::discover(dir).ok().and_then(|r| Some((real(&r.root).ok()?, r)));
         let start = real(start)?;
@@ -362,6 +382,20 @@ impl Session {
             .map_err(|_| format!("{} is not under {}", main.display(), root.display()))?
             .to_string_lossy()
             .replace('\\', "/");
+        Ok(Site { root, repo, main, others })
+    }
+}
+
+/// The main file of the specification that `Session::open` would open.
+pub fn main_file(start: &Path, main: Option<&Path>) -> Result<PathBuf, String> {
+    Site::find(start, main).map(|s| s.root.join(s.main))
+}
+
+impl Session {
+    /// Opens the specification whose main file is `main`, or else the first
+    /// one found in the repository around `start`, or under `start`.
+    pub fn open(start: &Path, main: Option<&Path>) -> Result<Session, String> {
+        let Site { root, repo, main, others } = Site::find(start, main)?;
         let config = Config::read(&root, &main)?;
         let now = read(&root, &main, &config, repo.as_ref())?;
         let mut session = Session {
@@ -375,11 +409,23 @@ impl Session {
             seen: Seen::new(),
             revision: 1,
             trouble: None,
+            user: None,
             undo: Vec::new(),
             redo: Vec::new(),
         };
         session.settle();
         Ok(session)
+    }
+
+    /// Says whom it works for until the next call, where several people share
+    /// it: each undoes their own edits.
+    pub fn work_for(&mut self, user: Option<api::User>) {
+        self.user = user;
+    }
+
+    /// The last step that the user made, or had made.
+    fn last(&self, steps: &[Step]) -> Option<usize> {
+        steps.iter().rposition(|s| s.by.as_ref() == self.user.as_ref().map(|u| &u.name))
     }
 
     pub fn title(&self) -> &str {
@@ -516,6 +562,11 @@ impl Session {
         self.revision
     }
 
+    /// What tells a page whether its index is this one.
+    pub fn now(&self) -> api::Now {
+        api::Now { revision: self.revision, user: self.user.clone() }
+    }
+
     pub fn trouble(&self) -> Option<&str> {
         self.trouble.as_deref()
     }
@@ -635,13 +686,16 @@ impl Session {
                 }
             })
             .collect();
-        let mut stereotypes: BTreeSet<String> = st.project.types.iter().map(|t| t.stereotype.clone()).collect();
-        stereotypes.extend(st.artifacts.values().map(|a| st.stereotype_of(a)));
         api::Spec {
             revision: self.revision,
             title: self.title().to_string(),
             main: self.main.clone(),
-            root: self.root.to_string_lossy().into_owned(),
+            root: match self.user {
+                None => self.root.to_string_lossy().into_owned(),
+                // Their own machines do not have this directory.
+                Some(_) => String::new(),
+            },
+            user: self.user.clone(),
             base: self.base.as_ref().map(|b| b.label.clone()),
             trouble: self.trouble.clone(),
             types: st
@@ -666,15 +720,22 @@ impl Session {
                 })
                 .collect(),
             statuses: Status::ALL.iter().map(|s| s.name().to_string()).collect(),
-            stereotypes: stereotypes.into_iter().collect(),
+            stereotypes: self.stereotypes().into_iter().collect(),
             title_limit: st.project.rules.title_limit,
             sections,
             artifacts,
             removed,
             problems: others,
-            undo: self.undo.last().map(|s| s.label.clone()),
-            redo: self.redo.last().map(|s| s.label.clone()),
+            undo: self.last(&self.undo).map(|i| self.undo[i].label.clone()),
+            redo: self.last(&self.redo).map(|i| self.redo[i].label.clone()),
         }
+    }
+
+    /// Those of its types and of its artifacts.
+    fn stereotypes(&self) -> BTreeSet<String> {
+        let st = self.now.state();
+        let used = st.artifacts.values().map(|a| st.stereotype_of(a));
+        st.project.types.iter().map(|t| t.stereotype.clone()).chain(used).collect()
     }
 
     /// The obligations that nothing meets yet, by artifact and position.
@@ -853,9 +914,14 @@ impl Session {
         self.apply(&alone, key, old).ok()?.ok()?.html()
     }
 
-    /// Whether the specification holds a drawing.
+    /// Whether the specification has any drawing.
     pub fn draws(&self) -> bool {
-        self.now.files.values().any(|text| !convert::drawings(text).is_empty())
+        !self.now.drawings.is_empty()
+    }
+
+    /// Whether it has this one, given its LaTeX without comments.
+    pub fn has_drawing(&self, source: &str) -> bool {
+        self.now.drawings.contains(source)
     }
 
     /// What LaTeX needs of the document to draw one of its drawings, which
@@ -884,6 +950,14 @@ impl Session {
         // another version while the draft was open.
         let successor = |id: &Ident| st.get(&id.key).map(|a| a.id.clone()).filter(|now| id.version < now.version);
         let follow = |text: &str| source::rename(text, &successor).0;
+        // What the source says already keeps no edit from being saved.
+        let held = |parts: &Parts, kind: &str| {
+            let kinds = parts.statements.iter().filter_map(|s| match s {
+                Statement::Cover { kind, .. } | Statement::Expect { kind, .. } => Some(kind),
+                _ => None,
+            });
+            kinds.into_iter().any(|k| k == kind)
+        };
         let short = |w: &api::Words, field: Field, error: &mut dyn FnMut(Field, String)| -> String {
             let text = in_latex(w);
             if source::mask_comments(&text) != text {
@@ -902,6 +976,13 @@ impl Session {
         if Status::parse(&draft.status).is_none() {
             error(Field::Status, format!("“{}” is no status", draft.status));
         }
+        let stereotype = draft.stereotype.trim();
+        if !stereotype.is_empty()
+            && old.is_none_or(|o| o.stereotype != stereotype)
+            && !self.stereotypes().contains(stereotype)
+        {
+            error(Field::Whole, format!("“{stereotype}” is no stereotype of this specification"));
+        }
         let mut statements = Vec::new();
         for (i, r) in draft.relationships.iter().enumerate() {
             let field = Field::Relationship(i);
@@ -917,11 +998,15 @@ impl Session {
         for (i, o) in draft.obligations.iter().enumerate() {
             let field = Field::Obligation(i);
             let target = o.target.trim();
+            if RelKind::parse(&o.kind).is_none() && !old.is_some_and(|p| held(p, &o.kind)) {
+                error(field, format!("“{}” is no kind of relationship", o.kind));
+            }
             if o.of_type {
-                if !st.project.declares(target) {
+                let cover = Statement::Cover { kind: o.kind.clone(), prefix: target.to_string() };
+                if !st.project.declares(target) && !old.is_some_and(|p| p.statements.contains(&cover)) {
                     error(field, "choose the type of the artifacts that would meet it".into());
                 }
-                statements.push(Statement::Cover { kind: o.kind.clone(), prefix: target.to_string() });
+                statements.push(cover);
                 continue;
             }
             if target.is_empty() {
@@ -947,7 +1032,7 @@ impl Session {
         let parts = Parts {
             id: String::new(),
             status: draft.status.clone(),
-            stereotype: draft.stereotype.trim().to_string(),
+            stereotype: stereotype.to_string(),
             title,
             body: follow(draft.body.trim()),
             statements,
@@ -1135,6 +1220,7 @@ impl Session {
                     document.draft.key.as_deref().unwrap_or_default()
                 ),
                 current: Some(Box::new(document)),
+                ..Default::default()
             });
         }
         Ok(())
@@ -1216,9 +1302,19 @@ impl Session {
     fn write(&mut self, label: String, key: &str, files: Files) -> Answer<()> {
         let before: Files = files.keys().map(|p| (p.clone(), self.now.files[p].clone())).collect();
         self.put(&before, &files)?;
-        self.undo.push(Step { label, key: key.to_string(), before, after: files });
-        self.redo.clear();
+        let by = self.user.as_ref().map(|u| u.name.clone());
+        self.redo.retain(|s| s.by != by);
+        self.keep(Step { by, label, key: key.to_string(), before, after: files });
         self.read_back()
+    }
+
+    /// Keeps an edit that can be undone, in the place of the oldest one when
+    /// there are too many.
+    fn keep(&mut self, step: Step) {
+        if self.undo.len() == STEPS {
+            self.undo.remove(0);
+        }
+        self.undo.push(step);
     }
 
     fn read_back(&mut self) -> Answer<()> {
@@ -1250,13 +1346,13 @@ impl Session {
         Ok(())
     }
 
-    /// Undoes the last edit written, or redoes the last one undone.
+    /// Undoes the user's last edit, or redoes the last one undone.
     pub fn step_back(&mut self, redo: bool) -> Answer<api::Saved> {
         self.refresh();
-        let stack = if redo { &mut self.redo } else { &mut self.undo };
-        let Some(step) = stack.pop() else {
+        let Some(last) = self.last(if redo { &self.redo } else { &self.undo }) else {
             return Err(refuse(if redo { "nothing to redo" } else { "nothing to undo" }));
         };
+        let step = if redo { self.redo.remove(last) } else { self.undo.remove(last) };
         let (from, to) = if redo { (&step.before, &step.after) } else { (&step.after, &step.before) };
         if let Err(e) = self.put(from, to) {
             return Err(refuse(format!(
@@ -1268,7 +1364,7 @@ impl Session {
         let message = format!("{} {}.", if redo { "Redid" } else { "Undid" }, step.label);
         let key = step.key.clone();
         if redo {
-            self.undo.push(step)
+            self.keep(step)
         } else {
             self.redo.push(step)
         };
@@ -1367,6 +1463,7 @@ fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result
     }
     let citations = reqman_code::scan(code.iter().map(|(p, b)| (p.as_str(), b.as_slice())), &config.converted, state);
     Ok(Sources {
+        drawings: files.values().flat_map(|text| convert::drawings(text)).map(|d| d.source).collect(),
         files,
         found,
         layout,
