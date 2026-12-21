@@ -12,6 +12,7 @@ mod graph;
 mod icons;
 mod navigator;
 mod net;
+mod outline;
 mod overlay;
 mod picker;
 mod pins;
@@ -408,7 +409,9 @@ fn shortcut(store: Store, e: &ev::KeyboardEvent) {
             if store.dialog.with_untracked(Option::is_some) {
                 return;
             }
-            if store.picking.with_untracked(Option::is_some) {
+            if store.carried.with_untracked(Option::is_some) {
+                store.put_down();
+            } else if store.picking.with_untracked(Option::is_some) {
                 store.stop_picking();
             } else if store.viewing.with_untracked(Option::is_some) && !e.default_prevented() {
                 store.close_drawing();
@@ -427,6 +430,10 @@ fn shortcut(store: Store, e: &ev::KeyboardEvent) {
         (false, "n") => store.start_blank(),
         (false, "f") => match store.shown.get_untracked() {
             Shown::Artifact(k) => store.focus(&k),
+            _ => return,
+        },
+        (false, "m") => match store.shown.get_untracked() {
+            Shown::Artifact(k) if editing().is_none() => store.ask_place(&k),
             _ => return,
         },
         (false, "p") => match Place::of(&store.shown.get_untracked()) {

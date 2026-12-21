@@ -3,7 +3,7 @@
 // IMP-UI.INDEX-01: satisfy SDS-EDIT.CLIENTINDEX-02 partial: the project index, the attribute form, the link editor and the body editor; the index also holds the texts, to search them, and the checker runs in the editor's local server, not in a worker
 
 use crate::marks::Mark;
-use reqman_api::{Artifact, Change, Field, Link, Problem, Severity, Spec, TypeInfo};
+use reqman_api::{Artifact, Change, Field, Link, Problem, SectionInfo, Severity, Spec, TypeInfo};
 use std::collections::{BTreeMap, HashMap};
 
 /// A specification with what leads from one part of it to another. Artifacts
@@ -104,8 +104,28 @@ impl Index {
         &self.incoming[i]
     }
 
-    pub fn section(&self, name: &str) -> Option<&reqman_api::SectionInfo> {
+    pub fn section(&self, name: &str) -> Option<&SectionInfo> {
         self.sections.get(name).map(|&i| &self.spec.sections[i])
+    }
+
+    /// The sections that hold a section, from its chapter to itself.
+    pub fn section_path(&self, name: &str) -> Vec<&SectionInfo> {
+        let mut out: Vec<&SectionInfo> = Vec::new();
+        for s in self.spec.sections.iter().take(self.sections.get(name).map_or(0, |i| i + 1)) {
+            out.retain(|above| above.depth < s.depth);
+            out.push(s);
+        }
+        out
+    }
+
+    /// The artifacts of a section and of all below it, in their order.
+    pub fn below(&self, name: &str) -> impl Iterator<Item = &Artifact> {
+        let from = self.sections.get(name).copied().unwrap_or(self.spec.sections.len());
+        let mut sections = self.spec.sections[from..].iter();
+        let own = sections.next();
+        let depth = own.map_or(0, |s| s.depth);
+        let all = own.into_iter().chain(sections.take_while(move |s| s.depth > depth));
+        all.flat_map(|s| &s.artifacts).filter_map(|k| self.get(k))
     }
 
     pub fn domain(&self, name: &str) -> Option<usize> {
@@ -308,7 +328,7 @@ fn passage(text: &str, small: &str, at: usize) -> String {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use reqman_api::{KindInfo, Obligation, SectionInfo, User};
+    use reqman_api::{KindInfo, Obligation, User};
 
     /// A small specification: needs, designs that satisfy them, and tests.
     pub fn sample() -> Index {
@@ -369,10 +389,10 @@ pub(crate) mod tests {
             terminal,
             ..Default::default()
         };
-        let section = |name: &str, title: &str, keys: &[&str]| SectionInfo {
+        let section = |depth: usize, name: &str, title: &str, keys: &[&str]| SectionInfo {
             name: name.into(),
             title: title.into(),
-            depth: 2,
+            depth,
             artifacts: keys.iter().map(|k| k.to_string()).collect(),
             ..Default::default()
         };
@@ -384,12 +404,28 @@ pub(crate) mod tests {
                 kind("trace", "traces to", "traced by"),
             ],
             sections: vec![
-                section("need-power", "Power", &["NEED-POWER.START", "NEED-POWER.STOP"]),
-                section("need-heat", "Heat", &["NEED-HEAT.LIMIT", "DES-POWER.CELL"]),
+                section(1, "needs", "Needs", &[]),
+                section(2, "need-power", "Power", &["NEED-POWER.START", "NEED-POWER.STOP"]),
+                section(2, "need-heat", "Heat", &["NEED-HEAT.LIMIT", "DES-POWER.CELL"]),
+                section(2, "need-more", "More", &[]),
+                section(1, "tests", "Tests", &[]),
             ],
             artifacts,
             ..Default::default()
         })
+    }
+
+    #[test]
+    fn a_section_knows_what_holds_it_and_what_it_holds() {
+        let ix = sample();
+        let path = |name: &str| ix.section_path(name).iter().map(|s| s.title.clone()).collect::<Vec<_>>();
+        assert_eq!(path("need-heat"), ["Needs", "Heat"]);
+        assert_eq!(path("tests"), ["Tests"]);
+        assert!(path("gone").is_empty());
+        let below = |name: &str| ix.below(name).map(|a| a.key.as_str()).collect::<Vec<_>>();
+        assert_eq!(below("needs"), ["NEED-POWER.START", "NEED-POWER.STOP", "NEED-HEAT.LIMIT", "DES-POWER.CELL"]);
+        assert_eq!(below("need-power"), ["NEED-POWER.START", "NEED-POWER.STOP"]);
+        assert!(below("tests").is_empty() && below("gone").is_empty());
     }
 
     #[test]

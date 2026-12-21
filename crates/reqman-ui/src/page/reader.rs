@@ -422,6 +422,13 @@ fn Head(i: usize) -> impl IntoView {
                             <span class="spacer"></span>
                             <button
                                 class="tool"
+                                title="Move it to another place in the document (M)"
+                                on:click=move |_| key.with_value(|k| store.ask_place(k))
+                            >
+                                <Icon name="move" />
+                            </button>
+                            <button
+                                class="tool"
                                 title="Delete"
                                 on:click=move |_| store.dialog.set(Some(Dialog::Delete(key.get_value())))
                             >
@@ -763,6 +770,18 @@ pub fn SectionReader(name: String) -> impl IntoView {
                 <Close />
             </div>
             <h2>{title}</h2>
+            <Show when=move || store.index.with(|ix| ix.writes())>
+                <div class="line actions">
+                    <button
+                        class="button"
+                        title="New artifact at the end of this section (N)"
+                        on:click=move |_| name.with_value(|n| store.start_in(n))
+                    >
+                        <Icon name="plus" />
+                        "New artifact here"
+                    </button>
+                </div>
+            </Show>
         </header>
         <div class="scroll pad">
             <Prose html class="prose section-text" home=Shown::Section(name.get_value()) />
@@ -776,7 +795,7 @@ pub fn SectionReader(name: String) -> impl IntoView {
                                 .then(|| {
                                     view! {
                                         <p class="note">
-                                            "This editor changes artifacts. A section's own text is edited in its file."
+                                            "This editor changes artifacts. A section's own words are edited in its file."
                                         </p>
                                     }
                                 })}

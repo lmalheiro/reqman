@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: New artifact started from another
 relationships:
@@ -12,7 +12,7 @@ coverage:
   - TC
 ---
 
-WHEN a human user starts a new artifact from another one, or from an obligation that no artifact meets, reqman shall propose the new artifact's type, its relationship to the other one, its SUBID, its obligations and its place in the document.
+WHEN a human user starts a new artifact from another one, or from an obligation that no artifact meets, reqman shall propose the new artifact's type, its relationship to the other one, its SUBID and, where the specification holds artifacts of that type already, its obligations and its place in the document.
 
 The type and the relationship are those that the obligation asks for, or those that the user chooses among the ones which most often point at artifacts of the other one's type. The obligations and the place are those that artifacts of the new one's type usually have.
 

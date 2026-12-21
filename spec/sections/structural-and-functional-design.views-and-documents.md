@@ -6,7 +6,7 @@ These designs give the scene that a graph view draws and the structure of a publ
 
 [SDS-VIEW.SCENE-01](../artifacts/SDS/VIEW.SCENE.md)
 
-[SDS-VIEW.WORKSPACE-02](../artifacts/SDS/VIEW.WORKSPACE.md)
+[SDS-VIEW.WORKSPACE-03](../artifacts/SDS/VIEW.WORKSPACE.md)
 
 [SDS-VIEW.DOCUMENT-02](../artifacts/SDS/VIEW.DOCUMENT.md)
 

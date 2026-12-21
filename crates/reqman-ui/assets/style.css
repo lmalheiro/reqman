@@ -310,7 +310,7 @@ button.row:hover { background: var(--hover); }
 
 .section { display: flex; align-items: center; border-radius: 7px; }
 .section:hover { background: var(--hover); }
-.section .fold { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 5px; padding: 5px 8px 5px 4px; }
+.section .fold { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 5px; padding: 5px 4px; }
 .section .fold .icon { margin-top: 1px; color: var(--ink-3); }
 .section .fold[aria-expanded="true"] .icon { transform: rotate(90deg); }
 .section.d1 { margin-top: 5px; font-weight: 600; }
@@ -319,9 +319,23 @@ button.row:hover { background: var(--hover); }
 .section.d4 { padding-left: 36px; }
 .section.d1 .n { font-weight: 400; }
 .section > .n { padding-right: 8px; }
-.section .tool { opacity: 0; height: 24px; }
+.section .tool { opacity: 0; min-width: 24px; height: 24px; }
 .section:hover .tool, .section .tool:focus-visible { opacity: 1; }
-.sections > .row { padding-left: 26px; }
+.sections .row { padding-left: 26px; }
+/* An artifact on its way to another place: a line where it would stand, or the
+   section at whose end. */
+.stands { position: relative; }
+.stands.above::before, .stands.under::after { content: ""; position: absolute; z-index: 1; left: 22px; right: 4px; height: 3px; border-radius: 2px; background: var(--ink); pointer-events: none; }
+.stands.above::before { top: -1.5px; }
+.stands.under::after { bottom: -1.5px; }
+.section.into { background: var(--chosen); box-shadow: inset 0 0 0 2px var(--ink); }
+.stands.lifted { opacity: .45; }
+.sections.carrying, .sections.carrying button { cursor: grabbing; }
+.sections.carrying .section .tool { opacity: 0; }
+.carried { position: fixed; z-index: 60; display: grid; gap: 1px; max-width: 280px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); pointer-events: none; }
+.carried .second { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.naming + .path { margin: 6px 0 0; }
+.modal .naming + .path { margin-top: -2px; }
 .group-head { display: flex; align-items: center; gap: 6px; padding: 12px 8px 4px; }
 .group-head h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-head .link { margin-left: auto; font-size: 12px; }
@@ -657,15 +671,22 @@ textarea.field { display: block; resize: none; line-height: 1.5; overflow: hidde
   .head h2 + .line, .head .actions { gap: 6px; }
   .notices { bottom: 60px; }
 }
+/* Phones: the names of sections and artifacts need the whole line. */
+@media (max-width: 480px) {
+  .naming.place { grid-template-columns: 1fr; }
+}
 /* The narrowest phones. */
-@media (max-width: 340px) {
+@media (max-width: 380px) {
   .head .menu > summary .icon:last-child { display: none; }
+}
+@media (max-width: 340px) {
+  .head .actions .button .icon { display: none; }
 }
 /* Fingers need more room than a mouse, and have nothing to point with. */
 @media (pointer: coarse) {
   .row { padding-top: 8px; padding-bottom: 8px; }
   .section .fold { padding-top: 9px; padding-bottom: 9px; }
-  .section .tool { opacity: 1; }
+  .section .tool { opacity: 1; min-width: 36px; height: 36px; }
   .search kbd { display: none; }
   /* Below this size, phones zoom the page in on a field. */
   input, select, textarea { font-size: 16px; }

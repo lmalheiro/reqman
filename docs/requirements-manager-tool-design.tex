@@ -111,7 +111,7 @@ and the text of files (\reqref{ADR-MODEL.CORE-02}).
     SUBID; a version is a number, written with two digits or more.
   \item \texttt{format}: the reading of the files of
     \reqref{SDS-INTEROP.LAYOUT-02} (\reqref{FDS-INTEROP.READ-01}), their
-    rewriting in place (\reqref{FDS-EDIT.INPLACE-02}), and the reading and
+    rewriting in place (\reqref{FDS-EDIT.INPLACE-03}), and the reading and
     writing of the project file of
     \reqref{SDS-INTEROP.PROJECTFILE-02}, with a reader for each format
     version that a release of reqman has written
@@ -598,7 +598,7 @@ follows.
     release of reqman publishes; a key that a schema does not know is a
     breach.
   \item Writing an edit replaces only the passages that state what it
-    changes (\reqref{FDS-EDIT.INPLACE-02}), and the rest of the files keeps
+    changes (\reqref{FDS-EDIT.INPLACE-03}), and the rest of the files keeps
     its bytes (\reqref{FRE-INTEROP.STABLE-01}).
   \item What a build writes goes to a directory of its own, which version
     control leaves out.
@@ -1146,7 +1146,7 @@ transaction of the store, which applies all its edits or none
   \item Append to the log one entry for each artifact and section changed,
     with its complete new state, and the new text of each source file that
     holds them, rewritten in place from its current one
-    (\reqref{FDS-EDIT.INPLACE-02}). Record the time of acceptance and, for each
+    (\reqref{FDS-EDIT.INPLACE-03}). Record the time of acceptance and, for each
     suspect mark that the change set answers, a review that revises the
     dependent with it (\reqref{FRE-IMPACT.PROPOSED-01}). Update the derived
     indexes, and write the event of the acceptance.
@@ -1164,7 +1164,7 @@ learns the outcome of the transaction, which took place once or not at all
 \satisfy{ADR-COLLAB.CHANGESETS-01}
 \satisfy{REQ-ARCH.COMMIT-01}
 \trace{FDS-IMPACT.GENERATE-01}
-\trace{FDS-EDIT.INPLACE-02}
+\trace{FDS-EDIT.INPLACE-03}
 \trace{FDS-COLLAB.REVIEW-02}
 \trace{SDS-MODEL.STORE-03}
 \reqcover{satisfy}{IMP}
@@ -1356,8 +1356,10 @@ and e-mail.
 These designs give the registry of rules, the diagnostics that the rules
 yield, and the index that a client holds to check edits. Then come the
 flows that run the checks: in the service, in continuous integration, over
-the ranges of parameters, and in the editor as the user types. The last one
-writes an edit into the sources.
+the ranges of parameters, and in the editor as the user types. The last ones
+write an edit into the sources, draw the diagram that an author is writing,
+propose what a new artifact starts with, place and move artifacts, and keep
+and undo edits.
 
 \begin{requirement}{SDS-CHECK.REGISTRY-02}[draft][structuralRequirement]{Registry of rules}
 The rules form a registry in the core library
@@ -1635,7 +1637,7 @@ milliseconds of \reqref{REQ-EDIT.DELAY-01}.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-EDIT.INPLACE-02}[draft][functionalRequirement]{Rewriting an artifact in place}
+\begin{requirement}{FDS-EDIT.INPLACE-03}[draft][functionalRequirement]{Rewriting an artifact in place}
 reqman writes an edit into the LaTeX sources by replacing the passages that
 state what the edit changes (\reqref{ADR-EDIT.INPLACE-01}). The core library
 computes the new texts. The service writes them, and so does the program
@@ -1659,9 +1661,10 @@ computes the new texts. The service writes them, and so does the program
   \item Lay out what is added as most artifacts of the specification are
     (\reqref{FRE-EDIT.ADDITIONS-01}). A new line longer than 78 characters is
     folded at a blank, unless it holds a comment.
-  \item Add a new artifact after the artifact that the author names, or at
-    the end of the text of the section that they name. Take one out only if
-    nothing refers to it.
+  \item Add a new artifact at the place that the author chose, and move one
+    that is there already to another with its lines as they are
+    (\reqref{FDS-EDIT.ARRANGE-01}, steps 1 to 3). Take one out only if nothing
+    refers to it.
   \item Read the changed texts in memory (\reqref{FDS-INTEROP.READ-01}). If
     the artifact's title or body now differs from the main line's, give the
     artifact its next version, and write the new identifier wherever the
@@ -1749,7 +1752,7 @@ changes.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-EDIT.PROPOSE-01}[draft][functionalRequirement]{Proposing from habits}
+\begin{requirement}{FDS-EDIT.PROPOSE-02}[draft][functionalRequirement]{Proposing from habits}
 The client computes what it proposes for a new artifact or relationship from
 its index of the specification (\reqref{ADR-EDIT.PROPOSE-01}).
 
@@ -1772,7 +1775,10 @@ its index of the specification (\reqref{ADR-EDIT.PROPOSE-01}).
     obligations that occurs most among the artifacts of its type that are not
     deprecated; and, as its place, the one after the last artifact of its type
     and domain, or else the end of the section that holds the last one of its
-    type.
+    type. Where the specification has none of its type, there is neither, and
+    the form asks for the place (\reqref{FRE-EDIT.NOPLACE-01}). The place
+    follows the type and the domain that the author gives, until they choose it
+    themselves.
   \item Open the proposal as an unsaved edit. Nothing is written before the
     author saves it.
 \end{enumerate}
@@ -1781,6 +1787,72 @@ its index of the specification (\reqref{ADR-EDIT.PROPOSE-01}).
 
 \satisfy{ADR-EDIT.PROPOSE-01}
 \trace{SDS-EDIT.CLIENTINDEX-02}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-EDIT.ARRANGE-01}[draft][functionalRequirement]{Placing and moving an artifact}
+The client names a place by the section or the artifact that it is at, and
+the service finds its position in the files (\reqref{ADR-EDIT.ARRANGE-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item The end of a section's text: read the main file, and each file that it
+    inputs, in the order in which LaTeX reads them. The text ends after its
+    last word or artifact before the next heading, or after the title if it
+    says nothing. Where a chapter inputs its sections from a file of their own,
+    its text ends in that file, before the first section and after the comment
+    that opens the file.
+  \item Beside an artifact: its lines are those of its environment, the lines
+    of comment right above it, unless they open the file, and a comment that
+    ends its last line. The places beside it are before and after these lines.
+  \item To move an artifact, take its lines out and put them in at the new
+    place, in the same file or in another, with a blank line on each side.
+    Where nothing but blank lines and comments lies between the two places,
+    write nothing, and say that the artifact stands there already.
+  \item A section starts an artifact by the control beside its title in the
+    outline, by the one in the head of its panel, and by the key N while the
+    panel displays it. The artifact gets the type and the domain that
+    \reqref{FRE-EDIT.INSECTION-01} gives. Its place stays when the author gives
+    it another type or domain.
+  \item A mouse that presses an artifact in the outline, and moves by 6 pixels,
+    carries it. A label at the pointer names the artifact, and says where it
+    would go. A line marks that place: before the artifact under the pointer in
+    the upper half of its row, and after it in the lower half. Over the title
+    of a section, the title is marked, for the end of the section's text. No
+    place is marked beside an artifact where the one carried stands already.
+    Within 40 pixels of an edge of the list, the list scrolls. A closed section
+    opens after 0.6 seconds under the pointer.
+  \item Letting go of the artifact at a marked place moves it. The service
+    writes the move at once, as it writes any edit
+    (\reqref{FDS-EDIT.INPLACE-03}, step 8), and the page displays the artifact,
+    with its row in view in the outline, and offers to undo the move. The key
+    Escape, or letting go elsewhere, leaves the artifact where it stands.
+\end{enumerate}
+
+\textbf{The two fields:} the form of a new artifact has a field for the
+section, and one for the place in it. So has the dialog that moves an
+artifact, which starts from where the artifact stands. The key M opens it, and
+so do the artifact's menu and a control in the head of its panel. The first
+field lists every section of the document, each under the one that holds it.
+The second offers the end of the section's text, the place before its first
+artifact, and the one after each. The dialog leaves out the places beside
+other artifacts where the one that moves stands already.
+
+\textbf{Failures:} a new artifact that has no place is not written, nor is
+one whose place is gone from the files, with its section or its neighbour. The
+form says so at the field of the place. A finger scrolls the outline and
+carries nothing. It has the two fields.
+
+\textbf{Invariants:} a move changes no byte of the artifact's lines and, of
+the others, blank ones alone. It changes no identifier. Undoing it gives the
+files their earlier bytes.
+
+\satisfy{ADR-EDIT.ARRANGE-01}
+\trace{FDS-EDIT.INPLACE-03}
+\trace{FDS-EDIT.PROPOSE-02}
+\trace{FDS-EDIT.KEEP-01}
+\trace{SDS-VIEW.WORKSPACE-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1807,7 +1879,7 @@ the ones that are (\reqref{ADR-EDIT.KEEP-01}).
 
 \textbf{Undoing:}
 \begin{enumerate}
-  \item When the service writes an edit (\reqref{FDS-EDIT.INPLACE-02}), it
+  \item When the service writes an edit (\reqref{FDS-EDIT.INPLACE-03}), it
     keeps the texts of the files that the edit changes, before and after, with
     the name of the edit and of its author. Of more than a hundred, the oldest
     goes.
@@ -1827,7 +1899,7 @@ refuses the step, names the file, and writes nothing.
 it held before. A user undoes their own edits alone.
 
 \satisfy{ADR-EDIT.KEEP-01}
-\trace{FDS-EDIT.INPLACE-02}
+\trace{FDS-EDIT.INPLACE-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1881,7 +1953,7 @@ with the shapes of UML (\reqref{SDS-CODE.VIEWKINDS-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-VIEW.WORKSPACE-02}[draft][structuralRequirement]{Parts of a client's page}
+\begin{requirement}{SDS-VIEW.WORKSPACE-03}[draft][structuralRequirement]{Parts of a client's page}
 A client's page is made of parts that read one store
 (\reqref{ADR-VIEW.WORKSPACE-01}). Each change of the specification or of the
 address goes through an action of the store. What only concerns the look of the
@@ -1899,17 +1971,18 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     the notes of the browser's history and the pins
     (\reqref{FDS-VIEW.RETURN-01}), the filters, the search and its matches, the
     unsaved edits, the pictures of the diagrams, the choice that a form waits
-    for, and what the page tells its user.
+    for, the artifact that a pointer carries, and what the page tells its user.
   \item The bar at the top: the name of the specification and of its main
     file, the buttons that go back and forth, and the pins
     (\reqref{FDS-VIEW.RETURN-01}); then the buttons that undo and redo a saved
     edit, start an artifact, read the files again, list the keys and turn the
     page light or dark, and the user who is signed in.
   \item The list, on the left: the search, the unsaved edits, and one of three
-    tabs: the outline, each section opening to its artifacts; the changes, the
-    artifacts new, altered or removed since the accepted state and those that
-    they affect; and the breaches, grouped by rule, the ones that fail the
-    check first.
+    tabs: the outline, each section opening to its artifacts, where an artifact
+    is started in a section or dragged to another place
+    (\reqref{FDS-EDIT.ARRANGE-01}); the changes, the artifacts new, altered or
+    removed since the accepted state and those that they affect; and the
+    breaches, grouped by rule, the ones that fail the check first.
   \item The middle: the graph (\reqref{SDS-VIEW.SCENE-01}), the same as a
     table, or a diagram shown large.
   \item The panel, on the right: the reader of an artifact or a section, the
@@ -1919,9 +1992,10 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     wherever the artifact is named, with what can be done with it. Each of
     these operations also has a control of its own: in the panel, in the form,
     or on the artifact's card.
-  \item The keys: those that search, edit, save, start an artifact, centre the
-    graph, pin what is open, and go to the artifact before or after; the arrow
-    keys on the graph; and a list of them all.
+  \item The keys: those that search, edit, save, start an artifact, move the
+    one that is open in the document, centre the graph, pin what is open, and go
+    to the artifact before or after; the arrow keys on the graph; and a list of
+    them all.
 \end{itemize}
 
 \textbf{Invariants:}
@@ -1933,8 +2007,9 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     wider than the window (\reqref{REQ-ARCH.NARROW-01}).
   \item A gesture is never the only way to an operation
     (\reqref{REQ-ARCH.TOUCH-01}): a relationship that a pointer draws on the
-    graph can be added in the form, and what shows where a pointer rests shows
-    also once the artifact is open.
+    graph can be added in the form, an artifact that a pointer drags in the
+    outline can be moved with two fields, and what shows where a pointer rests
+    shows also once the artifact is open.
 \end{itemize}
 
 \satisfy{ADR-VIEW.WORKSPACE-01}
@@ -2061,7 +2136,7 @@ way from everywhere (\reqref{ADR-VIEW.WORKSPACE-01}).
 does not hold, the panel says so, and the rest of the page works.
 
 \satisfy{ADR-VIEW.WORKSPACE-01}
-\trace{SDS-VIEW.WORKSPACE-02}
+\trace{SDS-VIEW.WORKSPACE-03}
 \trace{FDS-VIEW.DRAW-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -2131,7 +2206,7 @@ and the notes of the history as long as its loading.
 forward buttons lead too, a view at a time: the page has one history.
 
 \satisfy{ADR-VIEW.RETURN-01}
-\trace{SDS-VIEW.WORKSPACE-02}
+\trace{SDS-VIEW.WORKSPACE-03}
 \trace{FDS-VIEW.NAVIGATE-01}
 \trace{FDS-EDIT.KEEP-01}
 \reqcover{satisfy}{IMP}
@@ -3149,7 +3224,7 @@ specification and for the people whom they name
 
 \textbf{Reach:} the service sends no file but those of its page, which are
 part of the program. An author's edit brings no input into the sources
-(\reqref{FDS-EDIT.INPLACE-02}), so the service reads no file on their behalf
+(\reqref{FDS-EDIT.INPLACE-03}), so the service reads no file on their behalf
 that it did not read before, and LaTeX is confined. The page is not told in
 which directory of the workstation the files lie.
 

@@ -250,6 +250,49 @@ and the author typed neither an identifier in full nor markup.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{UC-EDIT.ARRANGE-01}[draft][useCase]{Put artifacts in their place}
+An author adds requirements to the chapters that they belong to, and moves
+one that stands in the wrong chapter.
+
+\textbf{Actor:} an author, a human user.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The author opens the outline of a specification that has just been
+    begun. It shows the chapters of the document, most of them empty.
+  \item The author starts an artifact from the chapter of the high-level
+    requirements, which is empty. reqman opens a new artifact that goes to that
+    chapter, and proposes the first type that the project declares.
+  \item The author writes the SUBID, the title and the body, and saves the
+    artifact. The outline shows it in its chapter.
+  \item The author starts another artifact, not from a chapter, and gives it a
+    type that the specification has no artifact of yet. Nothing tells where it
+    goes, so reqman asks. The author chooses a section among those of the whole
+    document, and saves the artifact.
+  \item In the outline, the author sees that an older artifact stands in the
+    wrong chapter. They drag it to the right one, and reqman shows where it
+    would go as they drag. They let go of it between two artifacts, and reqman
+    moves it there.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 5, the author works on a phone, or with the keyboard alone.
+    They choose in the artifact's panel to move it, then choose the section and
+    the place in it.
+  \item At step 5, the author thinks better of it as they drag, and presses
+    Escape. The artifact stays where it stands.
+  \item After step 5, the author finds that the artifact stood better where it
+    was, and undoes the move.
+\end{itemize}
+
+\textbf{Outcome:} each artifact stands in the chapter where a reader looks
+for it, and none took a new version to get there.
+
+\refine{HLR-EDIT.PLACE-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{UC-EDIT.DIAGRAM-01}[draft][useCase]{Change a diagram}
 An author changes a sequence diagram in the body of an artifact, and sees at
 each change what its readers will see.
@@ -1894,10 +1937,11 @@ follows from their types nearly every time.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-EDIT.STARTED-01}[draft][functionalRequirement]{New artifact started from another}
+\begin{requirement}{FRE-EDIT.STARTED-02}[draft][functionalRequirement]{New artifact started from another}
 WHEN a human user starts a new artifact from another one, or from an
 obligation that no artifact meets, reqman shall propose the new artifact's
-type, its relationship to the other one, its SUBID, its obligations and its
+type, its relationship to the other one, its SUBID and, where the
+specification holds artifacts of that type already, its obligations and its
 place in the document.
 
 The type and the relationship are those that the obligation asks for, or
@@ -1909,6 +1953,96 @@ that artifacts of the new one's type usually have.
 What the author would otherwise copy from a neighbour, reqman can propose.
 
 \deriveReqt{HLR-EDIT.STRUCTURED-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.PLACE-01}[draft][functionalRequirement]{Place chosen for a new artifact}
+WHEN a human user adds an artifact, reqman shall place it where the user
+chose: at the end of the text of any narrative section of the document, or
+right before or right after another artifact.
+
+The text of a section, here, is what stands between its title and its first
+subsection. It may be empty, as in a chapter that holds sections alone.
+
+\emph{Rationale:} an author knows the chapters of a document by their names.
+One that is missing from the choice has them search for the reason instead of
+writing.
+
+\deriveReqt{HLR-EDIT.PLACE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.NOPLACE-01}[draft][functionalRequirement]{No place guessed}
+IF a human user saves a new artifact whose place they have not chosen and
+reqman has not proposed, THEN reqman shall refuse to write the artifact, and
+ask which section it goes to.
+
+reqman proposes a place where the specification suggests one
+(\reqref{FRE-EDIT.STARTED-02}, \reqref{FRE-EDIT.INSECTION-01}). The first
+artifact of a type, added from no section, has none.
+
+\emph{Rationale:} an artifact that lands where nobody chose turns up in a
+chapter where nobody looks for it, as the stakeholder's first base
+requirement did, in the last chapter of the document. A question costs less.
+
+\deriveReqt{HLR-EDIT.PLACE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.INSECTION-01}[draft][functionalRequirement]{New artifact started in a section}
+WHEN a human user starts a new artifact from a narrative section, reqman
+shall propose the end of that section's text as its place, and the type and
+the domain of most artifacts that stand there as its own.
+
+Where none stands there, the type is that of most artifacts in the sections
+under it or, failing those, in the nearest section around it that holds some.
+Where its whole chapter holds none, the type is the first one that the project
+declares. In both cases, reqman proposes no domain.
+
+\emph{Rationale:} an author sees what a chapter lacks as they read it. The
+first type that a project declares is mostly that of its highest
+requirements, with which a specification begins.
+
+\deriveReqt{HLR-EDIT.PLACE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.MOVE-01}[draft][functionalRequirement]{Artifact moved unaltered}
+WHEN a human user moves an artifact to another place in the document, reqman
+shall place it there with the identifier, the attributes, the body, the
+relationships and the obligations that it had.
+
+The place may lie in another section, and in another file. A move is no
+alteration of the artifact, so its version stays, and so does each reference
+to it. A move is an edit, which its user can undo
+(\reqref{HLR-EDIT.UNDO-01}).
+
+\emph{Rationale:} a version tells whoever relies on an artifact that what it
+says has changed (\reqref{HLR-MODEL.VERSION-01}). Where it stands in the
+document tells them nothing of the kind, and a new version for a move would
+have each dependent reviewed for nothing.
+
+\deriveReqt{HLR-EDIT.PLACE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.INOUTLINE-01}[draft][functionalRequirement]{Artifact moved in the outline}
+WHEN a human user drags an artifact of the outline to another place in the
+outline, reqman shall move the artifact to that place in the document.
+
+The outline is that of \reqref{FRE-VIEW.OUTLINE-01}: the sections of the
+document, each opening to its artifacts.
+
+\emph{Rationale:} the outline shows the whole document, so an artifact and
+the chapter where it belongs stand a short way apart there. The stakeholder
+asks to move requirements in it.
+
+\deriveReqt{HLR-EDIT.PLACE-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}

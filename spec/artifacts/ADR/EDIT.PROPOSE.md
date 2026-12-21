@@ -5,7 +5,7 @@ title: Proposals from the spec's habits
 relationships:
   satisfy:
   - FRE-EDIT.ONGRAPH-01
-  - FRE-EDIT.STARTED-01
+  - FRE-EDIT.STARTED-02
   trace:
   - ADR-EDIT.EDITOR-02
   - ADR-VIEW.GRAPH-01
@@ -17,7 +17,7 @@ coverage:
 **Decision:** reqman proposes what a new artifact or a new relationship starts with from what most artifacts of the specification do, and writes nothing until the author saves it.
 
 - Between two artifacts, it proposes the kind and the direction that most relationships between their two types have ([FRE-EDIT.ONGRAPH-01](../FRE/EDIT.ONGRAPH.md)).
-- For a new artifact, it proposes the obligations that most artifacts of its type declare, and the place after the last artifact of its type and domain. If the new artifact answers another one, it takes that one's SUBID, where no artifact of its type has it ([FRE-EDIT.STARTED-01](../FRE/EDIT.STARTED.md)).
+- For a new artifact, it proposes the obligations that most artifacts of its type declare, and the place after the last artifact of its type and domain. If the new artifact answers another one, it takes that one's SUBID, where no artifact of its type has it ([FRE-EDIT.STARTED-02](../FRE/EDIT.STARTED.md)).
 - A proposal opens in the same form as any edit, where the author changes, saves or discards it.
 
 **Context:** a specification has habits that no rule states: a design satisfies the decisions, a test case verifies the design, and each takes the name of what it answers. Two specifications do not have the same ones.

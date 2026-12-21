@@ -11,6 +11,7 @@
 // IMP-IMPORT.READ-01: satisfy FDS-INTEROP.READ-01 partial: steps 2 to 6 and the failures; step 1 is the editor's
 // IMP-IMPORT.LATEX-01: satisfy FDS-INTEROP.IMPORT-03 partial: steps 1 and 2, without the file of external links; step 3 is `reqman import --compare`, and that command writes, with the project file of step 4, a copy of the specification in Markdown, which the other commands read
 
+pub mod arrange;
 pub mod convert;
 pub mod label;
 pub mod latex;
@@ -29,7 +30,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A place in the sources: a file, by the path it was read with, and a line.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Place {
     pub file: String,
     pub line: u32,
@@ -101,7 +102,8 @@ struct SectionBuilder {
 
 struct Importer<'r> {
     read: &'r dyn Fn(&str) -> Result<String, String>,
-    base_dir: String,
+    /// The path of the main file.
+    main: &'r str,
     types: Vec<ArtifactType>,
     title: String,
     sections: Vec<SectionBuilder>,
@@ -207,15 +209,6 @@ impl<'r> Importer<'r> {
         });
     }
 
-    fn resolve(&self, name: &str) -> String {
-        let name = if name.ends_with(".tex") { name.to_string() } else { format!("{name}.tex") };
-        if name.starts_with('/') || self.base_dir.is_empty() {
-            name
-        } else {
-            format!("{}/{name}", self.base_dir)
-        }
-    }
-
     fn parse_file(&mut self, path: &str) -> Result<(), String> {
         let raw = (self.read)(path)?;
         let text = latex::strip_comments(&raw);
@@ -281,7 +274,7 @@ impl<'r> Importer<'r> {
                 "input" | "include" => {
                     let (target, e) = latex::arg(text, end).ok_or_else(|| format!("{file}:{line}: \\{name} without a file"))?;
                     end = e;
-                    let path = self.resolve(target.trim());
+                    let path = arrange::input_path(self.main, target.trim());
                     self.parse_file(&path)?;
                 }
                 "begin" => {
@@ -444,13 +437,9 @@ pub fn import(
 ) -> Result<Imported, String> {
     let raw = read(main)?;
     let text = latex::strip_comments(&raw);
-    let base_dir = match main.rfind('/') {
-        Some(i) => main[..i].to_string(),
-        None => String::new(),
-    };
     let mut imp = Importer {
         read,
-        base_dir,
+        main,
         types: Vec::new(),
         title: String::new(),
         sections: vec![SectionBuilder {

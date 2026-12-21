@@ -1,13 +1,20 @@
 //! This specification's own LaTeX sources, read and rewritten in place.
 
+// IMP-TEST.EVERYPLACE-01: satisfy TC-EDIT.PLACE-01 partial: steps 1 and 5, on each section and on artifacts of this specification
 // IMP-TEST.SOURCES-01: satisfy TC-EDIT.INPLACE-02 partial: step 1, and step 2 for a body and a relationship, on each artifact of this specification
 
+use reqman_core::Key;
+use reqman_core::model::Placement;
 use reqman_core::render::markdown_to_text;
+use reqman_import::arrange;
 use reqman_import::convert::{CAPTION, drawable};
 use reqman_import::label::Home;
-use reqman_import::source::{self, Found, Layout, Statement};
-use reqman_import::{Options, import};
+use reqman_import::source::{self, Found, Layout, Parts, Statement};
+use reqman_import::{Imported, Options, import};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+
+const MAIN: &str = "requirements-manager-tool.tex";
 
 fn docs() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs")
@@ -67,6 +74,105 @@ fn every_environment_is_read_whole_and_written_back_alike() {
         }
     }
     assert!(artifacts > 500, "{artifacts}");
+}
+
+fn read(files: &BTreeMap<String, String>) -> Imported {
+    let read = |path: &str| files.get(path).cloned().ok_or_else(|| format!("{path}: no such file"));
+    import(MAIN, &read, &Options::default()).unwrap()
+}
+
+/// The artifacts in the order of the document.
+fn order(files: &BTreeMap<String, String>) -> Vec<Key> {
+    let state = read(files).state;
+    state.artifacts_in_order().into_iter().map(|a| a.id.key.clone()).collect()
+}
+
+#[test]
+fn every_section_takes_an_artifact_at_its_end() {
+    let mut files: BTreeMap<String, String> = sources().into_iter().collect();
+    let sections = read(&files).section_places;
+    let ends = arrange::section_ends(MAIN, &files);
+    assert!(sections.len() > 100, "{}", sections.len());
+    // The last of a file first, so that the other positions still hold.
+    let mut added: Vec<(&(String, usize), Key, &String)> = sections
+        .iter()
+        .enumerate()
+        .map(|(i, (name, heading))| {
+            let end = ends.get(heading).unwrap_or_else(|| panic!("{name} has no end"));
+            (end, Key::parse(&format!("REQ-NEW.S{i}")).unwrap(), name)
+        })
+        .collect();
+    added.sort();
+    for ((file, at), key, _) in added.iter().rev() {
+        let parts = Parts {
+            id: format!("{key}-01"),
+            status: "draft".into(),
+            stereotype: "requirement".into(),
+            title: "New".into(),
+            body: "Words.".into(),
+            statements: Vec::new(),
+        };
+        let text = files.get_mut(file).unwrap();
+        *text = source::insert(text, *at, &parts, &Layout::default());
+    }
+    let state = read(&files).state;
+    for (_, key, name) in added {
+        let mut artifacts = state.children(name).iter().filter_map(|p| match p {
+            Placement::Artifact(k) => Some(k),
+            _ => None,
+        });
+        assert_eq!(artifacts.next_back(), Some(&key), "{name}");
+    }
+}
+
+#[test]
+fn an_artifact_moves_and_leaves_the_rest_as_it_was() {
+    let files: BTreeMap<String, String> = sources().into_iter().collect();
+    let keys = order(&files);
+    let lines = |files: &BTreeMap<String, String>| {
+        let all = files.values().flat_map(|text| text.lines()).filter(|line| !line.is_empty());
+        let mut lines: Vec<String> = all.map(str::to_string).collect();
+        lines.sort();
+        lines
+    };
+    let whole = lines(&files);
+    let all: Vec<(&String, Vec<Found>)> = files.iter().map(|(f, text)| (f, source::find(text).unwrap())).collect();
+    let place = |key: &Key| {
+        let id = |f: &&Found| f.parts.id.rsplit_once('-').is_some_and(|(k, _)| k == key.to_string());
+        all.iter().find_map(|(file, found)| Some((*file, found.iter().find(id)?))).unwrap()
+    };
+    let ids = |text: &str| source::find(text).unwrap().into_iter().map(|f| f.parts.id).collect::<Vec<_>>();
+    // Each to the other end of the document, and next to where it stood.
+    for (i, key) in keys.iter().enumerate().step_by(29) {
+        let (file, found) = place(key);
+        for beside in [&keys[keys.len() - 1 - i], &keys[(i + 2) % keys.len()]] {
+            let (to, next) = place(beside);
+            let mut moved = files.clone();
+            if file == to {
+                let text = arrange::shift(&files[file], found, arrange::after(&files[to], next));
+                moved.insert(file.clone(), text.unwrap());
+            } else {
+                let at = arrange::before(&files[to], next);
+                let (without, with) = arrange::transfer(&files[file], found, &files[to], at);
+                moved.extend([(file.clone(), without), (to.clone(), with)]);
+            }
+            assert_eq!(lines(&moved), whole, "{key} beside {beside}");
+            // It is where it went in that file, and nowhere else.
+            let others = |file: &String| ids(&files[file]).into_iter().filter(|id| *id != found.parts.id);
+            let mut there: Vec<String> = others(to).collect();
+            let at = there.iter().position(|id| *id == next.parts.id).unwrap() + usize::from(file == to);
+            there.insert(at, found.parts.id.clone());
+            assert_eq!(ids(&moved[to]), there, "{key} beside {beside}");
+            assert!(file == to || ids(&moved[file]).into_iter().eq(others(file)), "{key} beside {beside}");
+            // The document reads in that order as well.
+            if i == 0 {
+                let mut expected: Vec<&Key> = keys.iter().filter(|k| *k != key).collect();
+                let at = expected.iter().position(|k| *k == beside).unwrap() + usize::from(file == to);
+                expected.insert(at, key);
+                assert!(order(&moved).iter().eq(expected), "{key} beside {beside}");
+            }
+        }
+    }
 }
 
 #[test]

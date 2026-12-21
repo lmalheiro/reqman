@@ -8,7 +8,8 @@
 //! reference to it.
 
 // IMP-EDITOR.OPEN-01: satisfy FDS-INTEROP.READ-01 partial: step 1, the main file and the project file, and the last state that could be read
-// IMP-EDITOR.SAVE-01: satisfy FDS-EDIT.INPLACE-02 partial: steps 5 to 8, the failures, and the refusal of what the specification does not know: an edit applied in memory, read again, checked, and written to the files, all or none; and taken back
+// IMP-EDITOR.SAVE-01: satisfy FDS-EDIT.INPLACE-03 partial: steps 5 to 8, the failures, and the refusal of what the specification does not know: an edit applied in memory, read again, checked, and written to the files, all or none; and taken back
+// IMP-EDITOR.ARRANGE-01: satisfy FDS-EDIT.ARRANGE-01 partial: the places found in the files as they now are, those that are missing or gone, and step 6, a move written at once; arrange.rs of reqman-import computes the texts
 // IMP-EDITOR.UNDO-01: satisfy FDS-EDIT.KEEP-01 the undoing, its failures and its invariants; the keeping is in store.rs of reqman-ui
 // IMP-EDITOR.NOTICE-01: satisfy FDS-INTEROP.NOTICE-01 the files compared and read again; store.rs of reqman-ui asks every two seconds, and loads the index again
 
@@ -27,7 +28,7 @@ use reqman_core::{State, edits, format, render};
 use reqman_git::Repo;
 use reqman_import::label::Home;
 use reqman_import::source::{self, Found, Layout, Parts, Statement};
-use reqman_import::{Imported, Options, convert, latex};
+use reqman_import::{Imported, Options, arrange, convert, latex};
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -68,6 +69,8 @@ struct Sources {
     files: Files,
     /// Where each artifact's environment stands, with its file.
     found: HashMap<Key, (String, Found)>,
+    /// Where the text of each section ends, by the place of its heading.
+    ends: BTreeMap<reqman_import::Place, (String, usize)>,
     layout: Layout,
     imported: Imported,
     /// The drawings in them, by their sources.
@@ -663,15 +666,12 @@ impl Session {
             })
             .collect();
 
-        let ends: HashMap<&String, BTreeMap<u32, usize>> =
-            self.now.files.iter().map(|(p, t)| (p, source::section_ends(t))).collect();
         let sections = st
             .sections_in_order()
             .into_iter()
             .filter(|(_, s)| s.name != "index")
             .map(|(depth, s)| {
                 let children = st.children(&s.name);
-                let place = self.now.imported.section_places.get(&s.name);
                 api::SectionInfo {
                     name: s.name.clone(),
                     title: s.title.clone(),
@@ -684,7 +684,6 @@ impl Session {
                         })
                         .collect(),
                     prose: text::blocks(&s.body).iter().filter(|b| !b.trim().is_empty()).count() > children.len(),
-                    open: place.is_some_and(|p| ends.get(&p.file).is_some_and(|e| e.contains_key(&p.line))),
                 }
             })
             .collect();
@@ -908,7 +907,8 @@ impl Session {
                 subid: "READ.ALONE".to_string(),
                 title: api::Words { text: "New".to_string(), latex: false },
                 status: "draft".to_string(),
-                place: draft.place.clone(),
+                // Its text reads the same wherever it goes.
+                place: self.now.imported.section_places.keys().next().cloned().map(api::Place::In),
                 ..Default::default()
             },
         };
@@ -1080,28 +1080,38 @@ impl Session {
                 None
             }
         };
+        let place = match old {
+            Some(_) => None,
+            None => match self.place(draft.place.as_ref()) {
+                Ok(place) => Some(place),
+                Err(e) => {
+                    errors.push(problems::error(api::Field::Place, e));
+                    None
+                }
+            },
+        };
         let (Some(wanted), true) = (wanted, errors.is_empty()) else {
             return Ok(Err(errors));
         };
 
         // The artifact's own text.
         let mut files = Files::new();
-        let (home, current) = match old {
-            Some((path, found)) => {
+        let (home, current) = match (old, place) {
+            (Some((path, found)), _) => {
                 let id = Ident::parse(&found.parts.id).map_err(|e| refuse(format!("{}: {e}", found.parts.id)))?;
                 parts.id = wanted.with_version(id.version).to_string();
                 let text = source::rewrite(&self.now.files[path], found, &parts, &self.now.layout);
                 files.insert(path.to_string(), text);
                 (path.to_string(), id)
             }
-            None => {
+            (None, Some((path, at))) => {
                 let id = wanted.with_version(1);
                 parts.id = id.to_string();
-                let (path, at) = self.place(draft.place.as_ref())?;
                 let text = source::insert(&self.now.files[&path], at, &parts, &self.now.layout);
                 files.insert(path.clone(), text);
                 (path, id)
             }
+            (None, None) => return Ok(Err(errors)),
         };
         let mut imported = self.import(&files)?;
 
@@ -1184,25 +1194,25 @@ impl Session {
         self.config.import(&self.main, &read).map_err(refuse)
     }
 
-    /// The file and the position where a new artifact goes.
-    fn place(&self, place: Option<&api::Place>) -> Answer<(String, usize)> {
+    /// The file and the position that a place of the document stands for.
+    fn place(&self, place: Option<&api::Place>) -> Result<(String, usize), String> {
+        let beside = |key: &str| {
+            let found = Key::parse(key).ok().and_then(|k| self.now.found.get(&k));
+            found.ok_or_else(|| format!("the specification no longer holds {key}"))
+        };
         match place {
+            Some(api::Place::Before(key)) => {
+                beside(key).map(|(path, found)| (path.clone(), arrange::before(&self.now.files[path], found)))
+            }
             Some(api::Place::After(key)) => {
-                let (path, found) = self
-                    .now
-                    .found
-                    .get(&parse_key(key)?)
-                    .ok_or_else(|| refuse(format!("the specification no longer holds {key}")))?;
-                Ok((path.clone(), found.span.end))
+                beside(key).map(|(path, found)| (path.clone(), arrange::after(&self.now.files[path], found)))
             }
             Some(api::Place::In(name)) => {
-                let closed = || refuse(format!("an artifact cannot be added to the section {name}"));
-                let place = self.now.imported.section_places.get(name).ok_or_else(closed)?;
-                let text = self.now.files.get(&place.file).ok_or_else(closed)?;
-                let at = source::section_ends(text).get(&place.line).copied().ok_or_else(closed)?;
-                Ok((place.file.clone(), at))
+                let heading = self.now.imported.section_places.get(name);
+                let end = heading.and_then(|h| self.now.ends.get(h)).cloned();
+                end.ok_or_else(|| format!("the document no longer holds the section {name}"))
             }
-            None => Err(refuse("choose where the artifact goes")),
+            None => Err("choose the section that it goes to".to_string()),
         }
     }
 
@@ -1293,6 +1303,35 @@ impl Session {
         let (id, key) = (found.parts.id.clone(), key.to_string());
         self.write(format!("the deletion of {id}"), &key, files)?;
         Ok(self.saved(&key, format!("Deleted {id}."), true))
+    }
+
+    /// Moves an artifact to another place of the document. Its lines keep their
+    /// bytes, and it its version.
+    pub fn arrange(&mut self, to: &api::Move) -> Answer<api::Saved> {
+        self.ready(None, "")?;
+        let key = parse_key(&to.key)?;
+        let Some((path, found)) = self.now.found.get(&key) else {
+            return Err(refuse(format!("the specification no longer holds {key}")));
+        };
+        let (home, at) = self.place(Some(&to.to)).map_err(refuse)?;
+        let (id, text) = (found.parts.id.clone(), &self.now.files[path]);
+        let files = if home == *path {
+            arrange::shift(text, found, at).map(|text| Files::from([(home, text)]))
+        } else {
+            let (without, with) = arrange::transfer(text, found, &self.now.files[&home], at);
+            Some(Files::from([(path.clone(), without), (home, with)]))
+        };
+        let Some(files) = files else {
+            return Ok(self.saved(&to.key, format!("{id} stands there already."), false));
+        };
+        let after = self.import(&files)?.state;
+        let message = match (self.now.state().section_of(&key), after.section_of(&key)) {
+            (Some(from), Some(to)) if from.name == to.name => format!("Moved {id} within “{}”.", to.title),
+            (_, Some(to)) => format!("Moved {id} to “{}”.", to.title),
+            (_, None) => format!("Moved {id}."),
+        };
+        self.write(format!("the move of {id}"), &to.key, files)?;
+        Ok(self.saved(&to.key, message, true))
     }
 
     fn saved(&self, key: &str, message: String, undoable: bool) -> api::Saved {
@@ -1446,6 +1485,7 @@ fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result
     let imported = config.import(main, &from_disk)?;
     let files = files.into_inner();
     let found = locate(&files)?;
+    let ends = arrange::section_ends(main, &files);
     let layout = Layout::of(found.values().map(|(path, f)| (files[path].as_str(), f)));
     let state = &imported.state;
     let listed = list(&repo.cloned(), root)?;
@@ -1468,6 +1508,7 @@ fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result
         drawings: files.values().flat_map(|text| convert::drawings(text)).map(|d| d.source).collect(),
         files,
         found,
+        ends,
         layout,
         imported,
         citations,

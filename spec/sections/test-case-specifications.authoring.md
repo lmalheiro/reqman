@@ -2,11 +2,13 @@
 title: Authoring
 ---
 
-These test cases verify that an author writes an artifact without markup outside its body: its attributes and links chosen in forms, its body in rich content, with offers for references, and each breach shown while the artifact is edited. They also verify that reqman writes each edit in its place in the LaTeX sources.
+These test cases verify that an author writes an artifact without markup outside its body: its attributes and links chosen in forms, its body in rich content, with offers for references, and each breach shown while the artifact is edited. They also verify that an author chooses where each artifact stands, and that reqman writes each edit in its place in the LaTeX sources.
 
 [TC-EDIT.ARTIFACT-02](../artifacts/TC/EDIT.ARTIFACT.md)
 
 [TC-EDIT.RELATE-01](../artifacts/TC/EDIT.RELATE.md)
+
+[TC-EDIT.ARRANGE-01](../artifacts/TC/EDIT.ARRANGE.md)
 
 [TC-EDIT.DIAGRAM-01](../artifacts/TC/EDIT.DIAGRAM.md)
 
@@ -24,7 +26,9 @@ These test cases verify that an author writes an artifact without markup outside
 
 [TC-EDIT.PREVIEW-01](../artifacts/TC/EDIT.PREVIEW.md)
 
-[TC-EDIT.PROPOSE-01](../artifacts/TC/EDIT.PROPOSE.md)
+[TC-EDIT.PROPOSE-02](../artifacts/TC/EDIT.PROPOSE.md)
+
+[TC-EDIT.PLACE-01](../artifacts/TC/EDIT.PLACE.md)
 
 [TC-EDIT.KEEP-01](../artifacts/TC/EDIT.KEEP.md)
 

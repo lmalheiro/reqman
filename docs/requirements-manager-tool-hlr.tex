@@ -259,7 +259,7 @@ decision will choose.
 \reqexpect{deriveReqt}{FRE-EDIT.ATTRIBUTES-01}{Specify how a human user sets identifier, type, stereotype, status and title, choosing type, stereotype and status among the values the project allows.}
 \reqexpect{deriveReqt}{FRE-EDIT.LINKS-01}{Specify how a human user adds and removes relationships and coverage obligations by choosing their kind and their target or type, and writing their note or reason.}
 \reqexpect{deriveReqt}{FRE-EDIT.ONGRAPH-01}{Let a human user add a relationship on the graph, by a line from one artifact to the other.}
-\reqexpect{deriveReqt}{FRE-EDIT.STARTED-01}{Settle what a new artifact starts with when it is started from another one, or from an obligation that nothing meets.}
+\reqexpect{deriveReqt}{FRE-EDIT.STARTED-02}{Settle what a new artifact starts with when it is started from another one, or from an obligation that nothing meets.}
 \end{requirement}
 
 \begin{requirement}{HLR-EDIT.VALIDATE-01}[draft][stakeholderRequirement]{Validation while editing}
@@ -302,6 +302,29 @@ depends on, whose identifier or title contains the text typed so far.
 \reqexpect{refine}{UC-EDIT.ARTIFACT-03}{Show the author referring to other artifacts, helped by the artifacts reqman offers as they type.}
 \reqexpect{deriveReqt}{FRE-EDIT.OFFER-01}{Specify what each offered artifact shows (identifier, title, type and status), and settle that matching ignores letter case.}
 \reqexpect{deriveReqt}{FRE-EDIT.PICK-01}{Settle what picking an offered artifact inserts: a reference to its current version.}
+\end{requirement}
+
+\begin{requirement}{HLR-EDIT.PLACE-01}[draft][stakeholderRequirement]{Place of an artifact chosen}
+reqman shall let a human user choose where an artifact stands in the
+document of its specification: in which narrative section, and between which
+artifacts of that section.
+
+The user chooses the place of an artifact when they add it, and can choose
+another at any later time.
+
+\emph{Rationale:} the stakeholder could not find how to tell the editor in
+which section or chapter a new requirement goes, and asks to add
+requirements to the sections, and to move them from one to another, in the
+list on the left of the page. A specification is read as a document
+(\reqref{HLR-MODEL.NARRATIVE-01}). Whoever looks for a requirement in the
+chapter where it belongs misses one that stands elsewhere.
+
+\reqexpect{refine}{UC-EDIT.ARRANGE-01}{Show an author adding requirements to the chapters that they belong to, and moving one that stands in the wrong chapter.}
+\reqexpect{deriveReqt}{FRE-EDIT.PLACE-01}{Settle which places an author can choose for a new artifact.}
+\reqexpect{deriveReqt}{FRE-EDIT.NOPLACE-01}{Settle what happens to a new artifact whose place nobody has chosen, and nothing suggests.}
+\reqexpect{deriveReqt}{FRE-EDIT.INSECTION-01}{Let an author start an artifact from the section that it belongs to, and settle what reqman then proposes.}
+\reqexpect{deriveReqt}{FRE-EDIT.MOVE-01}{Settle what a move changes of an artifact: its place, and neither its text nor its version.}
+\reqexpect{deriveReqt}{FRE-EDIT.INOUTLINE-01}{Let an author move an artifact in the outline of the document.}
 \end{requirement}
 
 \begin{requirement}{HLR-EDIT.PREVIEW-01}[draft][stakeholderRequirement]{Body previewed while edited}

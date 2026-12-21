@@ -348,9 +348,10 @@ Each can be reversed.
     is in the user's files at once. This access is not part of the bootstrap
     release as confirmed (\reqref{HLR-SCOPE.BOOTSTRAP-01}), though the editor
     that comes before that release has it.
-  \item Eight high-level requirements state what the editor was given as the
-    stakeholder worked with it: \reqref{HLR-EDIT.PREVIEW-01},
-    \reqref{HLR-EDIT.KEPT-01}, \reqref{HLR-EDIT.UNDO-01},
+  \item Nine high-level requirements state what the editor was given as the
+    stakeholder worked with it: \reqref{HLR-EDIT.PLACE-01},
+    \reqref{HLR-EDIT.PREVIEW-01}, \reqref{HLR-EDIT.KEPT-01},
+    \reqref{HLR-EDIT.UNDO-01},
     \reqref{HLR-VIEW.NAVIGATE-01}, \reqref{HLR-VIEW.READ-01},
     \reqref{HLR-VIEW.VISITS-01}, \reqref{HLR-VIEW.PINS-01} and
     \reqref{HLR-ARCH.PHONE-01}. They are not part of the bootstrap release as
@@ -366,6 +367,13 @@ Each can be reversed.
     of the graph, through which the browser's own back button still goes
     (\reqref{FRE-VIEW.BACK-01}). A pin names an artifact by its identifier,
     not by its title, so that pins stay short (\reqref{FRE-VIEW.PIN-01}).
+  \item An artifact that moves within the document keeps its version, wherever
+    it goes (\reqref{FRE-EDIT.MOVE-01}), and the move is saved at once, to be
+    undone if it was wrong (\reqref{ADR-EDIT.ARRANGE-01}). Where nothing
+    suggests a place for a new artifact, reqman asks rather than choose one
+    (\reqref{FRE-EDIT.NOPLACE-01}). The first artifact of a chapter that has
+    no file of its own goes into the main file, since reqman creates no file
+    for it.
   \item Showing test results (\reqref{HLR-TEST.RESULTS-01},
     \reqref{HLR-TEST.STATUS-01}) is not part of the bootstrap release, whose
     own automated tests run in continuous integration without it.

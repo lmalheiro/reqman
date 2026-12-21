@@ -190,6 +190,15 @@ user's brings the TLS. The server listens on the loopback interface in any case.
 - The editor takes the types from the main file, and the role of each from `reqman.toml`, or else from
   the words before the colon of its description, or else from its stereotype (`infer_role` in
   `reqman-import/src/lib.rs`).
+- An artifact's place is the end of a section's text, or before or after another artifact (`api::Place`).
+  `reqman-import/src/arrange.rs` finds it in the files: `section_ends` reads the document from input to
+  input, so a chapter whose sections are in a file of their own ends in that file, before the first of
+  them. Only a chapter without such a file gets an artifact right under its `\chapter` in the main file,
+  where the HTML copy passes over it. Never fall back to a section that nobody chose: without a place, an
+  edit is refused at `Field::Place`.
+- A move (`Session::arrange`) is an edit of its own, written at once: the artifact's lines and the
+  comment right above them keep their bytes, and it keeps its version. In the outline (`outline.rs`) only
+  a mouse drags, by pointer events; the Move dialog has the same for the keyboard and for fingers.
 - The editor opens other projects' specifications too. What an edit adds follows their way of writing
   (`Layout` in `source.rs`), and nothing that their sources hold already may keep an edit from being
   saved (`stumbles` in `session.rs`): `source::lint` claims an error only for what it knows.

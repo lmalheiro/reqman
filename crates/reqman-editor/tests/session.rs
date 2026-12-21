@@ -3,7 +3,8 @@
 // IMP-TEST.EDITCHECK-01: satisfy TC-EDIT.VALIDATE-02 partial: steps 1 and 2, on what the editor's local server answers; the page itself has no automatic test yet
 // IMP-TEST.INPLACE-01: satisfy TC-EDIT.INPLACE-02 partial: steps 2, 3 and 5 to 7 on two small specifications, each laid out in its own way; step 4 for some constructs, without LaTeX's word on them
 // IMP-TEST.KEEP-01: satisfy TC-EDIT.KEEP-01 partial: steps 3 to 5; step 6 is in shared.rs, and steps 1 and 2, in the browser, have no automatic test yet
-// IMP-TEST.PROPOSE-01: satisfy TC-EDIT.PROPOSE-01 partial: step 5, in three tests; steps 1, 3 and 4 are in starts.rs of reqman-ui, and the message of step 2 has no automatic test yet
+// IMP-TEST.PLACED-01: satisfy TC-EDIT.PLACE-01 partial: steps 1, 2, 5 and 6, on what the session answers and writes
+// IMP-TEST.PROPOSE-01: satisfy TC-EDIT.PROPOSE-02 partial: step 5, in three tests; steps 1, 3, 4 and 6 are in starts.rs of reqman-ui, and the message of step 2 has no automatic test yet
 // IMP-TEST.INVOLVED-01: satisfy TC-CHECK.INVOLVED-01 partial: step 2, on a small specification; step 1 is in the tests of reqman-core
 // IMP-TEST.NOTICE-01: satisfy TC-INTEROP.NOTICE-01 partial: steps 1 and 3 to 5, on what the session says; step 2 is in the browser
 
@@ -35,17 +36,17 @@ fn the_index_holds_the_specification() {
     assert!(spec.base.as_deref().unwrap().starts_with("main at "));
     let keys: Vec<&str> = spec.artifacts.iter().map(|a| a.key.as_str()).collect();
     assert_eq!(keys, ["NEED-STORE.KEEP", "NEED-FIND.WORD", "DES-STORE.FILE", "CHK-STORE.FILE"]);
-    let sections: Vec<(&str, usize, bool, bool)> =
-        spec.sections.iter().map(|s| (s.title.as_str(), s.depth, s.open, s.prose)).collect();
+    let sections: Vec<(&str, usize, bool)> =
+        spec.sections.iter().map(|s| (s.title.as_str(), s.depth, s.prose)).collect();
     assert_eq!(
         sections,
         [
-            ("Needs", 1, false, false),
-            ("Storage", 2, true, true),
-            ("Search", 2, true, false),
-            ("Empty", 2, true, true),
-            ("Designs", 1, false, false),
-            ("Store", 2, true, false),
+            ("Needs", 1, false),
+            ("Storage", 2, true),
+            ("Search", 2, false),
+            ("Empty", 2, true),
+            ("Designs", 1, false),
+            ("Store", 2, false),
         ]
     );
     let need = artifact(&spec, "NEED-STORE.KEEP");
@@ -922,9 +923,86 @@ fn an_artifact_is_added_renamed_and_deleted() {
     s.save(&api::Save { draft: draft.clone(), stamp: String::new() }).unwrap();
     assert!(f.read("doc/needs.tex").starts_with(NEEDS.trim_end()));
     assert_eq!(artifact(&s.spec(), "USE-STORE.KEEP").section, "needs.empty");
+    // Into a chapter whose sections are in a file of their own: before them.
     draft.place = Some(Place::In("needs".into()));
     draft.subid = "STORE.OTHER".into();
-    assert!(s.save(&api::Save { draft, stamp: String::new() }).is_err(), "the chapter's text is in other files");
+    s.save(&api::Save { draft: draft.clone(), stamp: String::new() }).unwrap();
+    let text = f.read("doc/needs.tex");
+    assert!(text.starts_with("% The needs.\n\n\\begin{requirement}{USE-STORE.OTHER-01}"), "{text}");
+    assert_eq!(artifact(&s.spec(), "USE-STORE.OTHER").section, "needs");
+    assert_eq!(f.read("doc/main.tex"), common::MAIN);
+
+    // Without a place, or at one that is gone, the form says so.
+    draft.subid = "STORE.THIRD".into();
+    for (place, says) in [
+        (None, "Choose the section that it goes to"),
+        (Some(Place::In("needs.gone".into())), "The document no longer holds the section needs.gone"),
+        (Some(Place::Before("NEED-GONE.X".into())), "The specification no longer holds NEED-GONE.X"),
+    ] {
+        draft.place = place;
+        let checked = s.check(&draft).unwrap();
+        let found: Vec<(Field, &str)> = checked.problems.iter().map(|p| (p.field, p.message.as_str())).collect();
+        assert_eq!(found, [(Field::Place, says)]);
+        assert!(checked.html.is_some(), "its text reads the same all the while");
+        assert!(s.save(&api::Save { draft: draft.clone(), stamp: String::new() }).is_err());
+    }
+}
+
+/// The artifacts of a section, in their order.
+fn placed(s: &Session, section: &str) -> Vec<String> {
+    let spec = s.spec();
+    spec.sections.iter().find(|x| x.name == section).unwrap().artifacts.clone()
+}
+
+#[test]
+fn an_artifact_moves_and_keeps_its_text_and_its_version() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let go = |s: &mut Session, key: &str, to: Place| s.arrange(&api::Move { key: key.into(), to });
+    let own = "\\begin{requirement}{CHK-STORE.FILE-01}[draft][verify]{The file}\nKeep a thing, and read the file.\n\n\
+               \\verify{DES-STORE.FILE-01}\n\\end{requirement}\n";
+    let doc = s.document("CHK-STORE.FILE").unwrap();
+
+    // To another file.
+    let saved = go(&mut s, "CHK-STORE.FILE", Place::In("needs.search".into())).unwrap();
+    assert_eq!(saved.message, "Moved CHK-STORE.FILE-01 to “Search”.");
+    assert_eq!((saved.key.as_deref(), saved.undoable), (Some("CHK-STORE.FILE"), true));
+    assert_eq!(placed(&s, "needs.search"), ["NEED-FIND.WORD", "CHK-STORE.FILE"]);
+    assert_eq!(placed(&s, "designs.store"), ["DES-STORE.FILE"]);
+    assert!(f.read("doc/needs.tex").contains(&format!("\\end{{requirement}}\n\n{own}\n\\section{{Empty}}")));
+    assert_eq!(f.read("doc/designs.tex"), DESIGNS.replace(&format!("\n{own}"), ""));
+    // It is the same artifact: an edit that was open goes on.
+    let moved = s.document("CHK-STORE.FILE").unwrap();
+    assert_eq!((moved.draft, &moved.stamp), (doc.draft.clone(), &doc.stamp));
+    assert_eq!(artifact(&s.spec(), "CHK-STORE.FILE").change, Change::None);
+
+    // Within its section, and before the first of another.
+    let saved = go(&mut s, "CHK-STORE.FILE", Place::Before("NEED-FIND.WORD".into())).unwrap();
+    assert_eq!(saved.message, "Moved CHK-STORE.FILE-01 within “Search”.");
+    assert_eq!(placed(&s, "needs.search"), ["CHK-STORE.FILE", "NEED-FIND.WORD"]);
+    go(&mut s, "NEED-FIND.WORD", Place::Before("DES-STORE.FILE".into())).unwrap();
+    assert_eq!(placed(&s, "designs.store"), ["NEED-FIND.WORD", "DES-STORE.FILE"]);
+
+    // Where it stands already, nothing is written.
+    let text = f.read("doc/designs.tex");
+    let saved = go(&mut s, "NEED-FIND.WORD", Place::Before("DES-STORE.FILE".into())).unwrap();
+    assert_eq!((saved.message.as_str(), saved.undoable), ("NEED-FIND.WORD-01 stands there already.", false));
+    assert_eq!(f.read("doc/designs.tex"), text);
+
+    // To a place, or of an artifact, that is not there.
+    for (key, to) in [
+        ("NEED-FIND.WORD", Place::After("NEED-GONE.X".into())),
+        ("NEED-FIND.WORD", Place::In("gone".into())),
+        ("NEED-GONE.X", Place::In("needs.search".into())),
+    ] {
+        assert!(go(&mut s, key, to).unwrap_err().message.contains("no longer holds"));
+    }
+
+    // Taken back, the files have their bytes.
+    for _ in 0..3 {
+        assert!(s.step_back(false).unwrap().message.starts_with("Undid the move of "));
+    }
+    assert_eq!((f.read("doc/needs.tex").as_str(), f.read("doc/designs.tex").as_str()), (NEEDS, DESIGNS));
 }
 
 #[test]

@@ -206,6 +206,7 @@ fn each_does_what_their_role_allows() {
         ("POST /api/check", "{}", false),
         ("POST /api/save", "{}", false),
         ("POST /api/delete", "{}", false),
+        ("POST /api/move", "{}", false),
         ("POST /api/undo", "", false),
         ("POST /api/redo", "", false),
     ] {

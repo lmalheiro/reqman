@@ -92,6 +92,14 @@ minutes.
   references that follow it. A relationship's other end is chosen from a
   list or clicked on the graph, and a relationship can also be drawn from
   one card to another.
+- **Places.** “Document”, in the list on the left, shows the chapters and
+  sections, each opening to its artifacts. The “+” beside a title starts an
+  artifact in that chapter or section. Drag an artifact to move it: between two
+  others, or onto a title to put it at the end of that section. The key M does
+  the same without dragging, for the artifact that is open. The form of a new
+  artifact names the section and the place in it, and asks for them where
+  nothing suggests one. A moved artifact keeps its version, and Undo puts it
+  back.
 - **Diagrams** show in the text as LaTeX draws them in the PDF, sequence
   diagrams and other TikZ pictures among them. Click one to see it large.
   While you edit, the diagram at the cursor stays beside its code and follows
@@ -110,8 +118,9 @@ minutes.
   cites the version before is named in the form.
 
 The text between the artifacts can be read in the editor, but is edited in
-the `.tex` files; the editor notices when they change. It does not build the
-PDF and does not regenerate `spec/`.
+the `.tex` files, and so are the chapters and sections themselves; the editor
+notices when they change. It does not build the PDF and does not regenerate
+`spec/`.
 
 To draw diagrams, the editor runs `pdflatex`, with the packages that the
 document loads, and `pdftocairo` (in `poppler-utils`). The domain overview

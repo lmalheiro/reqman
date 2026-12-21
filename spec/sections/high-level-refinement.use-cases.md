@@ -14,6 +14,8 @@ Each use case names its actors and goal, then gives a main flow, the alternative
 
 [UC-EDIT.RELATE-01](../artifacts/UC/EDIT.RELATE.md)
 
+[UC-EDIT.ARRANGE-01](../artifacts/UC/EDIT.ARRANGE.md)
+
 [UC-EDIT.DIAGRAM-01](../artifacts/UC/EDIT.DIAGRAM.md)
 
 [UC-EDIT.RECOVER-01](../artifacts/UC/EDIT.RECOVER.md)

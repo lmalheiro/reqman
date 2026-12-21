@@ -7,6 +7,7 @@
 use super::body::BodyEditor;
 use super::drawing::{DrawingButton, Sketched};
 use super::icons::{Icon, MarkIcon, Swatch};
+use super::outline::PlaceFields;
 use super::picker::ArtifactField;
 use super::pins::PinButton;
 use super::reader::{Prose, difference, light_up};
@@ -14,11 +15,12 @@ use super::store::{Dialog, Editing, Picking, Store, Turn, store};
 use super::{count, message, phrase, spot};
 use crate::drawing;
 use crate::marks::Mark;
+use crate::places::Place;
 use crate::route::Shown;
 use crate::starts;
 use leptos::html;
 use leptos::prelude::*;
-use reqman_api::{Checked, DraftObligation, Field, Link, Place, Problem, Severity, Words};
+use reqman_api::{Checked, DraftObligation, Field, Link, Problem, Severity, Words};
 use std::time::Duration;
 use wasm_bindgen::JsCast;
 
@@ -163,8 +165,7 @@ pub fn Editor(editing: Editing) -> impl IntoView {
                         })
                 }} <h2 class="ids" data-field=(!named).then(|| field_name(Field::Identifier))>
                     {version}
-                </h2> <span class="spacer"></span>
-                {crate::places::Place::of(&shown).map(|place| view! { <PinButton place /> })}
+                </h2> <span class="spacer"></span> {Place::of(&shown).map(|place| view! { <PinButton place /> })}
                 <button class="button" on:click=move |_| store.close(e)>
                     {move || if e.changed() || is_new { "Discard" } else { "Close" }}
                 </button>
@@ -329,18 +330,18 @@ fn Effects(
     }
 }
 
-/// The type, the name and the place of an artifact that the main line does
-/// not hold yet.
+/// The type and the name of an artifact that the main line does not hold yet,
+/// and the place of one that no file holds.
 #[component]
 fn Naming(e: Editing, is_new: bool) -> impl IntoView {
     let store = store();
-    let by_hand = RwSignal::new(!is_new);
     let prefix = Memo::new(move |_| e.draft.with(|d| d.prefix.clone()));
     let domain = Memo::new(move |_| e.draft.with(|d| starts::domain(&d.subid).to_string()));
     // The place follows the type and the domain, until the user sets it.
     Effect::new(move |before: Option<()>| {
         let place = store.index.with(|ix| prefix.with(|p| domain.with(|d| starts::usual_place(ix, p, d))));
-        if before.is_some() && !by_hand.get_untracked() && e.draft.with_untracked(|d| d.place != place) {
+        let follows = is_new && before.is_some() && !e.placed.get_untracked();
+        if follows && e.draft.with_untracked(|d| d.place != place) {
             e.draft.update(|d| d.place = place);
         }
     });
@@ -367,40 +368,6 @@ fn Naming(e: Editing, is_new: bool) -> impl IntoView {
             }
         });
     };
-    let section = Memo::new(move |_| {
-        let place = e.draft.with(|d| d.place.clone());
-        store.index.with(|ix| match place {
-            Some(Place::After(k)) => ix.get(&k).map(|a| a.section.clone()),
-            Some(Place::In(s)) => Some(s),
-            None => None,
-        })
-    });
-    let places = Signal::derive(move || {
-        let here = section.get();
-        store.index.with(|ix| {
-            let mut out: Vec<(String, String)> = Vec::new();
-            for s in &ix.spec.sections {
-                // One that takes no more at its end may still hold the place.
-                if s.open || here.as_ref() == Some(&s.name) {
-                    out.push((
-                        format!("in:{}", s.name),
-                        format!("{}{}", "\u{2003}".repeat(s.depth.saturating_sub(1)), s.title.replace('`', "")),
-                    ));
-                }
-            }
-            out
-        })
-    });
-    let after = Signal::derive(move || {
-        store.index.with(|ix| {
-            let mut out = vec![(String::new(), "at its end".to_string())];
-            let keys = section.get().and_then(|s| ix.section(&s).map(|s| s.artifacts.clone())).unwrap_or_default();
-            out.extend(
-                keys.into_iter().filter_map(|k| ix.get(&k).map(|a| (k.clone(), format!("after {} {}", a.id, a.title)))),
-            );
-            out
-        })
-    });
     view! {
         <div class="naming" data-field=field_name(Field::Identifier)>
             <div class="row-field">
@@ -424,49 +391,17 @@ fn Naming(e: Editing, is_new: bool) -> impl IntoView {
         {is_new
             .then(|| {
                 view! {
-                    <div class="naming">
-                        <div class="row-field">
-                            <label for="section">"Section"</label>
-                            <Choice
-                                id="section"
-                                value=Signal::derive(move || {
-                                    section.get().map(|s| format!("in:{s}")).unwrap_or_default()
-                                })
-                                among=places
-                                set=Callback::new(move |v: String| {
-                                    by_hand.set(true);
-                                    e.draft
-                                        .update(|d| d.place = v.strip_prefix("in:").map(|s| Place::In(s.to_string())));
-                                })
-                            />
-                        </div>
-                        <div class="row-field">
-                            <label for="after">"Place"</label>
-                            <Choice
-                                id="after"
-                                value=Signal::derive(move || {
-                                    e.draft
-                                        .with(|d| match &d.place {
-                                            Some(Place::After(k)) => k.clone(),
-                                            _ => String::new(),
-                                        })
-                                })
-                                among=after
-                                set=Callback::new(move |v: String| {
-                                    by_hand.set(true);
-                                    let s = section.get_untracked();
-                                    e.draft
-                                        .update(|d| {
-                                            d.place = if v.is_empty() {
-                                                s.map(Place::In)
-                                            } else {
-                                                Some(Place::After(v))
-                                            };
-                                        });
-                                })
-                            />
-                        </div>
+                    <div data-field=field_name(Field::Place)>
+                        <PlaceFields
+                            ids=("section", "place")
+                            value=Signal::derive(move || e.draft.with(|d| d.place.clone()))
+                            set=Callback::new(move |place| {
+                                e.placed.set(true);
+                                e.draft.update(|d| d.place = place);
+                            })
+                        />
                     </div>
+                    <Problems e fields=vec![Field::Place] />
                 }
             })}
     }
@@ -475,11 +410,14 @@ fn Naming(e: Editing, is_new: bool) -> impl IntoView {
 /// A choice among values, each with the words that show it. A value that is
 /// not among them shows too, since the files may hold it.
 #[component]
-fn Choice(
+pub fn Choice(
     id: &'static str,
     #[prop(into)] value: Signal<String>,
     #[prop(into)] among: Signal<Vec<(String, String)>>,
     set: Callback<String>,
+    /// Whether there is nothing to choose yet.
+    #[prop(optional, into)]
+    off: Signal<bool>,
 ) -> impl IntoView {
     let options = move || {
         let mut all = among.get();
@@ -499,7 +437,7 @@ fn Choice(
             .collect_view()
     };
     view! {
-        <select id=id class="field" on:change=move |ev| set.run(event_target_value(&ev))>
+        <select id=id class="field" disabled=off on:change=move |ev| set.run(event_target_value(&ev))>
             {options}
         </select>
     }

@@ -10,7 +10,7 @@ relationships:
   - FRE-VIEW.KEYS-01
   - FRE-VIEW.LARGE-01
   - FRE-CHECK.GOTO-01
-  - SDS-VIEW.WORKSPACE-02
+  - SDS-VIEW.WORKSPACE-03
   - FDS-VIEW.NAVIGATE-01
 coverage:
   satisfy:

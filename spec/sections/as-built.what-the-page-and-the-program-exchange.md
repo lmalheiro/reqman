@@ -50,7 +50,6 @@ The types of `reqman-api` are the whole of what the two say to each other, as JS
       \+ depth: usize \\
       \+ artifacts: Vec<String> \\
       \+ prose: bool \\
-      \+ open: bool \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{artifact}{spec.south west}{struct}{api}{Artifact}
       \+ key: String \\
@@ -129,7 +128,7 @@ The types of `reqman-api` are the whole of what the two say to each other, as JS
 
 *Figure: Classes: the specification, as the page receives it.*
 
-It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) when the user opens an artifact, and sends a `Draft` to have it checked, and a `Save` to have it written. The `stamp` tells the state of the artifact that the edit started from. A `Refusal` holds the artifact as it is now, where that has changed.
+It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) when the user opens an artifact, and sends a `Draft` to have it checked, and a `Save` to have it written. The `stamp` tells the state of the artifact that the edit started from. A `Refusal` holds the artifact as it is now, where that has changed. A `Place` is where a new artifact, or one that moves, is to stand: beside another, or at the end of a section's text.
 
 ```latex
 \begin{figure}[H]
@@ -146,7 +145,10 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
       \+ key: String \\
       \+ stamp: String \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-6mm]{saved}{delete.south west}{struct}{api}{Saved}
+    \begin{umlclass}[yshift=-6mm]{move}{delete.south west}{struct}{api}{Move}
+      \+ key: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{saved}{move.south west}{struct}{api}{Saved}
       \+ spec: Spec \\
       \+ key: Option<String> \\
       \+ message: String \\
@@ -189,10 +191,11 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
       \+ note: Words \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{place}{draft.south west}{enum}{api}{Place}
+      Before(String) \\
       After(String) \\
       In(String) \\
     \end{umlclass}
-    \begin{umlclass}{checked}{0, -11.4}{struct}{api}{Checked}
+    \begin{umlclass}{checked}{0, -13.4}{struct}{api}{Checked}
       \+ html: Option<String> \\
       \+ id: String \\
       \+ problems: Vec<Problem> \\
@@ -203,11 +206,11 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
       \umlops
       \+ saves(): bool \\
     \end{umlclass}
-    \begin{umlclass}{sketch}{5.6, -11.4}{struct}{api}{Sketch}
+    \begin{umlclass}{sketch}{5.6, -13.4}{struct}{api}{Sketch}
       \+ source: String \\
       \+ line: u32 \\
     \end{umlclass}
-    \begin{umlclass}{draw}{5.6, -13.6}{struct}{api}{Draw}
+    \begin{umlclass}{draw}{5.6, -15.6}{struct}{api}{Draw}
       \+ source: String \\
       \+ key: Option<String> \\
     \end{umlclass}
@@ -235,6 +238,7 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
     \umlhas{draft}{right=8mm}{words}{title}
     \umlhas{draft}{right=29mm}{dob}{obligations *}
     \umlhas{draft}{down=9mm}{place}{place 0..1}
+    \umlhas{move}{right=8mm}{place}{to}
     \umlhas{checked}{right=8mm}{sketch}{sketches *}
     \umlhas{drawing}{down=9mm}{picture}{Picture}
     \umlhas{picture}{right=10mm}{part}{parts *}

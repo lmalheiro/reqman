@@ -2,7 +2,7 @@
 //! every part of the page reads, and the actions that change them.
 
 // IMP-UI.SHARE-01: satisfy FDS-TENANT.ENTRY-01 step 7: no edit offered to a reader, the role asked for again, and the unsaved edits of each user kept apart; navigator.rs shows who is signed in
-// IMP-UI.WORKSPACE-01: satisfy SDS-VIEW.WORKSPACE-02 the store; the address is in route.rs, the list and the bar at the top in navigator.rs, the middle in graph.rs, overlay.rs and drawing.rs, the panel in reader.rs and editor.rs, and the bar of a narrow window and the keys in mod.rs
+// IMP-UI.WORKSPACE-01: satisfy SDS-VIEW.WORKSPACE-03 the store; the address is in route.rs, the list and the bar at the top in navigator.rs, the outline in outline.rs, the middle in graph.rs, overlay.rs and drawing.rs, the panel in reader.rs and editor.rs, and the bar of a narrow window and the keys in mod.rs
 // IMP-UI.STEPS-01: satisfy FDS-VIEW.RETURN-01 going back and forth, and keeping the pins; places.rs notes the history and holds the pins, and navigator.rs and pins.rs show them
 // IMP-UI.NAVIGATE-01: satisfy FDS-VIEW.NAVIGATE-01 steps 1 to 4, 6 and 7, and the failures; step 5 is in scene.rs and graph.rs
 // IMP-UI.KEEP-01: satisfy FDS-EDIT.KEEP-01 the keeping; the undoing is in the session of reqman-editor
@@ -17,7 +17,7 @@ use crate::starts;
 use crate::view::{self, Domains, Filter, View};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use reqman_api::{Checked, Delete, Document, Draft, Field, Link, Now, Problem, Refusal, Save, Saved, Spec, User};
+use reqman_api::{Checked, Delete, Document, Draft, Field, Link, Move, Now, Problem, Refusal, Save, Saved, Spec, User};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -76,6 +76,11 @@ pub struct Store {
     pub aim: RwSignal<Option<usize>>,
     /// The text that the user goes to for something in it.
     pub landing: RwSignal<Option<(Shown, Goal)>>,
+
+    /// The artifact that the pointer carries over the outline, and the place
+    /// where it would drop it.
+    pub carried: RwSignal<Option<Carried>>,
+    pub drop: RwSignal<Option<reqman_api::Place>>,
 
     /// The artifact whose choices are open, and where.
     pub menu: RwSignal<Option<Menu>>,
@@ -146,6 +151,16 @@ pub struct Editing {
     /// since it was asked.
     pub checked: RwSignal<Option<Checked>>,
     pub stale: RwSignal<bool>,
+    /// Whether the user said where it goes, so that no proposal moves it.
+    pub placed: RwSignal<bool>,
+}
+
+/// An artifact that the pointer carries over the outline, and where that is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Carried {
+    pub key: String,
+    pub x: f64,
+    pub y: f64,
 }
 
 impl Editing {
@@ -234,6 +249,8 @@ pub struct Menu {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Dialog {
     Delete(String),
+    /// Where an artifact should go.
+    Move(String),
     /// The artifact changed in its file while it was edited.
     Conflict {
         shown: Shown,
@@ -275,6 +292,8 @@ struct Kept {
     key: Option<String>,
     was: Document,
     draft: Draft,
+    #[serde(default)]
+    placed: bool,
 }
 
 const THEME: &str = "reqman-theme";
@@ -374,6 +393,8 @@ impl Store {
             beside: RwSignal::new(true),
             aim: RwSignal::new(None),
             landing: RwSignal::new(None),
+            carried: RwSignal::new(None),
+            drop: RwSignal::new(None),
             menu: RwSignal::new(None),
             turn: RwSignal::new(None),
             dialog: RwSignal::new(None),
@@ -832,6 +853,7 @@ impl Store {
                 draft: RwSignal::new(draft),
                 checked: RwSignal::new(None),
                 stale: RwSignal::new(true),
+                placed: RwSignal::new(false),
             })
         });
         self.drafts.update(|d| {
@@ -991,17 +1013,30 @@ impl Store {
 
     /// Starts an artifact that the files do not hold.
     pub fn start(self, draft: Draft) {
+        self.begin(draft, false);
+    }
+
+    /// Starts an artifact at the end of a section.
+    pub fn start_in(self, section: &str) {
+        self.begin(starts::within(&self.now(), section), true);
+    }
+
+    fn begin(self, draft: Draft, placed: bool) {
         if !self.now().writes() {
             return;
         }
         let shown = Shown::New(self.number());
         let was = Document { draft: draft.clone(), renamable: true, ..Default::default() };
-        self.open(shown.clone(), was, draft);
+        self.open(shown.clone(), was, draft).placed.set(placed);
         self.set_shown(shown);
     }
 
-    /// Starts an artifact of the type and the domain at hand.
+    /// Starts an artifact in the section that is open, or of the type and the
+    /// domain at hand.
     pub fn start_blank(self) {
+        if let Shown::Section(section) = self.shown.get_untracked() {
+            return self.start_in(&section);
+        }
         let ix = self.now();
         let here =
             self.shown.get_untracked().artifact().and_then(|k| ix.get(k)).map(|a| (a.prefix.clone(), a.domain.clone()));
@@ -1070,7 +1105,8 @@ impl Store {
                     let key = saved.key.clone();
                     self.took(saved);
                     if let (Some(draft), Some(key)) = (more, key) {
-                        self.edit_with(&key, move |d| *d = Draft { key: d.key.clone(), ..draft });
+                        // It has its place now.
+                        self.edit_with(&key, move |d| *d = Draft { key: d.key.clone(), place: None, ..draft });
                     }
                     self.keep_drafts();
                 }
@@ -1101,6 +1137,39 @@ impl Store {
             }
             self.saving.set(false);
         });
+    }
+
+    /// Asks where an artifact should go.
+    pub fn ask_place(self, key: &str) {
+        if self.now().writes() {
+            self.menu.set(None);
+            self.dialog.set(Some(Dialog::Move(key.to_string())));
+        }
+    }
+
+    /// Moves an artifact to another place of the document.
+    pub fn move_to(self, key: &str, to: reqman_api::Place) {
+        if self.saving.get_untracked() {
+            return self.notify("The last change is still being written.");
+        }
+        self.saving.set(true);
+        self.stop_picking();
+        let to = Move { key: key.to_string(), to };
+        spawn_local(async move {
+            match net::post::<_, Saved>("move", &to).await {
+                Ok(saved) => self.took(saved),
+                Err(e) => self.failed(&e),
+            }
+            self.saving.set(false);
+        });
+    }
+
+    /// Ends the carrying of an artifact, wherever it is.
+    pub fn put_down(self) {
+        if self.carried.with_untracked(Option::is_some) {
+            self.carried.set(None);
+            self.drop.set(None);
+        }
     }
 
     /// Undoes the last save, or redoes the last one undone.
@@ -1189,6 +1258,7 @@ impl Store {
             key: e.shown.get_untracked().artifact().map(str::to_string),
             was: e.was.get_untracked(),
             draft: e.draft.get_untracked(),
+            placed: e.placed.get_untracked(),
         };
         let kept: Vec<Kept> = self.unsaved().into_iter().map(keep).collect();
         if let Some(s) = local_storage() {
@@ -1214,7 +1284,7 @@ impl Store {
             if matches!(shown, Shown::New(_)) {
                 draft.key = None;
             }
-            self.open(shown, k.was, draft);
+            self.open(shown, k.was, draft).placed.set(k.placed);
             opened += 1;
         }
         if opened > 0 {

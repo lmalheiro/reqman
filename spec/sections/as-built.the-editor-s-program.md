@@ -68,6 +68,7 @@ title: The Editor's Program
       Drawing \\
       Check \\
       Save \\
+      Move \\
       Delete \\
       Undo \\
       Redo \\
@@ -265,6 +266,7 @@ title: The Editor's Program
       \- diagnose(state, citations) \\
       \- ready(key, from) \\
       \+ save(save): Answer<Saved> \\
+      \+ arrange(to): Answer<Saved> \\
       \- put(from, to) \\
       \- keep(step) \\
       \- read\_back(): Answer<()> \\
@@ -352,7 +354,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
     \umlgoes{readable.15}{--}{trouble.west |- readable.15}{reload() finds a file\\that cannot be read}
     \umlgoes{trouble.west |- readable.-15}{--}{readable.-15}{reload() reads\\them all}
     \umlgoes{readable}{to[out=118, in=62, looseness=4.5]}{readable}{refresh() finds files or branches changed}
-    \umlgoes{readable}{to[out=-62, in=-118, looseness=4.5]}{readable}{save(), delete(), step\_back(): put(), read\_back()}
+    \umlgoes{readable}{to[out=-62, in=-118, looseness=4.5]}{readable}{save(), arrange(), delete(), step\_back(): put(), read\_back()}
     \umlgoes{trouble}{to[out=-62, in=-118, looseness=4.5]}{trouble}{refresh() finds them changed, and still unreadable}
   \end{tikzpicture}
   \end{adjustbox}
@@ -406,7 +408,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
 
 *Figure: Sequence: a draft is checked.*
 
-[Saving](as-built.the-editor-s-program.md) does the same once more, and then writes. It refuses if the artifact is no longer what the edit started from, and gives the page the text that the file holds now. `put()` compares each file with the text that it is about to replace, and replaces all of them or none. The answer is the specification as the files have it, read back from the disk.
+[Saving](as-built.the-editor-s-program.md) does the same once more, and then writes. It refuses if the artifact is no longer what the edit started from, and gives the page the text that the file holds now. `put()` compares each file with the text that it is about to replace, and replaces all of them or none. The answer is the specification as the files have it, read back from the disk. A move takes no draft and no check, since it alters nothing: the page sends a `Move`, and `arrange()` finds the place in the files as they are, moves the artifact's lines there, and writes the files in the same way.
 
 ```latex
 \begin{figure}[H]

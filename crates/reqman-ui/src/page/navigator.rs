@@ -1,11 +1,11 @@
-//! The pane on the left: the search, the sections of the document, what
+//! The pane on the left: the search, the outline of the document, what
 //! changed, and the problems.
 
 // IMP-UI.SEARCH-01: satisfy FRE-VIEW.MATCHES-01
 
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::net::Failure;
-use super::picker::into_view;
+use super::outline::Outline;
 use super::pins::PinBar;
 use super::store::{Dialog, Store, Tab, store};
 use super::{artifact_name, close_menus, count, message, message_in_list, open_menu, phrase, spot};
@@ -63,7 +63,7 @@ pub fn Navigator() -> impl IntoView {
                         </div>
                         <div class="scroll" role="tabpanel">
                             {move || match store.tab.get() {
-                                Tab::Sections => view! { <Sections /> }.into_any(),
+                                Tab::Sections => view! { <Outline /> }.into_any(),
                                 Tab::Changes => view! { <Changes /> }.into_any(),
                                 Tab::Problems => view! { <Problems /> }.into_any(),
                             }}
@@ -231,7 +231,7 @@ fn words(text: &str, query: &str) -> AnyView {
 }
 
 /// An artifact in a list.
-fn row(store: Store, ix: &Arc<Index>, i: usize, below: Option<AnyView>) -> AnyView {
+pub fn row(store: Store, ix: &Arc<Index>, i: usize, below: Option<AnyView>) -> AnyView {
     let a = ix.artifact(i);
     titled(store, ix, i, phrase(&a.title), a.id.clone().into_any(), below, None)
 }
@@ -281,113 +281,6 @@ fn titled(
         </button>
     }
     .into_any()
-}
-
-/// The document's outline. A section opens to show its artifacts.
-#[component]
-fn Sections() -> impl IntoView {
-    let store = store();
-    // The sections open, and what is closed below a closed one.
-    let open = RwSignal::new(BTreeSet::<String>::new());
-    // The selected artifact's section opens, and the row comes into view.
-    Effect::new(move || {
-        let shown = store.shown.get();
-        let ix = store.index.get();
-        let section = match &shown {
-            Shown::Artifact(k) => ix.get(k).map(|a| a.section.clone()),
-            Shown::Section(s) => Some(s.clone()),
-            _ => None,
-        };
-        let Some(section) = section else { return };
-        let mut above = Vec::new();
-        for s in &ix.spec.sections {
-            above.retain(|(d, _): &(usize, String)| *d < s.depth);
-            above.push((s.depth, s.name.clone()));
-            if s.name == section {
-                break;
-            }
-        }
-        if above.iter().any(|(_, n)| !open.with_untracked(|o| o.contains(n))) {
-            open.update(|o| o.extend(above.into_iter().map(|(_, n)| n)));
-        }
-        request_animation_frame(|| into_view(".navigator .scroll .chosen"));
-    });
-    let rows = move || {
-        let ix = store.index.get();
-        let opened = open.get();
-        let mut closed_at = usize::MAX;
-        let mut out = Vec::new();
-        for (i, s) in ix.spec.sections.iter().enumerate() {
-            if s.depth > closed_at {
-                continue;
-            }
-            closed_at = usize::MAX;
-            let deeper = ix.spec.sections.get(i + 1).is_some_and(|n| n.depth > s.depth);
-            let is_open = opened.contains(&s.name);
-            if !is_open {
-                closed_at = s.depth;
-            }
-            let below: usize = ix.spec.sections[i..]
-                .iter()
-                .enumerate()
-                .take_while(|(j, n)| *j == 0 || n.depth > s.depth)
-                .map(|(_, n)| n.artifacts.len())
-                .sum();
-            let leaf = !deeper && s.artifacts.is_empty();
-            let (name, read, chosen) = (s.name.clone(), s.name.clone(), s.name.clone());
-            let prose = s.prose;
-            out.push(
-                view! {
-                    <div
-                        class=format!("section d{}", s.depth)
-                        class:chosen=move || store.shown.with(|s| *s == Shown::Section(chosen.clone()))
-                    >
-                        <button
-                            class="fold"
-                            aria-expanded=(!leaf).then(|| is_open.to_string())
-                            on:click=move |_| {
-                                if leaf {
-                                    store.set_shown(Shown::Section(name.clone()));
-                                } else {
-                                    open.update(|o| {
-                                        if !o.remove(&name) {
-                                            o.insert(name.clone());
-                                        }
-                                    });
-                                }
-                            }
-                        >
-                            {if leaf {
-                                view! { <Icon name="file" /> }.into_any()
-                            } else {
-                                view! { <Icon name="chevron" /> }.into_any()
-                            }}
-                            <span class="grow">{phrase(&s.title)}</span>
-                        </button>
-                        {(prose && !leaf)
-                            .then(|| {
-                                view! {
-                                    <button
-                                        class="tool"
-                                        title="Read the section's own text"
-                                        on:click=move |_| store.set_shown(Shown::Section(read.clone()))
-                                    >
-                                        <Icon name="file" />
-                                    </button>
-                                }
-                            })}
-                        {(below > 0).then(|| view! { <span class="n">{below}</span> })}
-                    </div>
-                }
-                .into_any(),
-            );
-            if is_open {
-                out.extend(s.artifacts.iter().filter_map(|k| ix.find(k)).map(|i| row(store, &ix, i, None)));
-            }
-        }
-        out.collect_view()
-    };
-    view! { <div class="sections">{rows}</div> }
 }
 
 /// What differs from the main line, and what that may touch.

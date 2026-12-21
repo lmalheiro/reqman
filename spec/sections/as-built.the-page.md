@@ -8,7 +8,7 @@ title: The Page
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
   \begin{tikzpicture}[uml]
-    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{pins}, \texttt{dialogs}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over everything\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices} & the graph: its canvas, its drawing, and what lies over it\\\texttt{reader}, \texttt{editor}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
+    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{outline}, \texttt{pins}, \texttt{dialogs}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over it\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices} & the graph: its canvas, its drawing, and what lies over it\\\texttt{reader}, \texttt{editor}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
     \umlpackage[minimum width=24mm, minimum height=84mm]{api}{0, -5.6}{reqman-api}{}
     \umlpackage[minimum width=24mm, minimum height=28mm]{layout}{14.6, -5.6}{reqman-layout}{}
     \umlpackage[minimum width=42mm, minimum height=10mm]{drawing}{6.9, -5.6}{drawing}{what is asked for next}
@@ -46,7 +46,7 @@ title: The Page
 
 *Figure: Packages: the modules of the page.*
 
-**What the page knows.** [The `Store`](as-built.the-page.md) holds it all, in signals: whatever shows one of them is drawn again when it changes. Each change of the specification, and each step to another place in it, is a method of the store. What only concerns the look of the page, such as the artifact under the pointer, its parts set there themselves. Where the user is, a `Route`, stands in the page's address, so that the browser's back button leads through the specification. The page's own buttons go back and forth along the same history, from artifact to section: the `Trail` of `places` notes which entries of the history the page added, and what each displays. The edits that are open are its `drafts`, and the browser keeps them, and the `Pins`, under the specification and the user's name.
+**What the page knows.** [The `Store`](as-built.the-page.md) holds it all, in signals: whatever shows one of them is drawn again when it changes. Each change of the specification, and each step to another place in it, is a method of the store. What only concerns the look of the page, such as the artifact under the pointer, or the one that the pointer carries over the outline, its parts set there themselves. Where the user is, a `Route`, stands in the page's address, so that the browser's back button leads through the specification. The page's own buttons go back and forth along the same history, from artifact to section: the `Trail` of `places` notes which entries of the history the page added, and what each displays. The edits that are open are its `drafts`, and the browser keeps them, and the `Pins`, under the specification and the user's name.
 
 ```latex
 \begin{figure}[H]
@@ -60,6 +60,7 @@ title: The Page
       \+ matches: Memo<Arc<Vec<Match>>> \\
       \+ picking: RwSignal<Option<Picking>> \\
       \+ saving: RwSignal<bool> \\
+      \+ carried: RwSignal<Option<Carried>> \\
       \+ dialog: RwSignal<Option<Dialog>> \\
       \+ notices: RwSignal<Vec<Notice>> \\
       \dots \\
@@ -76,6 +77,8 @@ title: The Page
       \+ edit(key) \\
       \+ relate(a, b) \\
       \+ start(draft) \\
+      \+ start\_in(section) \\
+      \+ move\_to(key, to) \\
       \+ check(e) \\
       \+ save(e) \\
       \+ delete(key) \\

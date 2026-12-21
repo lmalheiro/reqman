@@ -2,12 +2,13 @@
 //! say what happened.
 
 use super::icons::{Icon, MarkIcon};
+use super::outline::PlaceFields;
 use super::store::{Dialog, store};
 use super::{count, phrase};
 use crate::marks::Mark;
 use leptos::html;
 use leptos::prelude::*;
-use reqman_api::Draft;
+use reqman_api::{Draft, Place};
 
 #[component]
 pub fn Dialogs() -> impl IntoView {
@@ -55,6 +56,33 @@ fn Modal(dialog: Dialog) -> impl IntoView {
                     >
                         <Icon name="trash" />
                         "Delete"
+                    </button>
+                </div>
+            }
+            .into_any()
+        }
+        Dialog::Move(key) => {
+            let a = store.now().get(&key).cloned().unwrap_or_default();
+            let to = RwSignal::new(None::<Place>);
+            let moving = key.clone();
+            view! {
+                <h2>"Move "{a.id.clone()}</h2>
+                <p>{phrase(&a.title)}</p>
+                <PlaceFields ids=("to-section", "to-place") value=to set=Callback::new(move |p| to.set(p)) moving />
+                <p class="quiet">"Its text and its version stay as they are. You can undo it."</p>
+                <div class="line end">
+                    {cancel()}
+                    <button
+                        class="button main"
+                        disabled=move || to.with(Option::is_none)
+                        on:click=move |_| {
+                            if let Some(to) = to.get_untracked() {
+                                close();
+                                store.move_to(&key, to);
+                            }
+                        }
+                    >
+                        "Move"
                     </button>
                 </div>
             }
@@ -156,7 +184,8 @@ fn Modal(dialog: Dialog) -> impl IntoView {
                 (false, "P", "Pin what is open to the bar at the top, or unpin it"),
                 (true, "E", "Edit it"),
                 (true, "Ctrl S", "Save"),
-                (true, "N", "New artifact"),
+                (true, "N", "New artifact, in the section that is open if one is"),
+                (true, "M", "Move the artifact that is open to another place in the document"),
                 (false, "[  ]", "The artifact before or after, in the document"),
                 (false, "+  −  0", "Zoom the graph or a drawing, or fit it to the window"),
                 (false, "Esc", "Close what is open"),
@@ -172,6 +201,10 @@ fn Modal(dialog: Dialog) -> impl IntoView {
                 (false, "Right click", "What can be done with an artifact"),
                 (true, "Drag the knob", "Draw a relationship, from the left side of a card to another card"),
                 (false, "Drag  Wheel", "Move the graph, and zoom it"),
+            ];
+            let outline = [
+                (true, "Drag", "Move an artifact to another section, or between two others"),
+                (true, "+", "New artifact in a section or a chapter"),
             ];
             let drawings = [
                 (false, "Click", "Open it large"),
@@ -202,6 +235,13 @@ fn Modal(dialog: Dialog) -> impl IntoView {
                 {list(&keys)}
                 <h3>"On the graph"</h3>
                 {list(&mouse)}
+                {writes
+                    .then(|| {
+                        view! {
+                            <h3>"In the document's outline"</h3>
+                            {list(&outline)}
+                        }
+                    })}
                 <h3>"On a drawing"</h3>
                 {list(&drawings)}
                 <div class="line end">

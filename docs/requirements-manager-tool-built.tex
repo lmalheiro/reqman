@@ -121,9 +121,9 @@ Crate & Modules & What it holds \\
 \hline
 \endhead
 \texttt{reqman-core} & \texttt{model}, \texttt{ident}, \texttt{state}, \texttt{format}, \texttt{rules}, \texttt{check}, \texttt{marks}, \texttt{impact}, \texttt{edits}, \texttt{cite}, \texttt{records}, \texttt{diff}, \texttt{render} & The model, its files and its rules, and every computation over them (\reqref{SDS-MODEL.CORE-02}, \reqref{SDS-CHECK.REGISTRY-02}, \reqref{SDS-CHECK.DIAGNOSTIC-01}, \reqref{FDS-IMPACT.MARKS-01}, \reqref{FDS-IMPACT.TRAVERSE-01}). \\
-\texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source} & The LaTeX sources, read as data and edited in place (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-02}). \\
+\texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source}, \texttt{arrange} & The LaTeX sources, read as data and edited in place (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-03}, \reqref{FDS-EDIT.ARRANGE-01}). \\
 \texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine} & The editor's program: its server, the specification that it has open, and the drawings that LaTeX makes (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-TENANT.ENTRY-01}). \\
-\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-02}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-01}). \\
+\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-03}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}). \\
 \texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
 \texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
 \texttt{reqman-git} & & The history of a repository, read with the program \texttt{git} (\reqref{FDS-INTEROP.MAINLINE-02}). \\
@@ -663,7 +663,6 @@ so that a session can have it read files as an edit would leave them.
       \- parse\_file(path): Result<(), String> \\
       \- parse\_text(text, file, base\_line) \\
       \- requirement(text, begin, file, line\_of) \\
-      \- resolve(name): String \\
     \end{umlclass}
     \begin{umlclass}{imported}{6.4, -3.6}{struct}{import}{Imported}
       \+ unknown: BTreeSet<String> \\
@@ -735,7 +734,11 @@ so that a session can have it read files as an edit would leave them.
 knows where each part of an artifact stands in its file (\texttt{Found}). It
 replaces the parts that an edit alters, and leaves every other byte as it is.
 What it adds follows the way in which the file is written (\texttt{Layout}):
-the indentation, the order of the macros, and the folding of long lines.
+the indentation, the order of the macros, and the folding of long lines. The
+module \texttt{arrange} says where in the files an artifact can go: at the end
+of a section's text (\texttt{section\_ends()}), or beside another artifact
+(\texttt{before()}, \texttt{after()}). It moves an artifact there by its lines,
+within a file (\texttt{shift()}) or into another (\texttt{transfer()}).
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -747,7 +750,6 @@ the indentation, the order of the macros, and the folding of long lines.
       \+ remove(text, found) \\
       \+ rename(text, successor) \\
       \+ lint(body): Vec<Lint> \\
-      \+ section\_ends(text) \\
       \+ mask\_comments(text): String \\
       \dots \\
     \end{umlclass}
@@ -783,7 +785,14 @@ the indentation, the order of the macros, and the folding of long lines.
       \+ message: String \\
       \+ breaks: bool \\
     \end{umlclass}
-    \begin{umlclass}{placed}{13, 0}{struct}{import::source}{Placed}
+    \begin{umlclass}{arrange}{13, 0}{module}{import}{arrange}
+      \+ section\_ends(main, files) \\
+      \+ before(text, found) \\
+      \+ after(text, found) \\
+      \+ shift(text, found, at) \\
+      \+ transfer(from, found, to, at) \\
+    \end{umlclass}
+    \begin{umlclass}{placed}{13, -3.4}{struct}{import::source}{Placed}
       \- span: Range<usize> \\
       \- at: Range<usize> \\
     \end{umlclass}
@@ -803,7 +812,8 @@ the indentation, the order of the macros, and the folding of long lines.
     \umluses{source}{right=18mm}{found}{finds}
     \umluses{source}{down=16mm}{layout}{follows}
     \umlhas{found}{down=20mm}{parts}{parts}
-    \umlhas{found}{right=8mm}{placed}{statements *}
+    \umlhas{found}{right=36mm}{placed}{statements *}
+    \umluses{arrange}{left=12mm}{found}{moves}
     \umlhas{placed}{down=16mm}{statement}{statement}
     \umlhas{parts}{down=26mm}{statement}{statements *}
     \umluses{statement}{left=10mm}{group}{group()}
@@ -886,6 +896,7 @@ the user who came in and what was refused. A request becomes an
       Drawing \\
       Check \\
       Save \\
+      Move \\
       Delete \\
       Undo \\
       Redo \\
@@ -1082,6 +1093,7 @@ written becomes a \texttt{Step}, which can be undone until the program ends.
       \- diagnose(state, citations) \\
       \- ready(key, from) \\
       \+ save(save): Answer<Saved> \\
+      \+ arrange(to): Answer<Saved> \\
       \- put(from, to) \\
       \- keep(step) \\
       \- read\_back(): Answer<()> \\
@@ -1170,7 +1182,7 @@ specification}).
     \umlgoes{readable.15}{--}{trouble.west |- readable.15}{reload() finds a file\\that cannot be read}
     \umlgoes{trouble.west |- readable.-15}{--}{readable.-15}{reload() reads\\them all}
     \umlgoes{readable}{to[out=118, in=62, looseness=4.5]}{readable}{refresh() finds files or branches changed}
-    \umlgoes{readable}{to[out=-62, in=-118, looseness=4.5]}{readable}{save(), delete(), step\_back(): put(), read\_back()}
+    \umlgoes{readable}{to[out=-62, in=-118, looseness=4.5]}{readable}{save(), arrange(), delete(), step\_back(): put(), read\_back()}
     \umlgoes{trouble}{to[out=-62, in=-118, looseness=4.5]}{trouble}{refresh() finds them changed, and still unreadable}
   \end{tikzpicture}
   \end{adjustbox}
@@ -1227,6 +1239,9 @@ refuses if the artifact is no longer what the edit started from, and gives the
 page the text that the file holds now. \texttt{put()} compares each file with
 the text that it is about to replace, and replaces all of them or none. The
 answer is the specification as the files have it, read back from the disk.
+A move takes no draft and no check, since it alters nothing: the page sends a
+\texttt{Move}, and \texttt{arrange()} finds the place in the files as they are,
+moves the artifact's lines there, and writes the files in the same way.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1449,7 +1464,6 @@ once the revision in it has changed.
       \+ depth: usize \\
       \+ artifacts: Vec<String> \\
       \+ prose: bool \\
-      \+ open: bool \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{artifact}{spec.south west}{struct}{api}{Artifact}
       \+ key: String \\
@@ -1529,7 +1543,8 @@ It asks for a \hyperref[fig:built-api-edit]{\texttt{Document}} when the user
 opens an artifact, and sends a \texttt{Draft} to have it checked, and a
 \texttt{Save} to have it written. The \texttt{stamp} tells the state of the
 artifact that the edit started from. A \texttt{Refusal} holds the artifact as
-it is now, where that has changed.
+it is now, where that has changed. A \texttt{Place} is where a new artifact, or
+one that moves, is to stand: beside another, or at the end of a section's text.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1545,7 +1560,10 @@ it is now, where that has changed.
       \+ key: String \\
       \+ stamp: String \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-6mm]{saved}{delete.south west}{struct}{api}{Saved}
+    \begin{umlclass}[yshift=-6mm]{move}{delete.south west}{struct}{api}{Move}
+      \+ key: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{saved}{move.south west}{struct}{api}{Saved}
       \+ spec: Spec \\
       \+ key: Option<String> \\
       \+ message: String \\
@@ -1588,10 +1606,11 @@ it is now, where that has changed.
       \+ note: Words \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{place}{draft.south west}{enum}{api}{Place}
+      Before(String) \\
       After(String) \\
       In(String) \\
     \end{umlclass}
-    \begin{umlclass}{checked}{0, -11.4}{struct}{api}{Checked}
+    \begin{umlclass}{checked}{0, -13.4}{struct}{api}{Checked}
       \+ html: Option<String> \\
       \+ id: String \\
       \+ problems: Vec<Problem> \\
@@ -1602,11 +1621,11 @@ it is now, where that has changed.
       \umlops
       \+ saves(): bool \\
     \end{umlclass}
-    \begin{umlclass}{sketch}{5.6, -11.4}{struct}{api}{Sketch}
+    \begin{umlclass}{sketch}{5.6, -13.4}{struct}{api}{Sketch}
       \+ source: String \\
       \+ line: u32 \\
     \end{umlclass}
-    \begin{umlclass}{draw}{5.6, -13.6}{struct}{api}{Draw}
+    \begin{umlclass}{draw}{5.6, -15.6}{struct}{api}{Draw}
       \+ source: String \\
       \+ key: Option<String> \\
     \end{umlclass}
@@ -1634,6 +1653,7 @@ it is now, where that has changed.
     \umlhas{draft}{right=8mm}{words}{title}
     \umlhas{draft}{right=29mm}{dob}{obligations *}
     \umlhas{draft}{down=9mm}{place}{place 0..1}
+    \umlhas{move}{right=8mm}{place}{to}
     \umlhas{checked}{right=8mm}{sketch}{sketches *}
     \umlhas{drawing}{down=9mm}{picture}{Picture}
     \umlhas{picture}{right=10mm}{part}{parts *}
@@ -1655,7 +1675,7 @@ listen to the user, and talk to the program.
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
   \begin{tikzpicture}[uml]
-    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{pins}, \texttt{dialogs}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over everything\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices} & the graph: its canvas, its drawing, and what lies over it\\\texttt{reader}, \texttt{editor}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
+    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{outline}, \texttt{pins}, \texttt{dialogs}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over it\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices} & the graph: its canvas, its drawing, and what lies over it\\\texttt{reader}, \texttt{editor}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
     \umlpackage[minimum width=24mm, minimum height=84mm]{api}{0, -5.6}{reqman-api}{}
     \umlpackage[minimum width=24mm, minimum height=28mm]{layout}{14.6, -5.6}{reqman-layout}{}
     \umlpackage[minimum width=42mm, minimum height=10mm]{drawing}{6.9, -5.6}{drawing}{what is asked for next}
@@ -1695,7 +1715,8 @@ listen to the user, and talk to the program.
 whatever shows one of them is drawn again when it changes. Each change of the
 specification, and each step to another place in it, is a method of the store.
 What only concerns the look of the page, such as the artifact under the
-pointer, its parts set there themselves. Where the user is, a \texttt{Route},
+pointer, or the one that the pointer carries over the outline, its parts set
+there themselves. Where the user is, a \texttt{Route},
 stands in the page's address, so that the browser's back button leads through
 the specification. The page's own buttons go back and forth along the same
 history, from artifact to section: the \texttt{Trail} of \texttt{places} notes
@@ -1714,6 +1735,7 @@ the \texttt{Pins}, under the specification and the user's name.
       \+ matches: Memo<Arc<Vec<Match>>> \\
       \+ picking: RwSignal<Option<Picking>> \\
       \+ saving: RwSignal<bool> \\
+      \+ carried: RwSignal<Option<Carried>> \\
       \+ dialog: RwSignal<Option<Dialog>> \\
       \+ notices: RwSignal<Vec<Notice>> \\
       \dots \\
@@ -1730,6 +1752,8 @@ the \texttt{Pins}, under the specification and the user's name.
       \+ edit(key) \\
       \+ relate(a, b) \\
       \+ start(draft) \\
+      \+ start\_in(section) \\
+      \+ move\_to(key, to) \\
       \+ check(e) \\
       \+ save(e) \\
       \+ delete(key) \\

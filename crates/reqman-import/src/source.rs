@@ -7,7 +7,7 @@
 //! as it was, so that a difference shows the edit and nothing else
 //! (FRE-EDIT.INPLACE-01).
 
-// IMP-IMPORT.SOURCE-01: satisfy FDS-EDIT.INPLACE-02 partial: steps 1 to 5 and the refusals: the passages of an artifact, the texts that replace them, and what would break the document
+// IMP-IMPORT.SOURCE-01: satisfy FDS-EDIT.INPLACE-03 partial: steps 1 to 5 and the refusals: the passages of an artifact, the texts that replace them, and what would break the document
 
 use crate::convert::LOSS_ENVS;
 use crate::latex;
@@ -268,7 +268,7 @@ fn trimmed(text: &str, r: Range<usize>) -> Range<usize> {
 }
 
 /// The space before `at` in its line, if nothing else stands there.
-fn line_start(text: &str, at: usize) -> Option<&str> {
+pub(crate) fn line_start(text: &str, at: usize) -> Option<&str> {
     let line = &text[text[..at].rfind('\n').map_or(0, |p| p + 1)..at];
     line.trim().is_empty().then_some(line)
 }
@@ -539,69 +539,42 @@ pub fn rewrite(text: &str, found: &Found, parts: &Parts, layout: &Layout) -> Str
 /// what it follows.
 pub fn insert(text: &str, at: usize, parts: &Parts, layout: &Layout) -> String {
     let parts = Parts { body: fold(&parts.body, "", &layout.indent), ..parts.clone() };
-    let mut out = String::with_capacity(text.len() + 512);
-    out.push_str(&text[..at]);
-    out.push_str(if text[..at].ends_with("\n\n") || at == 0 { "" } else { "\n\n" });
-    out.push_str(&parts.latex(layout));
-    if text[at..].is_empty() {
-        out.push('\n');
-    } else if !text[at..].starts_with('\n') {
-        out.push_str("\n\n");
-    }
-    out.push_str(&text[at..]);
-    out
+    put(text, at, &parts.latex(layout))
 }
 
 /// The file's text without one environment.
 pub fn remove(text: &str, found: &Found) -> String {
-    let before = text[..found.span.start].trim_end();
-    let after = text[found.span.end..].trim_start_matches(['\n', '\r', ' ', '\t']);
+    cut(text, &found.span)
+}
+
+/// The file's text with an environment put after the position `at`, and a
+/// blank line on both of its sides.
+pub(crate) fn put(text: &str, at: usize, environment: &str) -> String {
+    let (before, after) = text.split_at(at);
+    let mut out = String::with_capacity(text.len() + environment.len() + 4);
+    out.push_str(before);
+    out.push_str(if before.is_empty() || before.ends_with("\n\n") { "" } else { "\n\n" });
+    out.push_str(environment);
+    let blank = |line: &str| line.trim().is_empty();
+    out.push_str(match after.split_once('\n') {
+        _ if after.is_empty() => "\n",
+        Some((rest, next)) if blank(rest) && next.split('\n').next().is_some_and(blank) => "",
+        Some((rest, _)) if blank(rest) => "\n",
+        _ => "\n\n",
+    });
+    out.push_str(after);
+    out
+}
+
+/// The file's text without what lies in a range, and one blank line there.
+pub(crate) fn cut(text: &str, range: &Range<usize>) -> String {
+    let before = text[..range.start].trim_end();
+    let after = text[range.end..].trim_start_matches(['\n', '\r', ' ', '\t']);
     match (before.is_empty(), after.is_empty()) {
         (_, true) => format!("{before}\n"),
         (true, false) => after.to_string(),
         (false, false) => format!("{before}\n\n{after}"),
     }
-}
-
-/// Where the text directly under each heading ends, by the heading's line: at
-/// the last character before the next heading, or before the end of the
-/// file. A section whose content is in another file is left out.
-pub fn section_ends(text: &str) -> BTreeMap<u32, usize> {
-    let masked = mask_comments(text);
-    let mut out = BTreeMap::new();
-    // The heading whose text this is, its line, and where its text starts.
-    let mut open: Option<(u32, usize)> = None;
-    let close = |open: Option<(u32, usize)>, at: usize, out: &mut BTreeMap<u32, usize>| {
-        if let Some((line, from)) = open {
-            out.insert(line, from + masked[from..at].trim_end().len());
-        }
-    };
-    let (mut line, mut counted) = (1, 0);
-    let mut i = 0;
-    while let Some(p) = masked[i..].find('\\') {
-        let at = i + p;
-        let Some((name, after)) = latex::macro_at(&masked, at) else {
-            break;
-        };
-        i = after.max(at + 1);
-        match name {
-            "chapter" | "section" | "subsection" | "subsubsection" => {
-                close(open.take(), at, &mut out);
-                line = latex::line_at(&text[counted..], at - counted, line);
-                counted = at;
-                open = Some((line, after));
-            }
-            "appendix" => close(open.take(), at, &mut out),
-            "input" | "include" => open = None,
-            "end" if latex::arg(&masked, after).is_some_and(|(e, _)| e.trim() == "document") => {
-                close(open.take(), at, &mut out);
-                return out;
-            }
-            _ => {}
-        }
-    }
-    close(open, masked.len(), &mut out);
-    out
 }
 
 /// The widest line that an edit leaves, as this specification's sources keep
@@ -1224,17 +1197,11 @@ Text.\n\
         let again = find(&text).unwrap();
         assert_eq!(again[1].parts, parts);
         assert_eq!(remove(&text, &again[1]), FILE);
-        // Under the first heading, before the comment that announces the next.
-        let ends = section_ends(FILE);
-        assert_eq!(ends.keys().copied().collect::<Vec<_>>(), vec![2, 15]);
-        assert_eq!(ends[&2], found[0].span.end);
-        let text = insert(FILE, ends[&15], &parts, &Layout::default());
-        assert!(text.ends_with("\\end{requirement}\n"), "{text}");
-        assert_eq!(remove(&text, &find(&text).unwrap()[2]), FILE);
-        assert_eq!(
-            section_ends("\\chapter{A}\n\\input{a}\n\\chapter{B}\nText.\n\n\\appendix\n"),
-            BTreeMap::from([(3, 39)])
-        );
+        // Lines that stand close to what follows get a blank line on both sides.
+        let close = "\\begin{requirement}{ABC-A-01}{A}\nA.\n\\end{requirement}\n\\section{B}\n";
+        let text = insert(close, find(close).unwrap()[0].span.end, &parts, &Layout::default());
+        assert!(text.contains("\\end{requirement}\n\n\\begin{requirement}{ABC-Z-01}"), "{text}");
+        assert!(text.ends_with("\\end{requirement}\n\n\\section{B}\n"), "{text}");
     }
 
     #[test]

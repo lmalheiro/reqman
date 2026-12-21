@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-EDIT.KEEP-01
   trace:
-  - FDS-EDIT.INPLACE-02
+  - FDS-EDIT.INPLACE-03
 coverage:
   satisfy:
   - IMP
@@ -25,7 +25,7 @@ The client keeps the edits that are not saved, and the service what undoes the o
 
 **Undoing:**
 
-1. When the service writes an edit ([FDS-EDIT.INPLACE-02](EDIT.INPLACE.md)), it keeps the texts of the files that the edit changes, before and after, with the name of the edit and of its author. Of more than a hundred, the oldest goes.
+1. When the service writes an edit ([FDS-EDIT.INPLACE-03](EDIT.INPLACE.md)), it keeps the texts of the files that the edit changes, before and after, with the name of the edit and of its author. Of more than a hundred, the oldest goes.
 2. To undo, it takes the latest edit of the user who asks, compares the files with the texts after it, and writes those before it, all of them or none. To make an edit again, it does the same the other way round.
 3. Saving an edit forgets those of its author that were undone.
 4. The client names the edit that can be undone and the one that can be made again, and after each step displays the artifact concerned.

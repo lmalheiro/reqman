@@ -8,7 +8,17 @@ title: Authoring
 
 [FRE-EDIT.ONGRAPH-01](../artifacts/FRE/EDIT.ONGRAPH.md)
 
-[FRE-EDIT.STARTED-01](../artifacts/FRE/EDIT.STARTED.md)
+[FRE-EDIT.STARTED-02](../artifacts/FRE/EDIT.STARTED.md)
+
+[FRE-EDIT.PLACE-01](../artifacts/FRE/EDIT.PLACE.md)
+
+[FRE-EDIT.NOPLACE-01](../artifacts/FRE/EDIT.NOPLACE.md)
+
+[FRE-EDIT.INSECTION-01](../artifacts/FRE/EDIT.INSECTION.md)
+
+[FRE-EDIT.MOVE-01](../artifacts/FRE/EDIT.MOVE.md)
+
+[FRE-EDIT.INOUTLINE-01](../artifacts/FRE/EDIT.INOUTLINE.md)
 
 [FRE-EDIT.BREACHAT-01](../artifacts/FRE/EDIT.BREACHAT.md)
 

@@ -550,8 +550,9 @@ schema.
 These test cases verify that an author writes an artifact without markup
 outside its body: its attributes and links chosen in forms, its body in rich
 content, with offers for references, and each breach shown while the
-artifact is edited. They also verify that reqman writes each edit in its
-place in the LaTeX sources.
+artifact is edited. They also verify that an author chooses where each
+artifact stands, and that reqman writes each edit in its place in the LaTeX
+sources.
 
 \begin{requirement}{TC-EDIT.ARTIFACT-02}[draft][verify]{Writing an artifact}
 \textbf{Method:} acceptance.
@@ -620,6 +621,40 @@ meets, and an older artifact of another type beside it.
 \end{enumerate}
 
 \verify{UC-EDIT.RELATE-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.ARRANGE-01}[draft][verify]{Putting artifacts in their place}
+\textbf{Method:} acceptance; client, for the outline.
+
+\textbf{Setup:} a specification that has just been begun: its chapters, one
+of which inputs its sections from a file of their own, and two artifacts of
+one type, in the last chapter.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Main flow, steps 1 to 3: in the outline, start an artifact from the
+    empty chapter that inputs its sections. Expect the first type of the
+    project proposed, and that chapter as its place. Save it, and expect it
+    under that chapter in the outline.
+  \item Main flow, step 4: start an artifact, not from a chapter, and give it a
+    type that the specification has no artifact of. Expect reqman to ask for
+    its section, and no file written without one. Choose a section, save the
+    artifact, and expect it there.
+  \item Main flow, step 5: drag one artifact of the last chapter to a place
+    between two artifacts of another chapter. Expect the place marked as it is
+    dragged, then the artifact there, with its identifier, its text and the
+    references to it as they were.
+  \item First alternative flow: on a touch screen, and then with the keyboard
+    alone, choose in the panel of the other artifact to move it, then a section
+    and a place in it. Expect the artifact there.
+  \item Second alternative flow: drag an artifact, and press Escape. Expect no
+    file changed.
+  \item Third alternative flow: undo the last move. Expect the files byte for
+    byte as they were before it.
+\end{enumerate}
+
+\verify{UC-EDIT.ARRANGE-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -808,13 +843,13 @@ bodies.
 \begin{enumerate}
   \item Write each artifact of both specifications back as it was read.
     Expect every file byte for byte as it was
-    (\reqref{FDS-EDIT.INPLACE-02}).
+    (\reqref{FDS-EDIT.INPLACE-03}).
   \item In turn, alter an artifact's status, a word of its title, a line of
     its body, the target of a relationship and the note of an obligation.
     Expect only the passage that states it changed and, for the title and
     the body, the artifact's version and the references to it
     (\reqref{FRE-EDIT.INPLACE-01}). Take each edit back, and expect the
-    files' first bytes (\reqref{FDS-EDIT.INPLACE-02}).
+    files' first bytes (\reqref{FDS-EDIT.INPLACE-03}).
   \item In both specifications, add a relationship, an obligation with a
     long note, and an artifact. Expect each laid out as most of that
     specification: the order of its statements, the blank line between them,
@@ -827,7 +862,7 @@ bodies.
     back what was written (\reqref{FRE-EDIT.BROKEN-01}). Give an artifact, in
     turn, a status, a stereotype, a kind of relationship and an identifier
     that hold a brace and an input, and expect each edit refused
-    (\reqref{FDS-EDIT.INPLACE-02}).
+    (\reqref{FDS-EDIT.INPLACE-03}).
   \item Write a macro that the document does not define. Expect a doubt
     shown, and the edit written. Then give an artifact a construct of step 4
     by hand, and alter its status. Expect the edit written
@@ -835,15 +870,15 @@ bodies.
   \item Edit an artifact whose body changes in its file meanwhile. Expect
     the edit refused, with the current text beside the author's. Edit it
     while another artifact of the same file changes there. Expect the edit
-    written, and the other change kept (\reqref{FDS-EDIT.INPLACE-02}).
+    written, and the other change kept (\reqref{FDS-EDIT.INPLACE-03}).
   \item Make an edit that changes two files, of which one cannot be written.
-    Expect both as they were (\reqref{FDS-EDIT.INPLACE-02}).
+    Expect both as they were (\reqref{FDS-EDIT.INPLACE-03}).
 \end{enumerate}
 
 \verify{FRE-EDIT.INPLACE-01}
 \verify{FRE-EDIT.ADDITIONS-01}
 \verify{FRE-EDIT.BROKEN-01}
-\verify{FDS-EDIT.INPLACE-02}
+\verify{FDS-EDIT.INPLACE-03}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -885,7 +920,7 @@ that draws.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-EDIT.PROPOSE-01}[draft][verify]{Proposals and effects of an edit}
+\begin{requirement}{TC-EDIT.PROPOSE-02}[draft][verify]{Proposals and effects of an edit}
 \textbf{Method:} crate tests of the front end; client, for the line drawn on
 the graph; API, for the effects.
 
@@ -895,24 +930,86 @@ the graph; API, for the effects.
     requirement and a design, in either order. Expect the design proposed as
     the source of a satisfy relationship (\reqref{FRE-EDIT.ONGRAPH-01}).
   \item Join two artifacts that are joined that way already. Expect no second
-    relationship, and a message that says so (\reqref{FDS-EDIT.PROPOSE-01}).
+    relationship, and a message that says so (\reqref{FDS-EDIT.PROPOSE-02}).
   \item Start an artifact from an obligation that names a type, from one that
     names an artifact, and from a type chosen among those offered. Expect the
     type, the relationship, the SUBID, the obligations and the place that the
-    design gives (\reqref{FRE-EDIT.STARTED-01},
-    \reqref{FDS-EDIT.PROPOSE-01}).
+    design gives (\reqref{FRE-EDIT.STARTED-02},
+    \reqref{FDS-EDIT.PROPOSE-02}).
   \item Start one where an artifact of its type has the SUBID already. Expect
-    the domain alone (\reqref{FDS-EDIT.PROPOSE-01}).
+    the domain alone (\reqref{FDS-EDIT.PROPOSE-02}).
   \item Alter the body of an artifact to which two others refer, in two files,
     so that the edit settles one breach and brings in another. Expect the next
     version, two references in two files, one breach settled and one brought in,
     all before the edit is saved (\reqref{FRE-EDIT.EFFECT-01}).
+  \item Start an artifact of a type that the specification has none of. Expect
+    neither obligations nor a place (\reqref{FRE-EDIT.STARTED-02}). Give
+    another new artifact the type and the domain of artifacts of another
+    section. Expect its place after the last of them. Choose its place, change
+    its type, and expect the place to stay (\reqref{FDS-EDIT.PROPOSE-02}).
 \end{enumerate}
 
 \verify{FRE-EDIT.ONGRAPH-01}
-\verify{FRE-EDIT.STARTED-01}
+\verify{FRE-EDIT.STARTED-02}
 \verify{FRE-EDIT.EFFECT-01}
-\verify{FDS-EDIT.PROPOSE-01}
+\verify{FDS-EDIT.PROPOSE-02}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.PLACE-01}[draft][verify]{Placing and moving artifacts}
+\textbf{Method:} crate tests of the core library and of the front end; API,
+for the steps that write files; client, for the outline.
+
+\textbf{Setup:} this specification, and a small one whose chapters differ: one
+holds text, one sections alone, one inputs its sections from a file of their
+own, one is empty, and one inputs a figure into its text.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item In both specifications, add an artifact at the end of the text of each
+    section in turn. Expect it in that section, after the artifacts that stand
+    there, and no other line changed (\reqref{FRE-EDIT.PLACE-01},
+    \reqref{FDS-EDIT.ARRANGE-01}). Add one before, and one after, an artifact
+    that has a comment above it. Expect the comment still right above that
+    artifact (\reqref{FDS-EDIT.ARRANGE-01}).
+  \item Save a new artifact of a type that the specification has none of,
+    without a place. Expect it refused, and the question which section it goes
+    to (\reqref{FRE-EDIT.NOPLACE-01}). Save one at the end of a section, and one
+    after an artifact, that are gone from the files. Expect each refused, at the
+    field of the place, and no file changed (\reqref{FDS-EDIT.ARRANGE-01}).
+  \item Start an artifact from a section that holds artifacts, from an empty
+    one beside it, from the chapter around both, and from a chapter that holds
+    none. Expect the section as its place each time; the type of most artifacts
+    in the first section, in the second and in the third case that of most
+    around it, and in the last the first type of the project; and a domain in
+    the first case alone (\reqref{FRE-EDIT.INSECTION-01}).
+  \item For a new artifact and for one that moves, read the places offered.
+    Expect every section of the document, and in each its end, the place before
+    its first artifact and the one after each. For the artifact that moves,
+    expect none beside itself, and none beside another where it stands already
+    (\reqref{FDS-EDIT.ARRANGE-01}).
+  \item Move artifacts within a section, to another section and to another
+    file, some with comments above them and at their ends. Expect each at its
+    new place, its lines and comments byte for byte as they were, and no other
+    line changed but blank ones (\reqref{FRE-EDIT.MOVE-01}).
+  \item After each move, expect the identifier and the references to it as they
+    were (\reqref{FRE-EDIT.MOVE-01}). Undo the move, and expect the files'
+    first bytes. Move an artifact to where it stands, and expect no file
+    written, and a message that says so (\reqref{FDS-EDIT.ARRANGE-01}).
+  \item In the outline, drag an artifact to a place between two others, to the
+    title of a section, to a place that shows only once the list has scrolled,
+    and into a section that is closed. Expect each place marked, and the
+    artifact there once it is let go of (\reqref{FRE-EDIT.INOUTLINE-01}). Press
+    it and let go without moving. Expect it displayed, and no file changed
+    (\reqref{FDS-EDIT.ARRANGE-01}).
+\end{enumerate}
+
+\verify{FRE-EDIT.PLACE-01}
+\verify{FRE-EDIT.NOPLACE-01}
+\verify{FRE-EDIT.INSECTION-01}
+\verify{FRE-EDIT.MOVE-01}
+\verify{FRE-EDIT.INOUTLINE-01}
+\verify{FDS-EDIT.ARRANGE-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -1872,7 +1969,7 @@ the front end, for the addresses.
 \verify{FRE-VIEW.KEYS-01}
 \verify{FRE-VIEW.LARGE-01}
 \verify{FRE-CHECK.GOTO-01}
-\verify{SDS-VIEW.WORKSPACE-02}
+\verify{SDS-VIEW.WORKSPACE-03}
 \verify{FDS-VIEW.NAVIGATE-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}

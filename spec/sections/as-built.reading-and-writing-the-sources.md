@@ -27,7 +27,6 @@ title: Reading and Writing the Sources
       \- parse\_file(path): Result<(), String> \\
       \- parse\_text(text, file, base\_line) \\
       \- requirement(text, begin, file, line\_of) \\
-      \- resolve(name): String \\
     \end{umlclass}
     \begin{umlclass}{imported}{6.4, -3.6}{struct}{import}{Imported}
       \+ unknown: BTreeSet<String> \\
@@ -98,7 +97,7 @@ title: Reading and Writing the Sources
 
 *Figure: Classes: the import of the LaTeX sources.*
 
-**Writing.** [The module `source`](as-built.reading-and-writing-the-sources.md) knows where each part of an artifact stands in its file (`Found`). It replaces the parts that an edit alters, and leaves every other byte as it is. What it adds follows the way in which the file is written (`Layout`): the indentation, the order of the macros, and the folding of long lines.
+**Writing.** [The module `source`](as-built.reading-and-writing-the-sources.md) knows where each part of an artifact stands in its file (`Found`). It replaces the parts that an edit alters, and leaves every other byte as it is. What it adds follows the way in which the file is written (`Layout`): the indentation, the order of the macros, and the folding of long lines. The module `arrange` says where in the files an artifact can go: at the end of a section's text (`section_ends()`), or beside another artifact (`before()`, `after()`). It moves an artifact there by its lines, within a file (`shift()`) or into another (`transfer()`).
 
 ```latex
 \begin{figure}[H]
@@ -111,7 +110,6 @@ title: Reading and Writing the Sources
       \+ remove(text, found) \\
       \+ rename(text, successor) \\
       \+ lint(body): Vec<Lint> \\
-      \+ section\_ends(text) \\
       \+ mask\_comments(text): String \\
       \dots \\
     \end{umlclass}
@@ -147,7 +145,14 @@ title: Reading and Writing the Sources
       \+ message: String \\
       \+ breaks: bool \\
     \end{umlclass}
-    \begin{umlclass}{placed}{13, 0}{struct}{import::source}{Placed}
+    \begin{umlclass}{arrange}{13, 0}{module}{import}{arrange}
+      \+ section\_ends(main, files) \\
+      \+ before(text, found) \\
+      \+ after(text, found) \\
+      \+ shift(text, found, at) \\
+      \+ transfer(from, found, to, at) \\
+    \end{umlclass}
+    \begin{umlclass}{placed}{13, -3.4}{struct}{import::source}{Placed}
       \- span: Range<usize> \\
       \- at: Range<usize> \\
     \end{umlclass}
@@ -167,7 +172,8 @@ title: Reading and Writing the Sources
     \umluses{source}{right=18mm}{found}{finds}
     \umluses{source}{down=16mm}{layout}{follows}
     \umlhas{found}{down=20mm}{parts}{parts}
-    \umlhas{found}{right=8mm}{placed}{statements *}
+    \umlhas{found}{right=36mm}{placed}{statements *}
+    \umluses{arrange}{left=12mm}{found}{moves}
     \umlhas{placed}{down=16mm}{statement}{statement}
     \umlhas{parts}{down=26mm}{statement}{statements *}
     \umluses{statement}{left=10mm}{group}{group()}

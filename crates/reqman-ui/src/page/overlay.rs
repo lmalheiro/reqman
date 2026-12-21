@@ -354,7 +354,7 @@ pub fn CardMenu(menu: Menu) -> impl IntoView {
     };
     let writes = ix.writes();
     let key = || a.key.clone();
-    let (edit, focus, around, relate, copied) = (key(), key(), key(), key(), a.id.clone());
+    let (edit, focus, around, relate, place, copied) = (key(), key(), key(), key(), key(), a.id.clone());
     let expanded = store.expanded.with_untracked(|e| e.contains(&a.key));
     let more = store.view.with_untracked(|v| match v {
         Shape::Artifacts(v) => {
@@ -407,6 +407,13 @@ pub fn CardMenu(menu: Menu) -> impl IntoView {
             {item("target", "Centre the graph on it".into(), "F", Box::new(move || store.focus(&focus)))}
             {neighbours}
             {writes.then(|| item("link", "Relate it to…".into(), "", Box::new(move || store.relate_to(&relate))))}
+            {writes
+                .then(|| item(
+                    "move",
+                    "Move it in the document…".into(),
+                    "M",
+                    Box::new(move || store.ask_place(&place)),
+                ))}
             {item("copy", "Copy its identifier".into(), "", Box::new(move || store.copy(&copied)))}
             {writes
                 .then(|| {

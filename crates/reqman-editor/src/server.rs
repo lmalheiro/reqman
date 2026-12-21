@@ -153,6 +153,7 @@ enum Call {
     Check,
     Save,
     Delete,
+    Move,
     Undo,
     Redo,
 }
@@ -169,6 +170,7 @@ impl Call {
             ("POST", "check") => Call::Check,
             ("POST", "save") => Call::Save,
             ("POST", "delete") => Call::Delete,
+            ("POST", "move") => Call::Move,
             ("POST", "undo") => Call::Undo,
             ("POST", "redo") => Call::Redo,
             _ => return None,
@@ -183,7 +185,7 @@ impl Call {
             Call::Spec { .. } | Call::Revision | Call::Artifact(_) | Call::Section(_) | Call::Drawing => {
                 Permission::Read
             }
-            Call::Check | Call::Save | Call::Delete | Call::Undo | Call::Redo => Permission::Write,
+            Call::Check | Call::Save | Call::Delete | Call::Move | Call::Undo | Call::Redo => Permission::Write,
         }
     }
 }
@@ -406,6 +408,7 @@ impl Server {
             Call::Check => with(body, |d| reply(self.session(user).check(&d))),
             Call::Save => with(body, |d| self.wrote(user, self.session(user).save(&d))),
             Call::Delete => with(body, |d| self.wrote(user, self.session(user).delete(&d))),
+            Call::Move => with(body, |d| self.wrote(user, self.session(user).arrange(&d))),
             Call::Undo => self.wrote(user, self.session(user).step_back(false)),
             Call::Redo => self.wrote(user, self.session(user).step_back(true)),
         }

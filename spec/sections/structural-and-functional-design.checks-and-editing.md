@@ -2,7 +2,7 @@
 title: Checks and Editing
 ---
 
-These designs give the registry of rules, the diagnostics that the rules yield, and the index that a client holds to check edits. Then come the flows that run the checks: in the service, in continuous integration, over the ranges of parameters, and in the editor as the user types. The last one writes an edit into the sources.
+These designs give the registry of rules, the diagnostics that the rules yield, and the index that a client holds to check edits. Then come the flows that run the checks: in the service, in continuous integration, over the ranges of parameters, and in the editor as the user types. The last ones write an edit into the sources, draw the diagram that an author is writing, propose what a new artifact starts with, place and move artifacts, and keep and undo edits.
 
 [SDS-CHECK.REGISTRY-02](../artifacts/SDS/CHECK.REGISTRY.md)
 
@@ -18,10 +18,12 @@ These designs give the registry of rules, the diagnostics that the rules yield, 
 
 [FDS-EDIT.VALIDATE-03](../artifacts/FDS/EDIT.VALIDATE.md)
 
-[FDS-EDIT.INPLACE-02](../artifacts/FDS/EDIT.INPLACE.md)
+[FDS-EDIT.INPLACE-03](../artifacts/FDS/EDIT.INPLACE.md)
 
 [FDS-EDIT.PREVIEW-01](../artifacts/FDS/EDIT.PREVIEW.md)
 
-[FDS-EDIT.PROPOSE-01](../artifacts/FDS/EDIT.PROPOSE.md)
+[FDS-EDIT.PROPOSE-02](../artifacts/FDS/EDIT.PROPOSE.md)
+
+[FDS-EDIT.ARRANGE-01](../artifacts/FDS/EDIT.ARRANGE.md)
 
 [FDS-EDIT.KEEP-01](../artifacts/FDS/EDIT.KEEP.md)

@@ -94,8 +94,6 @@ pub struct SectionInfo {
     pub artifacts: Vec<String>,
     /// Whether it holds text of its own.
     pub prose: bool,
-    /// Whether an artifact can be added to it.
-    pub open: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -194,6 +192,8 @@ pub enum Field {
     Obligation(usize),
     Obligations,
     Terminal,
+    /// Where a new artifact goes in the document.
+    Place,
     #[default]
     Whole,
 }
@@ -263,7 +263,7 @@ pub struct Draft {
     pub terminal: Option<Words>,
     /// In LaTeX.
     pub body: String,
-    /// Where a new artifact goes.
+    /// Where a new artifact goes. None as long as nobody has said so.
     pub place: Option<Place>,
 }
 
@@ -277,7 +277,9 @@ pub struct DraftObligation {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Place {
-    /// After the artifact of this key.
+    /// Right before the artifact of this key.
+    Before(String),
+    /// Right after the artifact of this key.
     After(String),
     /// At the end of this section.
     In(String),
@@ -431,6 +433,13 @@ pub struct Saved {
 pub struct Delete {
     pub key: String,
     pub stamp: String,
+}
+
+/// An artifact goes to another place of the document.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Move {
+    pub key: String,
+    pub to: Place,
 }
 
 /// Why a request was refused.

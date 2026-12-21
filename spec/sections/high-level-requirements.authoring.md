@@ -10,6 +10,8 @@ title: Authoring
 
 [HLR-EDIT.REFERENCE-01](../artifacts/HLR/EDIT.REFERENCE.md)
 
+[HLR-EDIT.PLACE-01](../artifacts/HLR/EDIT.PLACE.md)
+
 [HLR-EDIT.PREVIEW-01](../artifacts/HLR/EDIT.PREVIEW.md)
 
 [HLR-EDIT.KEPT-01](../artifacts/HLR/EDIT.KEPT.md)
