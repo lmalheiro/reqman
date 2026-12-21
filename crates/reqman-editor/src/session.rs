@@ -15,7 +15,7 @@
 
 use crate::overview::Overview;
 use crate::problems::{self, Placed};
-use crate::{drawing, text};
+use crate::{drawing, pdf, text};
 use reqman_api as api;
 use reqman_core::check::{self, Diagnostic, Input, Place, Report};
 use reqman_core::cite::Citation;
@@ -569,7 +569,14 @@ impl Session {
 
     /// What tells a page whether its index is this one.
     pub fn now(&self) -> api::Now {
-        api::Now { revision: self.revision, user: self.user.clone() }
+        api::Now { revision: self.revision, user: self.user.clone(), pdf: self.pdf() }
+    }
+
+    /// The PDF that LaTeX made of the specification, if there is one, and
+    /// whether it is as new as the files are.
+    fn pdf(&self) -> Option<api::Pdf> {
+        let written = |f: &String| self.seen.get(&self.root.join(f)).copied().flatten().map(|(at, _)| at);
+        pdf::look(&self.root.join(&self.main), self.now.files.keys().filter_map(written).max())
     }
 
     pub fn trouble(&self) -> Option<&str> {
@@ -729,6 +736,7 @@ impl Session {
             problems: others,
             undo: self.last(&self.undo).map(|i| self.undo[i].label.clone()),
             redo: self.last(&self.redo).map(|i| self.redo[i].label.clone()),
+            pdf: self.pdf(),
         }
     }
 

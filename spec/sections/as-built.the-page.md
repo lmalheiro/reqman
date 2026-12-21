@@ -55,6 +55,7 @@ title: The Page
     \begin{umlclass}{store}{0, 0}{struct}{ui::page::store}{Store}
       \+ loaded: RwSignal<bool> \\
       \+ away: RwSignal<Option<Failure>> \\
+      \+ pdf: RwSignal<Option<Pdf>> \\
       \+ filter: RwSignal<Filter> \\
       \+ view: Memo<Shape> \\
       \+ matches: Memo<Arc<Vec<Match>>> \\
@@ -67,6 +68,7 @@ title: The Page
       \umlops
       \+ load() \\
       \+ poll() \\
+      \+ download() \\
       \- take(spec) \\
       \+ go(route) \\
       \+ show(key) \\

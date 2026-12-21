@@ -33,6 +33,7 @@ web-sys = { workspace = true, features = [
     "FocusOptions",
     "Headers",
     "History",
+    "HtmlAnchorElement",
     "HtmlCanvasElement",
     "MediaQueryList",
     "MediaQueryListEvent",

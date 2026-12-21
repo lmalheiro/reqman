@@ -12,6 +12,7 @@ pub mod confine;
 pub mod drawing;
 pub mod http;
 pub mod overview;
+pub mod pdf;
 pub mod problems;
 pub mod server;
 pub mod session;

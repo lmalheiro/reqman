@@ -1,8 +1,8 @@
 //! What the page knows, and what its user can do: one set of signals that
 //! every part of the page reads, and the actions that change them.
 
-// IMP-UI.SHARE-01: satisfy FDS-TENANT.ENTRY-01 step 7: no edit offered to a reader, the role asked for again, and the unsaved edits of each user kept apart; navigator.rs shows who is signed in
-// IMP-UI.WORKSPACE-01: satisfy SDS-VIEW.WORKSPACE-03 the store; the address is in route.rs, the list and the bar at the top in navigator.rs, the outline in outline.rs, the middle in graph.rs, overlay.rs and drawing.rs, the panel in reader.rs and editor.rs, and the bar of a narrow window and the keys in mod.rs
+// IMP-UI.SHARE-01: satisfy FDS-TENANT.ENTRY-02 step 7: no edit offered to a reader, the role asked for again, and the unsaved edits of each user kept apart; navigator.rs shows who is signed in
+// IMP-UI.WORKSPACE-01: satisfy SDS-VIEW.WORKSPACE-04 the store; the address is in route.rs, the list and the bar at the top in navigator.rs, the outline in outline.rs, the middle in graph.rs, overlay.rs and drawing.rs, the panel in reader.rs and editor.rs, and the bar of a narrow window and the keys in mod.rs
 // IMP-UI.STEPS-01: satisfy FDS-VIEW.RETURN-01 going back and forth, and keeping the pins; places.rs notes the history and holds the pins, and navigator.rs and pins.rs show them
 // IMP-UI.NAVIGATE-01: satisfy FDS-VIEW.NAVIGATE-01 steps 1 to 4, 6 and 7, and the failures; step 5 is in scene.rs and graph.rs
 // IMP-UI.KEEP-01: satisfy FDS-EDIT.KEEP-01 the keeping; the undoing is in the session of reqman-editor
@@ -17,12 +17,14 @@ use crate::starts;
 use crate::view::{self, Domains, Filter, View};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use reqman_api::{Checked, Delete, Document, Draft, Field, Link, Move, Now, Problem, Refusal, Save, Saved, Spec, User};
+use reqman_api::{
+    Checked, Delete, Document, Draft, Field, Link, Move, Now, Pdf, Problem, Refusal, Save, Saved, Spec, User,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
-use wasm_bindgen::JsValue;
+use wasm_bindgen::{JsCast, JsValue};
 
 #[derive(Clone, Copy)]
 pub struct Store {
@@ -32,6 +34,10 @@ pub struct Store {
     pub loaded: RwSignal<bool>,
     /// Why the server has nothing to say to this page, if it has not.
     pub away: RwSignal<Option<Failure>>,
+    /// The PDF that LaTeX made of it, if there is one, and whether the page
+    /// is fetching it.
+    pub pdf: RwSignal<Option<Pdf>>,
+    pub fetching: RwSignal<bool>,
 
     pub route: RwSignal<Route>,
     /// The notes of the browser's history.
@@ -314,6 +320,25 @@ pub fn keep(name: &str, value: &str) {
     }
 }
 
+/// Has the browser save a file, as it does with one that a link offers.
+fn save_as(file: &web_sys::Blob, name: &str) {
+    let Ok(address) = web_sys::Url::create_object_url_with_blob(file) else { return };
+    if let (Ok(link), Some(body)) = (document().create_element("a"), document().body()) {
+        let link: web_sys::HtmlAnchorElement = link.unchecked_into();
+        link.set_href(&address);
+        link.set_download(name);
+        // Some browsers follow only what is in the page.
+        let _ = body.append_child(&link);
+        link.click();
+        link.remove();
+    }
+    // The browser reads it after this.
+    let gone = move || {
+        let _ = web_sys::Url::revoke_object_url(&address);
+    };
+    set_timeout(gone, Duration::from_secs(60));
+}
+
 pub fn store() -> Store {
     expect_context::<Store>()
 }
@@ -364,6 +389,8 @@ impl Store {
             index,
             loaded: RwSignal::new(false),
             away: RwSignal::new(None),
+            pdf: RwSignal::new(None),
+            fetching: RwSignal::new(false),
             route,
             trail: RwSignal::new(trail),
             stepping: StoredValue::new(false),
@@ -773,6 +800,7 @@ impl Store {
             match net::get::<Now>("revision").await {
                 Ok(now) => {
                     self.found();
+                    self.knows_pdf(&now.pdf);
                     let ix = self.now();
                     let name = |u: &Option<User>| u.as_ref().map(|u| u.name.clone());
                     if self.loaded.get_untracked() && name(&now.user) != name(&ix.spec.user) {
@@ -784,6 +812,29 @@ impl Store {
                     }
                 }
                 Err(e) => self.lost(e),
+            }
+        });
+    }
+
+    fn knows_pdf(self, pdf: &Option<Pdf>) {
+        if self.pdf.with_untracked(|p| p != pdf) {
+            self.pdf.set(pdf.clone());
+        }
+    }
+
+    /// Fetches the PDF, and has the browser save it.
+    pub fn download(self) {
+        let Some(pdf) = self.pdf.get_untracked() else { return };
+        if self.fetching.get_untracked() {
+            return;
+        }
+        self.fetching.set(true);
+        spawn_local(async move {
+            let got = net::file("pdf").await;
+            self.fetching.set(false);
+            match got {
+                Ok(file) => save_as(&file, &pdf.name),
+                Err(e) => self.failed(&e),
             }
         });
     }
@@ -827,6 +878,7 @@ impl Store {
         self.found();
         document().set_title(&format!("{} · reqman", spec.title));
         let wrote = self.loaded.get_untracked().then(|| self.now().writes());
+        self.knows_pdf(&spec.pdf);
         self.index.set(Arc::new(Index::new(spec)));
         if wrote.is_none() {
             self.pins.set(kept(&self.shelf_of("pins")).map(|t| Pins::read(&t)).unwrap_or_default());

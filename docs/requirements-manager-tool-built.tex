@@ -122,8 +122,8 @@ Crate & Modules & What it holds \\
 \endhead
 \texttt{reqman-core} & \texttt{model}, \texttt{ident}, \texttt{state}, \texttt{format}, \texttt{rules}, \texttt{check}, \texttt{marks}, \texttt{impact}, \texttt{edits}, \texttt{cite}, \texttt{records}, \texttt{diff}, \texttt{render} & The model, its files and its rules, and every computation over them (\reqref{SDS-MODEL.CORE-02}, \reqref{SDS-CHECK.REGISTRY-02}, \reqref{SDS-CHECK.DIAGNOSTIC-01}, \reqref{FDS-IMPACT.MARKS-01}, \reqref{FDS-IMPACT.TRAVERSE-01}). \\
 \texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source}, \texttt{arrange} & The LaTeX sources, read as data and edited in place (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-03}, \reqref{FDS-EDIT.ARRANGE-01}). \\
-\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine} & The editor's program: its server, the specification that it has open, and the drawings that LaTeX makes (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-TENANT.ENTRY-01}). \\
-\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-03}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}). \\
+\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{pdf} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, and the PDF that it left (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-TENANT.ENTRY-02}). \\
+\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-04}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}). \\
 \texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
 \texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
 \texttt{reqman-git} & & The history of a repository, read with the program \texttt{git} (\reqref{FDS-INTEROP.MAINLINE-02}). \\
@@ -145,13 +145,15 @@ alone. Its address holds a key that it draws at each start and that the page
 sends with each request, so that no other page of the browser, and no other
 user of the machine, reaches the specification through it. Started with
 \texttt{-{}-share}, it knows people by a session instead, and a proxy of the
-user's answers for it on the internet (\reqref{FDS-TENANT.ENTRY-01}).
+user's answers for it on the internet (\reqref{FDS-TENANT.ENTRY-02}).
 
 LaTeX draws in a temporary directory. On Linux, the kernel holds it to the
 files of the one specification (\reqref{REQ-INTEROP.SANDBOX-01}).
 \texttt{python3} runs the toolchain's own post-processor, which lays out the
 overview of the domains. Where one of these programs is missing, the editor
-shows the source of a diagram instead.
+shows the source of a diagram instead. The PDF of the specification is not the
+editor's work: the user's own build leaves it beside the main file, and the
+editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-01}).
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -171,7 +173,7 @@ shows the source of a diagram instead.
     \umlnode[minimum width=49mm, minimum height=14mm]{git}{8.1, -5.8}{program}{git}{reads the history, for both}
     \umlnode[minimum width=24mm, minimum height=14mm]{chromium}{13.6, -5.8}{program}{chromium}{prints a PDF}
     \umlnode[minimum width=25mm, minimum height=14mm]{temp}{0, -8.8}{files}{temporary}{gone when the\\editor stops}
-    \umlnode[minimum width=131mm, minimum height=14mm]{project}{2.9, -8.8}{files}{the repository}{\texttt{docs/*.tex}, the master; \texttt{spec/}, the copy that the commands read;\\\texttt{reqman.toml}; the code; and \texttt{.git}}
+    \umlnode[minimum width=131mm, minimum height=14mm]{project}{2.9, -8.8}{files}{the repository}{\texttt{docs/*.tex}, the master, and its PDF; \texttt{spec/}, the copy that the commands read;\\\texttt{reqman.toml}; the code; and \texttt{.git}}
     \umlnodes{own}{device}{the user’s machine}{(proxy)(browser)(users)(agent)(editor)(reqman)(latex)(python)(git)(chromium)(temp)(project)}
     \umluses[pos=0.3]{theirs}{--}{theirs.south |- proxy.north}{HTTPS}
     \umluses{proxy}{--}{proxy.south |- editor.north}{HTTP}
@@ -893,6 +895,7 @@ the user who came in and what was refused. A request becomes an
       Revision \\
       Artifact(String) \\
       Section(String) \\
+      Pdf \\
       Drawing \\
       Check \\
       Save \\
@@ -1085,6 +1088,8 @@ written becomes a \texttt{Step}, which can be undone until the program ends.
       \- settle() \\
       \- find\_base(): Option<Base> \\
       \+ spec(): Spec \\
+      \+ now(): Now \\
+      \- pdf(): Option<Pdf> \\
       \+ document(key) \\
       \+ section(name) \\
       \+ check(draft): Answer<Checked> \\
@@ -1170,7 +1175,10 @@ before each edit that it writes, the session looks whether another program has
 changed them, and reads them again if so. While they cannot be read, it shows
 what they said last, and refuses edits
 (\hyperref[fig:built-states-specification]{the states of the open
-specification}).
+specification}). The times of the files also tell whether the PDF beside the
+main file is as new as they are: \texttt{pdf()} looks at it each time that the
+page asks, and the module \texttt{pdf} tells a whole one from one that LaTeX
+has not finished.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1412,12 +1420,14 @@ that is known already comes from memory.
 \section{What the Page and the Program Exchange}
 \label{sec:built-api}
 
-The types of \texttt{reqman-api} are the whole of what the two say to each
-other, as JSON. When it opens, the page asks for
+The types of \texttt{reqman-api} are what the two say to each other, as JSON.
+Only the PDF goes to the page as the file that it is. When it opens, the page
+asks for
 \hyperref[fig:built-api-spec]{the specification}: every artifact with its
 relationships, its obligations and its breaches, and its text to search in.
 Every two seconds it asks for \texttt{Now}, and for the specification again
-once the revision in it has changed.
+once the revision in it has changed. Both name the \texttt{Pdf}, since that
+comes, grows old and goes without a new revision.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1436,6 +1446,15 @@ once the revision in it has changed.
       \+ problems: Vec<Problem> \\
       \+ undo: Option<String> \\
       \+ redo: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{pdf}{5.8, 2.7}{struct}{api}{Pdf}
+      \+ name: String \\
+      \+ built: u64 \\
+    \end{umlclass}
+    \begin{umlclass}{pdfstate}{12, 2.7}{enum}{api}{PdfState}
+      Current \\
+      Behind \\
+      Unfinished \\
     \end{umlclass}
     \begin{umlclass}{now}{0, 0}{struct}{api}{Now}
       \+ revision: u64 \\
@@ -1522,6 +1541,9 @@ once the revision in it has changed.
       File(String, Option<u32>) \\
     \end{umlclass}
     \umlhas{now}{down=10mm}{user}{user 0..1}
+    \umlhas[pos=0.75]{now.north}{|-}{pdf.west}{pdf 0..1}
+    \umlhas{spec}{up=10mm}{pdf}{pdf 0..1}
+    \umlhas{pdf}{right=8mm}{pdfstate}{state}
     \umlhas{spec}{left=32mm}{user}{user 0..1}
     \umlhas{spec}{left=51mm}{type}{types *}
     \umlhas{spec}{right=10mm}{kind}{kinds *}
@@ -1730,6 +1752,7 @@ the \texttt{Pins}, under the specification and the user's name.
     \begin{umlclass}{store}{0, 0}{struct}{ui::page::store}{Store}
       \+ loaded: RwSignal<bool> \\
       \+ away: RwSignal<Option<Failure>> \\
+      \+ pdf: RwSignal<Option<Pdf>> \\
       \+ filter: RwSignal<Filter> \\
       \+ view: Memo<Shape> \\
       \+ matches: Memo<Arc<Vec<Match>>> \\
@@ -1742,6 +1765,7 @@ the \texttt{Pins}, under the specification and the user's name.
       \umlops
       \+ load() \\
       \+ poll() \\
+      \+ download() \\
       \- take(spec) \\
       \+ go(route) \\
       \+ show(key) \\
@@ -2372,7 +2396,7 @@ Design & What it says & What the program does \\
 \reqref{SDS-EDIT.CLIENTINDEX-02} & The index in the client holds no bodies. & It holds the text of each, to search in. \\
 \reqref{ADR-VIEW.GRAPH-01}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.DRAW-01} & WebGL2 draws the graph, and a web worker lays it out. & A two-dimensional canvas draws it, and the page lays it out itself. \\
 \reqref{FDS-VIEW.PICTURE-02} & LaTeX draws diagrams and formulas. & It draws the diagrams. Formulas show as they are written. \\
-\reqref{ADR-VIEW.PUBLISH-02}, \reqref{SDS-VIEW.DOCUMENT-02} & LaTeX sets the PDF, and draws the diagrams of the HTML. & \texttt{reqman publish} writes the HTML from the copy in Markdown, with the diagrams of the bodies as code, and a Chromium prints it. The PDF of this document comes from the toolchain. \\
+\reqref{ADR-VIEW.PUBLISH-02}, \reqref{SDS-VIEW.DOCUMENT-02} & LaTeX sets the PDF, and draws the diagrams of the HTML. & \texttt{reqman publish} writes the HTML from the copy in Markdown, with the diagrams of the bodies as code, and a Chromium prints it. The PDF of this document comes from the toolchain, and the editor offers that one to download. \\
 \reqref{FDS-CHECK.CICHECK-02} & The check of a change keeps the state of its base, and asks the code host for approvals. & It reads both states afresh, and knows nothing of approvals on the code host. \\
 \hline
 \end{xltabular}}

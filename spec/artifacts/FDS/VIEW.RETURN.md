@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-VIEW.RETURN-01
   trace:
-  - SDS-VIEW.WORKSPACE-03
+  - SDS-VIEW.WORKSPACE-04
   - FDS-VIEW.NAVIGATE-01
   - FDS-EDIT.KEEP-01
 coverage:

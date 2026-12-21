@@ -1391,8 +1391,8 @@ change set show both kinds, labelled (\reqref{ADR-MODEL.DIFF-02}).
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Visualisation and Publishing}
 
-These decisions settle how the clients draw graphs, and how reqman
-publishes a specification as a document.
+These decisions settle how the clients draw graphs, how reqman publishes a
+specification as a document, and which PDF a client offers meanwhile.
 
 \begin{requirement}{ADR-VIEW.GRAPH-01}[draft][designConstraint]{Graphs drawn on a WebGL canvas}
 \textbf{Decision:} the front end (\reqref{ADR-ARCH.CLIENTS-01}) draws the
@@ -1654,6 +1654,61 @@ which is what the comparison is there to find.
 \satisfy{FRE-TEST.DOCRESULTS-01}
 \trace{ADR-INTEROP.FORMAT-02}
 \trace{ADR-VIEW.GRAPH-01}
+\reqcover{satisfy}{SDS}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-VIEW.DOWNLOAD-01}[draft][designConstraint]{PDF of the last build offered}
+\textbf{Decision:} on a workstation, a client offers the PDF that LaTeX last
+left beside the main file of the specification. reqman builds none for it.
+\begin{itemize}
+  \item The build stays the user's. They run it themselves, or have their
+    editor for LaTeX run it after each change. reqman looks for what it leaves
+    whenever it looks for changed files.
+  \item The times of the files tell when the PDF was built, and whether a
+    source is newer (\reqref{FRE-VIEW.PDFAGE-01}). The mark with which a PDF
+    ends tells whether LaTeX has finished it
+    (\reqref{FRE-VIEW.PDFNONE-01}).
+  \item The page fetches the PDF as it fetches everything else, and has the
+    browser save it. The offer stands under the list on the left, whatever
+    that shows.
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-VIEW.DOWNLOAD-01}. A project builds its PDF
+with a build file and with programs of its own, such as the predecessor's
+post-processor, in several passes, which take minutes for a large
+specification. Publishing as \reqref{ADR-VIEW.PUBLISH-02} decides, with a
+package of reqman's own and with LaTeX confined, is not there yet.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A build at each download: the PDF would always be as new as the
+    sources, but reqman would run the programs that come with a
+    specification because somebody reads it, outside the sandbox of
+    \reqref{REQ-INTEROP.SANDBOX-01}, and the reader would wait for them.
+  \item A build with what draws the pictures, confined and without the
+    project's programs (\reqref{FDS-VIEW.PICTURE-02}): safe, but the diagrams
+    and the reports that those programs write would be missing, so the
+    document would differ from the one that the project builds.
+  \item A plain link to the PDF: nothing for the page to do, but a link sends
+    no header, so its address would have to hold the key of the service, which
+    the browser would keep in its history and in its list of downloads.
+  \item The page printed by the browser: no PDF to look for, but a page
+    displays one artifact or one section at a time.
+\end{itemize}
+
+\textbf{Consequences:} a reader may be given a PDF that is older than what
+they read, and is told so. The times of the files are all that is compared.
+Git writes a source again when it changes branches, for instance, and the PDF
+then passes for older than it is; a source that is put back with an earlier
+time goes unnoticed. Once reqman publishes documents itself, the offer can
+lead to those.
+
+\satisfy{FRE-VIEW.PDFSENT-01}
+\satisfy{FRE-VIEW.PDFAGE-01}
+\satisfy{FRE-VIEW.PDFNONE-01}
+\trace{ADR-VIEW.PUBLISH-02}
+\trace{ADR-VIEW.WORKSPACE-01}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
 \end{requirement}

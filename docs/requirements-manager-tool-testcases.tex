@@ -1722,9 +1722,9 @@ be met.
 
 These test cases verify the graph views, from the graph of domains down to
 one artifact, their drawing and its pace, the documents that reqman
-publishes, and the passages that LaTeX draws. The client tests read a graph
-from the description that the view keeps for accessibility
-(\reqref{SDS-VIEW.SCENE-01}).
+publishes, the PDF that a client offers, and the passages that LaTeX draws.
+The client tests read a graph from the description that the view keeps for
+accessibility (\reqref{SDS-VIEW.SCENE-01}).
 
 \begin{requirement}{TC-VIEW.EXPLORE-01}[draft][verify]{Exploring a specification}
 \textbf{Method:} acceptance.
@@ -1843,6 +1843,35 @@ which derives from another one.
 \end{enumerate}
 
 \verify{UC-VIEW.PUBLISH-02}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-VIEW.DOWNLOAD-01}[draft][verify]{Taking a specification along}
+\textbf{Method:} acceptance; client, for the display.
+
+\textbf{Setup:} the sample project on a workstation, open in a client, with no
+PDF built.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item First alternative flow: expect the client to say, where it offers the
+    PDF, that there is none yet.
+  \item Main flow, steps 1 and 2: have LaTeX build the PDF. Expect the client
+    to offer it, with the time at which it was built, without a request of its
+    user.
+  \item Main flow, step 3: download the PDF. Expect the file that LaTeX built.
+  \item Main flow, step 4: edit an artifact. Expect the client to say that the
+    files are newer than the PDF.
+  \item Main flow, step 5: have the PDF built again. Expect its new time, and
+    the files said to be newer no longer.
+  \item Second alternative flow: have LaTeX build the PDF of a specification
+    of several hundred pages. Expect the client to say that it is not finished
+    while LaTeX writes it, and to offer it afterwards.
+  \item Third alternative flow: share the editor, and download the PDF as a
+    reader on another machine. Expect the same file.
+\end{enumerate}
+
+\verify{UC-VIEW.DOWNLOAD-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -1969,7 +1998,7 @@ the front end, for the addresses.
 \verify{FRE-VIEW.KEYS-01}
 \verify{FRE-VIEW.LARGE-01}
 \verify{FRE-CHECK.GOTO-01}
-\verify{SDS-VIEW.WORKSPACE-03}
+\verify{SDS-VIEW.WORKSPACE-04}
 \verify{FDS-VIEW.NAVIGATE-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
@@ -2114,6 +2143,48 @@ relationships.
 \verify{FRE-VIEW.DOCSAME-01}
 \verify{SDS-VIEW.DOCUMENT-02}
 \verify{FDS-VIEW.PUBLISH-02}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-VIEW.PDF-01}[draft][verify]{PDF found, dated and sent}
+\textbf{Method:} API; client, in windows 1600 and 320 pixels wide, for the
+last step.
+
+\textbf{Setup:} a small specification of three files, with no PDF.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Load the index. Expect no PDF in it. Request the PDF. Expect a refusal
+    that says that there is none (\reqref{FRE-VIEW.PDFNONE-01}).
+  \item Put beside the main file, under the name of its PDF, an empty file,
+    the beginning of a PDF, and a file that only ends as one does. Expect each
+    unfinished, and a request for it refused with that reason
+    (\reqref{FRE-VIEW.PDFNONE-01}).
+  \item Put a whole PDF there, written after the sources. Expect its name, its
+    time, and that it is current (\reqref{FRE-VIEW.PDFAGE-01}). Request it.
+    Expect its bytes (\reqref{FRE-VIEW.PDFSENT-01}).
+  \item Save an edit, write the PDF again, and alter a source with another
+    program. Expect the PDF behind, current and behind, in turn
+    (\reqref{FRE-VIEW.PDFAGE-01}). Alter the project file and a file of code.
+    Expect no difference (\reqref{FDS-VIEW.DOWNLOAD-01}).
+  \item Write the PDF once more, and take it away. Expect the revision of the
+    specification unchanged (\reqref{FDS-VIEW.DOWNLOAD-01}).
+  \item Request the PDF of a shared specification without a session, and as a
+    reader. Expect a refusal, and the PDF (\reqref{FRE-VIEW.PDFSENT-01}). Put a
+    link in its place, to a PDF outside the main file's directory, and then to
+    one below it. Expect none, and then the PDF
+    (\reqref{FDS-VIEW.DOWNLOAD-01}).
+  \item In a client, turn to each tab of the list, and search. Expect the
+    offer in view each time, with the PDF's day and time, and no part of the
+    page wider than the window (\reqref{SDS-VIEW.WORKSPACE-04}). Download the
+    PDF. Expect no key in the addresses that the browser keeps
+    (\reqref{FDS-VIEW.DOWNLOAD-01}).
+\end{enumerate}
+
+\verify{FRE-VIEW.PDFSENT-01}
+\verify{FRE-VIEW.PDFAGE-01}
+\verify{FRE-VIEW.PDFNONE-01}
+\verify{FDS-VIEW.DOWNLOAD-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -4437,7 +4508,7 @@ directory.
 \begin{enumerate}
   \item Open the service while nobody is on the list, with an address without
     TLS, and on a port that is taken. Expect each refused, with the reason
-    (\reqref{FDS-TENANT.ENTRY-01}).
+    (\reqref{FDS-TENANT.ENTRY-02}).
   \item Without a session, request the page, each of its files, the
     specification's data and a path that does not exist, then the page under
     another host. Expect the page to sign in for the first, the rest refused,
@@ -4447,26 +4518,26 @@ directory.
     but typed in capitals and without hyphens. Expect the first two refused
     with the same answer, and a session from the third. Read the list. Expect
     no password in it, and only the user able to read it
-    (\reqref{FDS-TENANT.ENTRY-01}).
+    (\reqref{FDS-TENANT.ENTRY-02}).
   \item Send the session's cookie without the header of the service's page,
     and send a sign-in from the page of another site. Expect both refused
-    (\reqref{FDS-TENANT.ENTRY-01}).
+    (\reqref{FDS-TENANT.ENTRY-02}).
   \item As a reader and as an author, request each operation, and have a
     diagram of one's own drawn. Expect what the role allows served, and the
     rest refused, with the role that it takes. Exchange the two roles between
     two requests. Expect the second request answered by the new role
-    (\reqref{FDS-TENANT.ENTRY-01}).
+    (\reqref{FDS-TENANT.ENTRY-02}).
   \item End a session in each of the ways that the design lists. Expect the
     next request refused. Make the list unreadable. Expect everybody refused,
     and the reason in the service's output alone
-    (\reqref{FDS-TENANT.ENTRY-01}).
+    (\reqref{FDS-TENANT.ENTRY-02}).
   \item As two authors, save one edit each, then take back the one made
     first, as its author. Expect the other author's edit kept. Read the
     service's output. Expect who saved what, and no password
-    (\reqref{FDS-TENANT.ENTRY-01}).
+    (\reqref{FDS-TENANT.ENTRY-02}).
   \item Hold 60 requests half sent, and send one that declares a terabyte.
     Expect an author served within 3 seconds, and the large request refused
-    (\reqref{FDS-TENANT.ENTRY-01}).
+    (\reqref{FDS-TENANT.ENTRY-02}).
   \item As an author, bring an input of the file outside the specification
     into each field of an artifact, in turn, and draw a passage that embeds
     the file. Expect each refused, the sources as they were, and nothing of
@@ -4474,16 +4545,16 @@ directory.
   \item As an author, save a body that holds HTML, a script, and a link of
     each scheme that browsers know. Open it as a reader, and follow the
     links. Expect the text as it was written, links to web pages and mail
-    addresses alone, and no script run (\reqref{FDS-TENANT.ENTRY-01}).
+    addresses alone, and no script run (\reqref{FDS-TENANT.ENTRY-02}).
   \item Open the page as a reader. Expect no edit offered. Make the reader an
     author, and expect the edits offered without another sign-in. Leave an
     edit unsaved, sign out and have it kept, and sign in under another name,
     then under the first. Expect the edit shown under the first name alone
-    (\reqref{FRE-TENANT.OFFERED-01}, \reqref{FDS-TENANT.ENTRY-01}).
+    (\reqref{FRE-TENANT.OFFERED-01}, \reqref{FDS-TENANT.ENTRY-02}).
 \end{enumerate}
 
 \verify{FRE-TENANT.NAMED-01}
 \verify{REQ-TENANT.REACH-01}
-\verify{FDS-TENANT.ENTRY-01}
+\verify{FDS-TENANT.ENTRY-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}

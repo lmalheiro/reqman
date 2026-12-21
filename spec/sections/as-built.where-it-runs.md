@@ -2,9 +2,9 @@
 title: Where It Runs
 ---
 
-The programs run on the user's own machine, as [the deployment diagram](as-built.where-it-runs.md) shows. The editor is one process for each open specification. It listens on the loopback interface alone. Its address holds a key that it draws at each start and that the page sends with each request, so that no other page of the browser, and no other user of the machine, reaches the specification through it. Started with `--share`, it knows people by a session instead, and a proxy of the user's answers for it on the internet ([FDS-TENANT.ENTRY-01](../artifacts/FDS/TENANT.ENTRY.md)).
+The programs run on the user's own machine, as [the deployment diagram](as-built.where-it-runs.md) shows. The editor is one process for each open specification. It listens on the loopback interface alone. Its address holds a key that it draws at each start and that the page sends with each request, so that no other page of the browser, and no other user of the machine, reaches the specification through it. Started with `--share`, it knows people by a session instead, and a proxy of the user's answers for it on the internet ([FDS-TENANT.ENTRY-02](../artifacts/FDS/TENANT.ENTRY.md)).
 
-LaTeX draws in a temporary directory. On Linux, the kernel holds it to the files of the one specification ([REQ-INTEROP.SANDBOX-01](../artifacts/REQ/INTEROP.SANDBOX.md)). `python3` runs the toolchain's own post-processor, which lays out the overview of the domains. Where one of these programs is missing, the editor shows the source of a diagram instead.
+LaTeX draws in a temporary directory. On Linux, the kernel holds it to the files of the one specification ([REQ-INTEROP.SANDBOX-01](../artifacts/REQ/INTEROP.SANDBOX.md)). `python3` runs the toolchain's own post-processor, which lays out the overview of the domains. Where one of these programs is missing, the editor shows the source of a diagram instead. The PDF of the specification is not the editor's work: the user's own build leaves it beside the main file, and the editor hands it on as it is ([FDS-VIEW.DOWNLOAD-01](../artifacts/FDS/VIEW.DOWNLOAD.md)).
 
 ```latex
 \begin{figure}[H]
@@ -25,7 +25,7 @@ LaTeX draws in a temporary directory. On Linux, the kernel holds it to the files
     \umlnode[minimum width=49mm, minimum height=14mm]{git}{8.1, -5.8}{program}{git}{reads the history, for both}
     \umlnode[minimum width=24mm, minimum height=14mm]{chromium}{13.6, -5.8}{program}{chromium}{prints a PDF}
     \umlnode[minimum width=25mm, minimum height=14mm]{temp}{0, -8.8}{files}{temporary}{gone when the\\editor stops}
-    \umlnode[minimum width=131mm, minimum height=14mm]{project}{2.9, -8.8}{files}{the repository}{\texttt{docs/*.tex}, the master; \texttt{spec/}, the copy that the commands read;\\\texttt{reqman.toml}; the code; and \texttt{.git}}
+    \umlnode[minimum width=131mm, minimum height=14mm]{project}{2.9, -8.8}{files}{the repository}{\texttt{docs/*.tex}, the master, and its PDF; \texttt{spec/}, the copy that the commands read;\\\texttt{reqman.toml}; the code; and \texttt{.git}}
     \umlnodes{own}{device}{the user’s machine}{(proxy)(browser)(users)(agent)(editor)(reqman)(latex)(python)(git)(chromium)(temp)(project)}
     \umluses[pos=0.3]{theirs}{--}{theirs.south |- proxy.north}{HTTPS}
     \umluses{proxy}{--}{proxy.south |- editor.north}{HTTP}

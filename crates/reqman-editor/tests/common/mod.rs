@@ -135,22 +135,32 @@ impl Running {
         TcpStream::connect(self.server.local().strip_prefix("http://").unwrap()).unwrap()
     }
 
-    /// The status of an answer, and all of it.
-    pub fn ask(&self, what: &str, headers: &[(&str, &str)], body: &str) -> (u16, String) {
+    /// Sends a request, whose answer comes back on the connection.
+    pub fn send(&self, what: &str, headers: &[(&str, &str)], body: &str) -> TcpStream {
         let mut stream = self.connect();
         let headers: String = headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
         let length = body.len();
         write!(stream, "{what} HTTP/1.1\r\nConnection: close\r\n{headers}Content-Length: {length}\r\n\r\n{body}")
             .unwrap();
-        answer(stream)
+        stream
+    }
+
+    /// The status of an answer, and all of it.
+    pub fn ask(&self, what: &str, headers: &[(&str, &str)], body: &str) -> (u16, String) {
+        answer(self.send(what, headers, body))
     }
 }
 
-/// What comes back on a connection.
-pub fn answer(mut stream: TcpStream) -> (u16, String) {
+/// The bytes that come back on a connection.
+pub fn bytes(mut stream: TcpStream) -> Vec<u8> {
     let mut answer = Vec::new();
     stream.read_to_end(&mut answer).unwrap();
-    let answer = String::from_utf8_lossy(&answer).into_owned();
+    answer
+}
+
+/// What comes back on a connection.
+pub fn answer(stream: TcpStream) -> (u16, String) {
+    let answer = String::from_utf8_lossy(&bytes(stream)).into_owned();
     let status = answer.split(' ').nth(1).and_then(|s| s.parse().ok()).unwrap_or_default();
     (status, answer)
 }

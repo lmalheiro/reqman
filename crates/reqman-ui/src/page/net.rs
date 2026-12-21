@@ -83,6 +83,20 @@ fn refused(message: String) -> Failure {
 }
 
 async fn call<T: DeserializeOwned>(method: &str, path: &str, body: Option<String>) -> Result<T, Failure> {
+    let answer = text(&send(method, path, body).await?).await?;
+    serde_json::from_str(&answer).map_err(|e| refused(format!("an answer that this page does not know: {e}")))
+}
+
+/// Fetches a file. The server wants a header with each request, which a link
+/// cannot send, and a key in the address of one would stay in the browser's
+/// history.
+pub async fn file(path: &str) -> Result<web_sys::Blob, Failure> {
+    let answer = send("GET", path, None).await?;
+    Ok(JsFuture::from(answer.blob()?).await?.unchecked_into())
+}
+
+/// Asks the server, and takes its answer unless that is a refusal.
+async fn send(method: &str, path: &str, body: Option<String>) -> Result<web_sys::Response, Failure> {
     let headers = web_sys::Headers::new()?;
     headers.set(HEADER, &KEY.with_borrow(Clone::clone))?;
     let init = web_sys::RequestInit::new();
@@ -93,16 +107,18 @@ async fn call<T: DeserializeOwned>(method: &str, path: &str, body: Option<String
     }
     let sent = leptos::prelude::window().fetch_with_str_and_init(&format!("/api/{path}"), &init);
     let response: web_sys::Response = JsFuture::from(sent).await?.unchecked_into();
-    let text = JsFuture::from(response.text()?).await?.as_string().unwrap_or_default();
     if response.ok() {
-        return serde_json::from_str(&text)
-            .map_err(|e| refused(format!("an answer that this page does not know: {e}")));
+        return Ok(response);
     }
-    Err(match serde_json::from_str::<Refusal>(&text) {
+    Err(match serde_json::from_str::<Refusal>(&text(&response).await?) {
         Ok(r) if r.signed_out => Failure::SignedOut,
         Ok(r) => Failure::Refused(r),
         // A proxy in front of the editor answers for it.
         Err(_) if (502..=504).contains(&response.status()) => Failure::Away,
         Err(_) => refused(format!("the server answered {}", response.status())),
     })
+}
+
+async fn text(response: &web_sys::Response) -> Result<String, Failure> {
+    Ok(JsFuture::from(response.text()?).await?.as_string().unwrap_or_default())
 }

@@ -164,7 +164,7 @@ as the drawing, `pdftocairo` makes the SVG, and SyncTeX gives the source line of
 page (`reqman-ui/src/page/drawing.rs`) asks for a drawing by its source, keeps the answers, and shows
 the picture in the text and large in the place of the graph.
 
-The user of the machine can share the editor (`--share`, FDS-TENANT.ENTRY-01): `access.rs` keeps the
+The user of the machine can share the editor (`--share`, FDS-TENANT.ENTRY-02): `access.rs` keeps the
 users, their roles and the sessions, `http.rs` limits what a request may take, and a proxy of the
 user's brings the TLS. The server listens on the loopback interface in any case.
 
@@ -245,6 +245,11 @@ user's brings the TLS. The server listens on the loopback interface in any case.
 - A type's colour follows the order of the `\reqmantype` declarations (`--t0` to `--t8` in
   `assets/style.css`, checked for colour-blind readers in that order). Text never takes it, and a mark
   always has a shape and a word beside its colour (FRE-VIEW.NOCOLOUR-01).
+- The PDF at the foot of the list is the one that the user's own build left beside the main file
+  (`pdf.rs`, FDS-VIEW.DOWNLOAD-01). The editor never runs `latexmk`: that would run the project's own
+  programs. Whether it is whole and as new as the files comes from its last line and from the files'
+  times, goes out with every `Now` and `Spec`, and raises no revision. The page fetches it with
+  `net::file`: a link carries no header, and a key in an address would stay in the browser's history.
 - `assets/codemirror.js` is generated from `codemirror/`. Do not edit it.
 
 ## Build pipeline (spans reqman.sty, latexmkrc and reqman-report.py)

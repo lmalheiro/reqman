@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-VIEW.WORKSPACE-01
   trace:
-  - SDS-VIEW.WORKSPACE-03
+  - SDS-VIEW.WORKSPACE-04
   - FDS-VIEW.DRAW-01
 coverage:
   satisfy:

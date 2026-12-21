@@ -336,6 +336,12 @@ button.row:hover { background: var(--hover); }
 .carried .second { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .naming + .path { margin: 6px 0 0; }
 .modal .naming + .path { margin-top: -2px; }
+/* The PDF at the foot of the pane. What it says stays plain to read while
+   there is nothing to download. */
+.download { flex: none; gap: 5px; padding: 7px 10px 8px; border-top: 1px solid var(--line); border-radius: 0; }
+.row.download .second { white-space: normal; }
+.download:disabled { opacity: 1; }
+.download:disabled .title, .download:disabled .icon { opacity: .5; }
 .group-head { display: flex; align-items: center; gap: 6px; padding: 12px 8px 4px; }
 .group-head h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-head .link { margin-left: auto; font-size: 12px; }

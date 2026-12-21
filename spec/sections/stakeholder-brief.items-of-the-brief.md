@@ -2,7 +2,7 @@
 title: Items of the Brief
 ---
 
-The eleven rows before the last were added to the brief later: the goal on 1 December 2026; on 4 December 2026, the specification as a module of its source project, automated tests of reqman from its bootstrap release on, and test results for every project; and, as the stakeholder worked with reqman's editor, from 18 to 21 December 2026, what it must let its users do: edit and navigate with a graph, preview a diagram, see the parts of a breach, work from a phone over the internet, return to what they read, and put each artifact in its place. The last row lists the requirements this document adds beyond the brief.
+The twelve rows before the last were added to the brief later: the goal on 1 December 2026; on 4 December 2026, the specification as a module of its source project, automated tests of reqman from its bootstrap release on, and test results for every project; and, as the stakeholder worked with reqman's editor, from 18 to 21 December 2026, what it must let its users do: edit and navigate with a graph, preview a diagram, see the parts of a breach, work from a phone over the internet, return to what they read, put each artifact in its place, and download the PDF. The last row lists the requirements this document adds beyond the brief.
 
 | Item of the brief | Answered by |
 | --- | --- |
@@ -32,4 +32,5 @@ The eleven rows before the last were added to the brief later: the goal on 1 Dec
 | Simple authentication and authorisation in the editor, so that it can be opened to the internet and used from a phone | [HLR-TENANT.REMOTE-01](../artifacts/HLR/TENANT.REMOTE.md), [HLR-ARCH.PHONE-01](../artifacts/HLR/ARCH.PHONE.md) |
 | A history of the requirements and sections visited, to go back and forth through, and a small panel of quick references to chosen ones, each with a small cross that removes it, which a button where they are displayed adds | [HLR-VIEW.VISITS-01](../artifacts/HLR/VIEW.VISITS.md), [HLR-VIEW.PINS-01](../artifacts/HLR/VIEW.PINS.md) |
 | A way to tell the editor in which section or chapter a new requirement goes; from the list on the left, high-level requirements added to a section, and requirements moved between sections and chapters | [HLR-EDIT.PLACE-01](../artifacts/HLR/EDIT.PLACE.md), [FRE-EDIT.INSECTION-01](../artifacts/FRE/EDIT.INSECTION.md), [FRE-EDIT.INOUTLINE-01](../artifacts/FRE/EDIT.INOUTLINE.md) |
+| A link in the editor that downloads the PDF | [HLR-VIEW.DOWNLOAD-01](../artifacts/HLR/VIEW.DOWNLOAD.md) |
 | Added beyond the brief | [HLR-MODEL.VERSION-01](../artifacts/HLR/MODEL.VERSION.md), [HLR-MODEL.HISTORY-01](../artifacts/HLR/MODEL.HISTORY.md), [HLR-MODEL.NARRATIVE-01](../artifacts/HLR/MODEL.NARRATIVE.md), [HLR-COLLAB.CHANGESET-01](../artifacts/HLR/COLLAB.CHANGESET.md), [HLR-COLLAB.REVIEW-01](../artifacts/HLR/COLLAB.REVIEW.md), [HLR-INTEROP.VCS-01](../artifacts/HLR/INTEROP.VCS.md), [HLR-VIEW.DOCUMENT-01](../artifacts/HLR/VIEW.DOCUMENT.md) |

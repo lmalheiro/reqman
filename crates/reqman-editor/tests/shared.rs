@@ -122,7 +122,9 @@ fn strangers_see_where_to_sign_in_and_nothing_else() {
     for path in ["/index.html", "/style.css", "/reqman_ui.js", "/reqman_ui_bg.wasm", "/nothing", "/../doc/main.tex"] {
         assert_eq!(s.ask(&format!("GET {path}"), &[], "").0, 401, "{path}");
     }
-    let calls = ["GET /api/spec", "GET /api/revision", "GET /api/artifact/NEED-STORE.KEEP", "POST /api/save"];
+    s.f.write("doc/main.pdf", "%PDF-1.7\nNEED-STORE.KEEP-01\n%%EOF\n");
+    let calls =
+        ["GET /api/spec", "GET /api/revision", "GET /api/artifact/NEED-STORE.KEEP", "GET /api/pdf", "POST /api/save"];
     for cookie in ["", "__Host-reqman=", "__Host-reqman=0123456789abcdef", "reqman=x"] {
         for what in calls {
             let (status, answer) = s.ask(what, &[("Cookie", cookie), (api::HEADER, "none")], "{}");
@@ -195,12 +197,14 @@ fn each_does_what_their_role_allows() {
     let (held, own) = (draw(HELD), draw("\\begin{picture}(9,9)\\end{picture}"));
     let sections = author.spec().sections;
     let section = format!("GET /api/section/{}", sections.iter().find(|s| s.title == "Empty").unwrap().name);
+    s.f.write("doc/main.pdf", "%PDF-1.7\n%%EOF\n");
     for (what, body, reads) in [
         ("GET /api/spec", "", true),
         ("GET /api/spec/fresh", "", true),
         ("GET /api/revision", "", true),
         ("GET /api/artifact/NEED-STORE.KEEP", "", true),
         (section.as_str(), "", true),
+        ("GET /api/pdf", "", true),
         ("POST /api/drawing", held.as_str(), true),
         ("POST /api/drawing", own.as_str(), false),
         ("POST /api/check", "{}", false),
@@ -401,4 +405,30 @@ fn an_author_reaches_no_other_file() {
         }
     }
     assert_eq!(sources(), before);
+}
+
+/// A link in the place of the PDF leads nobody out of the specification.
+#[cfg(unix)]
+#[test]
+fn a_reader_gets_the_specifications_pdf_and_no_other() {
+    use std::os::unix::fs::symlink;
+    let s = Shared::new();
+    let john = s.with("john", Role::Reader);
+    let pdf = |words: &str| format!("%PDF-1.7\n{words}\n%%EOF\n");
+    s.f.write("letter.pdf", &pdf("A letter of this user."));
+    s.f.write("doc/build/main.pdf", &pdf("The specification."));
+    let here = s.f.path().join("doc/main.pdf");
+    for elsewhere in ["../letter.pdf", s.f.path().join("letter.pdf").to_str().unwrap()] {
+        symlink(elsewhere, &here).unwrap();
+        let (status, answer) = john.ask("GET /api/pdf", "");
+        assert!(status == 409 && !answer.contains("letter"), "{answer}");
+        assert_eq!(john.spec().pdf, None);
+        std::fs::remove_file(&here).unwrap();
+    }
+    symlink("build/main.pdf", &here).unwrap();
+    let (status, answer) = john.ask("GET /api/pdf", "");
+    assert!(status == 200 && answer.ends_with(&pdf("The specification.")), "{answer}");
+    // The page learns its name, and not where it lies.
+    let now: api::Now = read(&john.ask("GET /api/revision", "").1);
+    assert_eq!(now.pdf.unwrap().name, "main.pdf");
 }

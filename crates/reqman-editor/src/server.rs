@@ -9,11 +9,12 @@
 //! of that user's, which brings TLS, and sign in: no key is of use any more,
 //! and each request is answered for somebody whose role allows it.
 
-// IMP-EDITOR.SHARE-01: satisfy FDS-TENANT.ENTRY-01 steps 2 to 6, the failures and the last invariant: the page for strangers, and what each request needs
+// IMP-EDITOR.SHARE-01: satisfy FDS-TENANT.ENTRY-02 steps 2 to 6, the failures and the last invariant: the page for strangers, and what each request needs
 
 use crate::access::{Access, Permission, Role, User, is_this_machine};
 use crate::drawing::Drawings;
 use crate::http::{self, Request, Response};
+use crate::pdf;
 use crate::session::{Answer, Session};
 use hyper::body::Bytes;
 use hyper::header::{self, HeaderValue};
@@ -149,6 +150,7 @@ enum Call {
     Revision,
     Artifact(String),
     Section(String),
+    Pdf,
     Drawing,
     Check,
     Save,
@@ -166,6 +168,7 @@ impl Call {
             ("GET", "revision") => Call::Revision,
             ("GET", "artifact") => Call::Artifact(rest.to_string()),
             ("GET", "section") => Call::Section(rest.to_string()),
+            ("GET", "pdf") => Call::Pdf,
             ("POST", "drawing") => Call::Drawing,
             ("POST", "check") => Call::Check,
             ("POST", "save") => Call::Save,
@@ -182,7 +185,7 @@ impl Call {
     /// them apart.
     fn takes(&self) -> Permission {
         match self {
-            Call::Spec { .. } | Call::Revision | Call::Artifact(_) | Call::Section(_) | Call::Drawing => {
+            Call::Spec { .. } | Call::Revision | Call::Artifact(_) | Call::Section(_) | Call::Pdf | Call::Drawing => {
                 Permission::Read
             }
             Call::Check | Call::Save | Call::Delete | Call::Move | Call::Undo | Call::Redo => Permission::Write,
@@ -404,6 +407,18 @@ impl Server {
             }
             Call::Artifact(key) => reply(self.session(user).document(key)),
             Call::Section(name) => reply(self.session(user).section(name)),
+            Call::Pdf => {
+                // The request names no file: there is one PDF. It may be
+                // long, and the session is free while it is read.
+                let main = {
+                    let s = self.session(user);
+                    s.root().join(s.main())
+                };
+                match pdf::read(&main) {
+                    Ok(bytes) => respond(200, "application/pdf", bytes),
+                    Err(why) => refusal(409, &why),
+                }
+            }
             Call::Drawing => with(body, |d| self.draw(user, &d)),
             Call::Check => with(body, |d| reply(self.session(user).check(&d))),
             Call::Save => with(body, |d| self.wrote(user, self.session(user).save(&d))),

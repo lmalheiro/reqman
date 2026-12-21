@@ -363,7 +363,7 @@ user's data directory (\reqref{REQ-ARCH.SINGLE-01}).
 \begin{itemize}
   \item The process listens on the loopback interface only, on a port that
     the system assigns, or on one that the user names for a proxy in front
-    of it (\reqref{FDS-TENANT.ENTRY-01}). It writes the port and a secret,
+    of it (\reqref{FDS-TENANT.ENTRY-02}). It writes the port and a secret,
     drawn at random at each start, to a file in the user's runtime directory
     that only the user can read (\reqref{ADR-TENANT.AUTH-02}).
   \item The desktop client and the reqman program's commands read that file to
@@ -383,7 +383,7 @@ user's data directory (\reqref{REQ-ARCH.SINGLE-01}).
   \item One account, of the user who runs the process. Agents obtain their
     tokens from it as from a service in a cloud. The user may let other
     people in to a specification that is open there
-    (\reqref{FDS-TENANT.ENTRY-01}).
+    (\reqref{FDS-TENANT.ENTRY-02}).
 \end{itemize}
 
 \textbf{Invariants:} every operation of the desktop client applies to a
@@ -1852,7 +1852,7 @@ files their earlier bytes.
 \trace{FDS-EDIT.INPLACE-03}
 \trace{FDS-EDIT.PROPOSE-02}
 \trace{FDS-EDIT.KEEP-01}
-\trace{SDS-VIEW.WORKSPACE-03}
+\trace{SDS-VIEW.WORKSPACE-04}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1874,7 +1874,7 @@ the ones that are (\reqref{ADR-EDIT.KEEP-01}).
   \item An edit leaves the storage once it is saved or discarded. Discarding an
     edit that holds a change takes a confirmation.
   \item Signing out with unsaved edits asks whether the browser keeps them
-    (\reqref{FDS-TENANT.ENTRY-01}).
+    (\reqref{FDS-TENANT.ENTRY-02}).
 \end{enumerate}
 
 \textbf{Undoing:}
@@ -1909,7 +1909,8 @@ it held before. A user undoes their own edits alone.
 
 These designs give the scene that a graph view draws and the structure of a
 published document, then the flows that lay out and draw a graph, that
-publish a document, and that have LaTeX draw a passage.
+publish a document, that download the PDF of the last build, and that have
+LaTeX draw a passage.
 
 \begin{requirement}{SDS-VIEW.SCENE-01}[draft][structuralRequirement]{Scene of a graph view}
 A graph view draws a scene on a canvas through WebGL2
@@ -1953,7 +1954,7 @@ with the shapes of UML (\reqref{SDS-CODE.VIEWKINDS-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-VIEW.WORKSPACE-03}[draft][structuralRequirement]{Parts of a client's page}
+\begin{requirement}{SDS-VIEW.WORKSPACE-04}[draft][structuralRequirement]{Parts of a client's page}
 A client's page is made of parts that read one store
 (\reqref{ADR-VIEW.WORKSPACE-01}). Each change of the specification or of the
 address goes through an action of the store. What only concerns the look of the
@@ -1971,7 +1972,8 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     the notes of the browser's history and the pins
     (\reqref{FDS-VIEW.RETURN-01}), the filters, the search and its matches, the
     unsaved edits, the pictures of the diagrams, the choice that a form waits
-    for, the artifact that a pointer carries, and what the page tells its user.
+    for, the artifact that a pointer carries, the state of the PDF, and what the
+    page tells its user.
   \item The bar at the top: the name of the specification and of its main
     file, the buttons that go back and forth, and the pins
     (\reqref{FDS-VIEW.RETURN-01}); then the buttons that undo and redo a saved
@@ -1982,7 +1984,9 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     is started in a section or dragged to another place
     (\reqref{FDS-EDIT.ARRANGE-01}); the changes, the artifacts new, altered or
     removed since the accepted state and those that they affect; and the
-    breaches, grouped by rule, the ones that fail the check first.
+    breaches, grouped by rule, the ones that fail the check first. At its foot,
+    whatever is above, stands the PDF to download
+    (\reqref{FDS-VIEW.DOWNLOAD-01}).
   \item The middle: the graph (\reqref{SDS-VIEW.SCENE-01}), the same as a
     table, or a diagram shown large.
   \item The panel, on the right: the reader of an artifact or a section, the
@@ -2014,6 +2018,7 @@ page, such as the artifact under the pointer, a part sets in the store itself.
 
 \satisfy{ADR-VIEW.WORKSPACE-01}
 \satisfy{ADR-VIEW.RETURN-01}
+\satisfy{ADR-VIEW.DOWNLOAD-01}
 \satisfy{REQ-ARCH.NARROW-01}
 \satisfy{REQ-ARCH.TOUCH-01}
 \trace{SDS-ARCH.CLIENT-01}
@@ -2136,7 +2141,7 @@ way from everywhere (\reqref{ADR-VIEW.WORKSPACE-01}).
 does not hold, the panel says so, and the rest of the page works.
 
 \satisfy{ADR-VIEW.WORKSPACE-01}
-\trace{SDS-VIEW.WORKSPACE-03}
+\trace{SDS-VIEW.WORKSPACE-04}
 \trace{FDS-VIEW.DRAW-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -2206,7 +2211,7 @@ and the notes of the history as long as its loading.
 forward buttons lead too, a view at a time: the page has one history.
 
 \satisfy{ADR-VIEW.RETURN-01}
-\trace{SDS-VIEW.WORKSPACE-03}
+\trace{SDS-VIEW.WORKSPACE-04}
 \trace{FDS-VIEW.NAVIGATE-01}
 \trace{FDS-EDIT.KEEP-01}
 \reqcover{satisfy}{IMP}
@@ -2248,6 +2253,59 @@ that no passage of the sources is missing from either
 \satisfy{ADR-VIEW.PUBLISH-02}
 \trace{SDS-VIEW.DOCUMENT-02}
 \trace{FDS-VIEW.PICTURE-02}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-VIEW.DOWNLOAD-01}[draft][functionalRequirement]{Downloading the PDF}
+The page of a client on a workstation offers the PDF that LaTeX left beside
+the main file, and fetches it when its user asks for it
+(\reqref{ADR-VIEW.DOWNLOAD-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item The PDF is the file beside the main one that has its name, with the
+    ending \texttt{.pdf}. The service looks at it whenever the page loads the
+    index or asks whether the files have changed
+    (\reqref{FDS-INTEROP.NOTICE-01}), and answers with its name, the time at
+    which it was last written, and its state. The state is unfinished if the
+    file does not begin as a PDF does, or if its last 1024 bytes lack the mark
+    with which a PDF ends. It is behind if a file from which the service read
+    the specification was written after the PDF, and otherwise current.
+  \item The foot of the list on the left, in each of its tabs and during a
+    search, holds a button that downloads the PDF. The words under it give the
+    day and the time at which the PDF was built, by the clock of the reader's
+    machine, and say so if the files are newer
+    (\reqref{FRE-VIEW.PDFAGE-01}).
+  \item When the user selects the button, the page requests the PDF. The
+    request names no file. The service reads the PDF, looks again whether it
+    is whole, and answers with its bytes (\reqref{FRE-VIEW.PDFSENT-01}). It
+    goes on answering other requests meanwhile.
+  \item The page has the browser save what came, under the name of the file.
+    If that takes a while, the words under the button say that the PDF is on
+    its way.
+\end{enumerate}
+
+\textbf{Failures:} while there is no PDF, or an unfinished one, the button is
+disabled, and the words under it say which
+(\reqref{FRE-VIEW.PDFNONE-01}). If that is found only at the request, the
+service refuses it with the same reason, which the page shows.
+
+\textbf{Invariants:}
+\begin{itemize}
+  \item The service runs no program for the PDF, and never writes it.
+  \item It follows no link that leads out of the directory of the main file
+    (\reqref{REQ-TENANT.REACH-01}).
+  \item A PDF that comes, changes or goes does not raise the revision of the
+    specification.
+  \item The request carries the key of the service, or the session, as every
+    other one does, so no address that the browser keeps holds either.
+\end{itemize}
+
+\satisfy{ADR-VIEW.DOWNLOAD-01}
+\trace{SDS-VIEW.WORKSPACE-04}
+\trace{FDS-INTEROP.NOTICE-01}
+\trace{FDS-TENANT.ENTRY-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -3174,7 +3232,7 @@ between requests, a change of role applies from the next request
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-TENANT.ENTRY-01}[draft][functionalRequirement]{Entry to a workstation}
+\begin{requirement}{FDS-TENANT.ENTRY-02}[draft][functionalRequirement]{Entry to a workstation}
 The user of a workstation opens its service to other machines, for one
 specification and for the people whom they name
 (\reqref{ADR-TENANT.PASSWORD-01}).
@@ -3223,10 +3281,13 @@ specification and for the people whom they name
 \end{enumerate}
 
 \textbf{Reach:} the service sends no file but those of its page, which are
-part of the program. An author's edit brings no input into the sources
-(\reqref{FDS-EDIT.INPLACE-03}), so the service reads no file on their behalf
-that it did not read before, and LaTeX is confined. The page is not told in
-which directory of the workstation the files lie.
+part of the program, and the PDF of the specification
+(\reqref{FDS-VIEW.DOWNLOAD-01}). An author's edit brings no input into the
+sources (\reqref{FDS-EDIT.INPLACE-03}), so the service reads no file on their
+behalf that it did not read before, and LaTeX is confined. The page is not
+told in which directory of the workstation the files lie. The PDF is sent as
+it was built, though, and its links to source code name that directory where
+the project's repository is on no code host.
 
 \textbf{Failures:} if the list cannot be read, the service lets nobody in,
 those with a session included. It tells them that it cannot, and the user

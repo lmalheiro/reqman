@@ -9,7 +9,7 @@ relationships:
   - FDS-EDIT.INPLACE-03
   - FDS-EDIT.PROPOSE-02
   - FDS-EDIT.KEEP-01
-  - SDS-VIEW.WORKSPACE-03
+  - SDS-VIEW.WORKSPACE-04
 coverage:
   satisfy:
   - IMP

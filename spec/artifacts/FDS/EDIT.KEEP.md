@@ -21,7 +21,7 @@ The client keeps the edits that are not saved, and the service what undoes the o
 1. Half a second after the last change of an edit, and when the page closes, the client writes all its unsaved edits to the browser's storage. Each holds the artifact's key, what the files said when the edit started, and the edit as it stands. They are kept under the main file's path and, where several people share the service, the user's name.
 2. When the client has loaded the specification, it opens the edits kept for it and for its user again, says how many there are, and lists them. The edit of an artifact that no longer exists becomes a new artifact.
 3. An edit leaves the storage once it is saved or discarded. Discarding an edit that holds a change takes a confirmation.
-4. Signing out with unsaved edits asks whether the browser keeps them ([FDS-TENANT.ENTRY-01](TENANT.ENTRY.md)).
+4. Signing out with unsaved edits asks whether the browser keeps them ([FDS-TENANT.ENTRY-02](TENANT.ENTRY.md)).
 
 **Undoing:**
 

@@ -7,12 +7,14 @@
 // IMP-TEST.PROPOSE-01: satisfy TC-EDIT.PROPOSE-02 partial: step 5, in three tests; steps 1, 3, 4 and 6 are in starts.rs of reqman-ui, and the message of step 2 has no automatic test yet
 // IMP-TEST.INVOLVED-01: satisfy TC-CHECK.INVOLVED-01 partial: step 2, on a small specification; step 1 is in the tests of reqman-core
 // IMP-TEST.NOTICE-01: satisfy TC-INTEROP.NOTICE-01 partial: steps 1 and 3 to 5, on what the session says; step 2 is in the browser
+// IMP-TEST.PDF-01: satisfy TC-VIEW.PDF-01 partial: steps 1 to 5, on what the session says; the requests of steps 1 to 3 are in server.rs, step 6 is in shared.rs, and step 7, in the browser, has no automatic test yet
 
 mod common;
 
 use common::{DESIGNS, Fixture, NEEDS};
-use reqman_api::{self as api, Change, Field, Place, Severity};
+use reqman_api::{self as api, Change, Field, PdfState, Place, Severity};
 use reqman_editor::session::Session;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Edits an artifact and saves it.
 fn edit(s: &mut Session, key: &str, f: impl FnOnce(&mut api::Draft)) -> api::Saved {
@@ -1079,6 +1081,58 @@ fn only_what_says_something_else_is_a_new_revision() {
     assert!(s.refresh());
     assert_eq!(s.revision(), revision + 1);
     assert_eq!(artifact(&s.spec(), "NEED-FIND.WORD").change, Change::None);
+}
+
+#[test]
+fn a_pdf_tells_whether_it_is_as_new_as_the_files() {
+    let f = Fixture::new();
+    let wrote = |path: &str, minutes_ago: u64| {
+        let at = SystemTime::now() - Duration::from_secs(60 * minutes_ago);
+        std::fs::File::options().write(true).open(f.path().join(path)).unwrap().set_modified(at).unwrap();
+        at
+    };
+    for source in ["doc/main.tex", "doc/needs.tex", "doc/designs.tex"] {
+        wrote(source, 30);
+    }
+    let mut s = f.open();
+    let revision = s.revision();
+    let state = |s: &Session| s.now().pdf.unwrap().state;
+    assert_eq!((s.now().pdf, s.spec().pdf), (None, None));
+
+    // LaTeX writes it from its start to its end.
+    for part in ["", "%PD", "%PDF-1.7\n1 0 obj", "%PDF-1.7\n%%EO", "Not one.\n%%EOF\n"] {
+        f.write("doc/main.pdf", part);
+        assert_eq!(state(&s), PdfState::Unfinished, "{part}");
+    }
+    f.write("doc/main.pdf", "%PDF-1.7\n1 0 obj\nstartxref\n9\n%%EOF\n");
+    let at = wrote("doc/main.pdf", 20).duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
+    let pdf = api::Pdf { name: "main.pdf".into(), built: at, state: PdfState::Current };
+    assert_eq!((s.now().pdf, s.spec().pdf), (Some(pdf.clone()), Some(pdf)));
+
+    // What says nothing in it does not make it old.
+    f.write("reqman.toml", "[rules]\n");
+    f.write("src/lib.rs", "// IMPL-STORE-01: satisfy DES-STORE.FILE-01 the one file\n");
+    s.reload();
+    assert_eq!(state(&s), PdfState::Current);
+
+    // An edit does, and so does another program.
+    edit(&mut s, "NEED-FIND.WORD", |d| d.body.push_str(" Fast."));
+    assert_eq!(state(&s), PdfState::Behind);
+    wrote("doc/needs.tex", 10);
+    wrote("doc/main.pdf", 5);
+    s.refresh();
+    assert_eq!(state(&s), PdfState::Current);
+    wrote("doc/designs.tex", 4);
+    s.refresh();
+    assert_eq!(state(&s), PdfState::Behind);
+
+    // A build changes nothing else, and neither does its end.
+    let revision = (revision, s.revision());
+    wrote("doc/main.pdf", 0);
+    assert!(!s.refresh() && s.revision() == revision.1, "{revision:?}");
+    assert_eq!(state(&s), PdfState::Current);
+    std::fs::remove_file(f.path().join("doc/main.pdf")).unwrap();
+    assert_eq!(s.now().pdf, None);
 }
 
 #[test]

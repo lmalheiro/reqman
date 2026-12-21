@@ -46,13 +46,38 @@ pub struct Spec {
     /// undone, in words such as “the edit of ABC-X.Y-01”.
     pub undo: Option<String>,
     pub redo: Option<String>,
+    /// The PDF of the specification, if there is one to download.
+    pub pdf: Option<Pdf>,
 }
 
-/// What the page asks every other second: whether its index still holds.
+/// What the page asks every other second: whether its index still holds. A
+/// PDF comes and goes without a change of the index.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Now {
     pub revision: u64,
     pub user: Option<User>,
+    pub pdf: Option<Pdf>,
+}
+
+/// The PDF that LaTeX made of a specification. The editor makes none.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Pdf {
+    /// The name of its file.
+    pub name: String,
+    /// When LaTeX wrote it, in milliseconds since 1970.
+    pub built: u64,
+    pub state: PdfState,
+}
+
+/// What a PDF is to the files as they are now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PdfState {
+    /// LaTeX wrote it after the last change of a file.
+    Current,
+    /// A file was written after it.
+    Behind,
+    /// It is not whole: LaTeX is at work on it, or stopped before its end.
+    Unfinished,
 }
 
 /// Somebody signed in to an editor that several people share.

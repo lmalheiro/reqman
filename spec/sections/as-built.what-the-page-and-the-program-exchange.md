@@ -2,7 +2,7 @@
 title: What the Page and the Program Exchange
 ---
 
-The types of `reqman-api` are the whole of what the two say to each other, as JSON. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed.
+The types of `reqman-api` are what the two say to each other, as JSON. Only the PDF goes to the page as the file that it is. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed. Both name the `Pdf`, since that comes, grows old and goes without a new revision.
 
 ```latex
 \begin{figure}[H]
@@ -22,6 +22,15 @@ The types of `reqman-api` are the whole of what the two say to each other, as JS
       \+ problems: Vec<Problem> \\
       \+ undo: Option<String> \\
       \+ redo: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{pdf}{5.8, 2.7}{struct}{api}{Pdf}
+      \+ name: String \\
+      \+ built: u64 \\
+    \end{umlclass}
+    \begin{umlclass}{pdfstate}{12, 2.7}{enum}{api}{PdfState}
+      Current \\
+      Behind \\
+      Unfinished \\
     \end{umlclass}
     \begin{umlclass}{now}{0, 0}{struct}{api}{Now}
       \+ revision: u64 \\
@@ -108,6 +117,9 @@ The types of `reqman-api` are the whole of what the two say to each other, as JS
       File(String, Option<u32>) \\
     \end{umlclass}
     \umlhas{now}{down=10mm}{user}{user 0..1}
+    \umlhas[pos=0.75]{now.north}{|-}{pdf.west}{pdf 0..1}
+    \umlhas{spec}{up=10mm}{pdf}{pdf 0..1}
+    \umlhas{pdf}{right=8mm}{pdfstate}{state}
     \umlhas{spec}{left=32mm}{user}{user 0..1}
     \umlhas{spec}{left=51mm}{type}{types *}
     \umlhas{spec}{right=10mm}{kind}{kinds *}

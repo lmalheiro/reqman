@@ -116,11 +116,14 @@ minutes.
   that the edit concerns. It can be undone. The editor commits nothing:
   `git diff` shows what it wrote. It never changes source code: code that
   cites the version before is named in the form.
+- **The PDF** that LaTeX last built can be downloaded at the foot of the list
+  on the left, which says when that was, and whether the files are newer. The
+  editor does not build it: `latexmk` does, run by you or by the LaTeX
+  extension of your code editor, and the page notices a new one by itself.
 
 The text between the artifacts can be read in the editor, but is edited in
 the `.tex` files, and so are the chapters and sections themselves; the editor
-notices when they change. It does not build the PDF and does not regenerate
-`spec/`.
+notices when they change. It does not regenerate `spec/`.
 
 To draw diagrams, the editor runs `pdflatex`, with the packages that the
 document loads, and `pdftocairo` (in `poppler-utils`). The domain overview
@@ -168,8 +171,8 @@ target/release/reqman-editor users add john reader
 target/release/reqman-editor --share https://reqman.example.org
 ```
 
-- **Roles**: a `reader` reads the specification, and an `author` also edits
-  it. `users role NAME ROLE` gives somebody another one.
+- **Roles**: a `reader` reads the specification and downloads its PDF, and an
+  `author` also edits it. `users role NAME ROLE` gives somebody another one.
 - **Passwords** are drawn by the program, which keeps only a digest. Hand each
   one over in private. `users password NAME` draws a new one, and
   `users remove NAME` takes somebody off. Either ends their sessions at once.
@@ -197,6 +200,9 @@ Before you open it to the internet, consider what it leaves to you:
   diagram: those beside the main `.tex` file or below it, and those beside the
   project's LaTeX packages. Hidden files are left out, such as `.env`. Keep no
   other secret there.
+- **The PDF goes out as LaTeX built it.** Where the project has no repository
+  on GitHub or GitLab, its links to source code hold the paths of the files on
+  this machine.
 - **Diagrams need Linux**, with a kernel of version 5.13 or later. Elsewhere
   the system cannot hold LaTeX to its files, and a shared editor shows the
   diagrams' code instead.

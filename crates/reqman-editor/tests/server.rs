@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Fixture, MAIN, NEEDS, Running, answer, read};
+use common::{Fixture, MAIN, NEEDS, Running, answer, bytes, read};
 use reqman_api as api;
 use reqman_editor::server::Server;
 use std::io::{Read, Write};
@@ -132,6 +132,37 @@ fn a_drawing_that_cannot_be_had_says_why() {
     assert!(known.iter().any(|k| reason.starts_with(k)), "{reason}");
     assert_eq!(s.ask("POST /api/drawing", Some(&s.key), "{}").0, 400);
     assert_eq!(s.ask("POST /api/drawing", None, "{}").0, 403);
+}
+
+#[test]
+fn the_pdf_is_sent_as_latex_left_it() {
+    let f = Fixture::new();
+    let s = Own::new(&f);
+    let refused = || {
+        let (status, answer) = s.get("/api/pdf");
+        assert_eq!(status, 409, "{answer}");
+        read::<api::Refusal>(&answer).message
+    };
+    assert_eq!(refused(), "There is no PDF of this specification. LaTeX has to build it first.");
+    f.write("doc/main.pdf", "%PDF-1.7\n1 0 obj");
+    assert_eq!(refused(), "LaTeX has not finished main.pdf. Try again when it has.");
+
+    let mut pdf = b"%PDF-1.7\n%".to_vec();
+    pdf.extend((0..=255u8).cycle().take(300_000));
+    pdf.extend(b"\nstartxref\n9\n%%EOF\n");
+    std::fs::write(f.path().join("doc/main.pdf"), &pdf).unwrap();
+    let headers = [("Host", s.host.as_str()), (api::HEADER, s.key.as_str())];
+    let sent = bytes(s.running.send("GET /api/pdf", &headers, ""));
+    let body = sent.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+    let head = String::from_utf8_lossy(&sent[..body]);
+    assert!(head.starts_with("HTTP/1.1 200 ") && head.contains("Content-Type: application/pdf\r\n"), "{head}");
+    assert!(sent[body..] == pdf, "{} bytes of {}", sent.len() - body, pdf.len());
+
+    // An address alone does not lead to it, and the request names no file.
+    assert_eq!(s.ask("GET /api/pdf", None, "").0, 403);
+    for path in ["/doc/main.pdf", "/main.pdf", "/api/main.pdf"] {
+        assert_eq!(s.get(path).0, 404, "{path}");
+    }
 }
 
 #[test]

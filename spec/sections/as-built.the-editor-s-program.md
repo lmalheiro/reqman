@@ -65,6 +65,7 @@ title: The Editor's Program
       Revision \\
       Artifact(String) \\
       Section(String) \\
+      Pdf \\
       Drawing \\
       Check \\
       Save \\
@@ -258,6 +259,8 @@ title: The Editor's Program
       \- settle() \\
       \- find\_base(): Option<Base> \\
       \+ spec(): Spec \\
+      \+ now(): Now \\
+      \- pdf(): Option<Pdf> \\
       \+ document(key) \\
       \+ section(name) \\
       \+ check(draft): Answer<Checked> \\
@@ -341,7 +344,7 @@ title: The Editor's Program
 
 *Figure: Classes: the specification that is open.*
 
-The files stay the master. Whenever the page asks whether anything is new, and before each edit that it writes, the session looks whether another program has changed them, and reads them again if so. While they cannot be read, it shows what they said last, and refuses edits ([the states of the open specification](as-built.the-editor-s-program.md)).
+The files stay the master. Whenever the page asks whether anything is new, and before each edit that it writes, the session looks whether another program has changed them, and reads them again if so. While they cannot be read, it shows what they said last, and refuses edits ([the states of the open specification](as-built.the-editor-s-program.md)). The times of the files also tell whether the PDF beside the main file is as new as they are: `pdf()` looks at it each time that the page asks, and the module `pdf` tells a whole one from one that LaTeX has not finished.
 
 ```latex
 \begin{figure}[H]

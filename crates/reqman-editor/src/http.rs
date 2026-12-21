@@ -7,7 +7,7 @@
 //! connection also means that a proxy never sends those of two people down
 //! the same one, where the end of the first could pass for the second.
 
-// IMP-EDITOR.HTTP-01: satisfy FDS-TENANT.ENTRY-01 step 6: the limits to what a request may take
+// IMP-EDITOR.HTTP-01: satisfy FDS-TENANT.ENTRY-02 step 6: the limits to what a request may take
 
 use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
 use hyper::body::{Bytes, Incoming};

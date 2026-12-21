@@ -9,7 +9,7 @@
 //! chose: nobody guesses one of them, however often they try. So no number of
 //! wrong ones locks anybody out, and a plain digest keeps them.
 
-// IMP-EDITOR.ACCESS-01: satisfy FDS-TENANT.ENTRY-01 steps 1 to 5: the list of users, the passwords, the sessions and the roles; the server asks them at each request
+// IMP-EDITOR.ACCESS-01: satisfy FDS-TENANT.ENTRY-02 steps 1 to 5: the list of users, the passwords, the sessions and the roles; the server asks them at each request
 
 use hyper::Uri;
 use serde::{Deserialize, Serialize};

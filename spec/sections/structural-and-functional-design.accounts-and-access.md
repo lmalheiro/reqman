@@ -10,4 +10,4 @@ These designs give the tables of accounts, users, groups, roles and credentials,
 
 [FDS-TENANT.AUTHORISE-01](../artifacts/FDS/TENANT.AUTHORISE.md)
 
-[FDS-TENANT.ENTRY-01](../artifacts/FDS/TENANT.ENTRY.md)
+[FDS-TENANT.ENTRY-02](../artifacts/FDS/TENANT.ENTRY.md)

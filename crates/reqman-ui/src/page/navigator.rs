@@ -1,7 +1,8 @@
 //! The pane on the left: the search, the outline of the document, what
-//! changed, and the problems.
+//! changed, the problems, and the document itself to download.
 
 // IMP-UI.SEARCH-01: satisfy FRE-VIEW.MATCHES-01
+// IMP-UI.PDF-01: satisfy FDS-VIEW.DOWNLOAD-01 partial: steps 2 and 4, and what the page says of the failures; store.rs fetches the file and saves it, and pdf.rs of reqman-editor finds it
 
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::net::Failure;
@@ -16,7 +17,7 @@ use crate::route::Shown;
 use leptos::ev;
 use leptos::html;
 use leptos::prelude::*;
-use reqman_api::{Change, Problem, Severity};
+use reqman_api::{Change, Pdf, PdfState, Problem, Severity};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -73,8 +74,58 @@ pub fn Navigator() -> impl IntoView {
             >
                 <Found />
             </Show>
+            <Download />
         </aside>
     }
+}
+
+/// The document as LaTeX last made it, to save. It stays at the foot of the
+/// pane, whatever that shows.
+#[component]
+fn Download() -> impl IntoView {
+    let store = store();
+    let ready = move || store.pdf.with(|p| p.as_ref().is_some_and(|p| p.state != PdfState::Unfinished));
+    view! {
+        <button
+            class="row download"
+            disabled=move || !ready()
+            title=move || store.pdf.with(|p| p.as_ref().map(|p| p.name.clone()))
+            on:click=move |_| store.download()
+        >
+            <Icon name="download" />
+            <span class="grow">
+                <span class="title">"Download the PDF"</span>
+                <span class="second">
+                    {move || store.pdf.with(|p| standing(p.as_ref()))} <Show when=move || store.fetching.get()>
+                        <span class="waits">", on its way…"</span>
+                    </Show>
+                </span>
+            </span>
+        </button>
+    }
+}
+
+/// What there is to download, in a few words.
+fn standing(pdf: Option<&Pdf>) -> String {
+    let Some(pdf) = pdf else { return "There is none yet: LaTeX has to build it".to_string() };
+    match pdf.state {
+        PdfState::Current => format!("Built {}", moment(pdf.built)),
+        PdfState::Behind => format!("Built {}; the files are newer", moment(pdf.built)),
+        PdfState::Unfinished => "LaTeX has not finished it".to_string(),
+    }
+}
+
+/// A moment where the user is, with its year if that is another one.
+fn moment(at: u64) -> String {
+    let at = js_sys::Date::new(&(at as f64).into());
+    let year = (at.get_full_year() != js_sys::Date::new_0().get_full_year()).then_some(("year", "numeric"));
+    let form = js_sys::Object::new();
+    for (part, how) in
+        [("day", "numeric"), ("month", "short"), ("hour", "2-digit"), ("minute", "2-digit")].into_iter().chain(year)
+    {
+        let _ = js_sys::Reflect::set(&form, &part.into(), &how.into());
+    }
+    at.to_locale_string("en-GB", &form).into()
 }
 
 #[component]
