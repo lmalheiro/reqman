@@ -36,6 +36,8 @@ Each use case names its actors and goal, then gives a main flow, the alternative
 
 [UC-VIEW.READ-01](../artifacts/UC/VIEW.READ.md)
 
+[UC-VIEW.RETURN-01](../artifacts/UC/VIEW.RETURN.md)
+
 [UC-VIEW.PUBLISH-02](../artifacts/UC/VIEW.PUBLISH.md)
 
 [UC-CODE.CITE-01](../artifacts/UC/CODE.CITE.md)

@@ -16,4 +16,8 @@ title: Visualisation and Publishing
 
 [HLR-VIEW.READ-01](../artifacts/HLR/VIEW.READ.md)
 
+[HLR-VIEW.VISITS-01](../artifacts/HLR/VIEW.VISITS.md)
+
+[HLR-VIEW.PINS-01](../artifacts/HLR/VIEW.PINS.md)
+
 [HLR-VIEW.DOCUMENT-01](../artifacts/HLR/VIEW.DOCUMENT.md)

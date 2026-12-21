@@ -6,10 +6,12 @@
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::net::Failure;
 use super::picker::into_view;
+use super::pins::PinBar;
 use super::store::{Dialog, Store, Tab, store};
 use super::{artifact_name, close_menus, count, message, message_in_list, open_menu, phrase, spot};
 use crate::index::{Index, marked};
 use crate::marks::Mark;
+use crate::places::Place;
 use crate::route::Shown;
 use leptos::ev;
 use leptos::html;
@@ -602,6 +604,17 @@ fn Account() -> impl IntoView {
     }
 }
 
+/// A place as a title names it.
+fn words_for(ix: &Index, place: &Place) -> String {
+    match place {
+        Place::Artifact(key) => ix.get(key).map_or_else(|| key.clone(), |a| a.id.clone()),
+        Place::Section(name) => {
+            let title = ix.section(name).map_or(name.as_str(), |s| s.title.as_str());
+            format!("the section {}", title.replace('`', ""))
+        }
+    }
+}
+
 /// The bar over the whole page.
 #[component]
 pub fn TopBar() -> impl IntoView {
@@ -624,6 +637,31 @@ pub fn TopBar() -> impl IntoView {
             </button>
         }
     };
+    // Back to the place before, or forward to the one after, along the
+    // browser's history.
+    let way = move |forward: bool| {
+        let leads = Memo::new(move |_| {
+            let to = store.way(forward).map(|s| s.to);
+            store.index.with(|ix| to.map(|p| words_for(ix, &p)))
+        });
+        let title = move || match (leads.get(), forward) {
+            (Some(to), false) => format!("Back to {to}"),
+            (Some(to), true) => format!("Forward to {to}"),
+            (None, false) => "Nothing to go back to".to_string(),
+            (None, true) => "Nothing to go forward to".to_string(),
+        };
+        view! {
+            <button
+                class="tool"
+                title=title
+                aria-label=if forward { "Forward" } else { "Back" }
+                disabled=move || leads.with(Option::is_none)
+                on:click=move |_| store.step(forward)
+            >
+                <Icon name=if forward { "right" } else { "left" } />
+            </button>
+        }
+    };
     let path = move || {
         store.index.with(|ix| match ix.spec.root.as_str() {
             "" => ix.spec.main.clone(),
@@ -633,10 +671,15 @@ pub fn TopBar() -> impl IntoView {
     view! {
         <header class="top">
             <img src="icon.svg" alt="" width="20" height="20" />
+            <div class="group" role="group" aria-label="Back and forward">
+                {way(false)}
+                {way(true)}
+            </div>
             <h1>{move || store.index.with(|ix| ix.spec.title.clone())}</h1>
             <span class="quiet" title=path>
                 {move || store.index.with(|ix| ix.spec.main.clone())}
             </span>
+            <PinBar />
             <span class="spacer"></span>
             <Show when=move || store.writes()>
                 <div class="group" role="group" aria-label="Saved edits">

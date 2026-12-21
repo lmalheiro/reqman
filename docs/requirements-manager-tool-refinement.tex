@@ -699,6 +699,51 @@ what it rests on, and can lead somebody else to the same place.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{UC-VIEW.RETURN-01}[draft][useCase]{Return to what was read}
+A reader keeps their bearings among the artifacts and sections that they
+read: they go back to those that they left, and pin those that they come back
+to.
+
+\textbf{Actor:} a reader, a human user.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The reader opens a section in the outline, then an artifact that the
+    section places, then one that the artifact derives from. reqman displays
+    each in turn.
+  \item The reader goes back. reqman displays the artifact before, with the
+    graph as it was beside it. The reader goes back again, and reqman displays
+    the section.
+  \item The reader goes forward twice. reqman displays the artifact, then the
+    one that it derives from.
+  \item The reader pins the section and the artifact. reqman shows a pin of
+    each, the artifact's with the colour of its type.
+  \item The reader opens other artifacts, one after another, then selects a
+    pin. reqman displays its artifact or its section.
+  \item The reader removes the section's pin by its cross. reqman takes the pin
+    away, and goes on displaying what it displayed.
+  \item The reader closes the client, and opens it again another day. reqman
+    shows the artifact's pin.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item The reader reads on a phone. The pins stand in a line of their own,
+    and going back brings the text to the front.
+  \item After going back, the reader opens another artifact. reqman has
+    nothing to go forward to any more.
+  \item An artifact that a pin names is removed from the specification. Its
+    pin says so until the reader removes it.
+\end{itemize}
+
+\textbf{Outcome:} the reader returns to what they read without searching for
+it again.
+
+\refine{HLR-VIEW.VISITS-01}
+\refine{HLR-VIEW.PINS-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{UC-VIEW.PUBLISH-02}[draft][useCase]{Publish a specification}
 A user publishes a specification as a document, for readers who do not use
 a client.
@@ -2876,6 +2921,98 @@ The number that a figure has in the printed document says nothing there, and
 changes with each figure added before it.
 
 \deriveReqt{HLR-VIEW.READ-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.BACK-01}[draft][functionalRequirement]{Back to what was displayed}
+WHEN a human user goes back in a client, reqman shall display again the
+artifact or narrative section that the client displayed before the one that
+it displays.
+
+It comes back in the view in which the client left it, the extent of the
+graph included (\reqref{FRE-VIEW.ADDRESS-01}). Views that display nothing,
+the same artifact or section again, or one that the specification no longer
+holds are passed over. The way back reaches at least the last fifty views of
+the client.
+
+\emph{Rationale:} a reader goes back to what they read, not through each turn
+that they gave the graph.
+
+\deriveReqt{HLR-VIEW.VISITS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.FORWARD-01}[draft][functionalRequirement]{Forward after going back}
+WHEN a human user goes forward in a client, reqman shall display again the
+artifact or narrative section that the client displayed after the one that
+it displays, before the user went back.
+
+It comes back in the view in which the client left it, and views are passed
+over as in going back (\reqref{FRE-VIEW.BACK-01}). Displaying anything in
+another way after going back ends the way forward, as in a browser.
+
+\deriveReqt{HLR-VIEW.VISITS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.PIN-01}[draft][functionalRequirement]{Pinning what is displayed}
+WHEN a human user pins the artifact or the narrative section that a client
+displays, reqman shall add a pin of it to the client's pins.
+
+The panel that displays an artifact, the form of one or a section offers to
+pin it. A pin names an artifact by its identifier, with the colour of its
+type, and a section by its title, and selecting it displays them
+(\reqref{HLR-VIEW.NAVIGATE-01}).
+
+\emph{Rationale:} the stakeholder asks for a button, where an artifact or a
+section is displayed, that adds its pin.
+
+\deriveReqt{HLR-VIEW.PINS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.UNPIN-01}[draft][functionalRequirement]{Pin removed}
+WHEN a human user unpins an artifact or a narrative section in a client,
+reqman shall remove its pin without changing what the client displays.
+
+Each pin has a small cross that unpins its artifact or section, and the
+panel that displays a pinned one offers to unpin it.
+
+\deriveReqt{HLR-VIEW.PINS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.PINBAR-01}[draft][functionalRequirement]{Pins in a single line}
+reqman shall show a client's pins in a single line, in the order in which
+they were pinned, that takes no room while the client has no pin.
+
+Pins that do not fit the line scroll along it.
+
+\emph{Rationale:} the stakeholder asks for pins that take little room. The
+graph and the text need it more, all the more on a phone
+(\reqref{HLR-ARCH.PHONE-01}).
+
+\deriveReqt{HLR-VIEW.PINS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.PINKEPT-01}[draft][functionalRequirement]{Pins kept for each user}
+reqman shall keep each user's pins of a specification from one session of a
+client to the next.
+
+A user sees their own pins alone. A pin names an artifact without its
+version, so it leads to the artifact's latest one.
+
+\emph{Rationale:} a reader's pins mark where they stand in their work, which
+lasts longer than a session. Another user's would only be in the way.
+
+\deriveReqt{HLR-VIEW.PINS-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}

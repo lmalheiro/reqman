@@ -348,18 +348,24 @@ Each can be reversed.
     is in the user's files at once. This access is not part of the bootstrap
     release as confirmed (\reqref{HLR-SCOPE.BOOTSTRAP-01}), though the editor
     that comes before that release has it.
-  \item Six high-level requirements state what the editor was given as the
+  \item Eight high-level requirements state what the editor was given as the
     stakeholder worked with it: \reqref{HLR-EDIT.PREVIEW-01},
     \reqref{HLR-EDIT.KEPT-01}, \reqref{HLR-EDIT.UNDO-01},
-    \reqref{HLR-VIEW.NAVIGATE-01}, \reqref{HLR-VIEW.READ-01} and
+    \reqref{HLR-VIEW.NAVIGATE-01}, \reqref{HLR-VIEW.READ-01},
+    \reqref{HLR-VIEW.VISITS-01}, \reqref{HLR-VIEW.PINS-01} and
     \reqref{HLR-ARCH.PHONE-01}. They are not part of the bootstrap release as
     confirmed (\reqref{HLR-SCOPE.BOOTSTRAP-01}) either, though the editor that
     comes before it meets them. Their figures are assumed too: the last hundred
-    edits that can be undone (\reqref{FRE-EDIT.UNDODEPTH-01}), and the 320
-    pixels of the narrowest window (\reqref{REQ-ARCH.NARROW-01}).
-  \item An edit that is not saved stays in the browser in which it was made,
-    and does not follow its author to another machine
-    (\reqref{ADR-EDIT.KEEP-01}).
+    edits that can be undone (\reqref{FRE-EDIT.UNDODEPTH-01}), the last fifty
+    views that a client goes back through (\reqref{FRE-VIEW.BACK-01}), and the
+    320 pixels of the narrowest window (\reqref{REQ-ARCH.NARROW-01}).
+  \item An edit that is not saved, and a pin, stay in the browser in which they
+    were made, and do not follow their user to another machine
+    (\reqref{ADR-EDIT.KEEP-01}, \reqref{ADR-VIEW.RETURN-01}).
+  \item Going back and forth stops at artifacts and sections, not at each turn
+    of the graph, through which the browser's own back button still goes
+    (\reqref{FRE-VIEW.BACK-01}). A pin names an artifact by its identifier,
+    not by its title, so that pins stay short (\reqref{FRE-VIEW.PIN-01}).
   \item Showing test results (\reqref{HLR-TEST.RESULTS-01},
     \reqref{HLR-TEST.STATUS-01}) is not part of the bootstrap release, whose
     own automated tests run in continuous integration without it.

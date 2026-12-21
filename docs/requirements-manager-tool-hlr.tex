@@ -688,6 +688,42 @@ to do so.
 \reqexpect{deriveReqt}{FRE-VIEW.REFNAMES-01}{Settle how a reference to a figure, a table or a section reads where it has no number.}
 \end{requirement}
 
+\begin{requirement}{HLR-VIEW.VISITS-01}[draft][stakeholderRequirement]{Back and forth through visits}
+reqman shall let a human user go back and forth, in a client, through the
+artifacts and narrative sections that the client has displayed, in the order
+in which it displayed them.
+
+\emph{Rationale:} the stakeholder asks to visit again the requirements and
+the sections that they read before, back and forth. A reader who follows the
+names that they meet (\reqref{HLR-VIEW.NAVIGATE-01}) soon stands several
+steps away from where they started, and returns the same way.
+
+\reqexpect{refine}{UC-VIEW.RETURN-01}{Show a reader going back through the artifacts and sections that they read, and forward again.}
+\reqexpect{deriveReqt}{FRE-VIEW.BACK-01}{Settle where going back leads: to the artifact or section displayed before the one displayed now, and how far back.}
+\reqexpect{deriveReqt}{FRE-VIEW.FORWARD-01}{Settle where going forward leads after going back, and when that way ends.}
+\end{requirement}
+
+\begin{requirement}{HLR-VIEW.PINS-01}[draft][stakeholderRequirement]{Pinned artifacts and sections}
+reqman shall keep in view, in a client, a pin for each artifact and each
+narrative section that a human user pins, which displays that artifact or
+section when the user selects it.
+
+A pin stays in view whatever the client displays.
+
+\emph{Rationale:} the stakeholder asks for quick references to requirements
+and sections that take little room: buttons that lead to them, each with a
+small cross that removes it, and a button that adds the one at hand. A reader
+comes back many times to a few artifacts and sections while they read or edit
+others, and a history of visits (\reqref{HLR-VIEW.VISITS-01}) loses them as
+it grows.
+
+\reqexpect{refine}{UC-VIEW.RETURN-01}{Show a reader pinning the artifacts and sections that they come back to, reaching them by their pins, and removing a pin.}
+\reqexpect{deriveReqt}{FRE-VIEW.PIN-01}{Settle how a user pins what a client displays, and what a pin shows of it.}
+\reqexpect{deriveReqt}{FRE-VIEW.UNPIN-01}{Let a user remove a pin, by a mark of its own.}
+\reqexpect{deriveReqt}{FRE-VIEW.PINBAR-01}{Settle how much room the pins take: one line, and none while there is no pin.}
+\reqexpect{deriveReqt}{FRE-VIEW.PINKEPT-01}{Settle how long pins last, and whose they are.}
+\end{requirement}
+
 \begin{requirement}{HLR-VIEW.DOCUMENT-01}[draft][stakeholderRequirement]{Published specification}
 WHEN a user requests the publication of a project's specification, reqman
 shall publish it as a document, in PDF and in HTML, with its narrative

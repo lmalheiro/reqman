@@ -254,7 +254,20 @@ svg.kind-line.serious path { stroke: var(--serious); }
 
 /* The bar at the top. */
 .top { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px 0 14px; border-bottom: 1px solid var(--line); }
-.top > .quiet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top > * { flex-shrink: 0; }
+.top > .quiet { flex: 0 4 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top > img + .group { margin-left: -2px; }
+
+/* The pins: one line, which scrolls along where they do not fit. */
+.top > .pins { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.pin { flex: none; display: inline-flex; align-items: stretch; height: 26px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--raised); font-size: 12px; }
+.pin .go { display: inline-flex; align-items: center; gap: 6px; max-width: 16em; padding: 0 3px 0 8px; border-radius: 5px 0 0 5px; font-weight: 550; white-space: nowrap; }
+.pin .go .icon { color: var(--ink-3); }
+.pin .unpin { display: inline-flex; align-items: center; justify-content: center; width: 22px; border-radius: 0 5px 5px 0; color: var(--ink-3); }
+.pin .unpin .icon { width: 10px; height: 10px; stroke-width: 1.8; }
+.pin .go:hover, .pin .unpin:hover { background: var(--hover); color: var(--ink); }
+.pin[aria-current="true"] { border-color: var(--ink-3); background: var(--chosen); }
+.pin.gone .go .cut { text-decoration: line-through; color: var(--ink-3); }
 .alert { display: flex; align-items: baseline; gap: 8px; padding: 8px 14px; background: color-mix(in srgb, var(--critical) 12%, var(--surface)); border-bottom: 1px solid var(--line); }
 #stopped { position: fixed; inset: 0 0 auto 0; z-index: 100; }
 
@@ -622,9 +635,13 @@ textarea.field { display: block; resize: none; line-height: 1.5; overflow: hidde
    store.rs goes by the same width. */
 .parts { display: none; }
 @media (max-width: 899px) {
-  .top { gap: 6px; padding: 0 8px 0 12px; }
-  .top h1 { overflow: hidden; text-overflow: ellipsis; }
-  .top > :not(h1) { flex-shrink: 0; }
+  .top { flex-wrap: wrap; gap: 6px; height: auto; min-height: 46px; padding: 7px 8px 7px 12px; }
+  /* The title takes what room is left on the first line, so that the line
+     never breaks before it. */
+  .top > h1 { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .top > .spacer { display: none; }
+  /* The pins take a line of their own. */
+  .top > .pins { order: 1; flex: 1 0 100%; }
   .top > .quiet, .top .word, .keys-help { display: none; }
   .top .button:has(.word) { padding: 0 6px; }
   .panes { position: relative; }

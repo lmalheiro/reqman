@@ -8,6 +8,7 @@ use super::body::BodyEditor;
 use super::drawing::{DrawingButton, Sketched};
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::picker::ArtifactField;
+use super::pins::PinButton;
 use super::reader::{Prose, difference, light_up};
 use super::store::{Dialog, Editing, Picking, Store, Turn, store};
 use super::{count, message, phrase, spot};
@@ -162,7 +163,9 @@ pub fn Editor(editing: Editing) -> impl IntoView {
                         })
                 }} <h2 class="ids" data-field=(!named).then(|| field_name(Field::Identifier))>
                     {version}
-                </h2> <span class="spacer"></span> <button class="button" on:click=move |_| store.close(e)>
+                </h2> <span class="spacer"></span>
+                {crate::places::Place::of(&shown).map(|place| view! { <PinButton place /> })}
+                <button class="button" on:click=move |_| store.close(e)>
                     {move || if e.changed() || is_new { "Discard" } else { "Close" }}
                 </button>
                 <button

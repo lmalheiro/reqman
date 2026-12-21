@@ -2,7 +2,8 @@
 //! every part of the page reads, and the actions that change them.
 
 // IMP-UI.SHARE-01: satisfy FDS-TENANT.ENTRY-01 step 7: no edit offered to a reader, the role asked for again, and the unsaved edits of each user kept apart; navigator.rs shows who is signed in
-// IMP-UI.WORKSPACE-01: satisfy SDS-VIEW.WORKSPACE-01 the store; the address is in route.rs, the list in navigator.rs, the middle in graph.rs, overlay.rs and drawing.rs, the panel in reader.rs and editor.rs, and the bar and the keys in mod.rs
+// IMP-UI.WORKSPACE-01: satisfy SDS-VIEW.WORKSPACE-02 the store; the address is in route.rs, the list and the bar at the top in navigator.rs, the middle in graph.rs, overlay.rs and drawing.rs, the panel in reader.rs and editor.rs, and the bar of a narrow window and the keys in mod.rs
+// IMP-UI.STEPS-01: satisfy FDS-VIEW.RETURN-01 going back and forth, and keeping the pins; places.rs notes the history and holds the pins, and navigator.rs and pins.rs show them
 // IMP-UI.NAVIGATE-01: satisfy FDS-VIEW.NAVIGATE-01 steps 1 to 4, 6 and 7, and the failures; step 5 is in scene.rs and graph.rs
 // IMP-UI.KEEP-01: satisfy FDS-EDIT.KEEP-01 the keeping; the undoing is in the session of reqman-editor
 
@@ -10,6 +11,7 @@ use super::drawing::Drawings;
 use super::net::{self, Failure};
 use crate::index::{Index, Match};
 use crate::marks::Mark;
+use crate::places::{Pins, Place, Step, Trail};
 use crate::route::{Around, DEPTH, Direction, Route, Scope, Shown};
 use crate::starts;
 use crate::view::{self, Domains, Filter, View};
@@ -32,6 +34,13 @@ pub struct Store {
     pub away: RwSignal<Option<Failure>>,
 
     pub route: RwSignal<Route>,
+    /// The notes of the browser's history.
+    pub trail: RwSignal<Trail>,
+    /// Whether the browser is on its way back or forth for the page's own
+    /// buttons, which wait meanwhile.
+    stepping: StoredValue<bool>,
+    /// The places that the user pinned.
+    pub pins: RwSignal<Pins>,
     pub scope: Memo<Scope>,
     pub shown: Memo<Shown>,
     pub filter: RwSignal<Filter>,
@@ -269,6 +278,8 @@ struct Kept {
 }
 
 const THEME: &str = "reqman-theme";
+/// Where the tab keeps the notes of its history.
+const TRAIL: &str = "reqman-trail";
 
 pub fn local_storage() -> Option<web_sys::Storage> {
     window().local_storage().ok().flatten()
@@ -288,10 +299,42 @@ pub fn store() -> Store {
     expect_context::<Store>()
 }
 
+/// The number that the page gave the entry of the browser's history that the
+/// browser is at.
+fn entry_number() -> Option<u64> {
+    let state = window().history().ok()?.state().ok()?;
+    state.as_f64().filter(|n| n.is_finite() && *n >= 0.0).map(|n| n as u64)
+}
+
+/// Gives the entry that the browser is at its number, and keeps its address.
+fn number_entry(number: u64) {
+    if let Ok(h) = window().history() {
+        let _ = h.replace_state_with_url(&JsValue::from_f64(number as f64), "", None);
+    }
+}
+
+/// Whether the specification holds a place.
+fn holds(ix: &Index, place: &Place) -> bool {
+    match place {
+        Place::Artifact(key) => ix.find(key).is_some(),
+        Place::Section(name) => ix.section(name).is_some(),
+    }
+}
+
 impl Store {
     pub fn new() -> Store {
         let index = RwSignal::new(Arc::new(Index::default()));
-        let route = RwSignal::new(Route::parse(&location().hash().unwrap_or_default()));
+        let start = Route::parse(&location().hash().unwrap_or_default());
+        // The notes of the history go on where the tab left them, if it is
+        // loaded again.
+        let kept_trail = window().session_storage().ok().flatten().and_then(|s| s.get_item(TRAIL).ok().flatten());
+        let mut trail = kept_trail
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_else(|| Trail::starting_at(js_sys::Date::now() as u64));
+        if let Some(n) = trail.begin(entry_number(), Place::of(&start.show)) {
+            number_entry(n);
+        }
+        let route = RwSignal::new(start);
         let scope = Memo::new(move |_| route.with(|r| r.scope.clone()));
         let shown = Memo::new(move |_| route.with(|r| r.show.clone()));
         let filter = RwSignal::new(Filter::default());
@@ -303,6 +346,9 @@ impl Store {
             loaded: RwSignal::new(false),
             away: RwSignal::new(None),
             route,
+            trail: RwSignal::new(trail),
+            stepping: StoredValue::new(false),
+            pins: RwSignal::new(Pins::default()),
             scope,
             shown,
             filter,
@@ -345,6 +391,7 @@ impl Store {
             owner: StoredValue::new(Owner::current().unwrap_or_default()),
             numbers: StoredValue::new(0),
         };
+        store.keep_trail();
         Effect::new(move || {
             let name = if store.dark() { "dark" } else { "light" };
             if let Some(e) = document().document_element() {
@@ -445,22 +492,93 @@ impl Store {
             return;
         }
         let address = format!("#{route}");
+        // Each entry that the page adds carries its number, with which the
+        // notes know it again when the browser comes back to it.
+        let place = Place::of(&route.show);
+        let mut number = 0;
+        self.trail.update(|t| number = if push { t.add(place) } else { t.replace(place) });
         if let Ok(h) = window().history() {
+            let number = JsValue::from_f64(number as f64);
             let _ = if push {
-                h.push_state_with_url(&JsValue::NULL, "", Some(&address))
+                h.push_state_with_url(&number, "", Some(&address))
             } else {
-                h.replace_state_with_url(&JsValue::NULL, "", Some(&address))
+                h.replace_state_with_url(&number, "", Some(&address))
             };
         }
+        self.keep_trail();
         self.arrive(route);
     }
 
     /// Follows the address that the browser went to.
     pub fn follow_address(self) {
         let route = Route::parse(&location().hash().unwrap_or_default());
+        let mut typed = None;
+        self.trail.update(|t| typed = t.arrive(entry_number(), Place::of(&route.show)));
+        if let Some(n) = typed {
+            number_entry(n);
+        }
+        self.keep_trail();
+        self.stepping.set_value(false);
         let opens = self.shown.with_untracked(|s| *s != route.show);
         self.bring(if opens { Part::Panel } else { Part::Graph });
         self.arrive(route);
+    }
+
+    fn keep_trail(self) {
+        if let Some(s) = window().session_storage().ok().flatten() {
+            let _ = self.trail.with_untracked(|t| serde_json::to_string(t).map(|text| s.set_item(TRAIL, &text)));
+        }
+    }
+
+    /// Where the page's button that goes back, or forward, leads.
+    pub fn way(self, forward: bool) -> Option<Step> {
+        let ix = self.index.get();
+        self.trail.with(|t| {
+            let holds = |p: &Place| holds(&ix, p);
+            if forward { t.forward(holds) } else { t.back(holds) }
+        })
+    }
+
+    /// Goes back to the place before, or forward to the one after, along the
+    /// browser's history.
+    pub fn step(self, forward: bool) {
+        if self.stepping.get_value() {
+            return;
+        }
+        let Some(step) = untrack(|| self.way(forward)) else { return };
+        self.stepping.set_value(true);
+        // Where the browser no longer has the entry, it goes nowhere.
+        set_timeout(move || self.stepping.set_value(false), Duration::from_secs(1));
+        if let Ok(h) = window().history() {
+            let _ = h.go_with_delta(step.by);
+        }
+    }
+
+    /// Displays a place, as a list does.
+    pub fn visit(self, place: &Place) {
+        match place {
+            Place::Artifact(key) => self.show(key),
+            Place::Section(_) => self.set_shown(place.shown()),
+        }
+    }
+
+    /// Pins a place after the others, or unpins it if it is pinned.
+    pub fn toggle_pin(self, place: Place) {
+        self.pins.update(|p| p.toggle(place));
+        self.keep_pins();
+    }
+
+    pub fn unpin(self, place: &Place) {
+        self.pins.update(|p| p.remove(place));
+        self.keep_pins();
+    }
+
+    fn keep_pins(self) {
+        let Some(s) = local_storage() else { return };
+        let shelf = self.shelf_of("pins");
+        let _ = self
+            .pins
+            .with_untracked(|p| if p.is_empty() { s.remove_item(&shelf) } else { s.set_item(&shelf, &p.write()) });
     }
 
     fn arrive(self, route: Route) {
@@ -690,6 +808,7 @@ impl Store {
         let wrote = self.loaded.get_untracked().then(|| self.now().writes());
         self.index.set(Arc::new(Index::new(spec)));
         if wrote.is_none() {
+            self.pins.set(kept(&self.shelf_of("pins")).map(|t| Pins::read(&t)).unwrap_or_default());
             self.loaded.set(true);
         }
         // A reader who becomes an author finds what they left as one.
@@ -1043,9 +1162,15 @@ impl Store {
     /// The place in the browser where the drafts of this specification are
     /// kept.
     fn shelf(self) -> String {
+        self.shelf_of("drafts")
+    }
+
+    /// The place in the browser where something of the user's is kept for
+    /// this specification.
+    fn shelf_of(self, what: &str) -> String {
         self.index.with_untracked(|ix| {
             let whose = ix.spec.user.as_ref().map(|u| format!("{}:", u.name)).unwrap_or_default();
-            format!("reqman-drafts:{whose}{}/{}", ix.spec.root, ix.spec.main)
+            format!("reqman-{what}:{whose}{}/{}", ix.spec.root, ix.spec.main)
         })
     }
 

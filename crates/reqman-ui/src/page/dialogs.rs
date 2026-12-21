@@ -153,13 +153,18 @@ fn Modal(dialog: Dialog) -> impl IntoView {
                 (false, "Ctrl K  /", "Search; Enter goes to the next match"),
                 (false, "← → ↑ ↓", "Move along the graph, once it is clicked"),
                 (false, "F", "Centre the graph on the artifact that is open"),
+                (false, "P", "Pin what is open to the bar at the top, or unpin it"),
                 (true, "E", "Edit it"),
                 (true, "Ctrl S", "Save"),
                 (true, "N", "New artifact"),
                 (false, "[  ]", "The artifact before or after, in the document"),
                 (false, "+  −  0", "Zoom the graph or a drawing, or fit it to the window"),
                 (false, "Esc", "Close what is open"),
-                (false, "Alt ←  Alt →", "Back and forward, as in any page"),
+                (
+                    false,
+                    "Alt ←  Alt →",
+                    "Back and forward through the views, as in any page; the arrows at the top go from artifact to section",
+                ),
             ];
             let mouse = [
                 (false, "Click", "Open an artifact, a domain, or the link between two domains"),

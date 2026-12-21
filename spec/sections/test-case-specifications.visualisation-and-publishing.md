@@ -8,6 +8,8 @@ These test cases verify the graph views, from the graph of domains down to one a
 
 [TC-VIEW.READ-01](../artifacts/TC/VIEW.READ.md)
 
+[TC-VIEW.RETURN-01](../artifacts/TC/VIEW.RETURN.md)
+
 [TC-VIEW.PUBLISH-02](../artifacts/TC/VIEW.PUBLISH.md)
 
 [TC-VIEW.GRAPH-01](../artifacts/TC/VIEW.GRAPH.md)
@@ -17,6 +19,10 @@ These test cases verify the graph views, from the graph of domains down to one a
 [TC-VIEW.DOMAINS-01](../artifacts/TC/VIEW.DOMAINS.md)
 
 [TC-VIEW.WORKSPACE-01](../artifacts/TC/VIEW.WORKSPACE.md)
+
+[TC-VIEW.VISITS-01](../artifacts/TC/VIEW.VISITS.md)
+
+[TC-VIEW.PINS-01](../artifacts/TC/VIEW.PINS.md)
 
 [TC-VIEW.LAYOUT-01](../artifacts/TC/VIEW.LAYOUT.md)
 

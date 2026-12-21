@@ -79,6 +79,12 @@ minutes.
   steps through its matches on the graph. In a narrow window, the list, the
   graph and the open artifact take turns, and the bar at the foot switches
   between them. On a touch screen, two fingers zoom.
+- **Going back and pinning.** The arrows at the top go back and forth
+  through the artifacts and sections that you opened, along the browser's
+  own history but past the turns of the graph. The pin in the head of an
+  artifact or a section, or the key P, puts it in the bar at the top; a click
+  on a pin opens it again, and its cross takes it away. The browser keeps
+  your pins of each specification.
 - **The form** holds the title, the status, the text with a preview, the
   relationships and the coverage obligations. The model rules run at each
   change: a breach shows at the field that holds it, and the foot of the

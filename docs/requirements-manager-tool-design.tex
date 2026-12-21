@@ -1881,7 +1881,7 @@ with the shapes of UML (\reqref{SDS-CODE.VIEWKINDS-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-VIEW.WORKSPACE-01}[draft][structuralRequirement]{Parts of a client's page}
+\begin{requirement}{SDS-VIEW.WORKSPACE-02}[draft][structuralRequirement]{Parts of a client's page}
 A client's page is made of parts that read one store
 (\reqref{ADR-VIEW.WORKSPACE-01}). Each change of the specification or of the
 address goes through an action of the store. What only concerns the look of the
@@ -1896,9 +1896,15 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     written after the sign \texttt{\#} of the page's address, with artifacts
     named by type and SUBID.
   \item The store: the index (\reqref{SDS-EDIT.CLIENTINDEX-02}), the address,
-    the filters, the search and its matches, the unsaved edits, the pictures of
-    the diagrams, the choice that a form waits for, and what the page tells its
-    user.
+    the notes of the browser's history and the pins
+    (\reqref{FDS-VIEW.RETURN-01}), the filters, the search and its matches, the
+    unsaved edits, the pictures of the diagrams, the choice that a form waits
+    for, and what the page tells its user.
+  \item The bar at the top: the name of the specification and of its main
+    file, the buttons that go back and forth, and the pins
+    (\reqref{FDS-VIEW.RETURN-01}); then the buttons that undo and redo a saved
+    edit, start an artifact, read the files again, list the keys and turn the
+    page light or dark, and the user who is signed in.
   \item The list, on the left: the search, the unsaved edits, and one of three
     tabs: the outline, each section opening to its artifacts; the changes, the
     artifacts new, altered or removed since the accepted state and those that
@@ -1914,14 +1920,15 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     these operations also has a control of its own: in the panel, in the form,
     or on the artifact's card.
   \item The keys: those that search, edit, save, start an artifact, centre the
-    graph, and go to the artifact before or after; the arrow keys on the graph;
-    and a list of them all.
+    graph, pin what is open, and go to the artifact before or after; the arrow
+    keys on the graph; and a list of them all.
 \end{itemize}
 
 \textbf{Invariants:}
 \begin{itemize}
-  \item The index, the address, the filters, the scenes and the proposals need
-    no browser, so their tests run without one.
+  \item The index, the address, the notes of the history, the pins, the
+    filters, the scenes and the proposals need no browser, so their tests run
+    without one.
   \item Below 900 CSS pixels, the page shows one part. Down to 320, no part is
     wider than the window (\reqref{REQ-ARCH.NARROW-01}).
   \item A gesture is never the only way to an operation
@@ -1931,6 +1938,7 @@ page, such as the artifact under the pointer, a part sets in the store itself.
 \end{itemize}
 
 \satisfy{ADR-VIEW.WORKSPACE-01}
+\satisfy{ADR-VIEW.RETURN-01}
 \satisfy{REQ-ARCH.NARROW-01}
 \satisfy{REQ-ARCH.TOUCH-01}
 \trace{SDS-ARCH.CLIENT-01}
@@ -2053,8 +2061,79 @@ way from everywhere (\reqref{ADR-VIEW.WORKSPACE-01}).
 does not hold, the panel says so, and the rest of the page works.
 
 \satisfy{ADR-VIEW.WORKSPACE-01}
-\trace{SDS-VIEW.WORKSPACE-01}
+\trace{SDS-VIEW.WORKSPACE-02}
 \trace{FDS-VIEW.DRAW-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-VIEW.RETURN-01}[draft][functionalRequirement]{Going back and pinning}
+The page goes back and forth along the browser's history of its addresses,
+and keeps the pins in the browser's storage (\reqref{ADR-VIEW.RETURN-01}).
+
+\textbf{Going back and forth:}
+\begin{enumerate}
+  \item Each time the page adds an address to the browser's history
+    (\reqref{FDS-VIEW.NAVIGATE-01}, step 4), it gives the new entry the next
+    number, and notes under that number the artifact or the section that the
+    view displays, if it displays one. Where it replaces an address, it notes
+    what the new one displays under the same number. It keeps the notes of the
+    last fifty entries for the browser's tab, so that they outlast a reload.
+  \item When the browser goes back or forward, by its own buttons or by the
+    page's, the page takes the number of the entry that the browser reaches as
+    where it stands. An entry without a number is one that the browser added
+    for an address that was typed, and takes the next number. An entry whose
+    number the notes do not hold starts the notes again.
+  \item The button that goes back leads to the latest earlier entry that
+    displays an artifact or a section other than the one displayed, and that
+    the specification still holds. The button that goes forward leads to the
+    next later such entry, and on to the last of the entries right after it
+    that display the same. The page goes there through the browser's history,
+    as many entries at once as it takes (\reqref{FRE-VIEW.BACK-01},
+    \reqref{FRE-VIEW.FORWARD-01}).
+  \item Each of the two buttons names in its title the artifact or the section
+    that it leads to, and is disabled where it leads nowhere. It takes no
+    second click before the browser arrives.
+  \item In a narrow window, the view that the browser arrives at brings the
+    panel to the front, as any change of what it displays does.
+\end{enumerate}
+
+\textbf{Pins:}
+\begin{enumerate}
+  \item The head of the panel, for an artifact, its form or a section, has a
+    button that pins what the panel displays, or unpins it if it is pinned.
+    The key P does the same (\reqref{FRE-VIEW.PIN-01},
+    \reqref{FRE-VIEW.UNPIN-01}).
+  \item The pins stand in the bar at the top of the page, after the name of
+    the specification, in the order in which they were pinned. A pin names its
+    artifact by identifier, after a swatch of its type's colour, or its section
+    by the opening words of its title, and its title gives the whole title.
+    The pin of what the panel displays is marked.
+  \item Selecting a pin displays its artifact or its section as a list does
+    (\reqref{FDS-VIEW.NAVIGATE-01}). The small cross beside it unpins it, and
+    changes nothing else.
+  \item The pins that do not fit the bar scroll along it. Below 900 CSS
+    pixels, they stand in a line of their own under the bar, which shows only
+    while there is a pin (\reqref{FRE-VIEW.PINBAR-01}).
+  \item The browser keeps the pins in its storage, under the main file's path
+    and, where several people share the editor, the user's name, as it keeps
+    the unsaved edits (\reqref{FDS-EDIT.KEEP-01}). A pin names an artifact by
+    its type and SUBID, so it leads to the artifact's latest version
+    (\reqref{FRE-VIEW.PINKEPT-01}).
+\end{enumerate}
+
+\textbf{Failures:} a pin whose artifact or section the specification no
+longer holds is struck through, and its title says so, until its user unpins
+it. Where the browser gives no storage, the pins last as long as the page,
+and the notes of the history as long as its loading.
+
+\textbf{Invariants:} where the page's buttons lead, the browser's back and
+forward buttons lead too, a view at a time: the page has one history.
+
+\satisfy{ADR-VIEW.RETURN-01}
+\trace{SDS-VIEW.WORKSPACE-02}
+\trace{FDS-VIEW.NAVIGATE-01}
+\trace{FDS-EDIT.KEEP-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}

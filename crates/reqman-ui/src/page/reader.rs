@@ -6,10 +6,12 @@
 use super::drawing::Figures;
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::net;
+use super::pins::PinButton;
 use super::store::{Cited, Dialog, Goal, Part, Store, Viewing, narrow, store};
 use super::{artifact_name, count, message, phrase, source_place};
 use crate::index::Index;
 use crate::marks::Mark;
+use crate::places::Place;
 use crate::route::{Scope, Shown};
 use crate::starts;
 use leptos::ev;
@@ -370,6 +372,7 @@ fn Head(i: usize) -> impl IntoView {
                 <Swatch at=ix.type_at(&a.prefix) />
                 <span class="quiet">{name}</span>
                 <span class="spacer"></span>
+                <PinButton place=Place::Artifact(a.key.clone()) />
                 {step(beside(false), "up", "The one before in the document ([)")}
                 {step(beside(true), "down", "The next one in the document (])")}
                 <Close />
@@ -756,6 +759,7 @@ pub fn SectionReader(name: String) -> impl IntoView {
             <div class="line">
                 <span class="quiet">"Section"</span>
                 <span class="spacer"></span>
+                <PinButton place=Place::Section(name.get_value()) />
                 <Close />
             </div>
             <h2>{title}</h2>

@@ -225,6 +225,11 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   therefore start with `./`. A machine without LaTeX keeps everything else of the editor
   (`Drawing::Unable`), and one without Python, `jinja2` or `dot` every drawing but the overview. The
   tests that run these programs check nothing where one is missing, as on CI.
+- The page goes back and forth along the browser's own history (`places.rs`, FDS-VIEW.RETURN-01). Every
+  change of the address goes through `Store::go` or `Store::replace`, which number the entry for the
+  `Trail`, and the browser's `popstate` reaches `Store::follow_address`: a `pushState` anywhere else
+  puts the page's arrows out of step with the browser's. The pins are kept as the drafts are, under the
+  specification and the user (`Store::shelf_of`).
 - A narrow window shows one part of the page at a time (`Part` in `store.rs`). Every action that opens
   something says which comes to the front, with `Store::bring`. The width is in `NARROW` there and in the
   media query of `assets/style.css`: change both.

@@ -1693,6 +1693,39 @@ and two artifacts, the first of which refers to a figure in another section.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-VIEW.RETURN-01}[draft][verify]{Returning to what was read}
+\textbf{Method:} acceptance; client, for the display.
+
+\textbf{Setup:} the sample project, with a section that places an artifact
+which derives from another one.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Main flow, step 1: open the section, the artifact that it places, and
+    the one that the artifact derives from. Expect each displayed in turn.
+  \item Main flow, steps 2 and 3: go back twice, then forward twice. Expect
+    the artifact, the section, the artifact and the one that it derives from,
+    in turn, each beside the graph as it was.
+  \item Main flow, steps 4 and 5: pin the section and the artifact, open two
+    other artifacts, and select each pin. Expect a pin of each, the artifact's
+    with the colour of its type, and each displaying its section or artifact.
+  \item Main flow, step 6: remove the section's pin by its cross. Expect it
+    gone, and the display unchanged.
+  \item Main flow, step 7: close the client, and open it again. Expect the
+    artifact's pin.
+  \item First alternative flow: carry out steps 2 and 3 in a window 320 pixels
+    wide. Expect the pins in a line of their own, and each step back to bring
+    the text to the front.
+  \item Second alternative flow: go back, then open another artifact. Expect
+    nothing to go forward to.
+  \item Third alternative flow: delete the pinned artifact. Expect its pin to
+    say so until it is removed.
+\end{enumerate}
+
+\verify{UC-VIEW.RETURN-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 \begin{requirement}{TC-VIEW.PUBLISH-02}[draft][verify]{Publishing a specification}
 \textbf{Method:} acceptance.
 
@@ -1839,8 +1872,74 @@ the front end, for the addresses.
 \verify{FRE-VIEW.KEYS-01}
 \verify{FRE-VIEW.LARGE-01}
 \verify{FRE-CHECK.GOTO-01}
-\verify{SDS-VIEW.WORKSPACE-01}
+\verify{SDS-VIEW.WORKSPACE-02}
 \verify{FDS-VIEW.NAVIGATE-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-VIEW.VISITS-01}[draft][verify]{Going back and forth}
+\textbf{Method:} client; crate tests of the front end, for the notes of the
+history.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Open a section, then an artifact, centre the graph on the artifact,
+    then open a second artifact. Go back. Expect the first artifact, with the
+    graph centred on it. Go back again. Expect the section
+    (\reqref{FRE-VIEW.BACK-01}).
+  \item Go forward twice. Expect the first artifact, then the second, each
+    with the graph as it was (\reqref{FRE-VIEW.FORWARD-01}).
+  \item Go back, then open a third artifact. Expect nothing to go forward to
+    (\reqref{FRE-VIEW.FORWARD-01}).
+  \item Open two artifacts, delete the first, and go back. Expect it passed
+    over (\reqref{FRE-VIEW.BACK-01}).
+  \item Open sixty artifacts one after the other, and go back as far as the
+    page leads. Expect at least the last fifty, the latest first
+    (\reqref{FRE-VIEW.BACK-01}).
+  \item Go back with the page's button, forward with the browser's, back with
+    the browser's, and load the page again. At each step, expect the page's
+    buttons to name, and to lead to, the artifacts before and after the one
+    displayed (\reqref{FDS-VIEW.RETURN-01}).
+\end{enumerate}
+
+\verify{FRE-VIEW.BACK-01}
+\verify{FRE-VIEW.FORWARD-01}
+\verify{FDS-VIEW.RETURN-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-VIEW.PINS-01}[draft][verify]{Pinning and unpinning}
+\textbf{Method:} client, in windows 1600 and 320 pixels wide; crate tests of
+the front end, for the list of pins.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item With no pin, expect no room taken by pins
+    (\reqref{FRE-VIEW.PINBAR-01}). Pin an artifact from its panel, a section
+    from its panel, and an artifact from its form. Expect three pins, in that
+    order: the artifacts by identifier, with the colour of their type, and the
+    section by its title (\reqref{FRE-VIEW.PIN-01}).
+  \item Open another artifact, and select each pin. Expect its artifact or its
+    section displayed (\reqref{FRE-VIEW.PIN-01}).
+  \item Unpin one artifact by the cross of its pin, and the other from its
+    panel. Expect each pin gone, and the display unchanged
+    (\reqref{FRE-VIEW.UNPIN-01}).
+  \item In the window 320 pixels wide, pin twelve artifacts. Expect them in one
+    line, which scrolls along, and no part of the page wider than the window
+    (\reqref{FRE-VIEW.PINBAR-01}).
+  \item Load the page again. Expect the same pins. In an editor that several
+    people share, sign in as another user in the same browser. Expect none of
+    the first user's pins (\reqref{FRE-VIEW.PINKEPT-01}).
+  \item Give a pinned artifact its next version, and delete another one.
+    Expect the first pin to lead to the new version, and the second struck
+    through until it is unpinned (\reqref{FDS-VIEW.RETURN-01}).
+\end{enumerate}
+
+\verify{FRE-VIEW.PIN-01}
+\verify{FRE-VIEW.UNPIN-01}
+\verify{FRE-VIEW.PINBAR-01}
+\verify{FRE-VIEW.PINKEPT-01}
+\verify{FDS-VIEW.RETURN-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 

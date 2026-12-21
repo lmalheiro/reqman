@@ -2,7 +2,7 @@
 title: Items of the Brief
 ---
 
-The nine rows before the last were added to the brief later: the goal on 1 December 2026; on 4 December 2026, the specification as a module of its source project, automated tests of reqman from its bootstrap release on, and test results for every project; and, as the stakeholder worked with reqman's editor, on 18 and 19 December 2026, what it must let its users do: edit and navigate with a graph, preview a diagram, see the parts of a breach, and work from a phone over the internet. The last row lists the requirements this document adds beyond the brief.
+The ten rows before the last were added to the brief later: the goal on 1 December 2026; on 4 December 2026, the specification as a module of its source project, automated tests of reqman from its bootstrap release on, and test results for every project; and, as the stakeholder worked with reqman's editor, from 18 to 20 December 2026, what it must let its users do: edit and navigate with a graph, preview a diagram, see the parts of a breach, work from a phone over the internet, and return to what they read. The last row lists the requirements this document adds beyond the brief.
 
 | Item of the brief | Answered by |
 | --- | --- |
@@ -30,4 +30,5 @@ The nine rows before the last were added to the brief later: the goal on 1 Decem
 | Breaches that name the artifacts and relationships that have a part in them | [FRE-CHECK.INVOLVED-01](../artifacts/FRE/CHECK.INVOLVED.md), [FRE-CHECK.GOTO-01](../artifacts/FRE/CHECK.GOTO.md) |
 | The specification of another project opened as it is | [UC-INTEROP.IMPORT-03](../artifacts/UC/INTEROP.IMPORT.md), [FRE-INTEROP.NOTICED-01](../artifacts/FRE/INTEROP.NOTICED.md) |
 | Simple authentication and authorisation in the editor, so that it can be opened to the internet and used from a phone | [HLR-TENANT.REMOTE-01](../artifacts/HLR/TENANT.REMOTE.md), [HLR-ARCH.PHONE-01](../artifacts/HLR/ARCH.PHONE.md) |
+| A history of the requirements and sections visited, to go back and forth through, and a small panel of quick references to chosen ones, each with a small cross that removes it, which a button where they are displayed adds | [HLR-VIEW.VISITS-01](../artifacts/HLR/VIEW.VISITS.md), [HLR-VIEW.PINS-01](../artifacts/HLR/VIEW.PINS.md) |
 | Added beyond the brief | [HLR-MODEL.VERSION-01](../artifacts/HLR/MODEL.VERSION.md), [HLR-MODEL.HISTORY-01](../artifacts/HLR/MODEL.HISTORY.md), [HLR-MODEL.NARRATIVE-01](../artifacts/HLR/MODEL.NARRATIVE.md), [HLR-COLLAB.CHANGESET-01](../artifacts/HLR/COLLAB.CHANGESET.md), [HLR-COLLAB.REVIEW-01](../artifacts/HLR/COLLAB.REVIEW.md), [HLR-INTEROP.VCS-01](../artifacts/HLR/INTEROP.VCS.md), [HLR-VIEW.DOCUMENT-01](../artifacts/HLR/VIEW.DOCUMENT.md) |

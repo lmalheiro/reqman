@@ -14,10 +14,12 @@ mod navigator;
 mod net;
 mod overlay;
 mod picker;
+mod pins;
 mod reader;
 mod store;
 
 use crate::index::Index;
+use crate::places::Place;
 use crate::route::Shown;
 use icons::Swatch;
 use leptos::ev;
@@ -426,6 +428,10 @@ fn shortcut(store: Store, e: &ev::KeyboardEvent) {
         (false, "f") => match store.shown.get_untracked() {
             Shown::Artifact(k) => store.focus(&k),
             _ => return,
+        },
+        (false, "p") => match Place::of(&store.shown.get_untracked()) {
+            Some(p) => store.toggle_pin(p),
+            None => return,
         },
         (false, "[" | "]") => {
             let here = store.shown.get_untracked();

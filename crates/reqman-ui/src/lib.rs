@@ -8,6 +8,7 @@
 pub mod drawing;
 pub mod index;
 pub mod marks;
+pub mod places;
 pub mod route;
 pub mod scene;
 pub mod starts;

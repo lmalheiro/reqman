@@ -36,6 +36,18 @@ title: Visualisation and Publishing
 
 [FRE-VIEW.REFNAMES-01](../artifacts/FRE/VIEW.REFNAMES.md)
 
+[FRE-VIEW.BACK-01](../artifacts/FRE/VIEW.BACK.md)
+
+[FRE-VIEW.FORWARD-01](../artifacts/FRE/VIEW.FORWARD.md)
+
+[FRE-VIEW.PIN-01](../artifacts/FRE/VIEW.PIN.md)
+
+[FRE-VIEW.UNPIN-01](../artifacts/FRE/VIEW.UNPIN.md)
+
+[FRE-VIEW.PINBAR-01](../artifacts/FRE/VIEW.PINBAR.md)
+
+[FRE-VIEW.PINKEPT-01](../artifacts/FRE/VIEW.PINKEPT.md)
+
 [FRE-VIEW.DOCSTATE-01](../artifacts/FRE/VIEW.DOCSTATE.md)
 
 [FRE-VIEW.DOCLINKS-01](../artifacts/FRE/VIEW.DOCLINKS.md)
