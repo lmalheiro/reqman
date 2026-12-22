@@ -12,7 +12,7 @@ These designs give how reqman reads the source code of a governed system: the mo
 
 [SDS-CODE.VIEWKINDS-01](../artifacts/SDS/CODE.VIEWKINDS.md)
 
-[FDS-CODE.SCAN-02](../artifacts/FDS/CODE.SCAN.md)
+[FDS-CODE.SCAN-03](../artifacts/FDS/CODE.SCAN.md)
 
 [FDS-CODE.RUSTREAD-01](../artifacts/FDS/CODE.RUSTREAD.md)
 

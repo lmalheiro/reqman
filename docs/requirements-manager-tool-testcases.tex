@@ -2330,7 +2330,7 @@ code cites artifacts, and which holds a Compose file.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-CODE.SCAN-02}[draft][verify]{Scanning for citations}
+\begin{requirement}{TC-CODE.SCAN-03}[draft][verify]{Scanning for citations}
 \textbf{Method:} crate tests of the core library; surfaces, for the scan
 of \texttt{reqman check}.
 
@@ -2338,7 +2338,9 @@ of \texttt{reqman check}.
 without a note, in Rust, Python and YAML files; a line that holds a marker
 after code; a test named after a test case in the project's form; a
 transition marker; identifiers in a Markdown file and in a file without
-an extension; a binary file; a directory that the project excludes; the
+an extension; a binary file; a directory that the project excludes; a
+directory \texttt{.claude} at the root and another in a subdirectory, each
+with a skill whose examples cite identifiers that no artifact bears; the
 specification's directory, whose files name artifacts and earlier
 versions; and, in the working copy, a file that Git ignores.
 
@@ -2354,20 +2356,21 @@ versions; and, in the working copy, a file that Git ignores.
     state before, its state after and its function
     (\reqref{FRE-CODE.TRANSMARK-01}).
   \item Expect citations found in every text file, whatever its extension,
-    and none in the excluded directory, in the specification's directory,
-    in the ignored file or in the binary file
-    (\reqref{FRE-CODE.CITEFILES-02},
-    \reqref{FDS-CODE.SCAN-02}).
+    and none in the excluded directory, in the two directories
+    \texttt{.claude}, in the specification's directory, in the ignored file
+    or in the binary file
+    (\reqref{FRE-CODE.CITEFILES-03},
+    \reqref{FDS-CODE.SCAN-03}).
   \item Commit a change to two files, and scan again. Expect only those
     two files read, and an index equal to that of a full scan
-    (\reqref{FDS-CODE.SCAN-02}).
+    (\reqref{FDS-CODE.SCAN-03}).
 \end{enumerate}
 
 \verify{FRE-CODE.MARKERS-01}
 \verify{FRE-CODE.TESTNAMES-01}
 \verify{FRE-CODE.TRANSMARK-01}
-\verify{FRE-CODE.CITEFILES-02}
-\verify{FDS-CODE.SCAN-02}
+\verify{FRE-CODE.CITEFILES-03}
+\verify{FDS-CODE.SCAN-03}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 

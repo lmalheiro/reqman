@@ -1,10 +1,10 @@
 ---
-version: 2
+version: 3
 status: draft
 title: Scanning for citations
 relationships:
   satisfy:
-  - ADR-CODE.CITATIONS-02
+  - ADR-CODE.CITATIONS-03
   trace:
   - SDS-INTEROP.PROJECTFILE-02
 coverage:
@@ -14,11 +14,11 @@ coverage:
   - TC
 ---
 
-The citation scan reads every file of the repository as text, finds the citations of artifacts, and builds the citation index ([ADR-CODE.CITATIONS-02](../ADR/CODE.CITATIONS.md)). The service and the reqman program run the same scan.
+The citation scan reads every file of the repository as text, finds the citations of artifacts, and builds the citation index ([ADR-CODE.CITATIONS-03](../ADR/CODE.CITATIONS.md)). The service and the reqman program run the same scan.
 
 **Steps:**
 
-1. List the files of the revision, or those of the working copy that Git does not ignore. Leave out the specification's directory ([SDS-INTEROP.LAYOUT-02](../SDS/INTEROP.LAYOUT.md)), the files that the project file excludes, and those whose first eight kilobytes hold a zero byte.
+1. List the files of the revision, or those of the working copy that Git does not ignore. Leave out the specification's directory ([SDS-INTEROP.LAYOUT-02](../SDS/INTEROP.LAYOUT.md)), every directory named `.claude` with what it holds, the files that the project file excludes, and those whose first eight kilobytes hold a zero byte.
 2. Build one pattern for identifiers, from the prefixes that the project declares, and one for the form of test names that the project sets.
 3. In each line, find: an implementation marker, a line that holds only a comment whose text is an identifier of a type whose role is implementation, a colon, a relationship kind, a target and an optional note ([FRE-CODE.MARKERS-01](../FRE/CODE.MARKERS.md)); a transition marker, a line that holds only a comment whose text is the word STATE followed by two states and a function; a test's name in the project's form; and any other identifier. A comment, here, is what follows a leader that comes first on its line after blanks: two slashes, a hash sign, two hyphens, a semicolon or a percent sign.
 4. Record each citation with the key and version it cites, its file, its line and its kind.

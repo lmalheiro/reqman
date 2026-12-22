@@ -3351,17 +3351,20 @@ reqman shall give with it the artifact's current version.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-CODE.CITEFILES-02}[draft][functionalRequirement]{Files read for citations}
+\begin{requirement}{FRE-CODE.CITEFILES-03}[draft][functionalRequirement]{Files read for citations}
 reqman shall read for citations every text file of the governed system's
-repository outside the specification's directory, except those that the
-project excludes.
+repository outside the specification's directory and outside any directory
+named \texttt{.claude}, except those that the project excludes.
 
 \emph{Rationale:} build scripts, configuration files and documentation cite
 artifacts too. The predecessor reads only Rust sources. A binary file, such
 as an image or a compiled program, holds no citation that a person wrote.
 The specification's own files name artifacts by their nature, and its
 records name earlier versions on purpose: they hold references
-(\reqref{HLR-IMPACT.REFERENCES-01}), not citations.
+(\reqref{HLR-IMPACT.REFERENCES-01}), not citations. A directory named
+\texttt{.claude}, wherever it lies, holds the settings and the skills of a
+coding agent, and none of it is the governed system's: the examples of the
+skills that come with reqman cite the artifacts of another project.
 
 \deriveReqt{HLR-CODE.CITATIONS-01}
 \reqcover{satisfy}{ADR}

@@ -31,4 +31,4 @@ coverage:
 - The tracked release written in a file of reqman's: no package needed, but a second record of what the lock file already holds.
 - The specification as a Git submodule: explicit, but submodules are awkward to update and to review.
 
-**Consequences:** the package's version follows the specification's releases, which may run ahead of the code's ([HLR-MODULE.TRACK-01](../HLR/MODULE.TRACK.md)). The compiler checks citations by item, and the scan of [ADR-CODE.CITATIONS-02](CODE.CITATIONS.md) finds them too. Breaches warn in the build and fail only the CI check ([ADR-CHECK.CI-02](CHECK.CI.md)), so that a breach in the specification does not stop a developer's build.
+**Consequences:** the package's version follows the specification's releases, which may run ahead of the code's ([HLR-MODULE.TRACK-01](../HLR/MODULE.TRACK.md)). The compiler checks citations by item, and the scan of [ADR-CODE.CITATIONS-03](CODE.CITATIONS.md) finds them too. Breaches warn in the build and fail only the CI check ([ADR-CHECK.CI-02](CHECK.CI.md)), so that a breach in the specification does not stop a developer's build.

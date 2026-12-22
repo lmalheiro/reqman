@@ -1,8 +1,8 @@
 //! The matching of citations in a line of text, without reading files
-//! (ADR-CODE.CITATIONS-02): implementation markers, test names in the form
+//! (ADR-CODE.CITATIONS-03): implementation markers, test names in the form
 //! that the project sets, and any other occurrence of an identifier.
 
-// IMP-CORE.CITE-01: satisfy FDS-CODE.SCAN-02 steps 2 to 4: the patterns for identifiers, markers and test names, applied line by line
+// IMP-CORE.CITE-01: satisfy FDS-CODE.SCAN-03 steps 2 to 4: the patterns for identifiers, markers and test names, applied line by line
 
 use crate::ident::{Ident, find_idents};
 use crate::model::RelKind;
@@ -53,7 +53,7 @@ pub struct Citation {
 }
 
 /// The leaders of a comment that comes first on its line: two slashes, a
-/// hash sign, two hyphens, a semicolon or a percent sign (FDS-CODE.SCAN-02).
+/// hash sign, two hyphens, a semicolon or a percent sign (FDS-CODE.SCAN-03).
 pub const COMMENT_LEADERS: [&str; 5] = ["//", "#", "--", ";", "%"];
 
 /// The implementation marker that a line holds, if it holds one: a comment

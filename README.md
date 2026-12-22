@@ -248,9 +248,10 @@ blocking = false
 prefix = "DSE"
 role = "decision"
 
-# Paths that the search for citations in the code leaves out.
+# Paths that the search for citations in the code leaves out, besides the
+# specification's directory and every directory named .claude.
 [source]
-exclude = [".claude/", "README.md"]
+exclude = ["vendor/", "README.md"]
 ```
 
 The roles are `requirement`, `use-case`, `decision`, `design`,
@@ -374,7 +375,9 @@ types and include the tracing report), and build it with
 
 To give coding agents the skills, copy the three directories under
 `skills/` into your project's `.claude/skills/`. Their worked examples come
-from the project from which the toolchain was extracted.
+from the project from which the toolchain was extracted. The search for
+citations leaves every `.claude` directory out, so it does not report their
+identifiers.
 
 ## License
 

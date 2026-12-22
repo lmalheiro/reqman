@@ -7,7 +7,7 @@ coverage:
   - UC-CODE.CITE-01: Show a developer finding and fixing citations that name no artifact, or an earlier version of one.
   deriveReqt:
   - FRE-CODE.CITEFIX-01: Give with each citation of a superseded version the artifact's current version, so that the fix is known.
-  - FRE-CODE.CITEFILES-02: "Settle which files are read for citations: every file of the repository except those the project excludes, not only Rust sources."
+  - FRE-CODE.CITEFILES-03: "Settle which files are read for citations: every file of the repository except those the project excludes, not only Rust sources."
   - FRE-CODE.CITEDEPRECATED-01: Report also each citation of a deprecated artifact.
 ---
 

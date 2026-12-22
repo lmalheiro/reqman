@@ -654,7 +654,7 @@ default, and so has a specification without a project file.
     form in which a test's name cites an artifact, and the template of a
     link to a file and line in the repository's web view, with the
     placeholders \texttt{path}, \texttt{line} and \texttt{revision}
-    (\reqref{FDS-CODE.SCAN-02}).
+    (\reqref{FDS-CODE.SCAN-03}).
   \item \texttt{agents}: the e-mail addresses, or their patterns, by which
     commits name agents as their co-authors
     (\reqref{FDS-INTEROP.MAINLINE-02}).
@@ -1237,7 +1237,7 @@ reads only the artifacts and relationships that it reaches.
 
 \satisfy{ADR-IMPACT.GRAPH-01}
 \trace{SDS-MODEL.CORE-02}
-\trace{FDS-CODE.SCAN-02}
+\trace{FDS-CODE.SCAN-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1489,7 +1489,7 @@ reqman program and in the clients (\reqref{ADR-CHECK.RULES-01}).
     defines them, and list the unaccounted artifacts and the orphans.
   \item Add the open items (\reqref{FDS-MODEL.OPENITEMS-02},
     \reqref{FDS-IMPACT.MARKS-01}) and the breaches that the citation index
-    yields (\reqref{FDS-CODE.SCAN-02}).
+    yields (\reqref{FDS-CODE.SCAN-03}).
   \item Mark each diagnostic as blocking or not, as the project sets,
     compute its fingerprint, and assemble the report
     (\reqref{SDS-CHECK.DIAGNOSTIC-01}).
@@ -1554,7 +1554,7 @@ gives the same result (\reqref{FRE-CHECK.LOCAL-01}).
 \satisfy{ADR-CHECK.CI-02}
 \satisfy{REQ-SCOPE.VOLUME-01}
 \trace{FDS-CHECK.PIPELINE-02}
-\trace{FDS-CODE.SCAN-02}
+\trace{FDS-CODE.SCAN-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2610,17 +2610,18 @@ the revision read (\reqref{FRE-CODE.SOURCELINK-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-CODE.SCAN-02}[draft][functionalRequirement]{Scanning for citations}
+\begin{requirement}{FDS-CODE.SCAN-03}[draft][functionalRequirement]{Scanning for citations}
 The citation scan reads every file of the repository as text, finds the
 citations of artifacts, and builds the citation index
-(\reqref{ADR-CODE.CITATIONS-02}). The service and the reqman program run the
+(\reqref{ADR-CODE.CITATIONS-03}). The service and the reqman program run the
 same scan.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item List the files of the revision, or those of the working copy that
     Git does not ignore. Leave out the specification's directory
-    (\reqref{SDS-INTEROP.LAYOUT-02}), the files that the project file
+    (\reqref{SDS-INTEROP.LAYOUT-02}), every directory named
+    \texttt{.claude} with what it holds, the files that the project file
     excludes, and those whose first eight kilobytes hold a zero byte.
   \item Build one pattern for identifiers, from the prefixes that the
     project declares, and one for the form of test names that the project
@@ -2648,7 +2649,7 @@ same scan.
 files alone, so a later scan reads only the files that have changed since
 an indexed revision, and keeps the rest of that revision's index.
 
-\satisfy{ADR-CODE.CITATIONS-02}
+\satisfy{ADR-CODE.CITATIONS-03}
 \trace{SDS-INTEROP.PROJECTFILE-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -2814,7 +2815,7 @@ service, which derives the results of test cases when they are read
     format. It counts an error as a failure, and keeps each failure's
     message.
   \item It scans the working copy, at the revision tested, for citations
-    (\reqref{FDS-CODE.SCAN-02}), and gives each test the artifact versions
+    (\reqref{FDS-CODE.SCAN-03}), and gives each test the artifact versions
     that it cites: by its name, in the project's form, or by a marker in the
     lines just above the test's definition, with no other test's name
     between the two.
@@ -2835,7 +2836,7 @@ service, which derives the results of test cases when they are read
 
 \satisfy{ADR-TEST.REPORTS-01}
 \trace{SDS-TEST.RUNS-01}
-\trace{FDS-CODE.SCAN-02}
+\trace{FDS-CODE.SCAN-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -3117,7 +3118,7 @@ The command \texttt{reqman import} takes over a specification written with
   \item Read the sources (\reqref{FDS-INTEROP.READ-01}), with the
     predecessor's file of external links, and scan the source code for the
     links that its implementation markers declare
-    (\reqref{FDS-CODE.SCAN-02}, \reqref{FRE-INTEROP.IMPORTLINKS-01}).
+    (\reqref{FDS-CODE.SCAN-03}, \reqref{FRE-INTEROP.IMPORTLINKS-01}).
   \item Report each construct that the text format cannot express, with its
     artifact or section, its line there, and what readers see in its stead
     (\reqref{FRE-INTEROP.LOSSLOCATE-02}). Its original text stays where it is

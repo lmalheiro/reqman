@@ -126,8 +126,8 @@ These rules are easy to break:
   on its line: `// IMP-<SLUG>-NN: satisfy <TARGET-ID> [note]`. Both `reqman-report.py` and reqman's
   own scan read them, and they meet the `satisfy IMP` obligations. Write `partial:` in the note
   when the code covers part of the target, and keep IMP identifiers unique.
-- reqman's citation scan reads every text file outside `docs/`, `skills/`, `spec/` and
-  `crates/*/tests/data/`. An identifier of a declared prefix (HLR, UC, REQ, FRE, ADR, SDS, FDS, TC)
+- reqman's citation scan reads every text file outside `docs/`, `skills/`, `spec/`,
+  `crates/*/tests/data/` and any `.claude` directory. An identifier of a declared prefix (HLR, UC, REQ, FRE, ADR, SDS, FDS, TC)
   that names no artifact is reported. Test fixtures therefore use prefixes this specification does
   not declare (ABC, NEED, DES...), and test data with real-looking identifiers goes under
   `tests/data/`.

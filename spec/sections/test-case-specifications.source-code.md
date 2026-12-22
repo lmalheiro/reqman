@@ -8,7 +8,7 @@ These test cases verify the citations of artifacts in the governed system's code
 
 [TC-CODE.EXPLORE-01](../artifacts/TC/CODE.EXPLORE.md)
 
-[TC-CODE.SCAN-02](../artifacts/TC/CODE.SCAN.md)
+[TC-CODE.SCAN-03](../artifacts/TC/CODE.SCAN.md)
 
 [TC-CODE.CITECHECK-01](../artifacts/TC/CODE.CITECHECK.md)
 

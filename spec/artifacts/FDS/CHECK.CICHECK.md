@@ -8,7 +8,7 @@ relationships:
   - REQ-SCOPE.VOLUME-01
   trace:
   - FDS-CHECK.PIPELINE-02
-  - FDS-CODE.SCAN-02
+  - FDS-CODE.SCAN-03
 coverage:
   satisfy:
   - IMP

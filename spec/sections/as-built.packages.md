@@ -58,7 +58,7 @@ Two programs come out of the workspace. `reqman-editor` is the editor with its g
 | `reqman-api` |  | What the page and the program say to each other, as JSON. |
 | `reqman-layout` | `layered`, `pack`, `ring` | The positions of a graph's nodes and edges ([FDS-VIEW.DRAW-01](../artifacts/FDS/VIEW.DRAW.md)). |
 | `reqman-git` |  | The history of a repository, read with the program `git` ([FDS-INTEROP.MAINLINE-02](../artifacts/FDS/INTEROP.MAINLINE.md)). |
-| `reqman-code` |  | The scan of the code for citations ([FDS-CODE.SCAN-02](../artifacts/FDS/CODE.SCAN.md)). |
+| `reqman-code` |  | The scan of the code for citations ([FDS-CODE.SCAN-03](../artifacts/FDS/CODE.SCAN.md)). |
 | `reqman-ops` | `text` | What the commands and the agents' tools do with a working copy ([FDS-CHECK.CICHECK-02](../artifacts/FDS/CHECK.CICHECK.md)). |
 | `reqman-publish` |  | The specification as one HTML page, and its print as a PDF ([SDS-VIEW.DOCUMENT-03](../artifacts/SDS/VIEW.DOCUMENT.md)). |
 | `reqman-mcp` |  | The tools for agents, over the Model Context Protocol ([SDS-AGENT.SURFACES-01](../artifacts/SDS/AGENT.SURFACES.md)). |

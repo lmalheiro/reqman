@@ -18,7 +18,7 @@ coverage:
 
 - The removal or the deprecation of an artifact counts as an alteration of it ([FRE-IMPACT.REMOVAL-02](../FRE/IMPACT.REMOVAL.md)).
 - The impact of a change set that is still being written or reviewed is found by applying its edits to a copy of the state it starts from ([FRE-IMPACT.PENDING-01](../FRE/IMPACT.PENDING.md)).
-- The impact also lists the citations of the dependents reached, up to the requested depth, from the citation index ([ADR-CODE.CITATIONS-02](CODE.CITATIONS.md), [FRE-IMPACT.CODEREACH-01](../FRE/IMPACT.CODEREACH.md)).
+- The impact also lists the citations of the dependents reached, up to the requested depth, from the citation index ([ADR-CODE.CITATIONS-03](CODE.CITATIONS.md), [FRE-IMPACT.CODEREACH-01](../FRE/IMPACT.CODEREACH.md)).
 
 **Context:** [HLR-IMPACT.ANALYSIS-01](../HLR/IMPACT.ANALYSIS.md) lists the dependents of an altered artifact, with a shortest chain to each, and [HLR-IMPACT.SOURCE-01](../HLR/IMPACT.SOURCE.md) the citations in source code.
 

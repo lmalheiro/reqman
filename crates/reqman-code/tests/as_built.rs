@@ -72,7 +72,7 @@ fn a_difference_is_found() {
         // Packages.
         ("{mcp}{down=20mm}{ops}", "{mcp}{down=20mm}{core}"),
         (r"\texttt{latex}, \texttt{convert}", r"\texttt{convert}"),
-        (r"\reqref{FDS-CODE.SCAN-02}", r"\reqref{FDS-VIEW.DRAW-01}"),
+        (r"\reqref{FDS-CODE.SCAN-03}", r"\reqref{FDS-VIEW.DRAW-01}"),
         // Functions.
         ("{admit(head)}", "{admit(body)}"),
         ("{took(saved)}", "{taken(saved)}"),

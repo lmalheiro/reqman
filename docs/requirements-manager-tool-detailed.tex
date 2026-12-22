@@ -1225,7 +1225,7 @@ conflict counts as a dependency in both directions
     (\reqref{FRE-IMPACT.PENDING-01}).
   \item The impact also lists the citations of the dependents reached, up to
     the requested depth, from the citation index
-    (\reqref{ADR-CODE.CITATIONS-02}, \reqref{FRE-IMPACT.CODEREACH-01}).
+    (\reqref{ADR-CODE.CITATIONS-03}, \reqref{FRE-IMPACT.CODEREACH-01}).
 \end{itemize}
 
 \textbf{Context:} \reqref{HLR-IMPACT.ANALYSIS-01} lists the dependents of
@@ -1775,12 +1775,12 @@ These decisions settle how reqman finds citations of artifacts in source
 code, how languages are added, how Rust is read, and how the source-code
 views are drawn.
 
-\begin{requirement}{ADR-CODE.CITATIONS-02}[draft][designConstraint]{Citations found by a text scan}
+\begin{requirement}{ADR-CODE.CITATIONS-03}[draft][designConstraint]{Citations found by a text scan}
 \textbf{Decision:} reqman finds the citations of artifacts by scanning the
 text of every file of the governed system's repository, whatever its
-language, except the files of the specification itself, those that Git
-ignores and those that the project file excludes
-(\reqref{FRE-CODE.CITEFILES-02}). A citation is an identifier
+language, except the files of the specification itself, those under a
+directory named \texttt{.claude}, those that Git ignores and those that the
+project file excludes (\reqref{FRE-CODE.CITEFILES-03}). A citation is an identifier
 whose prefix names a type that the project declares, in any of these
 forms:
 \begin{itemize}
@@ -1821,19 +1821,22 @@ markers in Rust files.
     scenarios and configuration, would be missed.
   \item Citations in markers only: no ambiguity, but stale citations hide in
     plain comments too.
+  \item Every directory whose name starts with a dot left out, as hidden:
+    but the workflows of continuous integration, under \texttt{.github},
+    cite artifacts too.
 \end{itemize}
 
 \textbf{Consequences:} the scan is fast and depends on no language, and the
 CI check runs it as the service does (\reqref{ADR-CHECK.CI-02}). Prose that
 mentions an identifier of a declared type that no artifact bears is
-reported as an unknown citation, unless the project file excludes its
-file.
+reported as an unknown citation, unless its file lies under a directory
+named \texttt{.claude} or the project file excludes it.
 
 \satisfy{FRE-CODE.MARKERS-01}
 \satisfy{FRE-CODE.TESTNAMES-01}
 \satisfy{FRE-CODE.SOURCELINK-01}
 \satisfy{FRE-CODE.CITEFIX-01}
-\satisfy{FRE-CODE.CITEFILES-02}
+\satisfy{FRE-CODE.CITEFILES-03}
 \satisfy{FRE-CODE.CITEDEPRECATED-01}
 \satisfy{FRE-CODE.TRANSMARK-01}
 \satisfy{FRE-IMPACT.CITEDETAIL-01}
@@ -1974,7 +1977,7 @@ UML.
     (\reqref{FRE-CODE.EXTERNAL-01}).
   \item Each package and each module shows the artifacts that the elements
     inside it implement or verify, gathered from the citation index
-    (\reqref{ADR-CODE.CITATIONS-02}) by the file and line of each citation
+    (\reqref{ADR-CODE.CITATIONS-03}) by the file and line of each citation
     (\reqref{FRE-CODE.ROLLUP-01}).
   \item The deployment view draws machines, containers and workloads as
     nodes, the programs they run as deployed artifacts, and the connections
@@ -2029,7 +2032,7 @@ automated tests are built.
     result of a test case carried out by hand as a run of its own, with the
     revision tested (\reqref{FRE-TEST.MANUAL-01}).
   \item A test belongs to the test cases that it cites, by its name or by a
-    marker (\reqref{ADR-CODE.CITATIONS-02}), at the revision of the run.
+    marker (\reqref{ADR-CODE.CITATIONS-03}), at the revision of the run.
   \item Results are derived when they are read. A test case's result in a
     run is failed if a test that cites its current version failed, passed
     if one passed and none failed, and not run otherwise
@@ -2079,7 +2082,7 @@ only, shows none (\hyperref[sec:open-questions]{Open Questions}).
 \satisfy{FRE-TEST.ROLLUP-01}
 \satisfy{FRE-TEST.DETAIL-01}
 \satisfy{FRE-TEST.FAILLIST-01}
-\trace{ADR-CODE.CITATIONS-02}
+\trace{ADR-CODE.CITATIONS-03}
 \trace{ADR-MODEL.RECORDS-01}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
@@ -2354,7 +2357,7 @@ through the version of the package it depends on.
 \textbf{Consequences:} the package's version follows the specification's
 releases, which may run ahead of the code's
 (\reqref{HLR-MODULE.TRACK-01}). The compiler checks citations by item, and
-the scan of \reqref{ADR-CODE.CITATIONS-02} finds them too. Breaches warn in
+the scan of \reqref{ADR-CODE.CITATIONS-03} finds them too. Breaches warn in
 the build and fail only the CI check (\reqref{ADR-CHECK.CI-02}), so that a
 breach in the specification does not stop a developer's build.
 
@@ -3230,7 +3233,7 @@ the identifier of the test case that the scenario carries out.
 
 \emph{Rationale:} in \reqref{HLR-TEST.ACCEPT-01}, each scenario carries out
 a test case that verifies its use case. The tag is a citation, which reqman's
-scan finds (\reqref{ADR-CODE.CITATIONS-02}), so that the scenario's result
+scan finds (\reqref{ADR-CODE.CITATIONS-03}), so that the scenario's result
 reaches its test case; Cucumber's tags carry it
 (\reqref{ADR-TEST.TOOLS-01}).
 
