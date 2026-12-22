@@ -267,7 +267,7 @@ client is the same build, which the service serves to browsers
   \item The views, written as Leptos components, and their router.
   \item The API client of \reqref{SDS-ARCH.API-01} and the connection to the
     event channel: the only ways in which the views reach the service.
-  \item The project index of \reqref{SDS-EDIT.CLIENTINDEX-02}, which the
+  \item The project index of \reqref{SDS-EDIT.CLIENTINDEX-03}, which the
     events keep current.
   \item Two web workers: one runs the core library for the editor's checks,
     the other the layout of graphs.
@@ -315,7 +315,7 @@ publishes a container image and the Kubernetes manifests that deploy it.
 \begin{itemize}
   \item The container image: the reqman program; a TeX installation with the
     packages that \texttt{reqman.sty} needs, and \texttt{pdftocairo}, for
-    publishing and drawing (\reqref{ADR-VIEW.PUBLISH-02}); and a directory
+    publishing and drawing (\reqref{ADR-VIEW.PUBLISH-03}); and a directory
     from which the program loads language extensions. It runs as
     a user other than the superuser.
   \item A Deployment of at least two instances, spread over the cluster's
@@ -417,7 +417,7 @@ below, from one revision, with the stable compiler that the workspace names
   \item The Debian 13 package declares its dependencies by the names of
     packages of the Debian 13 archive: the WebKitGTK web view, GTK and the
     libraries they need, the TeX Live and Poppler packages with which reqman
-    publishes and draws (\reqref{ADR-VIEW.PUBLISH-02}), and nothing else
+    publishes and draws (\reqref{ADR-VIEW.PUBLISH-03}), and nothing else
     (\reqref{REQ-ARCH.DEBPKG-01}).
   \item The packages for macOS and Windows hold no TeX installation, and the
     client uses the one that it finds on the machine
@@ -481,7 +481,7 @@ without any action of its user (\reqref{REQ-ARCH.RESUME-01}).
 \textbf{Failures:} the store keeps events for a period that the operator
 sets. A client whose last event is older than the oldest kept is told to
 reload, and reads its project index and its views again
-(\reqref{SDS-EDIT.CLIENTINDEX-02}). On a workstation, the one process
+(\reqref{SDS-EDIT.CLIENTINDEX-03}). On a workstation, the one process
 forwards events in memory, and keeps them in its store as a service in a
 cloud does.
 
@@ -540,7 +540,7 @@ carry a project to a later release of reqman.
 
 \begin{requirement}{SDS-INTEROP.LAYOUT-02}[draft][structuralRequirement]{Files of a specification}
 A specification is a LaTeX document in a directory of a repository, with a
-project file (\reqref{ADR-INTEROP.FORMAT-02}). Its files are laid out as
+project file (\reqref{ADR-INTEROP.FORMAT-03}). Its files are laid out as
 follows.
 
 \textbf{Elements:}
@@ -606,7 +606,7 @@ follows.
     rule, blocking by default: records are only added.
 \end{itemize}
 
-\satisfy{ADR-INTEROP.FORMAT-02}
+\satisfy{ADR-INTEROP.FORMAT-03}
 \satisfy{ADR-ARCH.STORAGE-03}
 \satisfy{ADR-MODEL.RECORDS-01}
 \satisfy{ADR-MODEL.PARAMETERS-02}
@@ -618,7 +618,7 @@ follows.
 
 \begin{requirement}{SDS-INTEROP.PROJECTFILE-02}[draft][structuralRequirement]{The project file, reqman.toml}
 The project file is a TOML file that holds what applies to the whole
-specification and its LaTeX does not say (\reqref{ADR-INTEROP.FORMAT-02}),
+specification and its LaTeX does not say (\reqref{ADR-INTEROP.FORMAT-03}),
 in these tables. Each table and each key that it leaves out has reqman's
 default, and so has a specification without a project file.
 
@@ -674,7 +674,7 @@ default, and so has a specification without a project file.
 change to it is part of a change set, and applies once that change set is
 accepted (\reqref{FRE-CHECK.RULECHANGE-01}).
 
-\satisfy{ADR-INTEROP.FORMAT-02}
+\satisfy{ADR-INTEROP.FORMAT-03}
 \satisfy{ADR-CHECK.RULES-01}
 \satisfy{ADR-MODEL.PARAMETERS-02}
 \trace{SDS-INTEROP.LAYOUT-02}
@@ -742,7 +742,7 @@ agents' tokens.
 
 \begin{requirement}{FDS-INTEROP.READ-01}[draft][functionalRequirement]{Reading the LaTeX sources}
 reqman reads a specification from its LaTeX sources as data, without
-running TeX (\reqref{ADR-INTEROP.FORMAT-02}).
+running TeX (\reqref{ADR-INTEROP.FORMAT-03}).
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -784,7 +784,7 @@ knows the file and the line of each artifact, heading and passage, so every
 breach and every reported construct names its place. The same files give the
 same state.
 
-\satisfy{ADR-INTEROP.FORMAT-02}
+\satisfy{ADR-INTEROP.FORMAT-03}
 \trace{SDS-INTEROP.LAYOUT-02}
 \trace{SDS-INTEROP.PROJECTFILE-02}
 \reqcover{satisfy}{IMP}
@@ -1431,7 +1431,7 @@ identifier, and whose fingerprint is the diagnostic's.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-EDIT.CLIENTINDEX-02}[draft][structuralRequirement]{Editor and its project index}
+\begin{requirement}{SDS-EDIT.CLIENTINDEX-03}[draft][structuralRequirement]{Editor and its project index}
 A client edits an artifact in forms and an editor of its LaTeX body, and
 checks each edit against an index of the whole project that it holds
 (\reqref{ADR-EDIT.EDITOR-02}).
@@ -1452,8 +1452,9 @@ checks each edit against an index of the whole project that it holds
     types and terminal marker that the index offers.
   \item The body editor: CodeMirror, bound to the front end, with a source
     of completions that the index feeds, decorations that mark breaches in
-    the text, and a preview that the core library renders, with the pictures
-    that LaTeX draws of mathematics and diagrams
+    the text, and a preview that the core library renders, with its formulas
+    set as MathML (\reqref{FDS-VIEW.FORMULA-01}), and the pictures that LaTeX
+    draws of diagrams and of what the core library does not render
     (\reqref{FDS-VIEW.PICTURE-02}).
   \item The checker: the core library in a web worker, which holds a copy
     of the index.
@@ -1632,7 +1633,7 @@ milliseconds of \reqref{REQ-EDIT.DELAY-01}.
 
 \satisfy{ADR-EDIT.EDITOR-02}
 \satisfy{REQ-EDIT.DELAY-01}
-\trace{SDS-EDIT.CLIENTINDEX-02}
+\trace{SDS-EDIT.CLIENTINDEX-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1786,7 +1787,7 @@ its index of the specification (\reqref{ADR-EDIT.PROPOSE-01}).
 \textbf{Invariants:} the same specification gives the same proposals.
 
 \satisfy{ADR-EDIT.PROPOSE-01}
-\trace{SDS-EDIT.CLIENTINDEX-02}
+\trace{SDS-EDIT.CLIENTINDEX-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1907,10 +1908,11 @@ it held before. A user undoes their own edits alone.
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Views and Documents}
 
-These designs give the scene that a graph view draws and the structure of a
-published document, then the flows that lay out and draw a graph, that
-publish a document, that download the PDF of the last build, and that have
-LaTeX draw a passage.
+These designs give the scene that a graph view draws, the parts of a
+client's page and the structure of a published document, then the flows that
+lay out and draw a graph, that go to an artifact and back, that publish a
+document, that download the PDF of the last build, that set a formula, and
+that have LaTeX draw a passage.
 
 \begin{requirement}{SDS-VIEW.SCENE-01}[draft][structuralRequirement]{Scene of a graph view}
 A graph view draws a scene on a canvas through WebGL2
@@ -1968,7 +1970,7 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     artifact, a section, or the relationships between two domains. It is
     written after the sign \texttt{\#} of the page's address, with artifacts
     named by type and SUBID.
-  \item The store: the index (\reqref{SDS-EDIT.CLIENTINDEX-02}), the address,
+  \item The store: the index (\reqref{SDS-EDIT.CLIENTINDEX-03}), the address,
     the notes of the browser's history and the pins
     (\reqref{FDS-VIEW.RETURN-01}), the filters, the search and its matches, the
     unsaved edits, the pictures of the diagrams, the choice that a form waits
@@ -2027,9 +2029,9 @@ page, such as the artifact under the pointer, a part sets in the store itself.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-VIEW.DOCUMENT-02}[draft][structuralRequirement]{Structure of a published document}
+\begin{requirement}{SDS-VIEW.DOCUMENT-03}[draft][structuralRequirement]{Structure of a published document}
 A published document is a PDF, which LaTeX sets, and one HTML file, which
-reqman renders from the same state (\reqref{ADR-VIEW.PUBLISH-02}). Each has
+reqman renders from the same state (\reqref{ADR-VIEW.PUBLISH-03}). Each has
 these parts, and the HTML the last one besides.
 
 \textbf{Elements:}
@@ -2048,14 +2050,15 @@ these parts, and the HTML the last one besides.
     (\reqref{FRE-TEST.DOCRESULTS-01}).
   \item Each reference to an artifact, in a body, a relationship or a list,
     as a link to that artifact's anchor (\reqref{FRE-VIEW.DOCLINKS-01}).
-  \item In the HTML, mathematics and diagrams as inline SVG, and a style
+  \item In the HTML, formulas as MathML (\reqref{FDS-VIEW.FORMULA-01}),
+    diagrams and what reqman does not render as inline SVG, and a style
     sheet. The pages of the PDF are laid out by the document's own preamble.
 \end{itemize}
 
 \textbf{Invariants:} the HTML file needs nothing beside it to display: it
 holds no script, and its images and fonts are embedded in it.
 
-\satisfy{ADR-VIEW.PUBLISH-02}
+\satisfy{ADR-VIEW.PUBLISH-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2218,10 +2221,10 @@ forward buttons lead too, a view at a time: the page has one history.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-VIEW.PUBLISH-02}[draft][functionalRequirement]{Publishing a document}
+\begin{requirement}{FDS-VIEW.PUBLISH-03}[draft][functionalRequirement]{Publishing a document}
 Publishing runs as a job (\reqref{FDS-ARCH.JOBQUEUE-01}), which has LaTeX
 set the PDF from the sources, and renders the HTML from the same state
-(\reqref{ADR-VIEW.PUBLISH-02}).
+(\reqref{ADR-VIEW.PUBLISH-03}).
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -2235,11 +2238,13 @@ set the PDF from the sources, and renders the HTML from the same state
     confines it, and again while the files that it reads back change. This is
     the published PDF, with an outline of its chapters and sections.
   \item Render, with the core library, the HTML of
-    \reqref{SDS-VIEW.DOCUMENT-02}: each body and each section's prose, each
+    \reqref{SDS-VIEW.DOCUMENT-03}: each body and each section's prose, with
+    their formulas set as MathML (\reqref{FDS-VIEW.FORMULA-01}), each
     reference as a link to its anchor, each artifact's relationships laid out
     by \texttt{reqman-layout} and drawn as SVG, and each test case's latest
-    result. Have LaTeX draw each formula, each diagram and each construct
-    outside the text format (\reqref{FDS-VIEW.PICTURE-02}).
+    result. Have LaTeX draw each diagram and each construct outside the text
+    format, such as a formula that the core library does not know
+    (\reqref{FDS-VIEW.PICTURE-02}).
 \end{enumerate}
 
 \textbf{Failures:} if LaTeX stops at an error, the job fails, and names the
@@ -2250,9 +2255,10 @@ sources, and LaTeX draws in the HTML what reqman does not render itself, so
 that no passage of the sources is missing from either
 (\reqref{FRE-VIEW.DOCSAME-01}).
 
-\satisfy{ADR-VIEW.PUBLISH-02}
-\trace{SDS-VIEW.DOCUMENT-02}
+\satisfy{ADR-VIEW.PUBLISH-03}
+\trace{SDS-VIEW.DOCUMENT-03}
 \trace{FDS-VIEW.PICTURE-02}
+\trace{FDS-VIEW.FORMULA-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2310,10 +2316,79 @@ service refuses it with the same reason, which the page shows.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FDS-VIEW.FORMULA-01}[draft][functionalRequirement]{Setting a formula as MathML}
+The core library sets each formula of a text as MathML Core when it renders
+the text as HTML, for a client and for a published document
+(\reqref{ADR-VIEW.FORMULA-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Find the formulas. The import writes each as Markdown has it: between
+    single dollars within a line, from \texttt{\$\ldots\$},
+    \texttt{\textbackslash(\ldots\textbackslash)} and
+    \texttt{\textbackslash ensuremath}; between double ones on lines of its
+    own, from \texttt{\textbackslash[\ldots\textbackslash]} and from the
+    environments \texttt{equation}, \texttt{align}, \texttt{alignat},
+    \texttt{flalign}, \texttt{gather} and \texttt{multline}, starred or not.
+  \item Read the formula as TeX reads it. Spaces and comments count for
+    nothing. A power or an index takes one character or one group, so that
+    \texttt{10\textasciicircum{}38} is a power of 3 followed by an 8, as the
+    PDF shows it. Digits, with a point between them, make a number; a letter
+    is a variable; a macro takes its arguments.
+  \item Write each part as its element of MathML: numbers, variables,
+    operators and text; powers and indices, which a large operator such as a
+    sum takes above and below it in a display; fractions and binomials;
+    roots; accents, and braces over and under; delimiters, which grow
+    between \texttt{\textbackslash left} and \texttt{\textbackslash right},
+    and after \texttt{\textbackslash big} and its kin, alone; spaces; and
+    tables for matrices, cases and aligned equations, whose rows align at
+    their \texttt{\&}. The letters of an alphabet such as that of
+    \texttt{\textbackslash mathbb} are Unicode's mathematical letters.
+  \item Put the formula in its place: one within a line in the line, one on
+    lines of its own as a block, which scrolls within its column where it is
+    wider. The page sets mathematics in Latin Modern Math, or else in another
+    font made for mathematics.
+  \item For search and for the places that hold plain text, write the
+    formula as a line of Unicode, such as
+    \texttt{1.7 × 10\textasciicircum{}38}.
+\end{enumerate}
+
+\textbf{Text around formulas:} \texttt{\textbackslash textsuperscript} and
+\texttt{\textbackslash textsubscript} raise and lower their text, and an
+accent of text, such as \texttt{\textbackslash\textasciicircum}, sits on the
+letter or the digit that follows it, as in the PDF.
+
+\textbf{Advice:} where a body holds a \texttt{\textasciicircum} outside a
+formula, a \texttt{\textbackslash\textasciicircum} before a digit, or a digit
+of superscript, the check of an edit (\reqref{FDS-EDIT.INPLACE-03}) advises
+the formula of the power, such as \texttt{\$10\textasciicircum\{38\}\$}.
+Within a formula, it warns of a power or an index of two digits or more
+without braces, such as \texttt{10\textasciicircum{}38}, and advises the
+braces, \texttt{10\textasciicircum\{38\}}.
+
+\textbf{Failures:} a formula that holds a macro or an environment that the
+core library does not know, or a brace that does not close, stays as it is
+written, in the font of code, with a tip that names what it holds.
+
+\textbf{Invariants:}
+\begin{itemize}
+  \item Nothing of a formula becomes markup: its text stands escaped in the
+    content of elements, and no attribute takes any of it.
+  \item A formula whose groups nest more than 40 deep stays as written, so
+    that no text exhausts the reader.
+\end{itemize}
+
+\satisfy{ADR-VIEW.FORMULA-01}
+\trace{FDS-VIEW.PICTURE-02}
+\trace{FDS-INTEROP.READ-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{FDS-VIEW.PICTURE-02}[draft][functionalRequirement]{Drawing a passage with LaTeX}
 LaTeX draws each passage that reqman does not render itself, such as a
 diagram or a formula, alone and as a picture, for the editor's preview and
-for the HTML of a published document (\reqref{ADR-INTEROP.FORMAT-02}).
+for the HTML of a published document (\reqref{ADR-INTEROP.FORMAT-03}).
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -2349,9 +2424,9 @@ with the line of the passage, and the passage's source in the place of the
 picture. Where the machine lacks LaTeX or \texttt{pdftocairo}, reqman shows
 the source, and names what is missing; everything else works.
 
-\satisfy{ADR-INTEROP.FORMAT-02}
+\satisfy{ADR-INTEROP.FORMAT-03}
 \satisfy{ADR-EDIT.EDITOR-02}
-\satisfy{ADR-VIEW.PUBLISH-02}
+\satisfy{ADR-VIEW.PUBLISH-03}
 \satisfy{REQ-INTEROP.SANDBOX-01}
 \trace{FDS-INTEROP.READ-01}
 \reqcover{satisfy}{IMP}

@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 requirements are written as `requirement` environments in `.tex` files. The model is inspired by
 SysML requirement diagrams. reqman keeps that format. The LaTeX sources of a specification are its
 only master: reqman reads them as data, without running TeX, and edits them in place
-(ADR-INTEROP.FORMAT-02, ADR-EDIT.INPLACE-01). The repository has five parts:
+(ADR-INTEROP.FORMAT-03, ADR-EDIT.INPLACE-01). The repository has five parts:
 
 - `docs/tools/`: the toolchain. `reqman.sty` is the LaTeX package. `reqman-report.py` is the
   post-processor. `reqman-html.py` renders an HTML reading copy. `reqman-uml.sty` draws source code
@@ -174,7 +174,14 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   it asks for the revision and the role (`api::Now`).
 - What an author sends may be hostile. A field of a draft that becomes LaTeX is checked in `parts_of`
   (`session.rs`): a type, a status, a stereotype or a kind must be one that the specification knows.
-  `markdown_to_html` shows HTML as text, and follows links to web pages and mail addresses alone.
+  `markdown_to_html` shows HTML as text, but for the bare `<sup>` and `<sub>` that `\textsuperscript`
+  and `\textsubscript` become, and follows links to web pages and mail addresses alone.
+- A formula (`$…$`, `$$…$$` in the Markdown) is set by `reqman-core/src/math.rs`, which reads LaTeX's
+  mathematics as TeX does (`10^38` is a power of 3, then an 8) and writes MathML Core
+  (FDS-VIEW.FORMULA-01). What it does not know stays as written, and `Unknown` says why. No text of a
+  formula reaches an attribute: give each new construct a case in `nothing_of_a_formula_becomes_markup`,
+  and let every recursion go through `Reader::nested`, which stops at `DEEPEST`. `convert.rs` writes
+  `\(…\)`, `\[…\]` and the display environments as dollars, and `math::text` gives the plain text.
 - A shared page is not told where the files lie (`Spec::root` is empty): use `source_place` for a
   link to a source.
 - `crates/reqman-editor/build.rs` builds the page: it runs cargo again for `reqman-ui`, into

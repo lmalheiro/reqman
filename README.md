@@ -107,6 +107,13 @@ minutes.
   picture leads to the line that writes it. A reference to a figure or a
   table shows the opening words of its caption, since only the PDF numbers
   them, and a click on it leads there.
+- **Formulas** are set as mathematics, as in the PDF: write
+  `$1.7 \times 10^{38}$` for 1.7 × 10³⁸. A power takes one character or a
+  group in braces, so `$10^38$` is 10³8, as LaTeX sets it, and the editor
+  notes it with `10^{38}` to write instead. A formula with a macro of the
+  project's own shows as it is written, and its tip says why. Outside a
+  formula, `^` breaks the document and `\^` puts a circumflex on the next
+  letter: the editor says so, and gives the formula to write instead.
 - **Problems** are listed by the rule that they breach. Each message names
   every artifact that has a part in it. Click one to read it at its artifact,
   with links to the others; “Edit” there opens the form at the field or the
@@ -334,6 +341,10 @@ hyphens: ...
   `\reqexpect{rel}{ID}{note}` for one named artifact. An artifact that
   needs none declares `\reqterminal[reason]`, and a type can be declared
   terminal.
+- A formula is LaTeX's mathematics: `$1.7 \times 10^{38}$` or `\(…\)` within
+  a line, and `\[…\]`, `equation`, `align` and their kin on lines of their
+  own. The editor and `reqman publish` set them as MathML. For a superscript
+  that is no formula, as in 1st, write `1\textsuperscript{st}`.
 - The tracing report lists the unmet obligations, the artifacts that
   declare no obligation, and the orphans.
 

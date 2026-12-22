@@ -425,3 +425,5 @@ title: The Core Library
 ```
 
 *Figure: Classes: suspect marks, versions and impact.*
+
+**Texts as HTML.** The function `markdown_to_html()` of `core::render` renders the Markdown of a body or of a section's text, for the editor and for `reqman publish`. It hands each formula to the function `html()` of `core::math`, which reads it as TeX does and writes it as MathML ([FDS-VIEW.FORMULA-01](../artifacts/FDS/VIEW.FORMULA.md)): `10^38` is a power of 3, followed by an 8. A formula that holds what the module does not know, such as a macro of the project's, comes back as it is written, in a `code` element whose tip names what it holds. `markdown_to_text()` writes the same formula as a line, `1.7 × 10^38`, with `text()` of `core::math`, for search and for the messages of the checks.

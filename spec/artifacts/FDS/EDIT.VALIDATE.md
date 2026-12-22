@@ -7,7 +7,7 @@ relationships:
   - ADR-EDIT.EDITOR-02
   - REQ-EDIT.DELAY-01
   trace:
-  - SDS-EDIT.CLIENTINDEX-02
+  - SDS-EDIT.CLIENTINDEX-03
 coverage:
   satisfy:
   - IMP

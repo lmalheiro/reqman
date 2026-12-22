@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-EDIT.PROPOSE-01
   trace:
-  - SDS-EDIT.CLIENTINDEX-02
+  - SDS-EDIT.CLIENTINDEX-03
 coverage:
   satisfy:
   - IMP

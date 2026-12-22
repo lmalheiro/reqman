@@ -8,6 +8,7 @@
 //! (FRE-EDIT.INPLACE-01).
 
 // IMP-IMPORT.SOURCE-01: satisfy FDS-EDIT.INPLACE-03 partial: steps 1 to 5 and the refusals: the passages of an artifact, the texts that replace them, and what would break the document
+// IMP-IMPORT.ADVICE-01: satisfy FDS-VIEW.FORMULA-01 partial: the advice, in what would break the document or may
 
 use crate::convert::LOSS_ENVS;
 use crate::latex;
@@ -799,9 +800,29 @@ fn instead(c: char) -> String {
     match (c, ESCAPES.iter().find(|(e, _)| *e == c)) {
         (_, Some((_, latex))) => format!(": write `{latex}`"),
         ('\u{300}'..='\u{36f}', _) => ": write the letter and its accent as one character".into(),
+        ('\u{2070}'..='\u{209f}', _) => ": write a power or an index as a formula, such as `$10^{38}$`".into(),
         (c, _) if c.is_whitespace() => ": write a space".into(),
         _ => String::new(),
     }
+}
+
+/// A power as a formula, of the base that ends at `base` and the exponent
+/// that starts at `exponent`: `$10^{38}$` for `10^38`.
+fn power(text: &str, base: usize, exponent: usize) -> String {
+    let start = text[..base].trim_end_matches(|c: char| c.is_alphanumeric() || c == '.').len();
+    let base = text[start..base].trim_start_matches('.');
+    let after = &text[exponent..];
+    let exponent = match after.strip_prefix('{') {
+        Some(rest) => rest.find('}').map_or("", |e| &rest[..e]),
+        None => {
+            let sign = usize::from(after.starts_with('-'));
+            let len = after[sign..].find(|c: char| !c.is_alphanumeric()).unwrap_or(after.len() - sign);
+            &after[..sign + len]
+        }
+    };
+    let base = if base.is_empty() { "x" } else { base };
+    let exponent = if exponent.trim().is_empty() { "n" } else { exponent.trim() };
+    format!("${base}^{{{exponent}}}$")
 }
 
 /// What in a body would break the document it is part of, or may.
@@ -862,6 +883,15 @@ pub fn lint(body: &str) -> Vec<Lint> {
                 match name {
                     "[" | "(" => math = Some(i),
                     "]" | ")" => math = None,
+                    // An accent, which a power written so often is not.
+                    "^" if math.is_none() => {
+                        let next = masked[after..].trim_start_matches('{').chars().next();
+                        if let Some(d) = next.filter(char::is_ascii_digit) {
+                            let instead = power(&masked, i, after);
+                            let message = format!("`\\^` sets a circumflex over the {d}: for a power, write `{instead}`");
+                            add(i..after, false, message);
+                        }
+                    }
                     _ => {}
                 }
                 i = after;
@@ -904,8 +934,30 @@ pub fn lint(body: &str) -> Vec<Lint> {
                         Some(r) => {
                             add(i..i + 1, false, format!("write `{write}`, unless {r} reads `{c}` in its own way"))
                         }
+                        None if c == '^' => {
+                            let instead = power(&masked, i, i + 1);
+                            let message = format!(
+                                "for a power, write `{instead}`, and `{write}` for the sign itself: alone, `^` breaks the document"
+                            );
+                            add(i..i + 1, true, message)
+                        }
                         None => add(i..i + 1, true, format!("write `{write}`: alone, `{c}` breaks the document")),
                     }
+                }
+                // In a formula, a script takes one character: `10^38` raises
+                // the 3 alone, as LaTeX sets it.
+                let digits = masked[i + 1..].bytes().take_while(u8::is_ascii_digit).count();
+                if matches!(c, '^' | '_') && digits > 1 && (math.is_some() || within(&MATH_ENVS)) {
+                    let start = masked[..i].trim_end_matches(|c: char| c.is_alphanumeric() || c == '.').len();
+                    let start = start - usize::from(masked[..start].ends_with('\\'));
+                    let (base, number) = (masked[start..i].trim_start_matches('.'), &masked[i + 1..i + 1 + digits]);
+                    let (does, what) = if c == '^' { ("raises", "power") } else { ("lowers", "index") };
+                    let message = format!(
+                        "`{base}{c}{number}` {does} the {} alone, as LaTeX sets it: \
+                         for the {what} {number}, write `{base}{c}{{{number}}}`",
+                        &number[..1]
+                    );
+                    add(i..i + 1 + digits, false, message);
                 }
             }
             _ => {}
@@ -949,6 +1001,8 @@ pub fn lint(body: &str) -> Vec<Lint> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // IMP-TEST.ADVICE-01: satisfy TC-VIEW.FORMULA-01 partial: the note of step 1, and step 6, on texts alone
 
     const FILE: &str = "% A file \\begin{requirement}{ABC-NO-01}\n\
 \\section{Things}\n\
@@ -1295,6 +1349,40 @@ Text.\n\
             doubts("\\begin{bytefield}{8} a & b \\end{bytefield}"),
             [("write `\\&`, unless `bytefield` reads `&` in its own way".to_string(), false)]
         );
+    }
+
+    #[test]
+    fn a_power_outside_a_formula_is_written_as_one() {
+        let found = |b: &str| lint(b).into_iter().map(|l| (b[l.span].to_string(), l.message, l.breaks)).collect::<Vec<_>>();
+        let caret = |power: &str| {
+            format!("for a power, write `{power}`, and `\\textasciicircum{{}}` for the sign itself: alone, `^` breaks the document")
+        };
+        assert_eq!(found("is 1.7 × 10^38."), [("^".to_string(), caret("$10^{38}$"), true)]);
+        assert_eq!(found("e^{-x}, x^-2 and ^"), [
+            ("^".to_string(), caret("$e^{-x}$"), true),
+            ("^".to_string(), caret("$x^{-2}$"), true),
+            ("^".to_string(), caret("$x^{n}$"), true),
+        ]);
+        let accent = "`\\^` sets a circumflex over the 3: for a power, write `$10^{38}$`".to_string();
+        assert_eq!(found("is 10\\^38"), [("\\^".to_string(), accent.clone(), false)]);
+        assert_eq!(found("is 10\\^{38}"), [("\\^".to_string(), accent, false)]);
+        assert!(lint("caf\\'e, x\\^{}y, \\^o, $10^{38}$, \\(10^{38}\\), 10\\textsuperscript{38}").is_empty());
+        let found = lint("10³⁸");
+        assert_eq!(found.len(), 1);
+        assert!(found[0].message.ends_with("as a formula, such as `$10^{38}$`"), "{}", found[0].message);
+    }
+
+    #[test]
+    fn a_script_of_two_digits_in_a_formula_is_noted() {
+        let found = |b: &str| lint(b).into_iter().map(|l| (b[l.span].to_string(), l.message, l.breaks)).collect::<Vec<_>>();
+        let power = "`10^28` raises the 2 alone, as LaTeX sets it: for the power 28, write `10^{28}`".to_string();
+        assert_eq!(found("up to $7.92 * 10^28$."), [("^28".to_string(), power.clone(), false)]);
+        assert_eq!(found("\\(10^28\\)"), [("^28".to_string(), power.clone(), false)]);
+        assert_eq!(found("\\begin{equation} 10^28 \\end{equation}"), [("^28".to_string(), power, false)]);
+        let index = "`\\alpha_12` lowers the 1 alone, as LaTeX sets it: for the index 12, write `\\alpha_{12}`";
+        assert_eq!(found("$$\\alpha_12$$"), [("_12".to_string(), index.to_string(), false)]);
+        assert_eq!(found("($> 2^53-1$)")[0].1, "`2^53` raises the 5 alone, as LaTeX sets it: for the power 53, write `2^{53}`");
+        assert!(lint("$10^{28}$, $10^2$, $x_1 y$, $10^2 8$, x\\_12").is_empty());
     }
 
     #[test]

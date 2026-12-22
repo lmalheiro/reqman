@@ -40,4 +40,4 @@ coverage:
 - The layout of Graphviz, compiled to WebAssembly: the predecessor's layouts, but a C library in the client, and a small change can move the whole graph.
 - A force-directed layout: good at showing clusters, but it hides the direction of derivation, which readers follow.
 
-**Consequences:** [REQ-VIEW.FLUID-01](../REQ/VIEW.FLUID.md) sets the size of graph that must stay fluid, which the prototype of [ADR-ARCH.CLIENTS-01](ARCH.CLIENTS.md) measures. The layout and the drawing also serve the diagrams of documents ([ADR-VIEW.PUBLISH-02](VIEW.PUBLISH.md)) and the source-code views ([ADR-CODE.VIEWS-02](CODE.VIEWS.md)).
+**Consequences:** [REQ-VIEW.FLUID-01](../REQ/VIEW.FLUID.md) sets the size of graph that must stay fluid, which the prototype of [ADR-ARCH.CLIENTS-01](ARCH.CLIENTS.md) measures. The layout and the drawing also serve the diagrams of documents ([ADR-VIEW.PUBLISH-03](VIEW.PUBLISH.md)) and the source-code views ([ADR-CODE.VIEWS-02](CODE.VIEWS.md)).

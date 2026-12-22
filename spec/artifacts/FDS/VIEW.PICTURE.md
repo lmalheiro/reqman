@@ -4,9 +4,9 @@ status: draft
 title: Drawing a passage with LaTeX
 relationships:
   satisfy:
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
   - ADR-EDIT.EDITOR-02
-  - ADR-VIEW.PUBLISH-02
+  - ADR-VIEW.PUBLISH-03
   - REQ-INTEROP.SANDBOX-01
   trace:
   - FDS-INTEROP.READ-01
@@ -17,7 +17,7 @@ coverage:
   - TC
 ---
 
-LaTeX draws each passage that reqman does not render itself, such as a diagram or a formula, alone and as a picture, for the editor's preview and for the HTML of a published document ([ADR-INTEROP.FORMAT-02](../ADR/INTEROP.FORMAT.md)).
+LaTeX draws each passage that reqman does not render itself, such as a diagram or a formula, alone and as a picture, for the editor's preview and for the HTML of a published document ([ADR-INTEROP.FORMAT-03](../ADR/INTEROP.FORMAT.md)).
 
 **Steps:**
 

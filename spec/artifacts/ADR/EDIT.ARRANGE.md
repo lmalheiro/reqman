@@ -25,7 +25,7 @@ coverage:
 - A move is an edit of its own, which is written as soon as the place is chosen. The artifact's lines, with the comments that belong to them, go to the new place byte for byte ([FRE-EDIT.MOVE-01](../FRE/EDIT.MOVE.md)).
 - Where nothing suggests a place, the form asks for one ([FRE-EDIT.NOPLACE-01](../FRE/EDIT.NOPLACE.md)).
 
-**Context:** [HLR-EDIT.PLACE-01](../HLR/EDIT.PLACE.md). The files hold the document in the order in which it is read ([ADR-INTEROP.FORMAT-02](INTEROP.FORMAT.md)), so an artifact stands where its lines do: in the main file, or in one that a chapter inputs. Prose, headings and comments stand between the artifacts.
+**Context:** [HLR-EDIT.PLACE-01](../HLR/EDIT.PLACE.md). The files hold the document in the order in which it is read ([ADR-INTEROP.FORMAT-03](INTEROP.FORMAT.md)), so an artifact stands where its lines do: in the main file, or in one that a chapter inputs. Prose, headings and comments stand between the artifacts.
 
 **Alternatives:**
 

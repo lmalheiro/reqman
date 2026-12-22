@@ -1,5 +1,5 @@
 ---
-version: 2
+version: 3
 status: draft
 title: PDF by LaTeX, HTML from one state
 relationships:
@@ -10,7 +10,7 @@ relationships:
   - FRE-VIEW.DOCSAME-01
   - FRE-TEST.DOCRESULTS-01
   trace:
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
   - ADR-VIEW.GRAPH-01
 coverage:
   satisfy:
@@ -22,11 +22,11 @@ coverage:
 
 - The user chooses the state to publish, the current state or a release, and the document names it on its first page ([FRE-VIEW.DOCSTATE-01](../FRE/VIEW.DOCSTATE.md)).
 - For the PDF, reqman writes as LaTeX what it computes from the specification, such as the diagrams, the coverage tables and the reports, and its package takes them in where the document asks for them. The page is laid out as the document's own preamble says.
-- For the HTML, reqman renders the bodies and the prose. Mathematics, diagrams and any construct outside its text format become SVG, which LaTeX draws with the same preamble.
+- For the HTML, reqman renders the bodies and the prose, and sets their formulas as MathML ([ADR-VIEW.FORMULA-01](VIEW.FORMULA.md)). Diagrams, and any construct outside its text format, such as a formula with a macro of the project's own, become SVG, which LaTeX draws with the same preamble.
 - In both, each artifact is followed by its coverage obligations, each marked as met or not, and by a diagram of its relationships, which reqman lays out ([FRE-VIEW.DOCDIAGRAM-01](../FRE/VIEW.DOCDIAGRAM.md)). Each test case shows its latest result, with the revision and the time of the run ([FRE-TEST.DOCRESULTS-01](../FRE/TEST.DOCRESULTS.md)). Each reference to an artifact is a link to it ([FRE-VIEW.DOCLINKS-01](../FRE/VIEW.DOCLINKS.md)).
 - A comparison of the two documents' text, figures and tables belongs to reqman's tests ([FRE-VIEW.DOCSAME-01](../FRE/VIEW.DOCSAME.md)).
 
-**Context:** [HLR-VIEW.DOCUMENT-01](../HLR/VIEW.DOCUMENT.md) publishes a specification in PDF and in HTML. The predecessor typesets its PDF with LaTeX and writes its HTML copy with another program, which drops the figures. The stakeholder found reqman's first HTML document poor beside the predecessor's PDF, and its sources are LaTeX ([ADR-INTEROP.FORMAT-02](INTEROP.FORMAT.md)).
+**Context:** [HLR-VIEW.DOCUMENT-01](../HLR/VIEW.DOCUMENT.md) publishes a specification in PDF and in HTML. The predecessor typesets its PDF with LaTeX and writes its HTML copy with another program, which drops the figures. The stakeholder found reqman's first HTML document poor beside the predecessor's PDF, and its sources are LaTeX ([ADR-INTEROP.FORMAT-03](INTEROP.FORMAT.md)).
 
 **Alternatives:**
 

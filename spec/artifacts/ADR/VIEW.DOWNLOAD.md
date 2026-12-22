@@ -8,7 +8,7 @@ relationships:
   - FRE-VIEW.PDFAGE-01
   - FRE-VIEW.PDFNONE-01
   trace:
-  - ADR-VIEW.PUBLISH-02
+  - ADR-VIEW.PUBLISH-03
   - ADR-VIEW.WORKSPACE-01
 coverage:
   satisfy:
@@ -22,7 +22,7 @@ coverage:
 - The times of the files tell when the PDF was built, and whether a source is newer ([FRE-VIEW.PDFAGE-01](../FRE/VIEW.PDFAGE.md)). The mark with which a PDF ends tells whether LaTeX has finished it ([FRE-VIEW.PDFNONE-01](../FRE/VIEW.PDFNONE.md)).
 - The page fetches the PDF as it fetches everything else, and has the browser save it. The offer stands under the list on the left, whatever that shows.
 
-**Context:** [HLR-VIEW.DOWNLOAD-01](../HLR/VIEW.DOWNLOAD.md). A project builds its PDF with a build file and with programs of its own, such as the predecessor's post-processor, in several passes, which take minutes for a large specification. Publishing as [ADR-VIEW.PUBLISH-02](VIEW.PUBLISH.md) decides, with a package of reqman's own and with LaTeX confined, is not there yet.
+**Context:** [HLR-VIEW.DOWNLOAD-01](../HLR/VIEW.DOWNLOAD.md). A project builds its PDF with a build file and with programs of its own, such as the predecessor's post-processor, in several passes, which take minutes for a large specification. Publishing as [ADR-VIEW.PUBLISH-03](VIEW.PUBLISH.md) decides, with a package of reqman's own and with LaTeX confined, is not there yet.
 
 **Alternatives:**
 

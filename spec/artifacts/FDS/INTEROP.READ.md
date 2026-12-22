@@ -4,7 +4,7 @@ status: draft
 title: Reading the LaTeX sources
 relationships:
   satisfy:
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
   trace:
   - SDS-INTEROP.LAYOUT-02
   - SDS-INTEROP.PROJECTFILE-02
@@ -15,7 +15,7 @@ coverage:
   - TC
 ---
 
-reqman reads a specification from its LaTeX sources as data, without running TeX ([ADR-INTEROP.FORMAT-02](../ADR/INTEROP.FORMAT.md)).
+reqman reads a specification from its LaTeX sources as data, without running TeX ([ADR-INTEROP.FORMAT-03](../ADR/INTEROP.FORMAT.md)).
 
 **Steps:**
 

@@ -740,15 +740,15 @@ three files refer.
     Expect each artifact's identifier, type, stereotype, status, title,
     relationships, obligations, terminal marker and ranges, no body, and
     the interface artifacts of each dependency
-    (\reqref{SDS-EDIT.CLIENTINDEX-02}).
+    (\reqref{SDS-EDIT.CLIENTINDEX-03}).
   \item Accept a change set from another client. Expect the index updated
     from the event, and equal to the index that a client which opens the
-    project afresh loads (\reqref{SDS-EDIT.CLIENTINDEX-02}).
+    project afresh loads (\reqref{SDS-EDIT.CLIENTINDEX-03}).
 \end{enumerate}
 
 \verify{FRE-EDIT.ATTRIBUTES-01}
 \verify{FRE-EDIT.LINKS-01}
-\verify{SDS-EDIT.CLIENTINDEX-02}
+\verify{SDS-EDIT.CLIENTINDEX-03}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -1722,7 +1722,8 @@ be met.
 
 These test cases verify the graph views, from the graph of domains down to
 one artifact, their drawing and its pace, the documents that reqman
-publishes, the PDF that a client offers, and the passages that LaTeX draws.
+publishes, the PDF that a client offers, the formulas that it sets, and the
+passages that LaTeX draws.
 The client tests read a graph from the description that the view keeps for
 accessibility (\reqref{SDS-VIEW.SCENE-01}).
 
@@ -2110,7 +2111,7 @@ relationships.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-VIEW.DOCUMENT-02}[draft][verify]{Content of a published document}
+\begin{requirement}{TC-VIEW.DOCUMENT-03}[draft][verify]{Content of a published document}
 \textbf{Method:} API; inspection, with scripted steps, of the documents.
 
 \textbf{Steps:}
@@ -2123,26 +2124,26 @@ relationships.
     Expect each to lead to that artifact (\reqref{FRE-VIEW.DOCLINKS-01}).
   \item Expect each artifact with its obligations, each marked as met or
     not, and a diagram of its relationships, in the HTML as SVG
-    (\reqref{FRE-VIEW.DOCDIAGRAM-01}, \reqref{SDS-VIEW.DOCUMENT-02}).
+    (\reqref{FRE-VIEW.DOCDIAGRAM-01}, \reqref{SDS-VIEW.DOCUMENT-03}).
   \item Extract the text, figures and tables of the PDF and of the HTML.
     Expect them the same (\reqref{FRE-VIEW.DOCSAME-01}).
   \item Open the HTML alone, without a network. Expect it displayed in
     full, with no script, and with its images and fonts embedded
-    (\reqref{SDS-VIEW.DOCUMENT-02}).
+    (\reqref{SDS-VIEW.DOCUMENT-03}).
   \item Publish with the network of the job watched. Expect no request,
-    every formula and diagram drawn, and an outline of the chapters and
-    sections in the PDF (\reqref{FDS-VIEW.PUBLISH-02}).
+    each formula set and each diagram drawn, and an outline of the chapters
+    and sections in the PDF (\reqref{FDS-VIEW.PUBLISH-03}).
   \item Write a macro that nothing defines into a body, by hand, and publish.
     Expect the job failed, with LaTeX's error, its file and its line
-    (\reqref{FDS-VIEW.PUBLISH-02}).
+    (\reqref{FDS-VIEW.PUBLISH-03}).
 \end{enumerate}
 
 \verify{FRE-VIEW.DOCSTATE-01}
 \verify{FRE-VIEW.DOCLINKS-01}
 \verify{FRE-VIEW.DOCDIAGRAM-01}
 \verify{FRE-VIEW.DOCSAME-01}
-\verify{SDS-VIEW.DOCUMENT-02}
-\verify{FDS-VIEW.PUBLISH-02}
+\verify{SDS-VIEW.DOCUMENT-03}
+\verify{FDS-VIEW.PUBLISH-03}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -2185,6 +2186,47 @@ last step.
 \verify{FRE-VIEW.PDFAGE-01}
 \verify{FRE-VIEW.PDFNONE-01}
 \verify{FDS-VIEW.DOWNLOAD-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-VIEW.FORMULA-01}[draft][verify]{Formulas set as mathematics}
+\textbf{Method:} crate tests of the core library and of the import; client,
+for the display, in Firefox and in Chromium.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Write in a body $1.7 \times 10^{38}$ as
+    \texttt{\$1.7 \textbackslash{}times 10\textasciicircum\{38\}\$}, and
+    \texttt{\$10\textasciicircum{}38\$}. Expect the first set as the PDF sets
+    it, and the second as a power of 3 followed by an 8, as the PDF shows it
+    (\reqref{FRE-VIEW.FORMULA-01}), noted with the advice to write
+    \texttt{10\textasciicircum\{38\}} (\reqref{FDS-VIEW.FORMULA-01}).
+  \item Write a formula of each kind that the third step of
+    \reqref{FDS-VIEW.FORMULA-01} names, within a line and on lines of its own,
+    in each of the forms that its first step names. Expect each set, with the
+    elements of MathML that the step gives (\reqref{FDS-VIEW.FORMULA-01}).
+  \item Write a formula with a macro that nothing defines, and one with a
+    brace that does not close. Expect each as it is written, in the font of
+    code, with a tip that names what reqman does not know
+    (\reqref{FDS-VIEW.FORMULA-01}).
+  \item Write formulas that hold \texttt{</math><script>}, quotation marks,
+    and a thousand groups, one in another. Expect no element and no attribute
+    in the HTML but those of the core library, and the last formula as
+    written (\reqref{FDS-VIEW.FORMULA-01}).
+  \item Search for \texttt{10\textasciicircum{}38}. Expect the artifact of the
+    first step found (\reqref{FDS-VIEW.FORMULA-01}).
+  \item Write \texttt{10\textasciicircum{}38} outside a formula, then
+    \texttt{10\textbackslash\textasciicircum{}38}. Expect the first refused,
+    and the second noted, each with the advice to write
+    \texttt{\$10\textasciicircum\{38\}\$} (\reqref{FDS-VIEW.FORMULA-01}).
+  \item Display the formulas of this specification in a client 1600 and 360
+    pixels wide, in light and in dark colours. Expect each in a font of
+    mathematics and in the colour of the text, and one wider than its column
+    scrolled within it (\reqref{FRE-VIEW.FORMULA-01}).
+\end{enumerate}
+
+\verify{FRE-VIEW.FORMULA-01}
+\verify{FDS-VIEW.FORMULA-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 

@@ -604,8 +604,25 @@ _SYMBOL_MACROS = {
     "textcopyright":  "\u00a9",
     "copyright":      "\u00a9",
     "textasciitilde": "~",
+    "textasciicircum": "^",
+    "texttimes":      "\u00d7",
+    "textdiv":        "\u00f7",
+    "textpm":         "\u00b1",
+    "textminus":      "\u2212",
+    "textdegree":     "\u00b0",
+    "textmu":         "\u00b5",
+    "textbackslash":  "\\",
+    "ldots":          "\u2026",
+    "dots":           "\u2026",
+    "textellipsis":   "\u2026",
 }
 _DROP_ENVIRONMENTS = {"figure", "center", "tikzpicture"}
+# Environments of displayed mathematics, whose content stays as it is written,
+# between $$, as reqman's own import has it (FDS-VIEW.FORMULA-01).
+_MATH_ENVIRONMENTS = {"equation", "equation*", "align", "align*", "gather", "gather*",
+                      "multline", "multline*", "flalign", "flalign*", "displaymath"}
+# The endings of ordinal numbers, which a superscript writes, as in 1st.
+_ORDINALS = {"st", "nd", "rd", "th", "o", "a", "os", "as", "er", "e"}
 _LIST_ENVIRONMENTS = {"itemize", "enumerate"}
 
 unknown_macros_seen = set()
@@ -677,7 +694,9 @@ def _format_list(name, inner):
         label = m.group(1)
         start = m.end()
         end   = items[idx + 1].start() if idx + 1 < len(items) else len(inner)
-        body  = _process_macros(inner[start:end].strip())
+        # The macros of the item are converted with the rest of the text,
+        # once: a backslash that \textbackslash writes stays a backslash.
+        body  = inner[start:end].strip()
         bullet = f"{idx + 1}." if name == "enumerate" else "-"
         prefix = f"[{label}] " if label else ""
         lines.append(f"{bullet} {prefix}{body}")
@@ -700,6 +719,8 @@ def _extract_environments(text):
         inner = text[m.end():content_end]
         if name in _DROP_ENVIRONMENTS:
             pass
+        elif name in _MATH_ENVIRONMENTS:
+            out.append(" $$" + " ".join(inner.split()) + "$$ ")
         elif name in _LIST_ENVIRONMENTS:
             out.append(_format_list(name, _extract_environments(inner)))
         else:
@@ -708,12 +729,54 @@ def _extract_environments(text):
     return "".join(out)
 
 
+def _math_end(text, start, fence):
+    """Where the fence that closes a formula stands, from start, or -1. An
+    escaped dollar closes none."""
+    i = start
+    while i < len(text):
+        if text[i] == "\\":
+            i += 2
+            continue
+        if text.startswith(fence, i):
+            return i
+        i += 1
+    return -1
+
+
+def _script(before, inner, superscript):
+    """A superscript or a subscript of text as plain text: 10^38 and H_2O,
+    but 1st and Cache\u00ae, which read as well on the line."""
+    symbol = not any(c.isalnum() for c in inner)
+    ordinal = superscript and before[-1:].isdigit() and inner in _ORDINALS
+    if symbol or ordinal:
+        return inner
+    return ("^" if superscript else "_") + inner
+
+
 def _process_macros(text):
     out = []
     i = 0
     n = len(text)
     while i < n:
         ch = text[i]
+        if ch == "$":
+            # A formula stays as it is written.
+            fence = "$$" if text.startswith("$$", i) else "$"
+            end = _math_end(text, i + len(fence), fence)
+            if end != -1:
+                formula = " ".join(text[i + len(fence):end].split())
+                out.append(f"{fence}{formula}{fence}")
+                i = end + len(fence)
+                continue
+        if ch == "\\" and i + 1 < n and text[i + 1] in "([":
+            close = "\\)" if text[i + 1] == "(" else "\\]"
+            end = text.find(close, i + 2)
+            if end != -1:
+                fence = "$" if text[i + 1] == "(" else "$$"
+                formula = " ".join(text[i + 2:end].split())
+                out.append(f"{fence}{formula}{fence}")
+                i = end + 2
+                continue
         if ch == "\\" and i + 1 < n:
             nxt = text[i + 1]
             if nxt in _ESCAPE_CHARS:
@@ -807,9 +870,17 @@ def _process_macros(text):
                     out.append(f"{left}{inner}{right}")
                     i = j
                     continue
-                if name == "textsuperscript":
+                if name in ("textsuperscript", "textsubscript"):
                     args, j = _match_args(text, j, 1)
-                    out.append(_process_macros(args[0]) if args else "")
+                    inner = _process_macros(args[0]).strip() if args else ""
+                    before = "".join(out)[-1:]
+                    out.append(_script(before, inner, name == "textsuperscript"))
+                    i = j
+                    continue
+                if name == "ensuremath":
+                    args, j = _match_args(text, j, 1)
+                    if args:
+                        out.append("$" + " ".join(args[0].split()) + "$")
                     i = j
                     continue
                 if name == "reqref":

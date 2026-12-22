@@ -3,6 +3,8 @@
 //! express is kept in a fenced block marked as LaTeX, and reported
 //! (FRE-INTEROP.LOSSLOCATE-02, FRE-INTEROP.LOSSORIGINAL-02).
 
+// IMP-IMPORT.FORMULA-01: satisfy FDS-VIEW.FORMULA-01 partial: step 1, each formula between dollars, and the text around formulas
+
 use crate::latex::{self, JOIN};
 use crate::source;
 use std::collections::BTreeSet;
@@ -583,7 +585,11 @@ impl<'a> Converter<'a> {
             _ if FLOATS.contains(&env) => self.float(env, whole, inner, line),
             _ if LOSS_ENVS.contains(&env) => self.loss(line, &format!("{env} environment"), whole),
             "verbatim" => format!("```\n{}\n```", inner.trim_matches('\n')),
-            "equation" | "equation*" | "align" | "align*" | "displaymath" => {
+            "equation" | "equation*" | "align" | "align*" | "displaymath" | "gather" | "gather*" | "multline"
+            | "multline*" | "flalign" | "flalign*" => format!("$$\n{}\n$$", inner.trim()),
+            // The number of columns comes first.
+            "alignat" | "alignat*" => {
+                let inner = latex::arg(inner, 0).map_or(inner, |(_, e)| &inner[e..]);
                 format!("$$\n{}\n$$", inner.trim())
             }
             "quote" | "quotation" => self
@@ -781,11 +787,7 @@ impl<'a> Converter<'a> {
                         .map(|p| p + i + open);
                     match close {
                         Some(cl) => {
-                            let formula = &text[i..cl + open];
-                            match source::symbol(formula) {
-                                Some(c) => out.push(c),
-                                None => out.push_str(formula),
-                            }
+                            self.formula(&mut out, &text[i + open..cl], display, plain);
                             i = cl + open;
                         }
                         None => {
@@ -840,6 +842,22 @@ impl<'a> Converter<'a> {
             }
         }
         out
+    }
+
+    /// A formula between dollars, as Markdown has it, without the spaces at
+    /// its ends, which would keep Markdown from reading it as one. A symbol
+    /// alone, such as `$\leq$`, is its character, and plain text holds a
+    /// formula as a line of text (FDS-VIEW.FORMULA-01).
+    fn formula(&mut self, out: &mut String, source: &str, display: bool, plain: bool) {
+        let source = source.split_whitespace().collect::<Vec<_>>().join(" ");
+        if let Some(c) = source::symbol(&format!("${source}$")) {
+            out.push(c);
+        } else if plain {
+            out.push_str(&reqman_core::math::text(&source));
+        } else if !source.is_empty() {
+            let fence = if display { "$$" } else { "$" };
+            out.push_str(&format!("{fence}{source}{fence}"));
+        }
     }
 
     /// A link, or its words alone where none can be.
@@ -904,8 +922,48 @@ impl<'a> Converter<'a> {
                 }
                 None => after,
             },
-            "textsc" | "textsf" | "textrm" | "textup" | "textnormal" | "mbox" | "text"
-            | "textsuperscript" | "underline" | "hbox" => match one(after) {
+            "textsuperscript" | "textsubscript" => match one(after) {
+                Some((a, e)) => {
+                    let inner = self.inline(&a, plain);
+                    let inner = inner.trim();
+                    let sup = name == "textsuperscript";
+                    let marked = reqman_core::math::marks_script(out.chars().last(), inner, sup);
+                    out.push_str(&match (plain, sup) {
+                        (true, _) if !marked => inner.to_string(),
+                        (true, true) => format!("^{inner}"),
+                        (true, false) => format!("_{inner}"),
+                        (false, true) => format!("<sup>{inner}</sup>"),
+                        (false, false) => format!("<sub>{inner}</sub>"),
+                    });
+                    e
+                }
+                None => after,
+            },
+            "(" | "[" => {
+                let close = if name == "(" { "\\)" } else { "\\]" };
+                match text[after..].find(close) {
+                    Some(at) => {
+                        self.formula(out, &text[after..after + at], name == "[", plain);
+                        after + at + close.len()
+                    }
+                    None => {
+                        self.unknown.insert(format!("\\{name} without its {close}"));
+                        after
+                    }
+                }
+            }
+            "ensuremath" => match one(after) {
+                Some((a, e)) => {
+                    self.formula(out, &a, false, plain);
+                    e
+                }
+                None => after,
+            },
+            _ if ACCENTS.iter().any(|(n, ..)| *n == name) => self.accent(name, text, after, out, plain),
+            "i" => symbol(out, "ı", text, after),
+            "j" => symbol(out, "ȷ", text, after),
+            "textsc" | "textsf" | "textrm" | "textup" | "textnormal" | "mbox" | "text" | "underline"
+            | "hbox" => match one(after) {
                 Some((a, e)) => {
                     let inner = self.inline(&a, plain);
                     out.push_str(&inner);
@@ -1084,8 +1142,16 @@ impl<'a> Converter<'a> {
             "LaTeX" => symbol(out, "LaTeX", text, after),
             "TeX" => symbol(out, "TeX", text, after),
             "textbackslash" => symbol(out, if plain { "\\" } else { "\\\\" }, text, after),
-            "textasciitilde" => symbol(out, "~", text, after),
+            "textasciitilde" => symbol(out, if plain { "~" } else { "\\~" }, text, after),
             "textasciicircum" => symbol(out, "^", text, after),
+            "texttimes" => symbol(out, "×", text, after),
+            "textdiv" => symbol(out, "÷", text, after),
+            "textpm" => symbol(out, "±", text, after),
+            "textminus" => symbol(out, "−", text, after),
+            "textdegree" => symbol(out, "°", text, after),
+            "textmu" => symbol(out, "µ", text, after),
+            "textperthousand" => symbol(out, "‰", text, after),
+            "texteuro" | "euro" => symbol(out, "€", text, after),
             "textless" => symbol(out, if plain { "<" } else { "\\<" }, text, after),
             "textgreater" => symbol(out, if plain { ">" } else { "\\>" }, text, after),
             "textbar" => symbol(out, "|", text, after),
@@ -1188,6 +1254,58 @@ impl<'a> Converter<'a> {
     }
 }
 
+/// The accents of text, the combining character that each puts over or under
+/// a letter, and the character that it stands for alone, as in `\^{}`.
+const ACCENTS: [(&str, char, char); 15] = [
+    ("'", '\u{301}', '´'),
+    ("`", '\u{300}', '`'),
+    ("^", '\u{302}', '^'),
+    ("\"", '\u{308}', '¨'),
+    ("~", '\u{303}', '~'),
+    ("=", '\u{304}', '¯'),
+    (".", '\u{307}', '˙'),
+    ("c", '\u{327}', '¸'),
+    ("u", '\u{306}', '˘'),
+    ("v", '\u{30c}', 'ˇ'),
+    ("H", '\u{30b}', '˝'),
+    ("r", '\u{30a}', '˚'),
+    ("k", '\u{328}', '˛'),
+    ("d", '\u{323}', '.'),
+    ("b", '\u{331}', '_'),
+];
+
+impl Converter<'_> {
+    /// An accent over or under the letter that follows, as LaTeX sets it:
+    /// `10\^38` is a 3 with a circumflex, between 10 and 8.
+    fn accent(&mut self, name: &str, text: &str, after: usize, out: &mut String, plain: bool) -> usize {
+        let Some(&(_, mark, alone)) = ACCENTS.iter().find(|(n, ..)| *n == name) else { return after };
+        let start = after + text[after..].len() - text[after..].trim_start_matches([' ', '\t']).len();
+        let (base, end) = match text[start..].chars().next() {
+            Some('{') => match latex::arg(text, start) {
+                Some((a, e)) => (self.inline(a, plain), e),
+                None => (String::new(), after),
+            },
+            Some('\\') => match latex::macro_at(text, start) {
+                Some((_, e)) => (self.inline(&text[start..e], plain), e),
+                None => (String::new(), after),
+            },
+            Some(c) if c.is_alphanumeric() => (c.to_string(), start + c.len_utf8()),
+            _ => (String::new(), after),
+        };
+        let mut chars = base.trim().chars();
+        match chars.next() {
+            Some(first) => {
+                out.push(first);
+                out.push(mark);
+                out.push_str(chars.as_str());
+            }
+            None if plain => out.push(alone),
+            None => out.push_str(&escape(&alone.to_string()).replace('`', "\\`")),
+        }
+        end
+    }
+}
+
 fn symbol(out: &mut String, s: &str, text: &str, after: usize) -> usize {
     out.push_str(s);
     if text[after..].starts_with("{}") {
@@ -1267,6 +1385,24 @@ mod tests {
             md,
             "A **bold** and *it* with `log_entries`, see [ABC-X.Y-01](../artifacts/ABC/X.Y.md) and [that](x.md).\n\nNext — para."
         );
+    }
+
+    #[test]
+    fn formulas_scripts_and_accents_read_as_latex_sets_them() {
+        assert_eq!(conv("Up to $ 1.7 \\times 10^{38} $, or \\(10^{20}\\)."), "Up to $1.7 \\times 10^{38}$, or $10^{20}$.");
+        assert_eq!(conv("At most $\\leq$ 5 and \\ensuremath{x_1}."), "At most ≤ 5 and $x_1$.");
+        assert_eq!(conv("10\\textsuperscript{38} and H\\textsubscript{2}O"), "10<sup>38</sup> and H<sub>2</sub>O");
+        assert_eq!(
+            conv("It is 1.7 \\texttimes{} 10\\^38, caf\\'e, \\c{c}a, \\^{}, x\\~{}y \\textasciitilde{}5"),
+            "It is 1.7 × 103\u{302}8, cafe\u{301}, c\u{327}a, ^, x\\~y \\~5"
+        );
+        assert_eq!(conv("\\begin{gather}a \\\\ b\\end{gather}"), "$$\na \\\\ b\n$$");
+        assert_eq!(conv("\\begin{alignat}{2} x &= 1 \\end{alignat}"), "$$\nx &= 1\n$$");
+        let (_, _, unknown) = conv_in("$x$ \\(y\\) \\ensuremath{z} \\'e \\textsuperscript{2}", None);
+        assert!(unknown.is_empty(), "{unknown:?}");
+        let mut c = Converter::new("sections/intro.md".into(), &path, &label);
+        let plain = c.inline("Up to $1.7 \\times 10^{38}$ and 10\\textsuperscript{20}, \\(x_1\\), the 1\\textsuperscript{st}", true);
+        assert_eq!(plain, "Up to 1.7 × 10^38 and 10^20, x_1, the 1st");
     }
 
     #[test]

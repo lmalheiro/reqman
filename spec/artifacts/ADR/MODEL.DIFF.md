@@ -8,13 +8,13 @@ relationships:
   - FRE-CHECK.COPYDIFF-01
   - FRE-COLLAB.DIGESTPARTS-01
   trace:
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
 coverage:
   satisfy:
   - FDS
 ---
 
-**Decision:** reqman compares two versions of an artifact on their text in the format of [ADR-INTEROP.FORMAT-02](INTEROP.FORMAT.md): the title and the body by words, after matching their unchanged lines with the patience algorithm, and the attributes, relationships and obligations one by one. It shows the differences either within the rendered text, removed passages struck through and added ones underlined, each also marked by a sign that reads without colour, or side by side in the source text, as the user chooses ([FRE-MODEL.DIFF-01](../FRE/MODEL.DIFF.md)).
+**Decision:** reqman compares two versions of an artifact on their text in the format of [ADR-INTEROP.FORMAT-03](INTEROP.FORMAT.md): the title and the body by words, after matching their unchanged lines with the patience algorithm, and the attributes, relationships and obligations one by one. It shows the differences either within the rendered text, removed passages struck through and added ones underlined, each also marked by a sign that reads without colour, or side by side in the source text, as the user chooses ([FRE-MODEL.DIFF-01](../FRE/MODEL.DIFF.md)).
 
 - The same comparison gives the differences between a copy and its master ([FRE-CHECK.COPYDIFF-01](../FRE/CHECK.COPYDIFF.md)).
 - In a change set's review, the changes of an artifact's status, relationships and coverage obligations are shown apart from the differences of its title and body ([FRE-COLLAB.DIGESTPARTS-01](../FRE/COLLAB.DIGESTPARTS.md)).

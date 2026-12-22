@@ -11,7 +11,7 @@ relationships:
   - FRE-TEST.AGENTRESULTS-01
   trace:
   - ADR-AGENT.PROTOCOL-01
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
 coverage:
   satisfy:
   - FDS

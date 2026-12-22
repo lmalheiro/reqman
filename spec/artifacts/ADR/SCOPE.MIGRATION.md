@@ -8,7 +8,7 @@ relationships:
   - FRE-SCOPE.ROLLBACK-01
   trace:
   - ADR-MODEL.LOG-02
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
 coverage:
   satisfy:
   - FDS

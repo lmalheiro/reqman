@@ -2,7 +2,7 @@
 title: Visualisation and Publishing
 ---
 
-These decisions settle how the clients draw graphs, how reqman publishes a specification as a document, and which PDF a client offers meanwhile.
+These decisions settle how the clients draw graphs and set formulas, how reqman publishes a specification as a document, and which PDF a client offers meanwhile.
 
 [ADR-VIEW.GRAPH-01](../artifacts/ADR/VIEW.GRAPH.md)
 
@@ -10,6 +10,8 @@ These decisions settle how the clients draw graphs, how reqman publishes a speci
 
 [ADR-VIEW.RETURN-01](../artifacts/ADR/VIEW.RETURN.md)
 
-[ADR-VIEW.PUBLISH-02](../artifacts/ADR/VIEW.PUBLISH.md)
+[ADR-VIEW.FORMULA-01](../artifacts/ADR/VIEW.FORMULA.md)
+
+[ADR-VIEW.PUBLISH-03](../artifacts/ADR/VIEW.PUBLISH.md)
 
 [ADR-VIEW.DOWNLOAD-01](../artifacts/ADR/VIEW.DOWNLOAD.md)

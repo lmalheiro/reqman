@@ -9,7 +9,7 @@ relationships:
   - FRE-CONFLICT.RANGES-01
   - FRE-CONFLICT.NARROWER-01
   trace:
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
 coverage:
   satisfy:
   - SDS

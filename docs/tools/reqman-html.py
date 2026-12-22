@@ -136,8 +136,9 @@ def _math_span(expr: str) -> str:
 
 
 def math_to_text(text: str) -> str:
-    """Replace every inline `$...$` with its readable form."""
-    return re.sub(r"\$([^$]*)\$", lambda m: _math_span(m.group(1)), text)
+    """Replace every inline `$...$` with its readable form. An escaped
+    dollar, `\\$`, is a dollar sign, and neither opens nor closes one."""
+    return re.sub(r"(?<!\\)\$([^$]*?)(?<!\\)\$", lambda m: _math_span(m.group(1)), text)
 
 
 def read(path: str) -> str:

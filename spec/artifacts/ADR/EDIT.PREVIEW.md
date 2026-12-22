@@ -11,7 +11,7 @@ relationships:
   - FRE-VIEW.REFNAMES-01
   trace:
   - ADR-EDIT.EDITOR-02
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
 coverage:
   satisfy:
   - FDS
@@ -19,7 +19,7 @@ coverage:
 
 **Decision:** while an author edits a body, the client draws the diagram that their cursor is in, again after each change.
 
-- The picture is the one that LaTeX draws ([ADR-INTEROP.FORMAT-02](INTEROP.FORMAT.md)), so the author sees what the document will hold. It takes the place of the graph, and gives it back once the cursor leaves the diagram ([FRE-EDIT.BESIDE-01](../FRE/EDIT.BESIDE.md)).
+- The picture is the one that LaTeX draws ([ADR-INTEROP.FORMAT-03](INTEROP.FORMAT.md)), so the author sees what the document will hold. It takes the place of the graph, and gives it back once the cursor leaves the diagram ([FRE-EDIT.BESIDE-01](../FRE/EDIT.BESIDE.md)).
 - While LaTeX cannot draw the source, the last picture stays, shown as out of date, and LaTeX's message stands at the line where it stopped ([FRE-EDIT.DRAWSTOP-01](../FRE/EDIT.DRAWSTOP.md)).
 - LaTeX tells of each text in the picture which line of the source it comes from. Selecting the text moves the cursor to that line, and the cursor's line has its texts in the picture outlined ([FRE-EDIT.TOSOURCE-01](../FRE/EDIT.TOSOURCE.md)).
 - Where a body or a section is read, the same pictures stand at their places in the text ([FRE-VIEW.PICTURES-01](../FRE/VIEW.PICTURES.md)), and a reference to a figure, a table or a section shows the opening words of its caption or title ([FRE-VIEW.REFNAMES-01](../FRE/VIEW.REFNAMES.md)).

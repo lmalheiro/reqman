@@ -6,7 +6,7 @@
 //! the identifiers of new records. It builds for `wasm32-unknown-unknown` as
 //! well as for each platform, so that every tier runs the same rules.
 
-// IMP-CORE.LIB-01: satisfy SDS-MODEL.CORE-02 partial: ident, format, state, rules and check, edits, diff, impact, marks, records, cite and render; the crate reqman-import reads the LaTeX and rewrites it; params and reqif are left for later
+// IMP-CORE.LIB-01: satisfy SDS-MODEL.CORE-02 partial: ident, format, state, rules and check, edits, diff, impact, marks, records, cite, render and math; the crate reqman-import reads the LaTeX and rewrites it; params and reqif are left for later
 // IMP-CORE.CRATES-01: satisfy SDS-ARCH.CRATES-02 partial: reqman-core, reqman-import, reqman-git, reqman-code, reqman-publish, reqman-ops, reqman-mcp and reqman-cli; the service, the store, the generated API client and the clients are left for later
 
 pub mod check;
@@ -17,6 +17,7 @@ pub mod format;
 pub mod ident;
 pub mod impact;
 pub mod marks;
+pub mod math;
 pub mod model;
 pub mod records;
 pub mod render;

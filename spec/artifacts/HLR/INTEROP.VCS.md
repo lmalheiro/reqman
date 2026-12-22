@@ -12,7 +12,7 @@ coverage:
   - FRE-EDIT.ADDITIONS-01: "Settle how what an edit adds is laid out: as the specification lays out the rest, since each project has its own way of writing."
   - FRE-INTEROP.NOTICED-01: "Settle what a client does when the files that it displays change outside reqman: it displays what they then hold."
   satisfy:
-  - ADR-INTEROP.FORMAT-02: Choose the text format of a specification in a repository. Candidates include the reqman.sty LaTeX format, Markdown with structured front matter, and a purpose-built language; the requirements-as-code appendix surveys the formats in use.
+  - ADR-INTEROP.FORMAT-03: Choose the text format of a specification in a repository. Candidates include the reqman.sty LaTeX format, Markdown with structured front matter, and a purpose-built language; the requirements-as-code appendix surveys the formats in use.
   - ADR-ARCH.STORAGE-03: "Decide how reqman reads and writes a specification in its repository while the repository holds the only copy, including what is not text of the specification: suspect marks, conflicts, reviews, findings, threads and provenance."
 ---
 

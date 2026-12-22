@@ -1,5 +1,5 @@
 //! The LaTeX sources of a specification, written with `reqman.sty`: read
-//! without running TeX (ADR-INTEROP.FORMAT-02, FDS-INTEROP.READ-01), and
+//! without running TeX (ADR-INTEROP.FORMAT-03, FDS-INTEROP.READ-01), and
 //! rewritten in place (`source`).
 //!
 //! The reading follows the inputs of the main file to the chapters and their

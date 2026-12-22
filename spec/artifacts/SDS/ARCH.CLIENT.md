@@ -24,7 +24,7 @@ Both clients are the crate `reqman-ui`, compiled to WebAssembly. The desktop cli
 
 - The views, written as Leptos components, and their router.
 - The API client of [SDS-ARCH.API-01](ARCH.API.md) and the connection to the event channel: the only ways in which the views reach the service.
-- The project index of [SDS-EDIT.CLIENTINDEX-02](EDIT.CLIENTINDEX.md), which the events keep current.
+- The project index of [SDS-EDIT.CLIENTINDEX-03](EDIT.CLIENTINDEX.md), which the events keep current.
 - Two web workers: one runs the core library for the editor's checks, the other the layout of graphs.
 - The canvas of [SDS-VIEW.SCENE-01](VIEW.SCENE.md), and the editor's binding to CodeMirror.
 - The `Shell` trait, the views' only access to their host. It reports the host's capabilities, and offers the opening and saving of files, the choice of a directory, windows, menus, the opening of a page in the system's browser, and the address of the service on the workstation. `reqman-desktop` implements it with Tauri's commands. `reqman-ui` implements it for browsers with what a page can do, a file input to open, a download to save and a tab for a window, and answers the rest as unsupported ([REQ-ARCH.SHELL-01](../REQ/ARCH.SHELL.md)).

@@ -4,7 +4,7 @@ status: draft
 title: The project file, reqman.toml
 relationships:
   satisfy:
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
   - ADR-CHECK.RULES-01
   - ADR-MODEL.PARAMETERS-02
   trace:
@@ -16,7 +16,7 @@ coverage:
   - TC
 ---
 
-The project file is a TOML file that holds what applies to the whole specification and its LaTeX does not say ([ADR-INTEROP.FORMAT-02](../ADR/INTEROP.FORMAT.md)), in these tables. Each table and each key that it leaves out has reqman's default, and so has a specification without a project file.
+The project file is a TOML file that holds what applies to the whole specification and its LaTeX does not say ([ADR-INTEROP.FORMAT-03](../ADR/INTEROP.FORMAT.md)), in these tables. Each table and each key that it leaves out has reqman's default, and so has a specification without a project file.
 
 **Elements:**
 

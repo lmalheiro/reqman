@@ -1,5 +1,5 @@
 ---
-version: 2
+version: 3
 status: draft
 title: LaTeX sources, read without TeX
 relationships:
@@ -39,7 +39,7 @@ coverage:
 
 - A specification of the predecessor is in this format already ([ADR-INTEROP.IMPORT-03](INTEROP.IMPORT.md)), and still builds with the predecessor's toolchain.
 - Code hosts show LaTeX as source. Who reviews a change there reads the digest that reqman posts ([ADR-COLLAB.DIGEST-01](COLLAB.DIGEST.md)), and agents read Markdown ([ADR-AGENT.CONTEXT-02](AGENT.CONTEXT.md)).
-- A PDF, a diagram or a formula needs a TeX installation where it is set: on a workstation, in continuous integration or in the service. Reading, editing and checking need none.
+- A PDF, a diagram, or a formula that reqman does not set itself ([ADR-VIEW.FORMULA-01](VIEW.FORMULA.md)), needs a TeX installation where it is made: on a workstation, in continuous integration or in the service. Reading, editing and checking need none.
 - One mistake can stop the whole document, so reqman refuses an edit that would make one ([FRE-EDIT.BROKEN-01](../FRE/EDIT.BROKEN.md)).
 - TeX is a programming language that can read and write files, so reqman runs it in a sandbox ([REQ-INTEROP.SANDBOX-01](../REQ/INTEROP.SANDBOX.md)).
 - reqman does not expand the macros that a document defines itself: agents see only the text that they take.

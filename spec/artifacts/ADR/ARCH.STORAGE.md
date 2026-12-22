@@ -21,7 +21,7 @@ coverage:
 
 **Decision:**
 
-- In the bootstrap release, a specification's repository is its only store. Its artifacts and narrative sections stand in files in the format of [ADR-INTEROP.FORMAT-02](INTEROP.FORMAT.md). Its records, such as reviews, findings and conflicts, are files too, one per record, and its suspect marks are derived from its history and its reviews ([ADR-MODEL.RECORDS-01](MODEL.RECORDS.md)). The service runs on the developer's workstation and reads and writes a clone of the repository.
+- In the bootstrap release, a specification's repository is its only store. Its artifacts and narrative sections stand in files in the format of [ADR-INTEROP.FORMAT-03](INTEROP.FORMAT.md). Its records, such as reviews, findings and conflicts, are files too, one per record, and its suspect marks are derived from its history and its reviews ([ADR-MODEL.RECORDS-01](MODEL.RECORDS.md)). The service runs on the developer's workstation and reads and writes a clone of the repository.
 - A change made in the repository becomes one change set when it reaches the main line: the merge of a pull request, or a commit made on the main line itself. The change set's provenance comes from those commits: their authors, and the agents that the commits name as co-authors.
 - From a later release, the service also holds each specification in its store, as the log of accepted change sets ([ADR-MODEL.LOG-02](MODEL.LOG.md)), and keeps it in step with the repository ([ADR-INTEROP.SYNC-01](INTEROP.SYNC.md)). The repository remains the copy that code reviews and releases see.
 

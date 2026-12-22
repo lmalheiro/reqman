@@ -4,7 +4,7 @@ status: draft
 title: Files of a specification
 relationships:
   satisfy:
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
   - ADR-ARCH.STORAGE-03
   - ADR-MODEL.RECORDS-01
   - ADR-MODEL.PARAMETERS-02
@@ -18,7 +18,7 @@ coverage:
   - TC
 ---
 
-A specification is a LaTeX document in a directory of a repository, with a project file ([ADR-INTEROP.FORMAT-02](../ADR/INTEROP.FORMAT.md)). Its files are laid out as follows.
+A specification is a LaTeX document in a directory of a repository, with a project file ([ADR-INTEROP.FORMAT-03](../ADR/INTEROP.FORMAT.md)). Its files are laid out as follows.
 
 **Elements:**
 

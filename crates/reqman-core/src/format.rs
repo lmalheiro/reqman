@@ -3,7 +3,7 @@
 //! front matter per artifact and per narrative section.
 //!
 //! A specification's master copy is its LaTeX, which the crate
-//! `reqman-import` reads and rewrites in place (ADR-INTEROP.FORMAT-02). The
+//! `reqman-import` reads and rewrites in place (ADR-INTEROP.FORMAT-03). The
 //! Markdown is the format that the first version of that decision chose. The
 //! commands still read it, from the copy that `reqman import` makes.
 //!

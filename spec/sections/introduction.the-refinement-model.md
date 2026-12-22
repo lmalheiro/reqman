@@ -2,7 +2,7 @@
 title: The Refinement Model
 ---
 
-Every element of a specification is an *artifact*: an identified, typed, statused unit with a title and a body. Artifacts are related by typed, directed relationships, and each declares what it expects further down the chain. The model takes its inspiration from SysML® requirement diagrams without following them strictly.
+Every element of a specification is an *artifact*: an identified, typed, statused unit with a title and a body. Artifacts are related by typed, directed relationships, and each declares what it expects further down the chain. The model takes its inspiration from SysML<sup>®</sup> requirement diagrams without following them strictly.
 
 **Artifact types.** [The table of requirement stereotypes](introduction.the-refinement-model.md) lists the types this document uses, in the order a need is refined. A high-level requirement (HLR) states a stakeholder need without committing to a solution. Use cases (UC) refine it into behaviour; base and functional requirements (REQ, FRE) derive from it, still solution-neutral. Architecture decisions (ADR) choose among alternatives to satisfy them; structural and functional designs (SDS, FDS) realise the decisions. Test cases (TC) verify that requirements, decisions and designs hold, and implementations (IMP) are the markers in the source code that satisfy them. TC and IMP end the chain: they are *terminal*.
 

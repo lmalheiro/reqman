@@ -491,6 +491,11 @@ button.stops:hover { text-decoration: underline; text-underline-offset: 3px; }
 .prose li + li { margin-top: .35em; }
 .prose li::marker { color: var(--ink-3); }
 .prose code { padding: .08em .3em; border-radius: 4px; background: var(--surface-2); }
+/* Formulas, as MathML that the browser sets in a font made for it (FDS-VIEW.FORMULA-01). */
+math { font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", "DejaVu Math TeX Gyre", math; font-size: 1.12em; }
+.prose span.formula { display: block; overflow-x: auto; overflow-y: hidden; padding: .2em 0; scrollbar-width: thin; }
+.prose code.formula.unknown { text-decoration: underline dotted var(--ink-3); text-underline-offset: 3px; }
+.prose code.formula.display { display: block; width: fit-content; max-width: 100%; margin-inline: auto; white-space: pre-wrap; }
 a.artifact { font-weight: 600; font-size: .93em; text-decoration: none; white-space: nowrap; }
 a.artifact::before { content: ""; display: inline-block; width: .55em; height: .55em; margin-right: .34em; border-radius: 2px; background: var(--t8); vertical-align: .06em; }
 a.artifact:hover { text-decoration: underline; text-underline-offset: 3px; }

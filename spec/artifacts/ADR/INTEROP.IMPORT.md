@@ -9,13 +9,13 @@ relationships:
   - FRE-INTEROP.LOSSLOCATE-02
   - FRE-INTEROP.LOSSORIGINAL-02
   trace:
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
 coverage:
   satisfy:
   - FDS
 ---
 
-**Decision:** a specification written with `reqman.sty` is in reqman's own format ([ADR-INTEROP.FORMAT-02](INTEROP.FORMAT.md)). reqman imports it by reading its LaTeX sources as they are, and adds to them only a project file.
+**Decision:** a specification written with `reqman.sty` is in reqman's own format ([ADR-INTEROP.FORMAT-03](INTEROP.FORMAT.md)). reqman imports it by reading its LaTeX sources as they are, and adds to them only a project file.
 
 - From the main file, it follows the inputs of the chapters to the narrative sections and their order. It takes the type declarations as the project's types, and each requirement environment as an artifact, with its identifier, status, stereotype, title, relationships, obligations and body.
 - It leaves each construct that its text format cannot express in its place, with its original text ([FRE-INTEROP.LOSSORIGINAL-02](../FRE/INTEROP.LOSSORIGINAL.md)), and reports it with its artifact or section, its place there, and what readers see in its stead ([FRE-INTEROP.LOSSLOCATE-02](../FRE/INTEROP.LOSSLOCATE.md)).
@@ -28,6 +28,6 @@ coverage:
 
 - Converting the sources to another format: what that format cannot express, such as a TikZ figure, would be written again by hand.
 - Importing the predecessor's JSON export: its bodies are Markdown already, but it holds no narrative sections, and its conversion drops unknown constructs, only logging them.
-- Running TeX with a version of `reqman.sty` that writes the model: rejected for the reading of every specification ([ADR-INTEROP.FORMAT-02](INTEROP.FORMAT.md)).
+- Running TeX with a version of `reqman.sty` that writes the model: rejected for the reading of every specification ([ADR-INTEROP.FORMAT-03](INTEROP.FORMAT.md)).
 
 **Consequences:** an import alters no file, so a project can try reqman and leave it, and go on building its document with the predecessor's toolchain meanwhile.

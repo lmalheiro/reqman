@@ -11,15 +11,16 @@ reviewer can check that none was dropped.
 
 \section{Items of the Brief}
 
-The twelve rows before the last were added to the brief later: the goal on
+The thirteen rows before the last were added to the brief later: the goal on
 1 December 2026; on 4 December 2026, the specification as a module of its
 source project, automated tests of reqman from its bootstrap release on, and
 test results for every project; and, as the stakeholder worked with reqman's
 editor, from 18 to 21 December 2026, what it must let its users do: edit and
 navigate with a graph, preview a diagram, see the parts of a breach, work
 from a phone over the internet, return to what they read, put each artifact
-in its place, and download the PDF. The last row lists the requirements this
-document adds beyond the brief.
+in its place, download the PDF, and write a number such as
+$1.7 \times 10^{38}$ so that it reads as one. The last row lists the
+requirements this document adds beyond the brief.
 
 \begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}X}
 \hline
@@ -53,6 +54,7 @@ Simple authentication and authorisation in the editor, so that it can be opened 
 A history of the requirements and sections visited, to go back and forth through, and a small panel of quick references to chosen ones, each with a small cross that removes it, which a button where they are displayed adds & \reqref{HLR-VIEW.VISITS-01}, \reqref{HLR-VIEW.PINS-01} \\
 A way to tell the editor in which section or chapter a new requirement goes; from the list on the left, high-level requirements added to a section, and requirements moved between sections and chapters & \reqref{HLR-EDIT.PLACE-01}, \reqref{FRE-EDIT.INSECTION-01}, \reqref{FRE-EDIT.INOUTLINE-01} \\
 A link in the editor that downloads the PDF & \reqref{HLR-VIEW.DOWNLOAD-01} \\
+A way to write a number such as $1.7 \times 10^{38}$ in a requirement, so that it reads well in the editor & \reqref{HLR-VIEW.READ-01}, \reqref{FRE-VIEW.FORMULA-01} \\
 Added beyond the brief & \reqref{HLR-MODEL.VERSION-01}, \reqref{HLR-MODEL.HISTORY-01}, \reqref{HLR-MODEL.NARRATIVE-01}, \reqref{HLR-COLLAB.CHANGESET-01}, \reqref{HLR-COLLAB.REVIEW-01}, \reqref{HLR-INTEROP.VCS-01}, \reqref{HLR-VIEW.DOCUMENT-01} \\
 \hline
 \end{xltabular}
@@ -90,7 +92,7 @@ A release of the specification comes before the release of the code that tracks 
 The desktop client of the bootstrap release runs on Debian GNU/Linux 13 only & \reqref{HLR-SCOPE.BOOTSTRAP-01}, \reqref{HLR-ARCH.DEBIAN-01} \\
 The web client may offer fewer operations than the desktop client & \reqref{HLR-ARCH.WEB-01} \\
 reqman holds formal models and proofs among the artifacts of a specification, links their properties and theorems to the requirements they formalise, checks them in continuous integration, and draws state diagrams from the models; not in the bootstrap release. On the stakeholder's approval, reqman also reports the proofs that rest on axioms nobody accepted & \reqref{HLR-FORMAL.ARTIFACT-01}, \reqref{HLR-FORMAL.TRACE-01}, \reqref{HLR-FORMAL.CHECK-01}, \reqref{HLR-FORMAL.DIAGRAM-01}, \reqref{HLR-FORMAL.AXIOMS-01}; \hyperref[app:tla]{the TLA+ appendix}, \hyperref[app:aeneas]{the Charon and Aeneas appendix} \\
-A specification is written in LaTeX rather than in Markdown, for its diagrams, its PDF document and its rendering in the editor; reqman edits the LaTeX in place & \reqref{ADR-INTEROP.FORMAT-02}, \reqref{FRE-EDIT.INPLACE-01}, \reqref{ADR-EDIT.INPLACE-01}, \reqref{ADR-VIEW.PUBLISH-02} \\
+A specification is written in LaTeX rather than in Markdown, for its diagrams, its PDF document and its rendering in the editor; reqman edits the LaTeX in place & \reqref{ADR-INTEROP.FORMAT-03}, \reqref{FRE-EDIT.INPLACE-01}, \reqref{ADR-EDIT.INPLACE-01}, \reqref{ADR-VIEW.PUBLISH-03} \\
 A decision may refine a broader decision, and a design the decision or the design that it works out, unless the project sets other roles for the relationship kinds & \hyperref[tab:relationships]{the table of relationship kinds}, \reqref{FRE-CHECK.SETTINGS-01}, \reqref{SDS-INTEROP.PROJECTFILE-02} \\
 \hline
 \end{xltabular}

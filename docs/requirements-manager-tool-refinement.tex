@@ -3072,6 +3072,22 @@ nothing.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FRE-VIEW.FORMULA-01}[draft][functionalRequirement]{Formulas set in the text}
+WHEN a client displays a body or the text of a section that holds a formula,
+reqman shall show the formula set at its place in the text, with each power,
+index, fraction, root and matrix where the published PDF sets it.
+
+\emph{Rationale:} bodies hold formulas in the notation of amsmath
+(\reqref{FRE-EDIT.MATH-01}), which is written to be set, not read: a reader of
+\texttt{1.7 \textbackslash{}times 10\textasciicircum{}\{38\}} sets it in
+their head. The stakeholder could not write $1.7 \times 10^{38}$ in a
+requirement so that a client showed it as a number.
+
+\deriveReqt{HLR-VIEW.READ-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{FRE-VIEW.LARGE-01}[draft][functionalRequirement]{Diagram shown large}
 WHEN a human user selects a diagram in a text, reqman shall show the diagram
 alone, where the user can zoom and pan it.

@@ -8,7 +8,7 @@ These designs give the registry of rules, the diagnostics that the rules yield, 
 
 [SDS-CHECK.DIAGNOSTIC-01](../artifacts/SDS/CHECK.DIAGNOSTIC.md)
 
-[SDS-EDIT.CLIENTINDEX-02](../artifacts/SDS/EDIT.CLIENTINDEX.md)
+[SDS-EDIT.CLIENTINDEX-03](../artifacts/SDS/EDIT.CLIENTINDEX.md)
 
 [FDS-CHECK.PIPELINE-02](../artifacts/FDS/CHECK.PIPELINE.md)
 

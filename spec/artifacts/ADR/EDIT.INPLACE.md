@@ -9,7 +9,7 @@ relationships:
   - FRE-EDIT.BROKEN-01
   - FRE-INTEROP.STABLE-01
   trace:
-  - ADR-INTEROP.FORMAT-02
+  - ADR-INTEROP.FORMAT-03
   - ADR-EDIT.EDITOR-02
 coverage:
   satisfy:
@@ -22,7 +22,7 @@ coverage:
 - What an edit adds is laid out as most artifacts of the specification are ([FRE-EDIT.ADDITIONS-01](../FRE/EDIT.ADDITIONS.md)).
 - reqman applies an edit to the text in memory, and reads and checks the result as it does the files. It writes the files only if the edit brings in nothing that breaks the document ([FRE-EDIT.BROKEN-01](../FRE/EDIT.BROKEN.md)).
 
-**Context:** a specification is written in LaTeX ([ADR-INTEROP.FORMAT-02](INTEROP.FORMAT.md)), by hand in a text editor as well as in reqman's forms ([HLR-INTEROP.EXTERNAL-01](../HLR/INTEROP.EXTERNAL.md)). Its files hold what the model of a specification does not: comments, line breaks, the order of statements, and constructs that reqman does not know. Reviewers read the differences between their versions.
+**Context:** a specification is written in LaTeX ([ADR-INTEROP.FORMAT-03](INTEROP.FORMAT.md)), by hand in a text editor as well as in reqman's forms ([HLR-INTEROP.EXTERNAL-01](../HLR/INTEROP.EXTERNAL.md)). Its files hold what the model of a specification does not: comments, line breaks, the order of statements, and constructs that reqman does not know. Reviewers read the differences between their versions.
 
 **Alternatives:**
 

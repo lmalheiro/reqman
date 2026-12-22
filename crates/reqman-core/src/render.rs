@@ -3,12 +3,14 @@
 
 // IMP-CORE.CONTEXT-01: satisfy FDS-AGENT.CONTEXT-02 steps 2 to 5: expectations, the walk up, down or both, the rendering of each artifact, and pages within a size with a cursor
 // IMP-CORE.VIEWDATA-01: trace FRE-AGENT.VIEWDATA-01 the neighbourhood of an artifact as structured text, for agents
+// IMP-CORE.FORMULA-01: satisfy FDS-VIEW.FORMULA-01 partial: steps 4 and 5, each formula in its place in the HTML and as a line in the plain text; math.rs sets it
 
 use crate::check::obligation_met;
 use crate::cite::{CiteKind, Citation};
 use crate::format::{self, FileKind};
 use crate::ident::{Ident, Key};
 use crate::marks::Mark;
+use crate::math;
 use crate::model::{Artifact, ObTarget, RelKind};
 use crate::state::State;
 use serde::Serialize;
@@ -330,15 +332,27 @@ fn leads(address: &str) -> bool {
     !is_scheme || ["http", "https", "mailto"].iter().any(|s| scheme.eq_ignore_ascii_case(s))
 }
 
+/// What the Markdown of a body may hold besides CommonMark: tables, `~~`
+/// for words struck out, and `$` and `$$` around formulas.
+fn options() -> pulldown_cmark::Options {
+    use pulldown_cmark::Options;
+    Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH
+}
+
+/// The HTML that a text may hold: the superscripts and subscripts of
+/// `\textsuperscript` and `\textsubscript`, as bare tags. A browser closes
+/// one that is left open at the end of its paragraph.
+const SCRIPTS: [&str; 4] = ["<sup>", "</sup>", "<sub>", "</sub>"];
+
 /// Markdown written in the file at `from`, as HTML. A link to an artifact's
 /// file becomes a link to `#KEY`, with the artifact's title as its tip, and
 /// one to a section's file a link to `#section-NAME`. A link that no text may
-/// hold keeps its words alone. What looks like HTML is shown as it is written:
-/// whoever writes a text adds nothing to the page around it.
+/// hold keeps its words alone. A formula is set as MathML, or else shown as it
+/// is written (FDS-VIEW.FORMULA-01). What looks like HTML is shown as it is
+/// written: whoever writes a text adds nothing to the page around it.
 pub fn markdown_to_html(md: &str, from: &str, state: &State) -> String {
-    use pulldown_cmark::{CowStr, Event, Options, Parser, Tag};
-    let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH;
-    let parser = Parser::new_ext(md, options).map(|event| match event {
+    use pulldown_cmark::{CowStr, Event, Parser, Tag};
+    let parser = Parser::new_ext(md, options()).map(|event| match event {
         Event::Start(Tag::Link {
             link_type,
             dest_url,
@@ -366,7 +380,10 @@ pub fn markdown_to_html(md: &str, from: &str, state: &State) -> String {
                 id,
             }),
         },
+        Event::InlineHtml(tag) if SCRIPTS.contains(&tag.as_ref()) => Event::InlineHtml(tag),
         Event::Html(text) | Event::InlineHtml(text) => Event::Text(text),
+        Event::InlineMath(source) => Event::InlineHtml(CowStr::from(math::html(&source, false))),
+        Event::DisplayMath(source) => Event::InlineHtml(CowStr::from(math::html(&source, true))),
         other => other,
     });
     let mut html = String::new();
@@ -375,9 +392,10 @@ pub fn markdown_to_html(md: &str, from: &str, state: &State) -> String {
 }
 
 /// Markdown as plain text: a line for each paragraph, item and heading, and
-/// a blank line between blocks.
+/// a blank line between blocks. A formula reads as a line of text, such as
+/// `1.7 × 10^38`.
 pub fn markdown_to_text(md: &str) -> String {
-    use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+    use pulldown_cmark::{Event, Parser, Tag, TagEnd};
     let mut out = String::with_capacity(md.len());
     let end_line = |out: &mut String, blank: bool| {
         while out.ends_with(' ') {
@@ -391,9 +409,24 @@ pub fn markdown_to_text(md: &str) -> String {
         }
     };
     let mut lists: Vec<Option<u64>> = Vec::new();
-    for event in Parser::new_ext(md, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH) {
+    // Where the script that is open starts, after its `^` or `_`.
+    let mut script: Option<usize> = None;
+    for event in Parser::new_ext(md, options()) {
         match event {
             Event::Text(t) | Event::Code(t) => out.push_str(&t),
+            Event::InlineMath(source) | Event::DisplayMath(source) => out.push_str(&math::text(&source)),
+            Event::InlineHtml(tag) if [SCRIPTS[0], SCRIPTS[2]].contains(&tag.as_ref()) => {
+                out.push(if tag.as_ref() == SCRIPTS[0] { '^' } else { '_' });
+                script = Some(out.len());
+            }
+            Event::InlineHtml(tag) if [SCRIPTS[1], SCRIPTS[3]].contains(&tag.as_ref()) => {
+                if let Some(start) = script.take() {
+                    let before = out[..start - 1].chars().last();
+                    if !math::marks_script(before, &out[start..], tag.as_ref() == SCRIPTS[1]) {
+                        out.remove(start - 1);
+                    }
+                }
+            }
             Event::SoftBreak => out.push(' '),
             Event::HardBreak => out.push('\n'),
             Event::Start(Tag::List(first)) => {
@@ -475,6 +508,23 @@ mod tests {
                 assert!(!html.contains(&tag[..5]) && html.contains(&escape_html(&tag[..5])), "{md}: {html}");
             }
         }
+    }
+
+    #[test]
+    fn formulas_are_set_or_shown_as_written() {
+        let set = html("Up to $1.7 \\times 10^{38}$, and:\n\n$$\nx &= 1 \\\\\n  y &= 2\n$$\n");
+        assert!(set.contains("<p>Up to <math><mrow><mn>1.7</mn><mo>×</mo><msup><mn>10</mn><mn>38</mn></msup></mrow></math>, and:</p>"), "{set}");
+        assert!(set.contains("<span class=\"formula\"><math display=\"block\"><mtable"), "{set}");
+        let unknown = html("See $\\foo{x} < y$.");
+        assert!(unknown.contains("<code class=\"formula unknown\" title=\"Shown as written: reqman does not know `\\foo`.\">$\\foo{x} &lt; y$</code>"), "{unknown}");
+        assert_eq!(html("H<sub>2</sub>O and 10<sup>38</sup>, ~~gone~~"), "<p>H<sub>2</sub>O and 10<sup>38</sup>, <del>gone</del></p>\n");
+        let hostile = html("<sup onclick=\"x\">a</sup> <SUP>b</SUP> <sup >c</sup>");
+        assert!(!hostile.contains("<sup ") && !hostile.contains("<SUP>") && hostile.contains("&lt;sup onclick="), "{hostile}");
+        assert_eq!(
+            markdown_to_text("Up to $1.7 \\times 10^{38}$: H<sub>2</sub>O, 10<sup>38</sup>, the 1<sup>st</sup> Cache<sup>®</sup>."),
+            "Up to 1.7 × 10^38: H_2O, 10^38, the 1st Cache®."
+        );
+        assert_eq!(markdown_to_text("$$\n\\frac{a}{b}\n$$"), "a/b");
     }
 
     #[test]

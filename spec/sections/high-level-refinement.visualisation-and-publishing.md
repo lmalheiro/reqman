@@ -32,6 +32,8 @@ title: Visualisation and Publishing
 
 [FRE-VIEW.PICTURES-01](../artifacts/FRE/VIEW.PICTURES.md)
 
+[FRE-VIEW.FORMULA-01](../artifacts/FRE/VIEW.FORMULA.md)
+
 [FRE-VIEW.LARGE-01](../artifacts/FRE/VIEW.LARGE.md)
 
 [FRE-VIEW.REFNAMES-01](../artifacts/FRE/VIEW.REFNAMES.md)

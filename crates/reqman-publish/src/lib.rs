@@ -1,10 +1,10 @@
-//! A specification published as one HTML document (ADR-VIEW.PUBLISH-02,
-//! SDS-VIEW.DOCUMENT-02, FDS-VIEW.PUBLISH-02). A headless Chromium prints it
+//! A specification published as one HTML document (ADR-VIEW.PUBLISH-03,
+//! SDS-VIEW.DOCUMENT-03, FDS-VIEW.PUBLISH-03). A headless Chromium prints it
 //! as the PDF, as the first version of that decision had it, until LaTeX sets
 //! the PDF from the sources.
 
-// IMP-PUBLISH.DOCUMENT-01: satisfy SDS-VIEW.DOCUMENT-02 partial: the HTML: the title page naming the state, the contents, the sections and artifacts in order, each artifact with its relationships, its obligations marked met or not and an SVG diagram, the links to anchors, and the style sheet; formulas and diagrams stand as their LaTeX
-// IMP-PUBLISH.FLOW-01: satisfy FDS-VIEW.PUBLISH-02 partial: step 4 without LaTeX's pictures, from the copy in Markdown; the PDF that LaTeX sets, steps 2 and 3, and the job are left for later
+// IMP-PUBLISH.DOCUMENT-01: satisfy SDS-VIEW.DOCUMENT-03 partial: the HTML: the title page naming the state, the contents, the sections and artifacts in order, each artifact with its relationships, its obligations marked met or not and an SVG diagram, the links to anchors, and the style sheet; formulas as MathML, and diagrams as their LaTeX
+// IMP-PUBLISH.FLOW-01: satisfy FDS-VIEW.PUBLISH-03 partial: step 4 without LaTeX's pictures, from the copy in Markdown; the PDF that LaTeX sets, steps 2 and 3, and the job are left for later
 
 use reqman_core::check::{obligation_met, Report};
 use reqman_core::cite::Citation;
@@ -242,6 +242,10 @@ ul.coverage .unmet { color: #b23b3b; }
 figure.diagram { overflow-x: auto; margin: 0.5rem 0; }
 table { border-collapse: collapse; } td, th { border: 1px solid #c9d1d9; padding: 0.2rem 0.5rem; vertical-align: top; }
 pre { background: #f6f8fa; padding: 0.6rem; overflow-x: auto; }
+math { font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", "DejaVu Math TeX Gyre", math; font-size: 1.1em; }
+span.formula { display: block; overflow-x: auto; overflow-y: hidden; }
+code.formula.unknown { text-decoration: underline dotted; }
+code.formula.display { display: block; width: fit-content; max-width: 100%; margin-inline: auto; white-space: pre-wrap; }
 .report td.words { font-family: monospace; }
 @media print {
   body { max-width: none; margin: 0; }

@@ -8,6 +8,7 @@ coverage:
   deriveReqt:
   - FRE-VIEW.OUTLINE-01: "Show the order of the document: the outline of its sections, each with its artifacts."
   - FRE-VIEW.PICTURES-01: "Settle how a diagram shows in a text that is read: drawn, in its place."
+  - FRE-VIEW.FORMULA-01: "Settle how a formula shows in a text that is read: set as the PDF sets it, in its place."
   - FRE-VIEW.LARGE-01: Let the reader see a diagram larger than the column of its text allows.
   - FRE-VIEW.REFNAMES-01: Settle how a reference to a figure, a table or a section reads where it has no number.
 ---

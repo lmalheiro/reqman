@@ -92,7 +92,7 @@ derived again from it. The constraints that this decision brings are
 \begin{itemize}
   \item In the bootstrap release, a specification's repository is its only
     store. Its artifacts and narrative sections stand in files in the format of
-    \reqref{ADR-INTEROP.FORMAT-02}. Its records, such as reviews, findings
+    \reqref{ADR-INTEROP.FORMAT-03}. Its records, such as reviews, findings
     and conflicts, are files too, one per record, and its suspect marks are
     derived from its history and its reviews
     (\reqref{ADR-MODEL.RECORDS-01}). The service runs on the developer's
@@ -151,7 +151,7 @@ repository do. The desktop client works on a local clone
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-INTEROP.FORMAT-02}[draft][designConstraint]{LaTeX sources, read without TeX}
+\begin{requirement}{ADR-INTEROP.FORMAT-03}[draft][designConstraint]{LaTeX sources, read without TeX}
 \textbf{Decision:} a specification is a LaTeX document written with the
 \texttt{reqman.sty} package, which reqman publishes, and a project file,
 \texttt{reqman.toml}, which holds what the document does not say: the roles
@@ -214,8 +214,9 @@ them for their diagrams, their PDF document and their rendering there.
   \item Code hosts show LaTeX as source. Who reviews a change there reads the
     digest that reqman posts (\reqref{ADR-COLLAB.DIGEST-01}), and agents read
     Markdown (\reqref{ADR-AGENT.CONTEXT-02}).
-  \item A PDF, a diagram or a formula needs a TeX installation where it is
-    set: on a workstation, in continuous integration or in the service.
+  \item A PDF, a diagram, or a formula that reqman does not set itself
+    (\reqref{ADR-VIEW.FORMULA-01}), needs a TeX installation where it is
+    made: on a workstation, in continuous integration or in the service.
     Reading, editing and checking need none.
   \item One mistake can stop the whole document, so reqman refuses an edit
     that would make one (\reqref{FRE-EDIT.BROKEN-01}).
@@ -572,7 +573,7 @@ lets a human user edit an artifact, and writes the edit into the sources.
 
 \begin{requirement}{ADR-MODEL.DIFF-02}[draft][designConstraint]{Word differences of the source}
 \textbf{Decision:} reqman compares two versions of an artifact on their
-text in the format of \reqref{ADR-INTEROP.FORMAT-02}: the title and the body
+text in the format of \reqref{ADR-INTEROP.FORMAT-03}: the title and the body
 by words, after matching their unchanged lines with the patience algorithm,
 and the attributes, relationships and obligations one by one. It shows the
 differences either within the rendered text, removed passages struck through
@@ -609,7 +610,7 @@ updates, are labelled apart from the author's
 \satisfy{FRE-MODEL.DIFF-01}
 \satisfy{FRE-CHECK.COPYDIFF-01}
 \satisfy{FRE-COLLAB.DIGESTPARTS-01}
-\trace{ADR-INTEROP.FORMAT-02}
+\trace{ADR-INTEROP.FORMAT-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -660,7 +661,7 @@ a constant of a formal model can be bound to
 \satisfy{FRE-MODEL.PARAMTEXT-01}
 \satisfy{FRE-CONFLICT.RANGES-01}
 \satisfy{FRE-CONFLICT.NARROWER-01}
-\trace{ADR-INTEROP.FORMAT-02}
+\trace{ADR-INTEROP.FORMAT-03}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -699,7 +700,7 @@ each edit itself.
 without writing markup (\reqref{HLR-EDIT.STRUCTURED-01}), sees breaches
 before submitting (\reqref{HLR-EDIT.VALIDATE-01}), and is offered artifacts
 to reference (\reqref{HLR-EDIT.REFERENCE-01}). Bodies are written in the
-specification's text format (\reqref{ADR-INTEROP.FORMAT-02}), an assumed
+specification's text format (\reqref{ADR-INTEROP.FORMAT-03}), an assumed
 answer (\hyperref[sec:open-questions]{Open Questions}).
 
 \textbf{Alternatives:}
@@ -728,7 +729,7 @@ allows.
 \satisfy{FRE-EDIT.PICK-01}
 \trace{ADR-MODEL.CORE-02}
 \trace{ADR-ARCH.CLIENTS-01}
-\trace{ADR-INTEROP.FORMAT-02}
+\trace{ADR-INTEROP.FORMAT-03}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -752,7 +753,7 @@ passages that state what the edit changes, and replaces those alone.
 \end{itemize}
 
 \textbf{Context:} a specification is written in LaTeX
-(\reqref{ADR-INTEROP.FORMAT-02}), by hand in a text editor as well as in
+(\reqref{ADR-INTEROP.FORMAT-03}), by hand in a text editor as well as in
 reqman's forms (\reqref{HLR-INTEROP.EXTERNAL-01}). Its files hold what the
 model of a specification does not: comments, line breaks, the order of
 statements, and constructs that reqman does not know. Reviewers read the
@@ -784,7 +785,7 @@ the edit states, and the service writes the files.
 \satisfy{FRE-EDIT.ADDITIONS-01}
 \satisfy{FRE-EDIT.BROKEN-01}
 \satisfy{FRE-INTEROP.STABLE-01}
-\trace{ADR-INTEROP.FORMAT-02}
+\trace{ADR-INTEROP.FORMAT-03}
 \trace{ADR-EDIT.EDITOR-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -794,7 +795,7 @@ the edit states, and the service writes the files.
 diagram that their cursor is in, again after each change.
 \begin{itemize}
   \item The picture is the one that LaTeX draws
-    (\reqref{ADR-INTEROP.FORMAT-02}), so the author sees what the document
+    (\reqref{ADR-INTEROP.FORMAT-03}), so the author sees what the document
     will hold. It takes the place of the graph, and gives it back once the
     cursor leaves the diagram (\reqref{FRE-EDIT.BESIDE-01}).
   \item While LaTeX cannot draw the source, the last picture stays, shown as
@@ -837,7 +838,7 @@ machine has no LaTeX, the client shows the source of each diagram.
 \satisfy{FRE-VIEW.PICTURES-01}
 \satisfy{FRE-VIEW.REFNAMES-01}
 \trace{ADR-EDIT.EDITOR-02}
-\trace{ADR-INTEROP.FORMAT-02}
+\trace{ADR-INTEROP.FORMAT-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -909,7 +910,7 @@ lines in the files.
 \end{itemize}
 
 \textbf{Context:} \reqref{HLR-EDIT.PLACE-01}. The files hold the document in
-the order in which it is read (\reqref{ADR-INTEROP.FORMAT-02}), so an artifact
+the order in which it is read (\reqref{ADR-INTEROP.FORMAT-03}), so an artifact
 stands where its lines do: in the main file, or in one that a chapter inputs.
 Prose, headings and comments stand between the artifacts.
 
@@ -1391,8 +1392,9 @@ change set show both kinds, labelled (\reqref{ADR-MODEL.DIFF-02}).
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Visualisation and Publishing}
 
-These decisions settle how the clients draw graphs, how reqman publishes a
-specification as a document, and which PDF a client offers meanwhile.
+These decisions settle how the clients draw graphs and set formulas, how
+reqman publishes a specification as a document, and which PDF a client offers
+meanwhile.
 
 \begin{requirement}{ADR-VIEW.GRAPH-01}[draft][designConstraint]{Graphs drawn on a WebGL canvas}
 \textbf{Decision:} the front end (\reqref{ADR-ARCH.CLIENTS-01}) draws the
@@ -1451,7 +1453,7 @@ browser can run, and long work kept off the view's thread.
 \textbf{Consequences:} \reqref{REQ-VIEW.FLUID-01} sets the size of graph
 that must stay fluid, which the prototype of \reqref{ADR-ARCH.CLIENTS-01}
 measures. The layout and the drawing also serve the diagrams of documents
-(\reqref{ADR-VIEW.PUBLISH-02}) and the source-code views
+(\reqref{ADR-VIEW.PUBLISH-03}) and the source-code views
 (\reqref{ADR-CODE.VIEWS-02}).
 
 \satisfy{FRE-VIEW.NOTATION-01}
@@ -1596,7 +1598,59 @@ history: the page keeps notes of no more. A new tab starts with no way back.
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-VIEW.PUBLISH-02}[draft][designConstraint]{PDF by LaTeX, HTML from one state}
+\begin{requirement}{ADR-VIEW.FORMULA-01}[draft][designConstraint]{Formulas set as MathML}
+\textbf{Decision:} the core library converts each formula of a text into
+MathML Core, the mathematics of HTML, which the browser lays out, for a client
+and for a published document alike.
+\begin{itemize}
+  \item It reads a formula as TeX reads it: a power or an index takes one
+    character or one group, a letter is a variable, and a macro takes its
+    arguments. It knows the notation of LaTeX and amsmath that bodies use:
+    symbols, operators and functions, fractions, roots, accents, delimiters,
+    alphabets, text, matrices, cases and aligned equations.
+  \item A formula that holds anything else, such as a macro of the project's
+    own, stays as it is written, marked as such, and LaTeX draws it
+    (\reqref{FDS-VIEW.PICTURE-02}).
+  \item Plain text, which search and agents read, holds a formula as a line of
+    Unicode, such as \texttt{1.7 × 10\textasciicircum{}38}.
+  \item A client sets mathematics in a font made for it: Latin Modern Math,
+    the design of LaTeX's own, where the machine has it.
+\end{itemize}
+
+\textbf{Context:} \reqref{FRE-VIEW.FORMULA-01}. LaTeX draws what reqman does
+not render itself (\reqref{ADR-INTEROP.FORMAT-03}), and bodies hold formulas
+often: bounds, sizes such as $1.7 \times 10^{38}$, the steps of an algorithm.
+The browsers of \reqref{REQ-ARCH.BROWSERS-01} all set MathML Core, Chrome
+and Edge since 2023.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A picture of each formula, which LaTeX draws
+    (\reqref{FDS-VIEW.PICTURE-02}): the glyphs of the PDF, but a run of
+    LaTeX for each formula, a picture that keeps its colour and its size
+    whatever the page's, no text to select or to find, and nothing on a
+    machine without LaTeX, or where LaTeX cannot be confined.
+  \item KaTeX or MathJax, which know more of TeX's notation: they are
+    JavaScript, which would run in the page, against its content security
+    policy and in a published document that holds no script, or in an engine
+    of JavaScript beside the service; and they bring fonts of their own.
+  \item Unicode alone, such as the digits of superscript: nothing to convert,
+    but no fractions, roots or matrices, and superscripts for few letters.
+\end{itemize}
+
+\textbf{Consequences:} a formula looks as the browser sets it, close to the
+PDF but not the same: its spacing, and the height of a delimiter, can differ.
+reqman reads TeX's notation a second time, beside LaTeX, so its tests hold
+what it sets to the PDF (\reqref{TC-VIEW.FORMULA-01}). A formula with a macro
+of the project's own shows as it is written until LaTeX draws it.
+
+\satisfy{FRE-VIEW.FORMULA-01}
+\trace{ADR-INTEROP.FORMAT-03}
+\trace{ADR-VIEW.PUBLISH-03}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-VIEW.PUBLISH-03}[draft][designConstraint]{PDF by LaTeX, HTML from one state}
 \textbf{Decision:} reqman publishes a specification in two renderings of one
 state: LaTeX sets the PDF from the sources, and reqman renders the HTML, in
 which LaTeX draws what reqman does not render itself.
@@ -1608,9 +1662,10 @@ which LaTeX draws what reqman does not render itself.
     specification, such as the diagrams, the coverage tables and the reports,
     and its package takes them in where the document asks for them. The page
     is laid out as the document's own preamble says.
-  \item For the HTML, reqman renders the bodies and the prose. Mathematics,
-    diagrams and any construct outside its text format become SVG, which
-    LaTeX draws with the same preamble.
+  \item For the HTML, reqman renders the bodies and the prose, and sets their
+    formulas as MathML (\reqref{ADR-VIEW.FORMULA-01}). Diagrams, and any
+    construct outside its text format, such as a formula with a macro of the
+    project's own, become SVG, which LaTeX draws with the same preamble.
   \item In both, each artifact is followed by its coverage obligations, each
     marked as met or not, and by a diagram of its relationships, which
     reqman lays out (\reqref{FRE-VIEW.DOCDIAGRAM-01}). Each test case shows
@@ -1625,7 +1680,7 @@ which LaTeX draws what reqman does not render itself.
 in PDF and in HTML. The predecessor typesets its PDF with LaTeX and writes
 its HTML copy with another program, which drops the figures. The stakeholder
 found reqman's first HTML document poor beside the predecessor's PDF, and
-its sources are LaTeX (\reqref{ADR-INTEROP.FORMAT-02}).
+its sources are LaTeX (\reqref{ADR-INTEROP.FORMAT-03}).
 
 \textbf{Alternatives:}
 \begin{itemize}
@@ -1652,7 +1707,7 @@ which is what the comparison is there to find.
 \satisfy{FRE-VIEW.DOCDIAGRAM-01}
 \satisfy{FRE-VIEW.DOCSAME-01}
 \satisfy{FRE-TEST.DOCRESULTS-01}
-\trace{ADR-INTEROP.FORMAT-02}
+\trace{ADR-INTEROP.FORMAT-03}
 \trace{ADR-VIEW.GRAPH-01}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
@@ -1677,7 +1732,7 @@ left beside the main file of the specification. reqman builds none for it.
 \textbf{Context:} \reqref{HLR-VIEW.DOWNLOAD-01}. A project builds its PDF
 with a build file and with programs of its own, such as the predecessor's
 post-processor, in several passes, which take minutes for a large
-specification. Publishing as \reqref{ADR-VIEW.PUBLISH-02} decides, with a
+specification. Publishing as \reqref{ADR-VIEW.PUBLISH-03} decides, with a
 package of reqman's own and with LaTeX confined, is not there yet.
 
 \textbf{Alternatives:}
@@ -1707,7 +1762,7 @@ lead to those.
 \satisfy{FRE-VIEW.PDFSENT-01}
 \satisfy{FRE-VIEW.PDFAGE-01}
 \satisfy{FRE-VIEW.PDFNONE-01}
-\trace{ADR-VIEW.PUBLISH-02}
+\trace{ADR-VIEW.PUBLISH-03}
 \trace{ADR-VIEW.WORKSPACE-01}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
@@ -2458,7 +2513,7 @@ not differ from one model to another.
 \satisfy{FRE-AGENT.PAGED-01}
 \satisfy{FRE-TEST.AGENTRESULTS-01}
 \trace{ADR-AGENT.PROTOCOL-01}
-\trace{ADR-INTEROP.FORMAT-02}
+\trace{ADR-INTEROP.FORMAT-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -2652,7 +2707,7 @@ candidates for a TLA+ model (\hyperref[app:tla]{the TLA+ appendix}).
 
 \begin{requirement}{ADR-INTEROP.IMPORT-03}[draft][designConstraint]{Import keeps the sources as they are}
 \textbf{Decision:} a specification written with \texttt{reqman.sty} is in
-reqman's own format (\reqref{ADR-INTEROP.FORMAT-02}). reqman imports it by
+reqman's own format (\reqref{ADR-INTEROP.FORMAT-03}). reqman imports it by
 reading its LaTeX sources as they are, and adds to them only a project file.
 \begin{itemize}
   \item From the main file, it follows the inputs of the chapters to the
@@ -2686,7 +2741,7 @@ imported, by the bootstrap release (\reqref{UC-SCOPE.BOOTSTRAP-04}).
     unknown constructs, only logging them.
   \item Running TeX with a version of \texttt{reqman.sty} that writes the
     model: rejected for the reading of every specification
-    (\reqref{ADR-INTEROP.FORMAT-02}).
+    (\reqref{ADR-INTEROP.FORMAT-03}).
 \end{itemize}
 
 \textbf{Consequences:} an import alters no file, so a project can try
@@ -2697,7 +2752,7 @@ toolchain meanwhile.
 \satisfy{FRE-INTEROP.IMPORTSAME-02}
 \satisfy{FRE-INTEROP.LOSSLOCATE-02}
 \satisfy{FRE-INTEROP.LOSSORIGINAL-02}
-\trace{ADR-INTEROP.FORMAT-02}
+\trace{ADR-INTEROP.FORMAT-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -2799,7 +2854,7 @@ specification is the first to move, at each release.
 \satisfy{FRE-SCOPE.CARRY-01}
 \satisfy{FRE-SCOPE.ROLLBACK-01}
 \trace{ADR-MODEL.LOG-02}
-\trace{ADR-INTEROP.FORMAT-02}
+\trace{ADR-INTEROP.FORMAT-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -3119,14 +3174,14 @@ that specification and of the TeX installation, with write access to a
 directory made for the run, and with no other access to the machine or to
 the network.
 
-\emph{Rationale:} \reqref{ADR-INTEROP.FORMAT-02} has LaTeX set what reqman
+\emph{Rationale:} \reqref{ADR-INTEROP.FORMAT-03} has LaTeX set what reqman
 publishes and draws. TeX is a programming language: the macros of a document
 can read files, write them, and have other programs run. Who opens a
 specification has not read all its macros, and a service that serves several
 accounts runs the documents of each (\reqref{HLR-TENANT.ISOLATION-01}).
 
 \deriveReqt{HLR-TENANT.ISOLATION-01}
-\deriveReqt{ADR-INTEROP.FORMAT-02}
+\deriveReqt{ADR-INTEROP.FORMAT-03}
 \reqcover{satisfy}{FDS}
 \reqcover{verify}{TC}
 \end{requirement}
