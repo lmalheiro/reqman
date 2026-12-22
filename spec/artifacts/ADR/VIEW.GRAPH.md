@@ -32,7 +32,7 @@ coverage:
 - Selecting an artifact displays its content beside the graph ([FRE-VIEW.DETAIL-01](../FRE/VIEW.DETAIL.md)). On the graph of domains, selecting a domain opens the graph of its artifacts ([FRE-VIEW.DRILLDOWN-01](../FRE/VIEW.DRILLDOWN.md)), and selecting the link between two domains lists the relationships it counts ([FRE-VIEW.CROSSLINKS-01](../FRE/VIEW.CROSSLINKS.md)).
 - Beside the canvas, the view keeps a description of what it draws, for the platform's accessibility interface.
 
-**Context:** the graph views of [HLR-VIEW.GRAPH-01](../HLR/VIEW.GRAPH.md), [HLR-VIEW.SEARCH-01](../HLR/VIEW.SEARCH.md), [HLR-VIEW.FOCUS-01](../HLR/VIEW.FOCUS.md), [HLR-VIEW.DOMAIN-01](../HLR/VIEW.DOMAIN.md) and [HLR-VIEW.STATUS-01](../HLR/VIEW.STATUS.md). [The appendix on client technology](../../sections/one-code-base-for-both-clients.md) names what decides for them: the size of graph that stays fluid, a layout that a browser can run, and long work kept off the view's thread.
+**Context:** the graph views of [HLR-VIEW.GRAPH-01](../HLR/VIEW.GRAPH.md), [HLR-VIEW.SEARCH-01](../HLR/VIEW.SEARCH.md), [HLR-VIEW.FOCUS-01](../HLR/VIEW.FOCUS.md), [HLR-VIEW.DOMAIN-01](../HLR/VIEW.DOMAIN.md) and [HLR-VIEW.STATUS-02](../HLR/VIEW.STATUS.md). [The appendix on client technology](../../sections/one-code-base-for-both-clients.md) names what decides for them: the size of graph that stays fluid, a layout that a browser can run, and long work kept off the view's thread.
 
 **Alternatives:**
 

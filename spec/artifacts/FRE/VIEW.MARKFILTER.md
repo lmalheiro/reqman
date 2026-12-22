@@ -4,7 +4,7 @@ status: draft
 title: Graph restricted by mark
 relationships:
   deriveReqt:
-  - HLR-VIEW.STATUS-01
+  - HLR-VIEW.STATUS-02
 coverage:
   satisfy:
   - ADR

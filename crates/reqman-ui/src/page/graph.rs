@@ -80,7 +80,7 @@ struct Stage {
     /// is in the window, and the artifact there.
     relating: Option<(usize, Point, Option<usize>)>,
     /// The widths of texts measured before.
-    widths: RefCell<HashMap<(bool, String), f64>>,
+    widths: RefCell<HashMap<(Font, String), f64>>,
     waiting: bool,
 }
 
@@ -215,11 +215,15 @@ impl Stage {
     }
 
     fn measure(&self, text: &str, font: Font) -> f64 {
-        let key = (font == Font::Id, text.to_string());
+        let key = (font, text.to_string());
         if let Some(w) = self.widths.borrow().get(&key) {
             return *w;
         }
-        self.ctx.set_font(&if key.0 { self.paint.id_font() } else { self.paint.title_font() });
+        self.ctx.set_font(&match font {
+            Font::Id => self.paint.id_font(),
+            Font::Title => self.paint.title_font(),
+            Font::Status => self.paint.status_font(),
+        });
         let w = self.ctx.measure_text(text).map(|m| m.width()).unwrap_or_default();
         self.widths.borrow_mut().insert(key, w);
         w
@@ -409,6 +413,7 @@ impl Stage {
             expanded: &store.expanded.get_untracked(),
             drafted: &drafted,
             relating: relating.as_ref(),
+            measure: &|t, f| self.measure(t, f),
         };
         let pose = Pose {
             camera: self.camera,

@@ -208,6 +208,10 @@ pub fn TipBox(tip: Tip, window: Size) -> impl IntoView {
             let a = ix.artifact(*i);
             let statement: String = a.text.split("\n\n").next().unwrap_or_default().chars().take(220).collect();
             let dots = if statement.chars().count() == 220 { "…" } else { "" };
+            // What the one sign of the coverage on the card stands for.
+            let met = a.obligations.iter().filter(|o| o.met).count();
+            let covered = (!a.obligations.is_empty())
+                .then(|| format!("{met} of {} met", count(a.obligations.len(), "obligation", "obligations")));
             view! {
                 <p class="id">
                     <Swatch at=ix.type_at(&a.prefix) />
@@ -218,6 +222,7 @@ pub fn TipBox(tip: Tip, window: Size) -> impl IntoView {
                     <b>{a.title.clone()}</b>
                 </p>
                 <p class="text">{statement}{dots}</p>
+                {covered.map(|c| view! { <p class="quiet">{c}</p> })}
                 <p class="marks">
                     {ix.marks(*i).into_iter().map(|m| view! { <MarkIcon mark=m word=true /> }).collect_view()}
                 </p>

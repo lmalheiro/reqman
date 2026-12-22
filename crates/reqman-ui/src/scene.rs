@@ -69,10 +69,11 @@ pub struct Frame {
 }
 
 /// The fonts whose widths a layout asks for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Font {
     Id,
     Title,
+    Status,
 }
 
 pub type Measure<'a> = &'a dyn Fn(&str, Font) -> f64;
@@ -84,9 +85,13 @@ pub const INSET: f64 = 14.0;
 /// fits the widest, unless its letters are all wide ones.
 const NARROW: f64 = 184.0;
 const WIDE: f64 = 280.0;
-/// The room that an artifact's status and obligations take beside its
-/// identifier.
-const ASIDE: f64 = 62.0;
+/// The head of a card (`Head`): the room right of what it holds, the room
+/// before the status, the radius of the sign of the coverage, and the room
+/// between the status and the sign.
+pub const EDGE: f64 = 10.0;
+const APART: f64 = 8.0;
+pub const SIGN: f64 = 4.0;
+pub const BETWEEN: f64 = 6.0;
 
 pub const DOMAIN: Size = Size { w: 226.0, h: 84.0 };
 /// The room in a frame around its artifacts, and above them for its name,
@@ -418,15 +423,58 @@ fn label(edges: &mut [Edge]) {
 }
 
 /// The size of the cards of some artifacts: wide enough for the widest, and
-/// the same for all.
+/// the same for all. Within the bounds, each title shows whole, and so does
+/// each identifier with the status and the sign of the coverage beside it.
 fn card(ix: &Index, artifacts: impl Iterator<Item = usize>, measure: Measure) -> Size {
     let widest = artifacts
         .map(|i| {
             let a = ix.artifact(i);
-            measure(&a.title, Font::Title).max(measure(&a.id, Font::Id) + ASIDE)
+            measure(&a.title, Font::Title).max(measure(&a.id, Font::Id) + side(ix, i, measure))
         })
         .fold(0.0, f64::max);
     Size { w: (widest + 2.0 * INSET).clamp(NARROW, WIDE).ceil(), h: CARD }
+}
+
+/// What the head of an artifact's card holds, and where. The identifier
+/// comes first. At the right of its line stand the status and, after it, one
+/// sign of the coverage: a whole dot when every obligation is met, a hollow
+/// one when one is not, and none without obligations. Where the identifier
+/// leaves them no room, they stand at the end of the title's line instead,
+/// and the title gives way. Nothing covers anything else.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Head {
+    /// The room for the identifier, and for the title: each is cut where it
+    /// is wider.
+    pub id: f64,
+    pub title: f64,
+    /// Whether the status and the sign stand on the title's line.
+    pub below: bool,
+}
+
+impl Head {
+    /// The head of the card of the `i`-th artifact, `width` wide.
+    pub fn of(ix: &Index, i: usize, width: f64, measure: Measure) -> Head {
+        let side = side(ix, i, measure);
+        let room = width - INSET - 1.0 - EDGE;
+        if measure(&ix.artifact(i).id, Font::Id) + side <= room {
+            Head { id: room - side, title: room, below: false }
+        } else {
+            Head { id: room, title: (room - side).max(0.0), below: true }
+        }
+    }
+}
+
+/// The room that an artifact's status and the sign of its coverage take at
+/// the end of a line of its card, with the room before them.
+fn side(ix: &Index, i: usize, measure: Measure) -> f64 {
+    let a = ix.artifact(i);
+    let status = if a.status.is_empty() { 0.0 } else { measure(&a.status, Font::Status) };
+    let sign = match (a.obligations.is_empty(), status > 0.0) {
+        (true, _) => 0.0,
+        (false, true) => BETWEEN + 2.0 * SIGN,
+        (false, false) => 2.0 * SIGN,
+    };
+    if status + sign > 0.0 { APART + status + sign } else { 0.0 }
 }
 
 /// A curve between two cards of different frames.
@@ -839,7 +887,12 @@ mod tests {
     const WINDOW: Size = Size { w: 1000.0, h: 700.0 };
 
     fn measure(text: &str, font: Font) -> f64 {
-        text.chars().count() as f64 * if font == Font::Id { 6.9 } else { 6.4 }
+        let each = match font {
+            Font::Id => 6.9,
+            Font::Title => 6.4,
+            Font::Status => 5.5,
+        };
+        text.chars().count() as f64 * each
     }
 
     fn scene(scope: Scope) -> Scene {
@@ -1018,5 +1071,97 @@ mod tests {
         }
         assert_eq!(m.gone.len(), 1);
         assert_eq!((eased(0.0), eased(0.5), eased(1.0)), (0.0, 0.5, 1.0));
+    }
+
+    /// The sample, with its first artifact under another identifier and
+    /// status, and an obligation for each of `met`, met where it says so.
+    fn headed(id: &str, status: &str, met: &[bool]) -> Index {
+        let mut ix = sample();
+        let obligation = ix.spec.artifacts.iter().find_map(|a| a.obligations.first()).unwrap().clone();
+        let a = &mut ix.spec.artifacts[0];
+        a.id = id.to_string();
+        a.status = status.to_string();
+        a.obligations = met
+            .iter()
+            .map(|&met| {
+                let mut o = obligation.clone();
+                o.met = met;
+                o
+            })
+            .collect();
+        ix
+    }
+
+    /// The width that `card` gives a scene of the first artifact alone.
+    fn width_of(ix: &Index) -> f64 {
+        card(ix, std::iter::once(0), &measure).w
+    }
+
+    #[test]
+    fn a_card_is_as_wide_as_its_head() {
+        let id = |ix: &Index| measure(&ix.artifact(0).id, Font::Id);
+        // Seven obligations, as many as a goal can have, and a long status.
+        // One sign stands for all of them, so the card is as wide with one.
+        let goal = headed("NEED-GOAL.GOAL-02", "accepted", &[true, true, true, true, true, false, false]);
+        let width = width_of(&goal);
+        assert!(width < WIDE);
+        assert_eq!(width, width_of(&headed("NEED-GOAL.GOAL-02", "accepted", &[false])));
+        assert_eq!(width, width_of(&headed("NEED-GOAL.GOAL-02", "accepted", &[true; 31])));
+        let head = Head::of(&goal, 0, width, &measure);
+        assert!(!head.below && head.id >= id(&goal));
+
+        // A long identifier leaves the status and the sign no room: they
+        // stand at the end of the title's line, and the card is no wider
+        // than the widest.
+        let long = headed("TEST-TRANSACTION.HISTORY.CLEANUP-01", "draft", &[true, false]);
+        assert_eq!(width_of(&long), WIDE);
+        let head = Head::of(&long, 0, WIDE, &measure);
+        assert!(head.below && head.id >= id(&long));
+        assert_eq!(head.title, WIDE - INSET - 1.0 - EDGE - side(&long, 0, &measure));
+
+        // Only an identifier wider than the widest card is cut.
+        let longest = headed(&format!("TEST-{}-01", "A".repeat(50)), "draft", &[true]);
+        let head = Head::of(&longest, 0, WIDE, &measure);
+        assert!(head.below && head.id < id(&longest));
+
+        // Without obligations there is no sign, and without a status either,
+        // the identifier has its line to itself.
+        let bare = headed("DES-POWER.CELL-01", "", &[]);
+        assert_eq!(side(&bare, 0, &measure), 0.0);
+        assert_eq!(Head::of(&bare, 0, NARROW, &measure).id, NARROW - INSET - 1.0 - EDGE);
+        let unsigned = side(&headed("DES-POWER.CELL-01", "draft", &[]), 0, &measure);
+        assert!(unsigned > 0.0 && unsigned < side(&headed("DES-POWER.CELL-01", "draft", &[true]), 0, &measure));
+    }
+
+    #[test]
+    fn nothing_in_the_head_of_a_card_covers_another() {
+        let mut titled = headed("TEST-TRANSACTION.HISTORY.RETENTION-01", "accepted", &[true]);
+        titled.spec.artifacts[0].title = "A title as long as the limit allows".to_string();
+        let samples = [
+            headed("NEED-GOAL.GOAL-02", "accepted", &[true, true, true, true, true, false, false]),
+            headed("NEED-GOAL.GOAL-02", "accepted", &[false; 31]),
+            headed("TEST-TRANSACTION.HISTORY.RETENTION-01", "accepted", &[true, false]),
+            titled,
+            headed("DES-POWER.CELL-01", "", &[true]),
+            headed("DES-POWER.CELL-01", "draft", &[]),
+            headed(&format!("TEST-{}-01", "B".repeat(60)), "deprecated", &[false; 9]),
+        ];
+        for ix in &samples {
+            let (a, side) = (ix.artifact(0), side(ix, 0, &measure));
+            let mut width = NARROW;
+            while width <= WIDE + 40.0 {
+                let head = Head::of(ix, 0, width, &measure);
+                let room = width - INSET - 1.0 - EDGE;
+                let (id, title) = (measure(&a.id, Font::Id), measure(&a.title, Font::Title));
+                // An identifier is cut only where it is wider than its line.
+                assert!(head.id >= id || id > room, "{} at {width}: {head:?}", a.id);
+                // Each text as cut to its room, and the status and the sign
+                // at the end of one of the two lines.
+                let line = if head.below { title.min(head.title) } else { id.min(head.id) };
+                assert!(line + side <= room + 1e-9, "{} at {width}: {head:?}", a.id);
+                assert!(head.id <= room && head.title <= room && head.title >= 0.0);
+                width += 0.5;
+            }
+        }
     }
 }

@@ -5,7 +5,9 @@
 
 use crate::index::Index;
 use crate::marks::{Mark, Tone};
-use crate::scene::{CARD, Camera, Detail, Edge, FRAME_HEAD, INSET, Node, Scene, What};
+use crate::scene::{
+    BETWEEN, CARD, Camera, Detail, EDGE, Edge, FRAME_HEAD, Head, INSET, Measure, Node, SIGN, Scene, What,
+};
 use crate::view::Domains;
 use leptos::prelude::{document, window};
 use reqman_layout::{Cubic, Point, Size, point_at};
@@ -76,6 +78,10 @@ impl Paint {
 
     pub fn title_font(&self) -> String {
         format!("400 13.5px {}", self.sans)
+    }
+
+    pub fn status_font(&self) -> String {
+        format!("400 11px {}", self.sans)
     }
 
     fn type_colour(&self, at: Option<usize>) -> &str {
@@ -189,6 +195,8 @@ pub struct Look<'a> {
     pub drafted: &'a [(usize, usize, usize)],
     pub expanded: &'a BTreeSet<String>,
     pub relating: Option<&'a Relating>,
+    /// The widths of texts, which the stage keeps once measured.
+    pub measure: Measure<'a>,
 }
 
 /// A relationship that the user is drawing.
@@ -722,45 +730,60 @@ impl Artist<'_> {
             return;
         }
 
+        // Where each part of the head goes. Measuring may change the font, so
+        // this comes before any text.
+        let head = Head::of(look.ix, i, size.w, look.measure);
+        let (first, second) = (y + 20.5, y + 39.0);
         ctx.set_font(&p.id_font());
         ctx.set_fill_style_str(&p.ink_2);
-        let _ = ctx.fill_text(&a.id, left, y + 20.5);
+        let _ = ctx.fill_text(&self.fit(&a.id, head.id), left, first);
         ctx.set_font(&p.title_font());
         ctx.set_fill_style_str(&p.ink);
-        let title = self.fit(&a.title, size.w - INSET - 10.0);
-        let _ = ctx.fill_text(&title, left, y + 39.0);
+        let title = self.fit(&a.title, head.title);
+        let _ = ctx.fill_text(&title, left, second);
         if deprecated {
             let w = ctx.measure_text(&title).map(|m| m.width()).unwrap_or_default();
             ctx.set_fill_style_str(&p.ink_2);
             ctx.fill_rect(left, y + 34.5, w, 1.0);
         }
 
-        // Its status, and a dot for each obligation: whole if it is met.
-        let mut right = x + size.w - 10.0;
-        for o in a.obligations.iter().rev() {
-            ctx.begin_path();
-            let _ = ctx.arc(right - 2.6, y + 16.6, 2.6, 0.0, 2.0 * PI);
-            if o.met {
-                ctx.set_fill_style_str(&p.ink_3);
-                ctx.fill();
-            } else {
-                ctx.set_stroke_style_str(&p.ink_2);
-                ctx.set_line_width(1.1);
-                ctx.stroke();
-            }
-            right -= 8.0;
+        // At the right of the identifier's line, or of the title's, its
+        // status, and then one sign of its coverage.
+        let line = if head.below { second } else { first };
+        let mut right = x + size.w - EDGE;
+        if !a.obligations.is_empty() {
+            self.sign(right - SIGN, line - 3.6, a.obligations.iter().all(|o| o.met));
+            right -= 2.0 * SIGN + BETWEEN;
         }
-        ctx.set_font(&format!("400 10px {}", p.sans));
-        ctx.set_fill_style_str(&p.ink_3);
+        ctx.set_font(&p.status_font());
+        ctx.set_fill_style_str(&p.ink_2);
         ctx.set_text_align("right");
-        let _ = ctx.fill_text(&a.status, right - 2.0, y + 20.0);
+        let _ = ctx.fill_text(&a.status, right, line);
         ctx.set_text_align("left");
         self.marks(look.ix, i, place);
         ctx.set_global_alpha(alpha);
     }
 
-    /// The marks of an artifact, on the upper border of its card. What is
-    /// not covered shows in its obligations.
+    /// The sign of an artifact's coverage: a whole dot when every obligation
+    /// is met, a hollow one when one is not.
+    fn sign(&self, x: f64, y: f64, met: bool) {
+        let (ctx, p) = (self.ctx, self.paint);
+        ctx.begin_path();
+        if met {
+            let _ = ctx.arc(x, y, SIGN, 0.0, 2.0 * PI);
+            ctx.set_fill_style_str(&p.ink_3);
+            ctx.fill();
+        } else {
+            // As wide as the whole one, its line within the same circle.
+            let _ = ctx.arc(x, y, SIGN - 0.7, 0.0, 2.0 * PI);
+            ctx.set_stroke_style_str(&p.ink_2);
+            ctx.set_line_width(1.4);
+            ctx.stroke();
+        }
+    }
+
+    /// The marks of an artifact, on the upper border of its card. Whether it
+    /// is covered shows in the head of its card.
     fn marks(&self, ix: &Index, i: usize, Place { at, size, zoom, .. }: Place) {
         let r = 8.0f64.max(4.2 / zoom).min(20.0);
         let mut x = at.x + size.w / 2.0 - r - 4.0;

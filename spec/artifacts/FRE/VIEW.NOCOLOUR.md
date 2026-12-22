@@ -4,7 +4,7 @@ status: draft
 title: Marks readable without colour
 relationships:
   deriveReqt:
-  - HLR-VIEW.STATUS-01
+  - HLR-VIEW.STATUS-02
 coverage:
   satisfy:
   - ADR

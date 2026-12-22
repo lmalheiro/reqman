@@ -191,6 +191,11 @@ user's brings the TLS. The server listens on the loopback interface in any case.
 - In `reqman-ui`, whatever needs no browser (the index, addresses, filters, scenes, new drafts) stays
   outside `src/page/`, so that its tests run natively. `src/page/` exists for `wasm32` only: a plain
   `cargo check` does not compile it.
+- What the head of a card on the graph shows (identifier, status, one sign of the coverage), and on
+  which line, is `Head::of` in `scene.rs`, which counts the room that `Artist::artifact`
+  (`page/draw.rs`) takes for each part, and `card` there sizes the cards by the same widths: change
+  them together. No card grows beyond `WIDE`: all the cards of a view share the widest one's width,
+  so a single long one widens them all and the graph opens at a lower zoom.
 - An edit changes only the lines it concerns, an unchanged draft writes nothing, and undoing gives the
   bytes back. `crates/reqman-import/tests/sources.rs` holds `source.rs` to this over the whole
   specification.

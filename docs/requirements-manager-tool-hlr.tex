@@ -667,10 +667,15 @@ static counterpart today.
 \reqexpect{deriveReqt}{FRE-VIEW.CROSSLINKS-01}{Specify that selecting the link between two domains lists the relationships it counts.}
 \end{requirement}
 
-\begin{requirement}{HLR-VIEW.STATUS-01}[draft][stakeholderRequirement]{Status and coverage on the graph}
+\begin{requirement}{HLR-VIEW.STATUS-02}[draft][stakeholderRequirement]{Status and coverage on the graph}
 reqman shall show, on each artifact a graph displays, the artifact's status,
-whether it is suspect or in an open conflict, and whether each of its
-coverage obligations is met.
+whether it is suspect or in an open conflict, and whether all of its
+coverage obligations are met.
+
+\emph{Rationale:} the stakeholder reads an artifact's status before its
+coverage. One sign for the whole coverage leaves the status room to be read
+at the zoom that shows a graph, and the artifact's own view lists each of its
+obligations with what meets it.
 
 \reqexpect{deriveReqt}{FRE-VIEW.NOCOLOUR-01}{Make each mark readable without colour, by a shape or a word as well.}
 \reqexpect{deriveReqt}{FRE-VIEW.MARKFILTER-02}{Let the user restrict the graph to the artifacts that carry a chosen mark: a status, suspect, in an open conflict, or with an unmet obligation.}

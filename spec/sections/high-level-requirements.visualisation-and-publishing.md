@@ -10,7 +10,7 @@ title: Visualisation and Publishing
 
 [HLR-VIEW.DOMAIN-01](../artifacts/HLR/VIEW.DOMAIN.md)
 
-[HLR-VIEW.STATUS-01](../artifacts/HLR/VIEW.STATUS.md)
+[HLR-VIEW.STATUS-02](../artifacts/HLR/VIEW.STATUS.md)
 
 [HLR-VIEW.NAVIGATE-01](../artifacts/HLR/VIEW.NAVIGATE.md)
 
