@@ -362,7 +362,7 @@ impl Shown {
 /// for that one all the same.
 fn find<'a>(text: &str, shown: impl Fn() -> &'a Shown) -> Vec<(String, Option<Caption>)> {
     // Most texts set none.
-    if !["\\label", "\\include", "\\localreqdiagram"].iter().any(|m| text.contains(m)) {
+    if !["\\label", "\\include", "\\localreqdiagram", "\\reqdomaindiagram"].iter().any(|m| text.contains(m)) {
         return Vec::new();
     }
     // Each with where it stands, if that is in an environment.
@@ -439,6 +439,19 @@ fn find<'a>(text: &str, shown: impl Fn() -> &'a Shown) -> Vec<(String, Option<Ca
                     if let ([label, .., words], true) = (args.as_slice(), args.len() == *n) {
                         captions.push(caption("Figure", words, None));
                         found.push((inside.then_some(at), label.trim().to_string(), Some(captions.len() - 1)));
+                    }
+                    i = end;
+                } else if name == convert::DOMAIN {
+                    // `\reqdomaindiagram[width]{DOMAIN}{caption}` labels its
+                    // figure with the domain, and says which it is where the
+                    // caption is empty, as reqman.sty does.
+                    let (args, end) = convert::arguments_at(text, after, 2);
+                    if let [domain, words] = args.as_slice() {
+                        let domain = domain.trim();
+                        let default = format!("The domain {domain}: its artifacts and the relationships between them.");
+                        let words = if words.trim().is_empty() { &default } else { *words };
+                        captions.push(caption("Figure", words, None));
+                        found.push((inside.then_some(at), format!("domain-{domain}"), Some(captions.len() - 1)));
                     }
                     i = end;
                 }
@@ -528,11 +541,14 @@ mod tests {
     fn the_toolchain_sets_labels_of_its_own() {
         let found = labels(
             "\\includereqstereotypes\n\\localreqdiagram{d:two}{ABC-X-01; ABC-Y-01}{Two of them}\n\
-             \\localreqdiagrams*[0.5\\textwidth]{d:one}{ABC-X-01}{9}{One of them}",
+             \\localreqdiagrams*[0.5\\textwidth]{d:one}{ABC-X-01}{9}{One of them}\n\
+             \\reqdomaindiagram[\\linewidth]{STORE}{Where things are kept}\\reqdomaindiagram{FIND}{}",
         );
         assert_eq!(found.get("tab:sysml-requirement-stereotypes").unwrap().words(), "“Artifact types and their stereotypes”");
         assert_eq!(found.get("d:two").unwrap().words(), "“Two of them”");
         assert_eq!(found.get("d:one").unwrap().words(), "“One of them”");
+        assert_eq!(found.get("domain-STORE").unwrap().words(), "“Where things are kept”");
+        assert_eq!(found.get("domain-FIND").unwrap().words(), "“The domain FIND”");
     }
 
     #[test]

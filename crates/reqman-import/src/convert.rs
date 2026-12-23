@@ -33,6 +33,7 @@ const LOSS_MACROS: &[(&str, usize)] = &[
     ("reqdiagram", 2),
     ("localreqdiagram", 3),
     ("localreqdiagrams", 4),
+    ("reqdomaindiagram", 2),
     ("includegraphics", 1),
 ];
 
@@ -41,8 +42,12 @@ const LOSS_MACROS: &[(&str, usize)] = &[
 /// it along.
 pub const OVERVIEW: &str = "reqoverviewdiagram";
 
+/// The macro that shows the artifacts of one domain and what joins them,
+/// which the toolchain draws from the whole specification as well.
+pub const DOMAIN: &str = "reqdomaindiagram";
+
 /// The macros that show one picture, which LaTeX can draw.
-const PICTURES: &[&str] = &["includegraphics", OVERVIEW];
+const PICTURES: &[&str] = &["includegraphics", OVERVIEW, DOMAIN];
 
 /// Macros dropped with no argument.
 const DROP_BARE: &[&str] = &[
@@ -294,9 +299,28 @@ pub fn holds(source: &str, name: &str) -> bool {
     source.match_indices(&format!("\\{name}")).any(ends)
 }
 
+/// The domains whose diagrams LaTeX asks for, each once, in its order. A name
+/// is that of a domain, letters and digits alone, or none.
+pub fn domains(text: &str) -> Vec<String> {
+    let masked = source::mask_comments(text);
+    let mut out: Vec<String> = Vec::new();
+    for (at, _) in masked.match_indices(&format!("\\{DOMAIN}")) {
+        let after = at + 1 + DOMAIN.len();
+        if masked[after..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+            continue;
+        }
+        let name = arguments_at(&masked, after, 1).0.first().map(|n| n.trim().to_string()).unwrap_or_default();
+        let fits = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric());
+        if fits && !out.contains(&name) {
+            out.push(name);
+        }
+    }
+    out
+}
+
 /// Whether LaTeX can draw this much of the sources by itself, or given the
-/// domain overview. What the toolchain's other macros show comes from the rest
-/// of the document.
+/// domain overview and the domains' diagrams. What the toolchain's other
+/// macros show comes from the rest of the document.
 pub fn drawable(source: &str) -> bool {
     let (pictures, reports): (Vec<_>, Vec<_>) = LOSS_MACROS.iter().partition(|(m, _)| PICTURES.contains(m));
     let drawn = LOSS_ENVS.iter().any(|e| source.contains(&format!("\\begin{{{e}}}")));
@@ -1521,8 +1545,20 @@ mod tests {
         assert!(drawable("\\begin{figure}\\includegraphics{a}\\end{figure}"));
         assert!(!drawable("\\includegraphicsof{a}"));
         assert!(drawable("\\reqoverviewdiagram") && !drawable("\\reqoverviewdiagrams"));
+        assert!(drawable("\\reqdomaindiagram[\\linewidth]{STORE}{}"));
         assert!(!drawable("\\includereqstereotypes") && !drawable("\\reqoverviewdiagram\\includetracingreport"));
         assert!(!drawable("\\begin{figure}\\includegraphics{a}\\localreqdiagram{d}{\\reqid}{A}\\end{figure}"));
         assert!(!drawable("\\begin{table}\\begin{tabular}{l}a\\end{tabular}\\end{table}"));
+    }
+
+    #[test]
+    fn the_domains_drawn_are_named_once_and_by_letters_and_digits() {
+        let text = "\\reqdomaindiagram[1.3\\linewidth]{STORE}{The store}\n%\\reqdomaindiagram{OLD}{}\n\
+                    \\reqdomaindiagram{ FIND }{}\\reqdomaindiagram{STORE}{Again}\n\
+                    \\reqdomaindiagram{../x}{}\\reqdomaindiagrams{X}";
+        assert_eq!(domains(text), ["STORE", "FIND"]);
+        let found = drawings(text);
+        assert_eq!(found.len(), 4, "{found:?}");
+        assert_eq!(found[0].source, "\\reqdomaindiagram[1.3\\linewidth]{STORE}{The store}");
     }
 }

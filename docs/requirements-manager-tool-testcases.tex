@@ -2246,6 +2246,40 @@ relationships.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-VIEW.DOCDOMAIN-01}[draft][verify]{A domain drawn in the document}
+\textbf{Method:} inspection, with scripted steps, of a published document
+and of a client.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Write a specification with a domain whose artifacts hold
+    relationships of every kind among them, one relationship to another
+    domain, one artifact whose obligations are all met and one with an
+    obligation unmet. Ask for the domain's diagram in a section's text, and
+    publish. Expect, at that place, one card for each of the domain's
+    artifacts, in the columns of the chains of relationships, with the
+    identifier, the status, the sign of the coverage and the title; a line
+    for each relationship within the domain; a count of one on the card
+    whose relationship leads out of it; and a legend
+    (\reqref{FRE-VIEW.DOCDOMAIN-01}, \reqref{FDS-VIEW.DOCDOMAIN-01}).
+  \item Select a card in the PDF. Expect its artifact shown
+    (\reqref{FDS-VIEW.DOCDOMAIN-01}).
+  \item Ask for the diagram of a domain with more than fourteen artifacts of
+    one column. Expect several parts, with one figure number and one
+    caption, continued, and each artifact in one part alone
+    (\reqref{FDS-VIEW.DOCDOMAIN-01}).
+  \item Open the section in a client. Expect the parts drawn in the text,
+    one under another (\reqref{FDS-VIEW.DOCDOMAIN-01}).
+  \item Ask for a domain that no artifact belongs to, and publish. Expect a
+    document that says so in the place of the diagram, and a warning
+    (\reqref{FDS-VIEW.DOCDOMAIN-01}).
+\end{enumerate}
+
+\verify{FRE-VIEW.DOCDOMAIN-01}
+\verify{FDS-VIEW.DOCDOMAIN-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 \begin{requirement}{TC-VIEW.PDF-01}[draft][verify]{PDF found, dated and sent}
 \textbf{Method:} API; client, in windows 1600 and 320 pixels wide, for the
 last step.

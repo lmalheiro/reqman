@@ -33,3 +33,9 @@ The part of an identifier's SUBID before the first dot names the artifact's *dom
 ```
 
 *Figure: Domain overview.*
+
+A domain can also be drawn whole, as [the diagram of the domain TENANT](introduction.domains.md) shows: each artifact stands to the right of those that it answers, and a count on a card gives the relationships that lead out of the part.
+
+```latex
+\reqdomaindiagram[1.35\linewidth]{TENANT}{The domain TENANT: its artifacts and the relationships between them.}
+```

@@ -244,11 +244,13 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   the artifact's i-th relationship in the order of the source, and `Spot` says where a problem lies
   that shows apart from there.
 - The n-th `pre.drawing` in a text's HTML is the n-th entry of `Checked::sketches`. What the
-  toolchain's own macros show comes from the whole document. For `\reqoverviewdiagram`, the editor runs
+  toolchain's own macros show comes from the whole document. For `\reqoverviewdiagram` and
+  `\reqdomaindiagram[width]{DOMAIN}{caption}` (FDS-VIEW.DOCDOMAIN-01), the editor runs
   `reqman-report.py` on what the session holds (`overview.rs`, `overview.py`): its own copy, taken when
   it is built, because a program that comes with a specification must not run when someone reads that.
-  `text.rs` writes the table of `\includereqstereotypes`. The others (`\localreqdiagram` and the like)
-  stay code (`convert::drawable`).
+  The drawing's prologue sets `\reqmanfloatsfalse`, so that a domain's parts stand without the figure
+  that the page cannot hold. `text.rs` writes the table of `\includereqstereotypes`. The others
+  (`\localreqdiagram` and the like) stay code (`convert::drawable`).
 - A drawing is cut at the edges of its box. What only places it (`\makebox`, `\hspace`, the `center`
   of an `adjustbox`) is therefore taken off (`one_box` in `drawing.rs`): a wide one would stick out.
 - Nothing of LaTeX's work stays in the project: it runs in a temporary directory, without shell

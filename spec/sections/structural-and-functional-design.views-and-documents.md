@@ -18,6 +18,8 @@ These designs give the scene that a graph view draws, the parts of a client's pa
 
 [FDS-VIEW.PUBLISH-03](../artifacts/FDS/VIEW.PUBLISH.md)
 
+[FDS-VIEW.DOCDOMAIN-01](../artifacts/FDS/VIEW.DOCDOMAIN.md)
+
 [FDS-VIEW.DOWNLOAD-01](../artifacts/FDS/VIEW.DOWNLOAD.md)
 
 [FDS-VIEW.FORMULA-01](../artifacts/FDS/VIEW.FORMULA.md)

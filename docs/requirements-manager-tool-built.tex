@@ -150,7 +150,8 @@ user's answers for it on the internet (\reqref{FDS-TENANT.ENTRY-02}).
 LaTeX draws in a temporary directory. On Linux, the kernel holds it to the
 files of the one specification (\reqref{REQ-INTEROP.SANDBOX-01}).
 \texttt{python3} runs the toolchain's own post-processor, which lays out the
-overview of the domains. Where one of these programs is missing, the editor
+overview of the domains and the diagram of a domain. Where one of these
+programs is missing, the editor
 shows the source of a diagram instead. The PDF of the specification is not the
 editor's work: the user's own build leaves it beside the main file, and the
 editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-01}).
@@ -169,7 +170,7 @@ editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-01}).
     \umlnode[minimum width=114mm, minimum height=12mm]{editor}{0, -3}{program}{reqman-editor}{one process for each open specification, on the loopback interface}
     \umlnode[minimum width=39mm, minimum height=12mm]{reqman}{12.4, -3}{program}{reqman}{a command, or the\\MCP server}
     \umlnode[minimum width=33mm, minimum height=14mm]{latex}{0, -5.8}{program}{pdflatex}{and \texttt{pdftocairo}: draw\\a diagram, confined}
-    \umlnode[minimum width=30mm, minimum height=14mm]{python}{3.7, -5.8}{program}{python3}{and \texttt{dot}: lay out\\the overview}
+    \umlnode[minimum width=30mm, minimum height=14mm]{python}{3.7, -5.8}{program}{python3}{and \texttt{dot}: lay out\\the domains}
     \umlnode[minimum width=49mm, minimum height=14mm]{git}{8.1, -5.8}{program}{git}{reads the history, for both}
     \umlnode[minimum width=24mm, minimum height=14mm]{chromium}{13.6, -5.8}{program}{chromium}{prints a PDF}
     \umlnode[minimum width=25mm, minimum height=14mm]{temp}{0, -8.8}{files}{temporary}{gone when the\\editor stops}
@@ -1366,7 +1367,11 @@ LaTeX draw the diagrams of the bodies. What takes the longest is the
 document's preamble. LaTeX therefore reads it once and writes down what it
 then knows, as a format (\texttt{Start}), from which each drawing begins.
 \texttt{Reach} lists what a program may open while it draws, and
-\texttt{within()} has the kernel see to it.
+\texttt{within()} has the kernel see to it. For the toolchain's own pictures,
+the domain overview and the diagram of a domain, \texttt{Overview} hands the
+post-processor what the session holds: for a domain, a \texttt{Card} for
+each artifact, with its title as the sources write it, and whether its
+obligations are met (\reqref{FDS-VIEW.DOCDOMAIN-01}).
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1420,8 +1425,13 @@ then knows, as a format (\texttt{Start}), from which each drawing begins.
       \- 0: String \\
       \umlops
       \+ of(st): Overview \\
+      \+ with\_domains(st, overview, domains, card): Overview \\
       \+ json(): str \\
       \+ lay\_out(dir) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-12mm]{card}{over.south west}{struct}{editor::overview}{Card}
+      \+ title: String \\
+      \+ met: Option<bool> \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{reach}{drawings.south west}{struct}{editor::confine}{Reach}
       \+ programs: Vec<PathBuf> \\
@@ -1436,6 +1446,7 @@ then knows, as a format (\texttt{Start}), from which each drawing begins.
     \umluses{drawings}{right=65mm}{failure}{typeset()}
     \umlhas{start}{right=12mm}{doc}{document}
     \umlhas{doc}{down=17mm}{over}{overview 0..1}
+    \umluses{over}{down=12mm}{card}{with\_domains()}
     \umluses{drawings}{down=19mm}{reach}{reach()}
     \umluses{confine}{left=6mm}{reach}{takes}
   \end{tikzpicture}

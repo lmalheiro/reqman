@@ -58,6 +58,8 @@ title: Visualisation and Publishing
 
 [FRE-VIEW.DOCDIAGRAM-01](../artifacts/FRE/VIEW.DOCDIAGRAM.md)
 
+[FRE-VIEW.DOCDOMAIN-01](../artifacts/FRE/VIEW.DOCDOMAIN.md)
+
 [FRE-VIEW.DOCSAME-01](../artifacts/FRE/VIEW.DOCSAME.md)
 
 [FRE-VIEW.PDFSENT-01](../artifacts/FRE/VIEW.PDFSENT.md)

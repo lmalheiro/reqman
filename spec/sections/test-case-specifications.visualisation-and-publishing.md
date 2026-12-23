@@ -32,6 +32,8 @@ These test cases verify the graph views, from the graph of domains down to one a
 
 [TC-VIEW.DOCUMENT-03](../artifacts/TC/VIEW.DOCUMENT.md)
 
+[TC-VIEW.DOCDOMAIN-01](../artifacts/TC/VIEW.DOCDOMAIN.md)
+
 [TC-VIEW.PDF-01](../artifacts/TC/VIEW.PDF.md)
 
 [TC-VIEW.FORMULA-01](../artifacts/TC/VIEW.FORMULA.md)

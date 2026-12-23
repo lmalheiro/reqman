@@ -457,7 +457,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
 
 *Figure: Sequence: a draft is saved.*
 
-**Drawings.** [`Drawings`](as-built.the-editor-s-program.md) has LaTeX draw the diagrams of the bodies. What takes the longest is the document's preamble. LaTeX therefore reads it once and writes down what it then knows, as a format (`Start`), from which each drawing begins. `Reach` lists what a program may open while it draws, and `within()` has the kernel see to it.
+**Drawings.** [`Drawings`](as-built.the-editor-s-program.md) has LaTeX draw the diagrams of the bodies. What takes the longest is the document's preamble. LaTeX therefore reads it once and writes down what it then knows, as a format (`Start`), from which each drawing begins. `Reach` lists what a program may open while it draws, and `within()` has the kernel see to it. For the toolchain's own pictures, the domain overview and the diagram of a domain, `Overview` hands the post-processor what the session holds: for a domain, a `Card` for each artifact, with its title as the sources write it, and whether its obligations are met ([FDS-VIEW.DOCDOMAIN-01](../artifacts/FDS/VIEW.DOCDOMAIN.md)).
 
 ```latex
 \begin{figure}[H]
@@ -512,8 +512,13 @@ The files stay the master. Whenever the page asks whether anything is new, and b
       \- 0: String \\
       \umlops
       \+ of(st): Overview \\
+      \+ with\_domains(st, overview, domains, card): Overview \\
       \+ json(): str \\
       \+ lay\_out(dir) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-12mm]{card}{over.south west}{struct}{editor::overview}{Card}
+      \+ title: String \\
+      \+ met: Option<bool> \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{reach}{drawings.south west}{struct}{editor::confine}{Reach}
       \+ programs: Vec<PathBuf> \\
@@ -528,6 +533,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
     \umluses{drawings}{right=65mm}{failure}{typeset()}
     \umlhas{start}{right=12mm}{doc}{document}
     \umlhas{doc}{down=17mm}{over}{overview 0..1}
+    \umluses{over}{down=12mm}{card}{with\_domains()}
     \umluses{drawings}{down=19mm}{reach}{reach()}
     \umluses{confine}{left=6mm}{reach}{takes}
   \end{tikzpicture}

@@ -1429,6 +1429,25 @@ fn the_domain_overview_is_a_drawing_of_the_whole_specification() {
 }
 
 #[test]
+fn a_domain_s_diagram_gives_its_cards_the_titles_as_written_and_their_coverage() {
+    let f = Fixture::new();
+    f.write("doc/needs.tex", &NEEDS.replace("{Keep things}", "{Keep \\emph{things}}"));
+    let s = f.open();
+    let shown = |source: &str| -> serde_json::Value {
+        serde_json::from_str(s.drawn_in(None, source).overview.unwrap().json()).unwrap()
+    };
+    let store = shown("\\reqdomaindiagram[\\linewidth]{STORE}{}");
+    assert_eq!((&store["domains"], &store["overview"]), (&serde_json::json!(["STORE"]), &false.into()));
+    // The need expects a use case that nothing writes.
+    let need = serde_json::json!({"title": "Keep \\emph{things}", "status": "draft", "met": false});
+    assert_eq!(store["cards"]["NEED-STORE.KEEP-01"], need);
+    assert_eq!(store["cards"]["CHK-STORE.FILE-01"]["met"], serde_json::Value::Null);
+    // With the overview, and a domain named twice.
+    let both = shown("\\reqoverviewdiagram\n\\reqdomaindiagram{FIND}{}\\reqdomaindiagram{FIND}{Again}");
+    assert_eq!((&both["domains"], &both["overview"]), (&serde_json::json!(["FIND"]), &true.into()));
+}
+
+#[test]
 fn the_directories_with_packages_are_known() {
     let f = Fixture::new();
     f.write("tex/one/one.sty", "");

@@ -521,7 +521,7 @@
   \IfBooleanTF{#1}%
       { \reqdiagrams*{#3}{#4}{} }%
       { \reqdiagrams{#3}{#4}{} }%
-  \reqman@partsfigure{#2}{#3}{#5}%
+  \reqman@partsfigure{max width=#2}{#3}{#5}%
 }
 
 % \localreqdiagrams*[max width]{label}{ids}{maxPerPart}{caption}
@@ -531,9 +531,10 @@
   \IfBooleanTF{#1}%
       { \reqdiagrams*{#3}{#4}{#5} }%
       { \reqdiagrams{#3}{#4}{#5} }%
-  \reqman@partsfigure{#2}{#3}{#6}%
+  \reqman@partsfigure{max width=#2}{#3}{#6}%
 }
 
+% \reqman@partsfigure{adjustbox keys}{label}{caption}
 \newcommand{\reqman@partsfigure}[3]{%
   \reqmanpartexists{#2}{1}%
       { \setcounter{reqman@partno}{1}\reqman@diagramsloop{#1}{#2}{#3} }%
@@ -554,7 +555,7 @@
       \begin{figure}[H]%
           \ifnum\value{reqman@partno}>1\relax\ContinuedFloat\fi
           \centering%
-          \adjustbox{max width=#1}{\reqdiagrampartinput{#2}{\arabic{reqman@partno}}}%
+          \adjustbox{#1}{\reqdiagrampartinput{#2}{\arabic{reqman@partno}}}%
           \ifnum\value{reqman@partno}=1\relax
               \caption{#3}\label{#2}%
           \else
@@ -563,6 +564,41 @@
       \end{figure}%
       \stepcounter{reqman@partno}%
       \reqman@diagramsloop{#1}{#2}{#3}%
+  }{}%
+}
+
+% \reqdomaindiagram[max width]{DOMAIN}{caption}
+%   The artifacts of one domain -- the part of an ID's sub-ID before the first
+%   dot -- and the relationships between them, as reqman's editor draws the
+%   graph of a domain: what the others answer on the left, and what answers
+%   them to its right. reqman-report.py cuts a large domain into parts, set
+%   as figures chained with \ContinuedFloat that share one number, caption and
+%   \label{domain-DOMAIN}; an empty caption says which domain it is. Each part
+%   is drawn at natural size, shrunk to <max width> (default \linewidth) and
+%   to the height of the text, and centred, also where it is wider than the
+%   line. A domain that no artifact belongs to is said so.
+%   With \reqmanfloatsfalse, as when reqman's editor draws a passage that holds
+%   the macro, the parts stand one under another, without figure or caption.
+\newif\ifreqmanfloats
+\reqmanfloatstrue
+\NewDocumentCommand{\reqdomaindiagram}{O{\linewidth} m m}{%
+  \immediate\write\@reqman@partfile{domain-#2,domain,#2,}%
+  \ifreqmanfloats
+    \reqman@partsfigure{max width=#1, max totalheight=0.85\textheight, center}{domain-#2}%
+      {\if\relax\detokenize{#3}\relax The domain #2: its artifacts and the relationships between them.\else #3\fi}%
+  \else
+    \reqmanpartexists{domain-#2}{1}%
+      {\setcounter{reqman@partno}{1}\vbox{\reqman@domainparts{domain-#2}}}%
+      {\reqman@missing{partial-domain-#2-p1-tikz.tikz}%
+       \textbf{[Diagram ``domain-#2'' not yet generated -- recompile]}}%
+  \fi
+}
+\newcommand{\reqman@domainparts}[1]{%
+  \reqmanpartexists{#1}{\arabic{reqman@partno}}{%
+    \ifnum\value{reqman@partno}>1\relax\vskip 12pt\fi
+    \hbox{\reqdiagrampartinput{#1}{\arabic{reqman@partno}}}%
+    \stepcounter{reqman@partno}%
+    \reqman@domainparts{#1}%
   }{}%
 }
 

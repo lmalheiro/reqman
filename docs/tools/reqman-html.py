@@ -75,6 +75,7 @@ UNWRAP_ENVIRONMENTS = ("table", "center")
 DROP_MACROS = (
     "localreqdiagram",
     "localreqdiagrams",
+    "reqdomaindiagram",
     "reqdiaglink",
     "includetracingreport",
     "reqmantype",

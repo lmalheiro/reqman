@@ -4,7 +4,7 @@ title: Where It Runs
 
 The programs run on the user's own machine, as [the deployment diagram](as-built.where-it-runs.md) shows. The editor is one process for each open specification. It listens on the loopback interface alone. Its address holds a key that it draws at each start and that the page sends with each request, so that no other page of the browser, and no other user of the machine, reaches the specification through it. Started with `--share`, it knows people by a session instead, and a proxy of the user's answers for it on the internet ([FDS-TENANT.ENTRY-02](../artifacts/FDS/TENANT.ENTRY.md)).
 
-LaTeX draws in a temporary directory. On Linux, the kernel holds it to the files of the one specification ([REQ-INTEROP.SANDBOX-01](../artifacts/REQ/INTEROP.SANDBOX.md)). `python3` runs the toolchain's own post-processor, which lays out the overview of the domains. Where one of these programs is missing, the editor shows the source of a diagram instead. The PDF of the specification is not the editor's work: the user's own build leaves it beside the main file, and the editor hands it on as it is ([FDS-VIEW.DOWNLOAD-01](../artifacts/FDS/VIEW.DOWNLOAD.md)).
+LaTeX draws in a temporary directory. On Linux, the kernel holds it to the files of the one specification ([REQ-INTEROP.SANDBOX-01](../artifacts/REQ/INTEROP.SANDBOX.md)). `python3` runs the toolchain's own post-processor, which lays out the overview of the domains and the diagram of a domain. Where one of these programs is missing, the editor shows the source of a diagram instead. The PDF of the specification is not the editor's work: the user's own build leaves it beside the main file, and the editor hands it on as it is ([FDS-VIEW.DOWNLOAD-01](../artifacts/FDS/VIEW.DOWNLOAD.md)).
 
 ```latex
 \begin{figure}[H]
@@ -21,7 +21,7 @@ LaTeX draws in a temporary directory. On Linux, the kernel holds it to the files
     \umlnode[minimum width=114mm, minimum height=12mm]{editor}{0, -3}{program}{reqman-editor}{one process for each open specification, on the loopback interface}
     \umlnode[minimum width=39mm, minimum height=12mm]{reqman}{12.4, -3}{program}{reqman}{a command, or the\\MCP server}
     \umlnode[minimum width=33mm, minimum height=14mm]{latex}{0, -5.8}{program}{pdflatex}{and \texttt{pdftocairo}: draw\\a diagram, confined}
-    \umlnode[minimum width=30mm, minimum height=14mm]{python}{3.7, -5.8}{program}{python3}{and \texttt{dot}: lay out\\the overview}
+    \umlnode[minimum width=30mm, minimum height=14mm]{python}{3.7, -5.8}{program}{python3}{and \texttt{dot}: lay out\\the domains}
     \umlnode[minimum width=49mm, minimum height=14mm]{git}{8.1, -5.8}{program}{git}{reads the history, for both}
     \umlnode[minimum width=24mm, minimum height=14mm]{chromium}{13.6, -5.8}{program}{chromium}{prints a PDF}
     \umlnode[minimum width=25mm, minimum height=14mm]{temp}{0, -8.8}{files}{temporary}{gone when the\\editor stops}

@@ -3376,6 +3376,22 @@ documents rely on them.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FRE-VIEW.DOCDOMAIN-01}[draft][functionalRequirement]{A domain drawn in the document}
+WHEN reqman publishes a text that asks for the diagram of a domain, reqman
+shall draw, at that place, the domain's artifacts and the relationships
+between them.
+
+\emph{Rationale:} the domain overview counts a domain's artifacts
+(\reqref{HLR-VIEW.DOMAIN-01}), and a client shows them as the graph of
+the domain (\reqref{FRE-VIEW.DRILLDOWN-01}). The stakeholder reads a
+domain best in that graph, and wants the document to show it so where its
+text speaks of the domain.
+
+\deriveReqt{HLR-VIEW.DOCUMENT-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{FRE-VIEW.DOCSAME-01}[draft][functionalRequirement]{Same content in PDF and HTML}
 reqman shall give the PDF and the HTML of a published document the same
 content, figures and tables included.

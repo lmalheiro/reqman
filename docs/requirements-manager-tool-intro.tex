@@ -207,6 +207,13 @@ artifact counts and the relationships between them.
 \label{fig:overview}
 \end{figure}
 
+A domain can also be drawn whole, as
+\hyperref[domain-TENANT]{the diagram of the domain TENANT} shows: each
+artifact stands to the right of those that it answers, and a count on a card
+gives the relationships that lead out of the part.
+
+\reqdomaindiagram[1.35\linewidth]{TENANT}{The domain TENANT: its artifacts and the relationships between them.}
+
 \section{Definitions}
 
 \begin{itemize}
@@ -430,4 +437,10 @@ Each can be reversed.
     that they name and are reported, as citations in the code are: what lies
     outside the repository cannot follow by itself
     (\reqref{FDS-INTEROP.EXTERNALS-01}).
+  \item A domain's diagram in the document holds at most fourteen artifacts
+    in a column of each of its parts, and draws its relationships in grey,
+    told apart by their lines, as a client's graph does. Each artifact
+    stands in the part of the first artifact, in the order of the document,
+    that its relationships lead to and that has none of its own in the
+    domain, usually a high-level requirement (\reqref{FDS-VIEW.DOCDOMAIN-01}).
 \end{itemize}

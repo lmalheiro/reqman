@@ -15,7 +15,7 @@
 // IMP-EDITOR.RENAME-01: satisfy FDS-EDIT.RENAME-01 partial: steps 2 and 3, a new key checked, then written with its record and the references that follow it
 // IMP-EDITOR.EXTERNALS-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: steps 4 and 5 in the editor, the rows beside the artifact and the rows that follow an edit; the page shows them
 
-use crate::overview::Overview;
+use crate::overview::{self, Overview};
 use crate::problems::{self, Placed};
 use crate::{drawing, pdf, text};
 use reqman_api as api;
@@ -978,8 +978,26 @@ impl Session {
             directory: self.root.join(&self.main).parent().unwrap_or(&self.root).to_path_buf(),
             packages: self.now.packages.clone(),
             names: found.map(|(_, f)| (f.parts.id.clone(), f.parts.title.clone())),
-            overview: convert::holds(source, convert::OVERVIEW).then(|| Overview::of(self.now.state())),
+            overview: self.pictures(source),
         }
+    }
+
+    /// What the toolchain's own pictures in a drawing show: the domain
+    /// overview, and the diagrams of domains, whose cards give titles as the
+    /// sources write them.
+    fn pictures(&self, source: &str) -> Option<Overview> {
+        let st = self.now.state();
+        let overview = convert::holds(source, convert::OVERVIEW);
+        let domains = convert::domains(source);
+        if domains.is_empty() {
+            return overview.then(|| Overview::of(st));
+        }
+        let unmet = self.unmet(st);
+        let card = |a: &reqman_core::model::Artifact| overview::Card {
+            title: self.now.found.get(a.key()).map_or_else(|| a.title.clone(), |(_, f)| f.parts.title.clone()),
+            met: (!a.obligations.is_empty()).then(|| (0..a.obligations.len()).all(|i| !unmet.contains(&(a.key(), i)))),
+        };
+        Some(Overview::with_domains(st, overview, &domains, &card))
     }
 
     /// The parts that a draft gives an artifact, with what stands in the way

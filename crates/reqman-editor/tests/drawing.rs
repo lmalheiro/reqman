@@ -266,3 +266,29 @@ fn the_domain_overview_comes_from_the_toolchain() {
     let Drawing::Unable(why) = none else { panic!("{none:?}") };
     assert_eq!(why, "The specification has no artifacts yet, so there is no domain overview.");
 }
+
+// IMP-TEST.DOCDOMAINEDIT-01: satisfy TC-VIEW.DOCDOMAIN-01 partial: step 4, on a small specification; steps 1, 2, 3 and 5 are in overview.rs of the editor
+#[test]
+fn a_domain_comes_from_the_toolchain_without_its_figure() {
+    if document(PLAIN).is_none() {
+        return;
+    }
+    let f = Fixture::new();
+    f.write("tools/reqman.sty", include_str!("../../../docs/tools/reqman.sty"));
+    let s = f.open();
+    let drawings = Drawings::new();
+    let lacks = |why: &str| why.ends_with("which is not on this machine.") || why.contains("the document's preamble");
+    let store = "\\reqdomaindiagram[\\linewidth]{STORE}{The store}";
+    let drawn = match drawings.draw(&s.drawn_in(None, store), store) {
+        Drawing::Unable(why) if lacks(&why) => return eprintln!("Not checked: {why}"),
+        drawing => picture(drawing),
+    };
+    // The need, the design and the check side by side, as wide as their
+    // cards, which no figure holds to the width of a line.
+    assert!(drawn.width > 400.0 && drawn.width > 4.0 * drawn.height, "{} by {}", drawn.width, drawn.height);
+
+    // A domain that no artifact belongs to is said so.
+    let none = "\\reqdomaindiagram{NONE}{}";
+    let said = picture(drawings.draw(&s.drawn_in(None, none), none));
+    assert!(said.width < drawn.width && said.height < drawn.height, "{} by {}", said.width, said.height);
+}

@@ -41,10 +41,12 @@ const KEPT: usize = 200;
 const MARGIN: &str = "2pt";
 
 /// Follows the preamble. `reqman.sty` then writes beside the drawing, and not
-/// in a directory of the document.
+/// in a directory of the document, and sets the parts of a domain's diagram
+/// one under another, without the figure that the page could not hold.
 const PROLOGUE: &str = "
 \\makeatletter
 \\ifdefined\\reqmanoutdir\\reqmanoutdir{.}\\fi
+\\ifdefined\\reqmanfloatsfalse\\reqmanfloatsfalse\\fi
 \\makeatother
 ";
 
@@ -67,7 +69,8 @@ pub struct Document {
     pub packages: Vec<PathBuf>,
     /// What `\reqid` and `\reqdesc` stand for in the drawing.
     pub names: Option<(String, String)>,
-    /// What `\reqoverviewdiagram` shows, if the drawing has it.
+    /// What `\reqoverviewdiagram` and `\reqdomaindiagram` show, if the
+    /// drawing has them.
     pub overview: Option<Overview>,
 }
 
