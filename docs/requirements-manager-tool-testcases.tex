@@ -4014,6 +4014,40 @@ that macro too, and one of whose types has a description that names no role.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-INTEROP.EXTERNALS-01}[draft][verify]{Links outside the repository}
+\textbf{Method:} crate tests of the core library, of the command
+\texttt{reqman} and of the editor's session, and a run of the editor in a
+browser.
+
+\textbf{Setup:} a small specification in LaTeX, whose file of external
+links holds a row from an implementation's identifier to a design that asks
+for an implementation, a row from a requirement to a standard with the
+address of its web page, and a row whose kind is no relationship kind.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Read the specification. Expect the design's obligation met by the
+    first row, and the third row reported at its line
+    (\reqref{FDS-INTEROP.EXTERNALS-01}).
+  \item Let the first row name an earlier version of the design, then an
+    artifact that does not exist. Expect each reported as a reference would
+    be, the first with the current identifier, and the obligation unmet.
+  \item Display the design and the requirement. Expect each with its row,
+    the row's kind and the other end's words, and the standard's words
+    leading to its page (\reqref{FRE-VIEW.EXTERNAL-01}).
+  \item Rename the design in the editor. Expect the first row to name it by
+    its new key, at its version. Alter the design's text. Expect the row to
+    keep the version that it named, and to be reported. Alter the
+    requirement's text, and expect the second row to follow it.
+  \item Import the specification into Markdown. Expect the rows in the copy,
+    and the commands' checks to count them as the editor does.
+\end{enumerate}
+
+\verify{FDS-INTEROP.EXTERNALS-01}
+\verify{FRE-VIEW.EXTERNAL-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 \begin{requirement}{TC-INTEROP.REQIF-02}[draft][verify]{Exchanging ReqIF files}
 \textbf{Method:} crate tests of the core library, with files that each
 tool of the list \emph{T} wrote; and, once per release of reqman, an

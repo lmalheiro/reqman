@@ -287,6 +287,43 @@ pub enum Placement {
     Section(String),
 }
 
+/// A link between an artifact and what the repository does not hold, such as
+/// a standard: a row of the file of external links
+/// (FDS-INTEROP.EXTERNALS-01). Its ends and its kind stay as the file writes
+/// them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct External {
+    pub source: String,
+    pub target: String,
+    pub kind: String,
+    /// The address of the end that the repository does not hold, if the row
+    /// gives one.
+    pub address: String,
+    /// The words that show that end.
+    pub words: String,
+    /// The line on which the row starts, counted from 1.
+    pub line: u32,
+}
+
+impl External {
+    /// How the row shows its end other than an artifact's: by its words, or
+    /// else by what it names that end. `into` says whether the artifact is the
+    /// row's target.
+    pub fn other_end(&self, into: bool) -> &str {
+        let end = if into { &self.source } else { &self.target };
+        if self.words.trim().is_empty() { end.trim() } else { self.words.trim() }
+    }
+}
+
+/// The file of external links: its text, which a writer keeps byte for byte,
+/// its rows, and what breaks its format, by line.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Externals {
+    pub text: String,
+    pub rows: Vec<External>,
+    pub broken: Vec<(u32, String)>,
+}
+
 // ── The project file ────────────────────────────────────────────────────────
 
 /// The project file, `reqman.toml` (SDS-INTEROP.PROJECTFILE-02), in the part

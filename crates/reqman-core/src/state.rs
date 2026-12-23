@@ -5,7 +5,7 @@
 use crate::check::{Diagnostic, Place};
 use crate::format::{self, FileKind};
 use crate::ident::{Ident, Key};
-use crate::model::{Artifact, Placement, Project, RelKind, Role, Section};
+use crate::model::{Artifact, External, Externals, Placement, Project, RelKind, Role, Section};
 use crate::records::{self, Record};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,6 +24,9 @@ pub struct State {
     pub artifacts: BTreeMap<Key, Artifact>,
     pub sections: BTreeMap<String, Section>,
     pub records: Vec<Record>,
+    /// The file of external links, if the specification has one
+    /// (FDS-INTEROP.EXTERNALS-01).
+    pub externals: Option<Externals>,
     incoming: BTreeMap<Key, Vec<Incoming>>,
     placement: BTreeMap<Key, String>,
     children: BTreeMap<String, Vec<Placement>>,
@@ -77,6 +80,7 @@ impl State {
             artifacts,
             sections,
             records,
+            externals: None,
             incoming,
             placement,
             children,
@@ -97,9 +101,14 @@ impl State {
         let mut artifacts = BTreeMap::new();
         let mut sections = BTreeMap::new();
         let mut records = Vec::new();
+        let mut externals = None;
         for (path, text) in files {
             let result = match format::classify(path) {
                 FileKind::Project | FileKind::Other => Ok(()),
+                FileKind::Externals => {
+                    externals = Some(format::parse_externals(text));
+                    Ok(())
+                }
                 FileKind::Artifact(key) => format::parse_artifact(&key, text).map(|a| {
                     artifacts.insert(key, a);
                 }),
@@ -114,16 +123,15 @@ impl State {
                 diagnostics.extend(Diagnostic::new(
                     &project,
                     "format.schema",
-                    Place::SpecFile { file: path.clone() },
+                    Place::SpecFile { file: path.clone(), line: None },
                     path,
                     message,
                 ));
             }
         }
-        Ok(Loaded {
-            state: State::new(project, artifacts, sections, records),
-            diagnostics,
-        })
+        let mut state = State::new(project, artifacts, sections, records);
+        state.externals = externals;
+        Ok(Loaded { state, diagnostics })
     }
 
     /// Every file of the state, as a writer of reqman writes it.
@@ -136,7 +144,34 @@ impl State {
         for s in self.sections.values() {
             out.insert(format::section_path(&s.name), format::write_section(s));
         }
+        if let Some(externals) = &self.externals {
+            out.insert(format::EXTERNALS_FILE.to_string(), externals.text.clone());
+        }
         out
+    }
+
+    /// The artifact that an end of a row of the file of external links names:
+    /// an identifier of a type that the project declares, other than an
+    /// implementation type (FDS-INTEROP.EXTERNALS-01).
+    pub fn external_end(&self, end: &str) -> Option<Ident> {
+        let id = Ident::parse(end.trim()).ok()?;
+        (self.project.role_of(&id.key.prefix)? != Role::Implementation).then_some(id)
+    }
+
+    /// The rows of the file of external links that lead from the artifact of
+    /// `key`, or to it, also by a former key, each with whether it leads to
+    /// it.
+    pub fn externals_of(&self, key: &Key) -> Vec<(&External, bool)> {
+        let names = |end: &str| {
+            self.external_end(end).is_some_and(|id| self.holder(&id.key).is_some_and(|a| a.key() == key))
+        };
+        let rows = self.externals.iter().flat_map(|e| &e.rows);
+        rows.filter_map(|row| match (names(&row.source), names(&row.target)) {
+            (_, true) => Some((row, true)),
+            (true, false) => Some((row, false)),
+            _ => None,
+        })
+        .collect()
     }
 
     pub fn get(&self, key: &Key) -> Option<&Artifact> {

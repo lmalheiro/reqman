@@ -24,4 +24,6 @@ These test cases verify the files of a specification in its repository, the chan
 
 [TC-INTEROP.LATEX-03](../artifacts/TC/INTEROP.LATEX.md)
 
+[TC-INTEROP.EXTERNALS-01](../artifacts/TC/INTEROP.EXTERNALS.md)
+
 [TC-INTEROP.REQIF-02](../artifacts/TC/INTEROP.REQIF.md)

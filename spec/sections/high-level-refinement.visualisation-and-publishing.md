@@ -28,6 +28,8 @@ title: Visualisation and Publishing
 
 [FRE-VIEW.KEYS-01](../artifacts/FRE/VIEW.KEYS.md)
 
+[FRE-VIEW.EXTERNAL-01](../artifacts/FRE/VIEW.EXTERNAL.md)
+
 [FRE-VIEW.OUTLINE-01](../artifacts/FRE/VIEW.OUTLINE.md)
 
 [FRE-VIEW.PICTURES-01](../artifacts/FRE/VIEW.PICTURES.md)

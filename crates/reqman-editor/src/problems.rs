@@ -91,9 +91,8 @@ pub fn place(d: &Diagnostic) -> String {
     match &d.place {
         Place::Artifact { id, .. } => id.clone(),
         Place::Section { name, .. } => format!("the section {name}"),
-        Place::SpecFile { file } => file.clone(),
-        Place::File { file, line: Some(l) } => format!("{file}:{l}"),
-        Place::File { file, line: None } => file.clone(),
+        Place::SpecFile { file, line: Some(l) } | Place::File { file, line: Some(l) } => format!("{file}:{l}"),
+        Place::SpecFile { file, line: None } | Place::File { file, line: None } => file.clone(),
         Place::Project => "the project".to_string(),
     }
 }
@@ -102,7 +101,7 @@ fn spot(d: &Diagnostic) -> Spot {
     match &d.place {
         Place::Artifact { .. } => artifact_of(d).map_or(Spot::Here, |k| Spot::Artifact(k.to_string())),
         Place::Section { name, .. } => Spot::Section(name.clone()),
-        Place::File { file, line } => Spot::File(file.clone(), *line),
+        Place::File { file, line } | Place::SpecFile { file, line: line @ Some(_) } => Spot::File(file.clone(), *line),
         Place::SpecFile { .. } | Place::Project => Spot::Here,
     }
 }

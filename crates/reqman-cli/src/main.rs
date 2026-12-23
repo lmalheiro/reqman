@@ -6,6 +6,7 @@
 // IMP-CLI.COMMANDS-01: satisfy ADR-AGENT.PROTOCOL-01 partial: the command-line program and the MCP server, on a working copy without a service; the HTTP API is left for later
 // IMP-CLI.LOCAL-01: trace FRE-CHECK.LOCAL-01 `reqman check --base` gives on a workstation the result that continuous integration gives
 // IMP-CLI.FIXUP-01: trace FRE-INTEROP.FIXUP-01 `reqman fix` applies next versions and reference updates in a working copy
+// IMP-CLI.EXTERNALS-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: step 6, the rows in the copy that `reqman import` writes, which the other commands read
 
 use clap::{Parser, Subcommand, ValueEnum};
 use reqman_ops::reqman_core::check::{self, Report};
@@ -574,7 +575,8 @@ fn import(
     }
     // The file that an earlier import wrote for an artifact that the sources
     // have renamed or removed since would stand beside its successor, and
-    // hold its former key: it goes, and so does a section's.
+    // hold its former key: it goes, and so do a section's and a file of
+    // external links.
     let gone = left_over(&out, &files);
     for path in &gone {
         let file = out.join(path);
@@ -663,6 +665,11 @@ fn left_over(out: &Path, written: &std::collections::BTreeMap<String, String>) -
                 }
             }
         }
+    }
+    // The file of external links, which the sources no longer hold.
+    let externals = format::EXTERNALS_FILE;
+    if !written.contains_key(externals) && out.join(externals).is_file() {
+        left.push(externals.to_string());
     }
     left.sort();
     left

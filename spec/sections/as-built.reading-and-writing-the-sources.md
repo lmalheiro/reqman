@@ -16,6 +16,7 @@ title: Reading and Writing the Sources
     \end{umlclass}
     \begin{umlclass}{import}{6.4, 0}{module}{import}{import}
       \+ import(main, read, options) \\
+      \+ externals\_file(main): String \\
     \end{umlclass}
     \begin{umlclass}{importer}{0, -3.6}{struct}{import}{Importer}
       \- title: String \\
@@ -96,6 +97,47 @@ title: Reading and Writing the Sources
 ```
 
 *Figure: Classes: the import of the LaTeX sources.*
+
+**The file of external links.** The function `import()` also reads `NAME-externals.csv` beside the main file, the predecessor's file of the links between artifacts and what the repository does not hold ([FDS-INTEROP.EXTERNALS-01](../artifacts/FDS/INTEROP.EXTERNALS.md)). [The state keeps it](as-built.reading-and-writing-the-sources.md) as `Externals`: its text, which `files()` of `State` writes back as it is, its rows, and what breaks its format, by line. The function `check()` reports a row's ends as it reports the targets of relationships, and counts the row toward the obligations of the artifact that it leads to. When an edit renames an artifact or gives it a new version, the session rewrites the file with `follow_externals()`, which changes the identifiers at the ends of the rows and no other byte.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{format}{0, 0}{module}{core}{format}
+      \+ parse\_externals(text): Externals \\
+      \+ follow\_externals(text, successor) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{end}{format.south west}{enum}{core::format}{End}
+      Source \\
+      Target \\
+    \end{umlclass}
+    \begin{umlclass}{exts}{8, 0}{struct}{core::model}{Externals}
+      \+ text: String \\
+      \+ broken: Vec<(u32, String)> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{ext}{exts.south west}{struct}{core::model}{External}
+      \+ source: String \\
+      \+ target: String \\
+      \+ kind: String \\
+      \+ address: String \\
+      \+ words: String \\
+      \+ line: u32 \\
+      \umlops
+      \+ other\_end(into): str \\
+    \end{umlclass}
+    \umluses{format}{right=6mm}{exts}{gives}
+    \umluses{format}{down=14mm}{end}{names}
+    \umlhas{exts}{down=14mm}{ext}{rows *}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the file of external links.}
+  \label{fig:built-externals}
+\end{figure}
+```
+
+*Figure: Classes: the file of external links.*
 
 **Writing.** [The module `source`](as-built.reading-and-writing-the-sources.md) knows where each part of an artifact stands in its file (`Found`). It replaces the parts that an edit alters, and leaves every other byte as it is. What it adds follows the way in which the file is written (`Layout`): the indentation, the order of the macros, and the folding of long lines. The module `arrange` says where in the files an artifact can go: at the end of a section's text (`section_ends()`), or beside another artifact (`before()`, `after()`). It moves an artifact there by its lines, within a file (`shift()`) or into another (`transfer()`).
 

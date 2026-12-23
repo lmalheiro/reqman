@@ -10,6 +10,7 @@
 // IMP-TEST.PDF-01: satisfy TC-VIEW.PDF-01 partial: steps 1 to 5, on what the session says; the requests of steps 1 to 3 are in server.rs, step 6 is in shared.rs, and step 7, in the browser, has no automatic test yet
 // IMP-TEST.RENAMED-01: satisfy TC-EDIT.RENAMES-01 partial: steps 1 to 4, and the refusals of step 6, on what the session answers and writes
 // IMP-TEST.RENAMEFLOW-01: satisfy TC-EDIT.RENAME-01 partial: steps 1, 2 and 5 to 7, on what the session answers and writes; step 3 is in route.rs of reqman-ui, and step 4 and the page itself have no automatic test yet
+// IMP-TEST.EXTERNALSEDIT-01: satisfy TC-INTEROP.EXTERNALS-01 partial: steps 1 to 4, on what the session answers and writes; the page itself has no automatic test yet
 
 mod common;
 
@@ -1033,6 +1034,83 @@ fn a_renamed_artifact_keeps_its_version_and_its_earlier_key() {
     s.step_back(false).unwrap();
     assert_eq!(f.read("doc/needs.tex"), NEEDS);
     assert_eq!(f.read("doc/designs.tex"), DESIGNS);
+}
+
+const EXTERNALS: &str = "Source_ID,Target_ID,Rel_Type,URL,Display\n\
+IMPL-REMOTE-01,DES-STORE.FILE-01,satisfy,file:///elsewhere/store.c,store.c of another repository\n\
+NEED-STORE.KEEP-01,STD9111,trace,https://www.rfc-editor.org/rfc/rfc9111.html,\"STD 9111, on caches\"\n";
+
+#[test]
+fn the_file_of_external_links_is_shown_checked_and_follows_the_edits() {
+    let f = Fixture::new();
+    // The code that satisfies the design lies in another repository.
+    f.write("src/lib.rs", "pub fn keep() {}\n");
+    f.write("doc/main-externals.csv", &format!("{EXTERNALS}NEED-FIND.WORD-01,DES-STORE.FILE-01,implements,,\n"));
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-q", "-m", "Elsewhere"]);
+    let mut s = f.open();
+    let spec = s.spec();
+    let unmet = |spec: &api::Spec, key: &str| -> Vec<String> {
+        let a = artifact(spec, key);
+        a.problems.iter().filter(|p| p.rule == "coverage.unmet").map(|p| p.message.clone()).collect()
+    };
+    assert_eq!(unmet(&spec, "DES-STORE.FILE"), Vec::<String>::new(), "the first row meets the obligation");
+    let wrong: Vec<_> = spec.problems.iter().filter(|p| p.rule == "format.schema").collect();
+    assert_eq!(wrong.len(), 1, "{:?}", spec.problems);
+    assert_eq!(
+        (wrong[0].place.as_str(), wrong[0].spot.clone(), wrong[0].message.as_str()),
+        (
+            "doc/main-externals.csv:4",
+            api::Spot::File("doc/main-externals.csv".to_string(), Some(4)),
+            "The external link `NEED-FIND.WORD-01` implements `DES-STORE.FILE-01`: the model has no such kind of relationship"
+        )
+    );
+
+    // Each artifact shows its rows, and only an address on the web is a link.
+    let row = |kind: &str, other: &str, address: Option<&str>, line: u32| api::External {
+        kind: kind.to_string(),
+        other: other.to_string(),
+        address: address.map(str::to_string),
+        file: "doc/main-externals.csv".to_string(),
+        line,
+    };
+    assert_eq!(
+        s.document("DES-STORE.FILE").unwrap().externals,
+        [
+            row("satisfied by", "store.c of another repository", None, 2),
+            row("implements", "NEED-FIND.WORD-01", None, 4)
+        ]
+    );
+    assert_eq!(
+        s.document("NEED-STORE.KEEP").unwrap().externals,
+        [row("traces to", "STD 9111, on caches", Some("https://www.rfc-editor.org/rfc/rfc9111.html"), 3)]
+    );
+
+    // A rename takes the rows along, at the versions that they name.
+    f.write("doc/main-externals.csv", EXTERNALS);
+    assert!(s.reload());
+    let saved = edit(&mut s, "DES-STORE.FILE", |d| d.subid = "STORE.DISK".into());
+    assert_eq!(saved.message, "Saved DES-STORE.DISK-01, which was DES-STORE.FILE-01. 2 references in 2 files follow.");
+    let renamed = EXTERNALS.replace("DES-STORE.FILE-01", "DES-STORE.DISK-01");
+    assert_eq!(f.read("doc/main-externals.csv"), renamed);
+    assert_eq!(unmet(&saved.spec, "DES-STORE.DISK"), Vec::<String>::new());
+
+    // A new version of the design leaves the row that leads to it behind, and
+    // a new version of the need takes the row that leads from it along.
+    let saved = edit(&mut s, "DES-STORE.DISK", |d| d.title = api::Words::plain("One file on disk"));
+    assert_eq!(f.read("doc/main-externals.csv"), renamed, "{}", saved.message);
+    let stale: Vec<_> = saved.spec.problems.iter().filter(|p| p.rule == "history.stale-reference").collect();
+    assert_eq!(stale.len(), 1, "{:?}", saved.spec.problems);
+    assert_eq!(
+        (stale[0].place.as_str(), stale[0].message.as_str()),
+        (
+            "doc/main-externals.csv:2",
+            "An external link names DES-STORE.DISK-01, an earlier version; the current one is DES-STORE.DISK-02"
+        )
+    );
+    assert_eq!(unmet(&saved.spec, "DES-STORE.DISK"), ["No IMPL satisfies it"]);
+    edit(&mut s, "NEED-STORE.KEEP", |d| d.title = api::Words::plain("Keep all things"));
+    assert_eq!(f.read("doc/main-externals.csv"), renamed.replace("NEED-STORE.KEEP-01", "NEED-STORE.KEEP-02"));
 }
 
 /// The artifacts of a section, in their order.

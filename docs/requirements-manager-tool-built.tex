@@ -221,6 +221,7 @@ one version to the next.
     \begin{umlclass}[yshift=-9mm]{state}{loaded.south west}{struct}{core::state}{State}
       \+ project: Project \\
       \+ records: Vec<Record> \\
+      \+ externals: Option<Externals> \\
       \dots \\
       \umlops
       \+ load(files): Result<Loaded, String> \\
@@ -228,6 +229,7 @@ one version to the next.
       \+ get(key): Option<Artifact> \\
       \+ incoming(key) \\
       \+ role\_of(key) \\
+      \+ externals\_of(key) \\
       \+ dependents(key) \\
       \+ dependencies(key) \\
       \+ section\_of(key): Option<Section> \\
@@ -499,7 +501,7 @@ tells the breaches of a change from those that were there before.
     \begin{umlclass}[yshift=-9mm]{place}{diag.south west}{enum}{core::check}{Place}
       Artifact \{ id: String, file: String \} \\
       Section \{ name: String, file: String \} \\
-      SpecFile \{ file: String \} \\
+      SpecFile \{ file: String, line: Option<u32> \} \\
       File \{ file: String, line: Option<u32> \} \\
       Project \\
       \umlops
@@ -673,6 +675,7 @@ so that a session can have it read files as an edit would leave them.
     \end{umlclass}
     \begin{umlclass}{import}{6.4, 0}{module}{import}{import}
       \+ import(main, read, options) \\
+      \+ externals\_file(main): String \\
     \end{umlclass}
     \begin{umlclass}{importer}{0, -3.6}{struct}{import}{Importer}
       \- title: String \\
@@ -749,6 +752,53 @@ so that a session can have it read files as an edit would leave them.
   \end{adjustbox}
   \caption{Classes: the import of the LaTeX sources.}
   \label{fig:built-import}
+\end{figure}
+
+\paragraph{The file of external links.} The function \texttt{import()} also
+reads \texttt{NAME-externals.csv} beside the main file, the predecessor's file
+of the links between artifacts and what the repository does not hold
+(\reqref{FDS-INTEROP.EXTERNALS-01}). \hyperref[fig:built-externals]{The
+state keeps it} as \texttt{Externals}: its text, which \texttt{files()} of
+\texttt{State} writes back as it is, its rows, and what breaks its format, by
+line. The function \texttt{check()} reports a row's ends as it reports the
+targets of relationships, and counts the row toward the obligations of the
+artifact that it leads to. When an edit renames an artifact or gives it a
+new version, the session rewrites the file with \texttt{follow\_externals()},
+which changes the identifiers at the ends of the rows and no other byte.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{format}{0, 0}{module}{core}{format}
+      \+ parse\_externals(text): Externals \\
+      \+ follow\_externals(text, successor) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{end}{format.south west}{enum}{core::format}{End}
+      Source \\
+      Target \\
+    \end{umlclass}
+    \begin{umlclass}{exts}{8, 0}{struct}{core::model}{Externals}
+      \+ text: String \\
+      \+ broken: Vec<(u32, String)> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{ext}{exts.south west}{struct}{core::model}{External}
+      \+ source: String \\
+      \+ target: String \\
+      \+ kind: String \\
+      \+ address: String \\
+      \+ words: String \\
+      \+ line: u32 \\
+      \umlops
+      \+ other\_end(into): str \\
+    \end{umlclass}
+    \umluses{format}{right=6mm}{exts}{gives}
+    \umluses{format}{down=14mm}{end}{names}
+    \umlhas{exts}{down=14mm}{ext}{rows *}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the file of external links.}
+  \label{fig:built-externals}
 \end{figure}
 
 \paragraph{Writing.} \hyperref[fig:built-sources]{The module \texttt{source}}
@@ -1616,6 +1666,7 @@ one that moves, is to stand: beside another, or at the end of a section's text.
       \+ key: String \\
       \+ stamp: String \\
       \+ html: String \\
+      \+ externals: Vec<External> \\
       \+ difference: Option<Difference> \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{draft}{doc.south west}{struct}{api}{Draft}

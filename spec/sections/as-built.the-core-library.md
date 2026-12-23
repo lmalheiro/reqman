@@ -14,6 +14,7 @@ title: The Core Library
     \begin{umlclass}[yshift=-9mm]{state}{loaded.south west}{struct}{core::state}{State}
       \+ project: Project \\
       \+ records: Vec<Record> \\
+      \+ externals: Option<Externals> \\
       \dots \\
       \umlops
       \+ load(files): Result<Loaded, String> \\
@@ -21,6 +22,7 @@ title: The Core Library
       \+ get(key): Option<Artifact> \\
       \+ incoming(key) \\
       \+ role\_of(key) \\
+      \+ externals\_of(key) \\
       \+ dependents(key) \\
       \+ dependencies(key) \\
       \+ section\_of(key): Option<Section> \\
@@ -289,7 +291,7 @@ title: The Core Library
     \begin{umlclass}[yshift=-9mm]{place}{diag.south west}{enum}{core::check}{Place}
       Artifact \{ id: String, file: String \} \\
       Section \{ name: String, file: String \} \\
-      SpecFile \{ file: String \} \\
+      SpecFile \{ file: String, line: Option<u32> \} \\
       File \{ file: String, line: Option<u32> \} \\
       Project \\
       \umlops

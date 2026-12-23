@@ -424,4 +424,10 @@ Each can be reversed.
     rewriting and from changes whose check has not passed, and the record
     of a rejected change set is its pull request there
     (\reqref{FDS-INTEROP.MAINLINE-02}).
+  \item reqman reads the predecessor's file of external links as it stands,
+    and adds no column to it. When an artifact takes a new version, the rows
+    that lead from it follow it, and those that lead to it keep the version
+    that they name and are reported, as citations in the code are: what lies
+    outside the repository cannot follow by itself
+    (\reqref{FDS-INTEROP.EXTERNALS-01}).
 \end{itemize}

@@ -1682,21 +1682,34 @@ def build_source_index(source_root, skip_dirs=()):
 # obligation `\reqcover{satisfy}{IMP}` for the requirements only the actual
 # implementation can close -- there is no LaTeX artifact for "the code",
 # so that obligation can never be satisfied from links.csv alone. Instead,
-# implementation source files carry their own marker comments:
+# the files of the repository carry their own marker comments:
 #
 #   // IMP-<SLUG>-<NN>: <relationship> <TARGET-ID> [optional note]
-#   // IMP-STORAGE.PUBLISH-03: satisfy FDS-STORAGE.PUBLISH-03
+#   # IMP-STORAGE.PUBLISH-03: satisfy FDS-STORAGE.PUBLISH-03
 #
-# The IMP id is a real, citable identifier (same PREFIX-SLUG-NN shape as
-# every other requirement ID in this project), authored deliberately at the
-# implementation site, not derived from file/line -- file/line is only used
-# for the display text and source link. extract_imp_links() turns every such
-# comment into a row shaped exactly like an externals.csv row (Source_ID =
-# the IMP id, Target_ID = what it satisfies), so callers can simply
+# The scan reads them as reqman's citation scan does (FDS-CODE.SCAN-03): in
+# every text file that git lists, as a comment alone on its line behind one of
+# COMMENT_LEADERS, with an identifier of an implementation type. It leaves out
+# the directory of the document, the specification's directory, every
+# directory named .claude, and what the project file's `[source] exclude`
+# names. The IMP id is a real, citable identifier, authored deliberately at
+# the implementation site, not derived from file/line -- file/line is only
+# used for the display text and source link. extract_imp_links() turns every
+# such comment into a row shaped exactly like an externals.csv row (Source_ID
+# = the IMP id, Target_ID = what it satisfies), so callers can simply
 # concatenate the two lists.
 
-SOURCE_EXTENSIONS = {".rs"}
-SOURCE_SKIP_DIRS  = {"target", "third_party", "node_modules", ".git", "docs"}
+# The leaders of a comment that stands first on its line: two slashes, a hash
+# sign, two hyphens, a semicolon or a percent sign, with what may follow them
+# (`///`, `//!`, `##`, `%%`).
+COMMENT_LEADERS = ("//", "#", "--", ";", "%")
+# What a walk passes over, where git lists no files: besides these, every
+# name that starts with a dot.
+SOURCE_SKIP_DIRS = {"target", "node_modules"}
+# The directory of a coding agent's settings and skills, wherever it lies.
+AGENT_DIR = ".claude"
+# What LaTeX and this toolchain write beside a main file at the root.
+_WRITTEN = ("-*.csv", "-*.json", ".html", ".aux", ".fdb_latexmk", ".fls", ".log", ".out", ".toc")
 
 
 def _git(repo_root, *args):
@@ -1771,67 +1784,191 @@ def source_url(path, relpath, lineno):
         return f"file://{os.path.abspath(path)}"
     return template.format(path=relpath.replace(os.sep, "/"), line=lineno)
 
-# Reused for both the IMP id itself and its target: PREFIX-SLUG[.SUB...]-NN,
-# e.g. "FDS-STORAGE.PUBLISH-03", "IMP-STORAGE.PUBLISH-03", "HLR-SCOPE.V1-03".
-_REQ_ID_PATTERN = r"[A-Z]+-[A-Za-z0-9.]+-\d+"
-
-_IMP_MARKER_RE = re.compile(
-    r"(IMP-[A-Za-z0-9.]+-\d+):\s*"
-    r"(" + "|".join(sorted(MAPPING_RELATIONSHIPS.keys(), key=len, reverse=True)) + r")\s+"
-    r"(" + _REQ_ID_PATTERN + r")"
-    r"(?:\s+(.+))?$"
-)
+# An identifier as reqman's grammar has it (FRE-MODEL.GRAMMAR-02): capital
+# letters, names of capital letters and digits separated by dots, and a
+# version of two digits up to 99, without a leading zero beyond.
+_REQ_ID_RE = re.compile(r"[A-Z]+-[A-Z0-9]+(?:\.[A-Z0-9]+)*-(?:0[1-9]|[1-9][0-9]+)")
+# The kinds that a marker may name, as reqman writes them, and as the rows of
+# this script write them.
+_MARKER_KINDS = {"deriveReqt": "deriveReqt", "refine": "refine", "satisfy": "satisfy", "verify": "verify",
+                 "trace": "trace", "copies": "copies", "conflictsWith": "conflicts with"}
 
 
-def extract_imp_links(repo_root, skip_dirs=SOURCE_SKIP_DIRS):
-    """Scan source files under repo_root for IMP marker comments (see above)
+def parse_marker(line, implementation):
+    """The marker that a line holds, as (id, kind, target, note), or None: a
+    comment alone on its line whose text is an identifier of a type in
+    `implementation`, a colon, a relationship kind, a target and a note."""
+    text = line.lstrip()
+    leader = next((l for l in COMMENT_LEADERS if text.startswith(l)), None)
+    if leader is None:
+        return None
+    rest = text[len(leader):].lstrip("/!#-%;").strip()
+    imp_id, colon, after = rest.partition(":")
+    imp_id = imp_id.strip()
+    if not colon or not _REQ_ID_RE.fullmatch(imp_id) or imp_id.split("-")[0] not in implementation:
+        return None
+    words = after.split(None, 1)
+    if len(words) < 2 or words[0] not in _MARKER_KINDS:
+        return None
+    parts = words[1].split(None, 1)
+    target = parts[0].rstrip(".,")
+    note = parts[1].strip() if len(parts) > 1 else ""
+    if not _REQ_ID_RE.fullmatch(target):
+        return None
+    return imp_id, _MARKER_KINDS[words[0]], target, note or None
+
+
+def glob_match(pattern, path):
+    """Whether a path matches a pattern of the project file's `[source]
+    exclude`, as reqman matches it: a directory ends in `/`, `*` stands for
+    any characters but `/`, and `**` for any directories."""
+    if pattern.endswith("/"):
+        return glob_match(pattern[:-1] + "/**", path) or glob_match(pattern[:-1], path)
+
+    def go(p, t):
+        if not p:
+            return not t
+        if p.startswith("**"):
+            rest = p[2:].removeprefix("/")
+            return any(go(rest, t[i:]) for i in range(len(t) + 1))
+        if p[0] == "*":
+            for i in range(len(t) + 1):
+                if go(p[1:], t[i:]):
+                    return True
+                if i == len(t) or t[i] == "/":
+                    return False
+            return False
+        return bool(t) and t[0] == p[0] and go(p[1:], t[1:])
+    return go(pattern, path)
+
+
+def working_files(repo_root):
+    """The files that reqman's scan reads, relative to the root: those that
+    git lists, kept or new and not ignored, or else those that a walk finds."""
+    try:
+        r = subprocess.run(["git", "-C", repo_root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                           capture_output=True, timeout=30)
+        if r.returncode == 0:
+            return sorted({f for f in r.stdout.decode("utf-8", "replace").split("\0") if f})
+    except (OSError, subprocess.SubprocessError):
+        pass
+    out = []
+    for dirpath, dirnames, filenames in os.walk(repo_root):
+        dirnames[:] = [d for d in dirnames if d not in SOURCE_SKIP_DIRS and not d.startswith(".")]
+        for fn in filenames:
+            if not fn.startswith("."):
+                out.append(os.path.relpath(os.path.join(dirpath, fn), repo_root).replace(os.sep, "/"))
+    return sorted(out)
+
+
+def project_settings(repo_root, files):
+    """What the project file of reqman sets for the scan: the roles of the
+    types, the paths that it leaves out, and the specification's directory.
+    The file is reqman.toml at the root, or else the shallowest one there is."""
+    found = sorted((f for f in files if f == "reqman.toml" or f.endswith("/reqman.toml")),
+                   key=lambda f: (f.count("/"), f))
+    if os.path.isfile(os.path.join(repo_root, "reqman.toml")):
+        found.insert(0, "reqman.toml")
+    if not found:
+        return {}, [], ""
+    path = os.path.join(repo_root, found[0])
+    try:
+        import tomllib
+        with open(path, "rb") as f:
+            data = tomllib.load(f)
+    except (ImportError, OSError, ValueError) as e:
+        print(f"  WARNING: {found[0]}: {e}; the scan for IMP markers reads it not")
+        return {}, [], os.path.dirname(found[0])
+    roles = {t.get("prefix"): t.get("role") for t in data.get("type", []) if isinstance(t, dict)}
+    exclude = [e for e in data.get("source", {}).get("exclude", []) if isinstance(e, str)]
+    return roles, exclude, os.path.dirname(found[0])
+
+
+def implementation_prefixes(type_rows, roles):
+    """The types whose identifiers name implementation markers, as reqman
+    tells them: by the role that the project file gives, or else by the words
+    before the colon of the type's description, or by the prefix IMP."""
+    out = set()
+    for row in type_rows:
+        prefix = row.get("Prefix", "").strip()
+        stereotype = row.get("ReqType", "").strip()
+        head = row.get("Description", "").split(":")[0].lower()
+        role = roles.get(prefix)
+        if role is None:
+            if "use case" in head or stereotype == "useCase":
+                role = "use-case"
+            elif "test" in head or stereotype in ("verify", "testCase"):
+                role = "test-case"
+            elif "implementation" in head or prefix == "IMP":
+                role = "implementation"
+        if role == "implementation":
+            out.add(prefix)
+    return out or {"IMP"}
+
+
+def extract_imp_links(repo_root, jobname, outdir, type_rows):
+    """Scan the files of the repository for IMP marker comments (see above)
     and return rows shaped like externals.csv: Source_ID/Target_ID/Rel_Type/
-    URL/Display. A marker must be the entire content of a comment line (after
-    leading whitespace and the `//`/`///`/`//!` leader) -- this keeps markers
-    greppable as dedicated lines and avoids false positives from a stray
-    ID-shaped token in a trailing end-of-line comment.
+    URL/Display. A marker must be the entire content of a comment line --
+    this keeps markers greppable as dedicated lines and avoids false
+    positives from a stray ID-shaped token in a trailing end-of-line comment.
 
     Duplicate IMP ids (the same id authored twice) are warned about, not
     fatal -- like every other soft-validation warning in this script."""
-    skip  = set(skip_dirs)
+    files = working_files(repo_root)
+    roles, exclude, spec_dir = project_settings(repo_root, files)
+    implementation = implementation_prefixes(type_rows, roles)
+    here = lambda d: os.path.relpath(os.path.abspath(d), repo_root).replace(os.sep, "/")
+    doc_dir, out_dir = here("."), here(outdir)
+
+    def excluded(relpath):
+        if AGENT_DIR in relpath.split("/"):
+            return True
+        for d in (doc_dir, spec_dir):
+            if d not in ("", ".") and (relpath == d or relpath.startswith(d + "/")):
+                return True
+        # The documents lie at the root: what LaTeX and this toolchain read
+        # and write there.
+        if doc_dir == "." and (relpath.endswith((".tex", ".sty"))
+                               or any(glob_match(jobname + end, relpath) for end in _WRITTEN)
+                               or (out_dir != "." and relpath.startswith(out_dir + "/"))):
+            return True
+        return any(glob_match(p, relpath) for p in exclude)
+
     links = []
     first_seen = {}
-    for dirpath, dirnames, filenames in os.walk(repo_root):
-        dirnames[:] = [d for d in dirnames if d not in skip and not d.startswith(".")]
-        for fn in sorted(filenames):
-            if os.path.splitext(fn)[1] not in SOURCE_EXTENSIONS:
+    for relpath in files:
+        if excluded(relpath):
+            continue
+        path = os.path.join(repo_root, relpath)
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+        except OSError:
+            continue
+        if b"\0" in data[:8192]:
+            continue
+        for lineno, line in enumerate(data.decode("utf-8", "replace").split("\n"), start=1):
+            found = parse_marker(line.rstrip("\r"), implementation)
+            if not found:
                 continue
-            path    = os.path.join(dirpath, fn)
-            relpath = os.path.relpath(path, repo_root)
-            try:
-                with open(path, encoding="utf-8") as f:
-                    lines = f.readlines()
-            except (OSError, UnicodeDecodeError):
-                continue
-            for lineno, line in enumerate(lines, start=1):
-                stripped = line.strip()
-                if not stripped.startswith("//"):
-                    continue
-                m = _IMP_MARKER_RE.search(stripped)
-                if not m:
-                    continue
-                imp_id, rel, target, note = m.groups()
-                loc = f"{relpath}:{lineno}"
-                if imp_id in first_seen:
-                    print(f"  WARNING: duplicate IMP id {imp_id} at {loc} "
-                          f"(first seen at {first_seen[imp_id]})")
-                else:
-                    first_seen[imp_id] = loc
-                display = f"{imp_id} ({loc})"
-                if note:
-                    display += f" -- {note.strip()}"
-                links.append({
-                    "Source_ID": imp_id,
-                    "Target_ID": target,
-                    "Rel_Type":  rel,
-                    "URL":       source_url(path, relpath, lineno),
-                    "Display":   display,
-                })
+            imp_id, rel, target, note = found
+            loc = f"{relpath}:{lineno}"
+            if imp_id in first_seen:
+                print(f"  WARNING: duplicate IMP id {imp_id} at {loc} "
+                      f"(first seen at {first_seen[imp_id]})")
+            else:
+                first_seen[imp_id] = loc
+            display = f"{imp_id} ({loc})"
+            if note:
+                display += f" -- {note}"
+            links.append({
+                "Source_ID": imp_id,
+                "Target_ID": target,
+                "Rel_Type":  rel,
+                "URL":       source_url(path, relpath, lineno),
+                "Display":   display,
+            })
     return links
 
 
@@ -2112,9 +2249,9 @@ def main():
     links         = load_csv(f"{outdir}/{jobname}-links.csv")
     coverage      = load_csv(f"{outdir}/{jobname}-coverage.csv")
     externals_csv = load_csv(f"{jobname}-externals.csv")
-    imp_links     = extract_imp_links(REPO_ROOT)
-    ext_links     = externals_csv + imp_links
     type_rows     = load_csv(f"{outdir}/{jobname}-types.csv")
+    imp_links     = extract_imp_links(REPO_ROOT, jobname, outdir, type_rows)
+    ext_links     = externals_csv + imp_links
     vocab         = load_csv(f"{outdir}/{jobname}-reqtypes-vocab.csv")
     print(f"  artifacts: {len(artifacts)}, links: {len(links)}, "
           f"coverage records: {len(coverage)}, external links: {len(externals_csv)}, "

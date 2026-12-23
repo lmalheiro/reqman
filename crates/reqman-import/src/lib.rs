@@ -9,7 +9,7 @@
 //! reported.
 
 // IMP-IMPORT.READ-01: satisfy FDS-INTEROP.READ-01 partial: steps 2 to 6 and the failures; step 1 is the editor's
-// IMP-IMPORT.LATEX-01: satisfy FDS-INTEROP.IMPORT-03 partial: steps 1 and 2, without the file of external links; step 3 is `reqman import --compare`, and that command writes, with the project file of step 4, a copy of the specification in Markdown, which the other commands read
+// IMP-IMPORT.LATEX-01: satisfy FDS-INTEROP.IMPORT-03 partial: steps 1 and 2, with the file of external links; step 3 is `reqman import --compare`, and that command writes, with the project file of step 4, a copy of the specification in Markdown, which the other commands read
 
 pub mod arrange;
 pub mod convert;
@@ -442,8 +442,14 @@ fn extract_model(body: &str, id: &Ident, file: &str, line: u32) -> Result<Model,
     Ok((out, relationships, obligations, terminal))
 }
 
+/// The file of external links of the specification whose main file is at
+/// `main`: `NAME-externals.csv` beside it (SDS-INTEROP.LAYOUT-03).
+pub fn externals_file(main: &str) -> String {
+    format!("{}-externals.csv", main.strip_suffix(".tex").unwrap_or(main))
+}
+
 /// Imports the specification whose main file is at `main`. `read` reads a
-/// file by its path.
+/// file by its path; one that it cannot read is not there.
 pub fn import(
     main: &str,
     read: &dyn Fn(&str) -> Result<String, String>,
@@ -681,8 +687,11 @@ pub fn import(
         .iter()
         .filter_map(|s| Some((s.name.clone(), s.place.clone()?)))
         .collect();
+    let mut state = State::new(project, artifacts, sections, Vec::new());
+    // IMP-IMPORT.EXTERNALS-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: step 1, the file beside the main file
+    state.externals = read(&externals_file(main)).ok().map(|text| format::parse_externals(&text));
     Ok(Imported {
-        state: State::new(project, artifacts, sections, Vec::new()),
+        state,
         artifact_places,
         section_places,
         losses,

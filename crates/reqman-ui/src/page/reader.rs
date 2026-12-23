@@ -2,6 +2,7 @@
 //! obligations and its problems, or a section's own text.
 
 // IMP-UI.READER-01: satisfy FRE-VIEW.DETAIL-01
+// IMP-UI.EXTERNALS-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: step 4, the rows of the file of external links in the reader
 
 use super::drawing::Figures;
 use super::icons::{Icon, MarkIcon, Swatch};
@@ -737,9 +738,47 @@ fn extras(ix: &Arc<Index>, d: &Document) -> AnyView {
             </section>
         }
     });
+    let outside = (!d.externals.is_empty()).then(|| {
+        let rows = d
+            .externals
+            .iter()
+            .map(|e| {
+                let web = ["https://", "http://", "mailto:"];
+                let address = e.address.clone().filter(|a| web.iter().any(|w| a.to_ascii_lowercase().starts_with(w)));
+                // Without an address, the words are no link.
+                let opens = address.is_some().then_some("_blank");
+                let line = format!("line {}", e.line);
+                view! {
+                    <li>
+                        {source_place(ix, &e.file, e.line, None, line.into_any())} <div class="grow">
+                            <b>{e.kind.clone()}</b>
+                            " "
+                            <a href=address target=opens rel="noreferrer">
+                                {e.other.clone()}
+                            </a>
+                        </div>
+                    </li>
+                }
+            })
+            .collect_view();
+        view! {
+            <section>
+                <h3>"Outside the repository"</h3>
+                <p class="note">
+                    {count(
+                        d.externals.len(),
+                        "link of the file of external links",
+                        "links of the file of external links",
+                    )}
+                </p>
+                <ul class="coverage">{rows}</ul>
+            </section>
+        }
+    });
     view! {
         {difference}
         {code}
+        {outside}
     }
     .into_any()
 }

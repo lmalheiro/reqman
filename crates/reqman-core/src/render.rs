@@ -3,6 +3,7 @@
 
 // IMP-CORE.CONTEXT-01: satisfy FDS-AGENT.CONTEXT-02 steps 2 to 5: expectations, the walk up, down or both, the rendering of each artifact, and pages within a size with a cursor
 // IMP-CORE.VIEWDATA-01: trace FRE-AGENT.VIEWDATA-01 the neighbourhood of an artifact as structured text, for agents
+// IMP-CORE.EXTERNALVIEW-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: step 4, the rows in what the commands and the agents' server show of an artifact
 // IMP-CORE.FORMULA-01: satisfy FDS-VIEW.FORMULA-01 partial: steps 4 and 5, each formula in its place in the HTML and as a line in the plain text; math.rs sets it
 
 use crate::check::obligation_met;
@@ -187,6 +188,20 @@ pub fn artifact_markdown(
             CiteKind::Mention => "mentioned in code",
         };
         groups.entry(label).or_default().push(what);
+    }
+    // The rows of the file of external links (FRE-VIEW.EXTERNAL-01): only the
+    // address of a web page or a mail address becomes a link.
+    for (row, into) in state.externals_of(a.key()) {
+        let kind = match RelKind::parse(row.kind.trim()) {
+            Some(k) if into => k.incoming_label().to_string(),
+            Some(k) => k.outgoing_label().to_string(),
+            None => row.kind.trim().to_string(),
+        };
+        let address = row.address.trim();
+        let web = ["https://", "http://", "mailto:"].iter().any(|w| address.to_ascii_lowercase().starts_with(w));
+        let other =
+            if web { format!("[{}]({address})", row.other_end(into)) } else { row.other_end(into).to_string() };
+        groups.entry("outside the repository").or_default().push(format!("{kind} {other}"));
     }
     for (label, items) in groups {
         let mut label = label.to_string();

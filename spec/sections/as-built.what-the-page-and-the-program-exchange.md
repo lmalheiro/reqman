@@ -171,6 +171,7 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
       \+ key: String \\
       \+ stamp: String \\
       \+ html: String \\
+      \+ externals: Vec<External> \\
       \+ difference: Option<Difference> \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{draft}{doc.south west}{struct}{api}{Draft}

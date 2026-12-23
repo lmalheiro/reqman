@@ -9,6 +9,7 @@ coverage:
   - FRE-VIEW.FOLLOW-01: "Keep the graph with the reader: an artifact opened elsewhere shows on it too."
   - FRE-VIEW.ADDRESS-01: Give each view an address, so that a reader can go back to it, keep it, or send it to somebody.
   - FRE-VIEW.KEYS-01: Let a user go between artifacts with the keyboard alone.
+  - FRE-VIEW.EXTERNAL-01: Show the links of the file of external links beside the artifacts that they lead to or from.
 ---
 
 WHEN a human user selects an artifact in a place where a client names it, reqman shall display that artifact.

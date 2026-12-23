@@ -222,6 +222,13 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   base through them. `edits::altered` compares texts through `Renames`, so that the references that
   follow a rename alter nothing. A former key stays its artifact's (`model.former-taken`): look up a
   key that a user gives with `State::holder` or `State::current`, which know the former ones.
+- The predecessor's file of external links, `<job>-externals.csv` beside the main file, is a part of
+  the specification (FDS-INTEROP.EXTERNALS-01): the import keeps its text and rows in
+  `State::externals`, the checks take each row's ends as references and count a row toward the
+  obligations as a relationship of its kind from its source would, and the reader shows the rows
+  beside their artifacts. An edit rewrites it with `format::follow_externals`, which changes the
+  identifiers alone: a row from an artifact follows its new version, and one into it takes a new key
+  but keeps the version that it names, as a citation in code does.
 - Positions in texts are UTF-16 units in `reqman-api`, and bytes everywhere else.
 - The source of a drawing is its name between the page and the server, so it must come out the same
   from the files and from a draft: `convert::drawings` and the Markdown both take it from
@@ -323,10 +330,13 @@ These rules are easy to break:
   `\chapter` is skipped. It drops figures and keeps only `tabular`, `tabularx` and `xltabular`
   tables. For cross-references in prose, write `\hyperref[label]{words}`, not `Table~\ref{label}`:
   the HTML copy and the JSON export would print a raw `\ref` label.
-- The post-processor scans for implementation (IMP) markers. It walks `.rs` files under the
-  repository root (two levels above `docs/tools/`) and matches whole-line comments of the form
-  `// IMP-<SLUG>-NN: <relation> <TARGET-ID> [note]`. It adds those links to the rows from the
-  hand-written `docs/<job>-externals.csv`. Link URLs come from `REQMAN_SOURCE_URL`, a template with
+- The post-processor scans for implementation (IMP) markers as reqman's citation scan does
+  (`extract_imp_links`): every text file that git lists under the repository root (two levels above
+  `docs/tools/`), but the document's directory, the specification's (that of the shallowest
+  `reqman.toml`), any `.claude` directory and what that file's `[source] exclude` names. It matches
+  comments alone on their line behind `//`, `#`, `--`, `;` or `%`, of the form
+  `IMP-<SLUG>-NN: <relation> <TARGET-ID> [note]`, whose prefix is an implementation type. It adds
+  those links to the rows from the hand-written `docs/<job>-externals.csv`. Link URLs come from `REQMAN_SOURCE_URL`, a template with
   `{path}` and `{line}`, or `file` for local links. When it is unset, `source_template()` derives the
   template from the `origin` remote (GitHub or GitLab only) at `REQMAN_SOURCE_REF`, which defaults to
   the current branch. Otherwise it falls back to `file`.

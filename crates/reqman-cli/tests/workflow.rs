@@ -11,6 +11,7 @@
 // IMP-TEST.TRAVERSE-01: satisfy TC-IMPACT.TRAVERSE-02 partial: depths, chains and citations of the dependents reached
 // IMP-TEST.LATEX-01: satisfy TC-INTEROP.LATEX-03 partial: step 1 on this specification, through the copy in Markdown that the command writes; step 3 is a run of `reqman import --compare` after a build
 // IMP-TEST.RENAMECLI-01: satisfy TC-EDIT.RENAMES-01 partial: step 5, the stale reference of step 7, and the history, the context and the impact of step 8, through the commands
+// IMP-TEST.EXTERNALSCLI-01: satisfy TC-INTEROP.EXTERNALS-01 partial: step 5, the rows in the copy that `reqman import` writes; the core's tests count them from that copy
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -567,6 +568,8 @@ fn an_import_into_an_earlier_copy_takes_away_what_the_sources_no_longer_hold() {
     f.write("tex/main.tex", LATEX_MAIN);
     f.write("tex/needs.tex", LATEX_NEEDS);
     f.write("tex/search.tex", "\\section{Words}\nNothing yet.\n");
+    let externals = "Source_ID,Target_ID,Rel_Type,URL,Display\r\nNEED-KEEP-01,STD1,trace,https://example.org/std1,\"STD 1, on keeping\"\r\n";
+    f.write("tex/main-externals.csv", externals);
     let import = |force: bool| {
         let main = f.path("tex/main.tex").to_string_lossy().into_owned();
         let mut args = vec!["import", main.as_str(), "--out", "copy"];
@@ -581,6 +584,7 @@ fn an_import_into_an_earlier_copy_takes_away_what_the_sources_no_longer_hold() {
         assert!(f.path("copy").join(file).is_file(), "{file}: {}", first.stdout);
     }
     assert!(!first.stdout.contains("Removed"), "{}", first.stdout);
+    assert_eq!(f.read("copy/externals.csv"), externals, "the file of external links is copied byte for byte");
     // What no import writes stays, in the copy and in a type's directory.
     f.write("copy/notes.md", "Kept.\n");
     f.write("copy/artifacts/DES/notes.txt", "Kept.\n");
@@ -589,15 +593,16 @@ fn an_import_into_an_earlier_copy_takes_away_what_the_sources_no_longer_hold() {
 
     f.write("tex/needs.tex", LATEX_NEEDS_AFTER);
     f.write("tex/main.tex", &LATEX_MAIN.replace("\\chapter{Search}\n\\input{search}\n", ""));
+    std::fs::remove_file(f.path("tex/main-externals.csv")).unwrap();
     let again = import(true);
     assert_eq!(again.code, 0, "{}{}", again.stdout, again.stderr);
     assert_has(
         &again,
-        "Removed what the sources no longer hold: artifacts/NEED/FIND.md, artifacts/NEED/KEEP.md, sections/search.md, \
-         sections/search.words.md.",
+        "Removed what the sources no longer hold: artifacts/NEED/FIND.md, artifacts/NEED/KEEP.md, externals.csv, \
+         sections/search.md, sections/search.words.md.",
     );
     let copy = f.path("copy");
-    for gone in ["artifacts/NEED/KEEP.md", "artifacts/NEED/FIND.md", "sections/search.md", "sections/search.words.md"] {
+    for gone in ["artifacts/NEED/KEEP.md", "artifacts/NEED/FIND.md", "externals.csv", "sections/search.md", "sections/search.words.md"] {
         assert!(!copy.join(gone).exists(), "{gone} is left");
     }
     assert!(f.read("copy/artifacts/NEED/HOLD.md").contains("formerly:\n  - NEED-KEEP\n"));

@@ -9,6 +9,7 @@
 // IMP-CORE.CHECK-01: satisfy FDS-CHECK.PIPELINE-02 partial: steps 2 to 6 on a state read from a working copy or a revision; the service's jobs are left for later
 // IMP-CORE.DIAGNOSTIC-01: satisfy SDS-CHECK.DIAGNOSTIC-01 diagnostics with rule, blocking, place, words, related places and fingerprint; the report in JSON and SARIF 2.1.0
 // IMP-CORE.FORMERCHECK-01: satisfy FDS-EDIT.RENAME-01 partial: step 6, the breaches of renames and former keys
+// IMP-CORE.EXTERNALCHECK-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: steps 2 and 3, the rows checked and counted toward the obligations
 
 use crate::cite::{CiteKind, Citation};
 use crate::format;
@@ -30,8 +31,9 @@ pub enum Place {
     Artifact { id: String, file: String },
     /// A narrative section, with its file.
     Section { name: String, file: String },
-    /// Another file of the specification, relative to its directory.
-    SpecFile { file: String },
+    /// Another file of the specification, relative to its directory, with
+    /// the line, if it has lines.
+    SpecFile { file: String, line: Option<u32> },
     /// A file of the governed system's repository, relative to its root.
     File { file: String, line: Option<u32> },
     /// The project as a whole.
@@ -55,7 +57,7 @@ impl Place {
                 Err(_) => id.clone(),
             },
             Place::Section { name, .. } => format!("section {name}"),
-            Place::SpecFile { file } | Place::File { file, .. } => file.clone(),
+            Place::SpecFile { file, .. } | Place::File { file, .. } => file.clone(),
             Place::Project => "project".to_string(),
         }
     }
@@ -64,8 +66,8 @@ impl Place {
         match self {
             Place::Artifact { id, file } => format!("{id} ({file})"),
             Place::Section { name, file } => format!("section {name} ({file})"),
-            Place::SpecFile { file } => file.clone(),
-            Place::File { file, line: Some(l) } => format!("{file}:{l}"),
+            Place::SpecFile { file, line: None } => file.clone(),
+            Place::SpecFile { file, line: Some(l) } | Place::File { file, line: Some(l) } => format!("{file}:{l}"),
             Place::File { file, line: None } => file.clone(),
             Place::Project => "the project".to_string(),
         }
@@ -250,6 +252,22 @@ pub fn obligation_met(
                     return true;
                 }
             }
+        }
+    }
+    // A row of the file of external links counts as a relationship of its
+    // kind from its source would (FDS-INTEROP.EXTERNALS-01).
+    for row in state.externals.iter().flat_map(|e| &e.rows) {
+        if RelKind::parse(row.kind.trim()) != Some(kind) || state.external_end(&row.target).as_ref() != Some(&a.id) {
+            continue;
+        }
+        let source = row.source.trim();
+        let named = match &ob.target {
+            ObTarget::Type(prefix) => source.split('-').next() == Some(prefix.as_str()),
+            ObTarget::Artifact(id) => source == id.to_string(),
+        };
+        let alive = state.external_end(source).is_none_or(|s| state.get_ident(&s).is_some_and(|s| !s.is_deprecated()));
+        if named && alive {
+            return true;
         }
     }
     false
@@ -689,6 +707,55 @@ pub fn check(input: &Input) -> Report {
         }
     }
 
+    // The file of external links (FDS-INTEROP.EXTERNALS-01).
+    if let Some(externals) = &st.externals {
+        let at = |line: u32| Place::SpecFile { file: format::EXTERNALS_FILE.to_string(), line: Some(line) };
+        for (line, message) in &externals.broken {
+            ds.extend(Diagnostic::new(p, "format.schema", at(*line), message.clone(), message.clone()));
+        }
+        for row in &externals.rows {
+            let place = at(row.line);
+            let shown = format!("`{}` {} `{}`", row.source.trim(), row.kind.trim(), row.target.trim());
+            if RelKind::parse(row.kind.trim()).is_none() {
+                ds.extend(Diagnostic::new(
+                    p,
+                    "format.schema",
+                    place.clone(),
+                    row.kind.trim().to_string(),
+                    format!("the external link {shown}: the model has no such kind of relationship"),
+                ));
+            }
+            let ends: Vec<Ident> = [&row.source, &row.target].into_iter().filter_map(|e| st.external_end(e)).collect();
+            if ends.is_empty() {
+                // An identifier of a type that the project does not declare
+                // tells why, such as a type renamed since.
+                let strangers: Vec<String> = [&row.source, &row.target]
+                    .into_iter()
+                    .filter_map(|e| Ident::parse(e.trim()).ok())
+                    .filter(|i| !p.declares(&i.key.prefix))
+                    .map(|i| i.key.prefix)
+                    .collect();
+                let why = match strangers.as_slice() {
+                    [] => String::new(),
+                    [one] => format!(": the project declares no type {one}"),
+                    [one, other] if one == other => format!(": the project declares no type {one}"),
+                    [one, other] => format!(": the project declares neither the type {one} nor {other}"),
+                    _ => String::new(),
+                };
+                ds.extend(Diagnostic::new(
+                    p,
+                    "format.schema",
+                    place.clone(),
+                    format!("{} {}", row.source.trim(), row.target.trim()),
+                    format!("the external link {shown} names no artifact at either end{why}"),
+                ));
+            }
+            for id in &ends {
+                reference_checks(&mut ds, &place, id, "an external link names");
+            }
+        }
+    }
+
     for cycle in derivation_cycles(st) {
         if let Some(a) = st.get(&cycle[0]) {
             let mut d = Diagnostic::new(
@@ -891,7 +958,7 @@ pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnosti
             let place = match head.get(&new_key) {
                 Some(a) if a.formerly.contains(&old_key) => continue,
                 Some(a) => Place::artifact(a),
-                None => Place::SpecFile { file: new.clone() },
+                None => Place::SpecFile { file: new.clone(), line: None },
             };
             ds.extend(Diagnostic::new(
                 p,
@@ -906,7 +973,7 @@ pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnosti
         ds.extend(Diagnostic::new(
             p,
             "records.only-added",
-            Place::SpecFile { file: path.clone() },
+            Place::SpecFile { file: path.clone(), line: None },
             path.clone(),
             "the change alters or removes a record",
         ));
@@ -917,7 +984,7 @@ pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnosti
                 ds.extend(Diagnostic::new(
                     p,
                     "conflict.human",
-                    Place::SpecFile { file: path.clone() },
+                    Place::SpecFile { file: path.clone(), line: None },
                     path.clone(),
                     format!("the change, co-authored by the agent {agent}, adds a {kind} of a conflict"),
                 ));
@@ -1050,7 +1117,7 @@ pub fn to_sarif(diagnostics: &[Diagnostic], spec_dir: &str, version: &str) -> se
             let (uri, line, logical) = match &d.place {
                 Place::Artifact { id, file } => (join(file), None, Some(id.clone())),
                 Place::Section { file, .. } => (join(file), None, None),
-                Place::SpecFile { file } => (join(file), None, None),
+                Place::SpecFile { file, line } => (join(file), *line, None),
                 Place::File { file, line } => (file.clone(), *line, None),
                 Place::Project => (join(format::PROJECT_FILE), None, None),
             };

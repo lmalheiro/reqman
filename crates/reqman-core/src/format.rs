@@ -14,14 +14,21 @@
 // IMP-CORE.FORMAT-01: satisfy SDS-INTEROP.LAYOUT-03 partial: records/KIND/ID.yaml, read and written; the LaTeX is read and rewritten by the crate reqman-import
 // IMP-CORE.PROJECTFILE-01: satisfy SDS-INTEROP.PROJECTFILE-02 partial: the project, type, rules, rules.roles, source and agents tables, each with its defaults
 // IMP-CORE.FORMERLY-01: satisfy FDS-EDIT.RENAME-01 partial: step 1, the list formerly of the front matter
+// IMP-CORE.EXTERNALS-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: step 1, the reading of the file, and step 5, its rows following an edit, byte for byte
 
 use crate::ident::{Ident, Key};
 use crate::model::{
-    Artifact, ObTarget, Obligation, Placement, Project, RelKind, Relationship, Section, Status,
+    Artifact, External, Externals, ObTarget, Obligation, Placement, Project, RelKind, Relationship, Section,
+    Status,
 };
 use serde::Deserialize;
+use std::ops::Range;
 
 pub const PROJECT_FILE: &str = "reqman.toml";
+
+/// The file of external links, beside the project file
+/// (FDS-INTEROP.EXTERNALS-01).
+pub const EXTERNALS_FILE: &str = "externals.csv";
 
 /// What a file of a specification is, by its path.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,6 +37,7 @@ pub enum FileKind {
     Artifact(Key),
     Section(String),
     Record { kind: String, id: String },
+    Externals,
     Other,
 }
 
@@ -49,6 +57,9 @@ pub fn record_path(kind: &str, id: &str) -> String {
 pub fn classify(path: &str) -> FileKind {
     if path == PROJECT_FILE {
         return FileKind::Project;
+    }
+    if path == EXTERNALS_FILE {
+        return FileKind::Externals;
     }
     let parts: Vec<&str> = path.split('/').collect();
     match parts.as_slice() {
@@ -561,6 +572,161 @@ pub fn placements(section: &Section) -> Vec<Placement> {
     }
     out
 }
+
+// ── The file of external links ─────────────────────────────────────────────
+
+/// A field of a file of comma-separated values: its value, and the bytes that
+/// write it.
+struct Field {
+    value: String,
+    span: Range<usize>,
+}
+
+/// The rows of a file of comma-separated values, as RFC 4180 writes them and
+/// as Python's module `csv` reads them, each with the line on which it starts.
+/// A blank line is no row. The line of a quoted field that does not close
+/// comes second.
+fn csv_rows(text: &str) -> (Vec<(u32, Vec<Field>)>, Option<u32>) {
+    let mut rows = Vec::new();
+    let mut chars = text.char_indices().peekable();
+    chars.next_if(|&(_, c)| c == '\u{feff}');
+    let mut line = 1;
+    while chars.peek().is_some() {
+        let first = line;
+        let mut row = Vec::new();
+        loop {
+            let start = chars.peek().map_or(text.len(), |&(i, _)| i);
+            let opened = line;
+            let mut quoted = chars.next_if(|&(_, c)| c == '"').is_some();
+            let mut value = String::new();
+            let (end, last) = loop {
+                match chars.next() {
+                    None if quoted => return (rows, Some(opened)),
+                    None => break (text.len(), true),
+                    Some((_, '"')) if quoted => {
+                        if chars.next_if(|&(_, c)| c == '"').is_some() {
+                            value.push('"');
+                        } else {
+                            quoted = false;
+                        }
+                    }
+                    Some((i, ',')) if !quoted => break (i, false),
+                    Some((i, '\r')) if !quoted && chars.next_if(|&(_, c)| c == '\n').is_some() => {
+                        line += 1;
+                        break (i, true);
+                    }
+                    Some((i, '\n')) if !quoted => {
+                        line += 1;
+                        break (i, true);
+                    }
+                    Some((_, c)) => {
+                        line += u32::from(c == '\n');
+                        value.push(c);
+                    }
+                }
+            };
+            row.push(Field { value, span: start..end });
+            if last {
+                break;
+            }
+        }
+        if !matches!(row.as_slice(), [only] if only.span.is_empty()) {
+            rows.push((first, row));
+        }
+    }
+    (rows, None)
+}
+
+/// The columns of the file of external links, as the predecessor's file names
+/// them: the two ends, the kind, the address and the words.
+const EXTERNAL_COLUMNS: [&str; 5] = ["Source_ID", "Target_ID", "Rel_Type", "URL", "Display"];
+
+/// Where each column of the file of external links stands, by the names of
+/// its first row.
+fn external_columns(header: &[Field]) -> [Option<usize>; 5] {
+    EXTERNAL_COLUMNS.map(|name| header.iter().position(|f| f.value.trim() == name))
+}
+
+/// Reads the file of external links. Its first row names the columns; the two
+/// ends and the kind are required, and the address and the words may be
+/// missing. What breaks the format stays in `broken`, and the rest is read.
+pub fn parse_externals(text: &str) -> Externals {
+    let (rows, open) = csv_rows(text);
+    let mut out = Externals { text: text.to_string(), ..Externals::default() };
+    if let Some(line) = open {
+        out.broken.push((line, "a quoted field does not close".to_string()));
+    }
+    let mut rows = rows.into_iter();
+    let Some((line, header)) = rows.next() else {
+        return out;
+    };
+    let columns = external_columns(&header);
+    let lacking: Vec<&str> = (0..3).filter(|&i| columns[i].is_none()).map(|i| EXTERNAL_COLUMNS[i]).collect();
+    if !lacking.is_empty() {
+        let s = if lacking.len() > 1 { "s" } else { "" };
+        out.broken.push((line, format!("the first row names no column{s} {}", lacking.join(", "))));
+        return out;
+    }
+    for (line, row) in rows {
+        let cell = |i: usize| columns[i].and_then(|c| row.get(c)).map(|f| f.value.clone()).unwrap_or_default();
+        out.rows.push(External {
+            source: cell(0),
+            target: cell(1),
+            kind: cell(2),
+            address: cell(3),
+            words: cell(4),
+            line,
+        });
+    }
+    out
+}
+
+/// An end of a row of the file of external links.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum End {
+    Source,
+    Target,
+}
+
+/// The file of external links with each identifier at an end of a row that
+/// `successor` knows replaced by the one it gives, and how many were. All the
+/// rest keeps its bytes.
+pub fn follow_externals(text: &str, successor: &dyn Fn(End, &Ident) -> Option<Ident>) -> (String, usize) {
+    let (rows, _) = csv_rows(text);
+    let mut rows = rows.into_iter();
+    let Some((_, header)) = rows.next() else {
+        return (text.to_string(), 0);
+    };
+    let columns = external_columns(&header);
+    let mut changes: Vec<(Range<usize>, String)> = Vec::new();
+    for (_, row) in rows {
+        for (end, column) in [(End::Source, columns[0]), (End::Target, columns[1])] {
+            let Some(field) = column.and_then(|c| row.get(c)) else {
+                continue;
+            };
+            let named = field.value.trim();
+            let (Ok(id), Some(at)) = (Ident::parse(named), text[field.span.clone()].find(named)) else {
+                continue;
+            };
+            if let Some(to) = successor(end, &id) {
+                let start = field.span.start + at;
+                changes.push((start..start + named.len(), to.to_string()));
+            }
+        }
+    }
+    changes.sort_by_key(|(r, _)| r.start);
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0;
+    for (range, to) in &changes {
+        out.push_str(&text[last..range.start]);
+        out.push_str(to);
+        last = range.end;
+    }
+    out.push_str(&text[last..]);
+    (out, changes.len())
+}
+
+// ── The project file ────────────────────────────────────────────────────────
 
 /// Parses the project file. A mistake is told with the line that holds it.
 pub fn parse_project(text: &str) -> Result<Project, String> {

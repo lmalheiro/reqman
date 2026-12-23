@@ -323,8 +323,30 @@ pub struct Document {
     pub stamp: String,
     pub html: String,
     pub citations: Vec<Citation>,
+    /// The rows of the file of external links that lead to the artifact or
+    /// from it (FRE-VIEW.EXTERNAL-01).
+    #[serde(default)]
+    pub externals: Vec<External>,
     /// The title and the body against those of the base, where they differ.
     pub difference: Option<Difference>,
+}
+
+/// A row of the specification's file of external links, seen from an
+/// artifact at one of its ends.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct External {
+    /// What the row says of the artifact, such as "traces to" or "satisfied
+    /// by", or else the kind that the row writes.
+    pub kind: String,
+    /// The words that show the other end, or else what the row names it.
+    pub other: String,
+    /// The address of a web page or a mail address that `other` leads to, if
+    /// the row gives one.
+    pub address: Option<String>,
+    /// The file of external links, relative to the root, and the row's line
+    /// there.
+    pub file: String,
+    pub line: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -3201,6 +3201,55 @@ The command \texttt{reqman import} takes over a specification written with
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FDS-INTEROP.EXTERNALS-01}[draft][functionalRequirement]{Links outside the repository}
+reqman takes the file of external links as a part of the specification
+(\reqref{SDS-INTEROP.LAYOUT-03}): each of its rows is a link between an
+artifact and what the repository does not hold, such as a standard or code
+kept elsewhere.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Reading: with the LaTeX sources (\reqref{FDS-INTEROP.READ-01}), read
+    \texttt{NAME-externals.csv} beside the main file, if there is one. Its
+    first line names the columns \texttt{Source\_ID}, \texttt{Target\_ID},
+    \texttt{Rel\_Type}, \texttt{URL} and \texttt{Display}, as the
+    predecessor's file does. Each further row is a link from its source to its
+    target, of its kind, with the address and the words of its other end.
+  \item Checking: an end that is an identifier of a type that the project
+    declares, other than an implementation type, names an artifact, and is
+    checked as a reference is (\reqref{FRE-MODEL.DANGLING-02},
+    \reqref{FRE-INTEROP.EXTVERSION-02}). A row whose kind is no relationship
+    kind of the model, or neither of whose ends names an artifact, breaks the
+    format of the file.
+  \item Counting: a row that leads to an artifact at its current version
+    meets the obligations of the artifact that a relationship of its kind
+    from its source would meet (\reqref{FRE-MODEL.MET-01}).
+  \item Showing: a client displays each row beside the artifact that it
+    leads to or from, with its kind, the other end's words and, for a web
+    page or a mail address, a link to it (\reqref{FRE-VIEW.EXTERNAL-01}).
+  \item Following: when an edit renames an artifact, the rows that name it
+    take its new key (\reqref{FRE-EDIT.RENAMEREFS-01}). When the artifact
+    takes a new version, the rows that lead from it follow it, and those that
+    lead to it keep the version that they name, as a citation in the code does
+    (\reqref{FRE-CODE.CITEFIX-02}), until whoever keeps the row confirms that
+    what it links still holds.
+  \item Copying: \texttt{reqman import} writes the rows into its copy in
+    Markdown, as \texttt{externals.csv} beside the project file, where the
+    commands read them (\reqref{FDS-INTEROP.IMPORT-03}).
+\end{enumerate}
+
+\textbf{Invariants:} the rows keep their order and their bytes, but for the
+identifiers that an edit moves.
+
+\satisfy{ADR-INTEROP.IMPORT-03}
+\satisfy{ADR-VIEW.WORKSPACE-01}
+\trace{SDS-INTEROP.LAYOUT-03}
+\trace{FDS-INTEROP.READ-01}
+\trace{FDS-INTEROP.IMPORT-03}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{FDS-INTEROP.REQIF-02}[draft][functionalRequirement]{Exchanging ReqIF files}
 reqman writes and reads files in ReqIF 1.2
 (\reqref{ADR-INTEROP.EXCHANGE-02}).

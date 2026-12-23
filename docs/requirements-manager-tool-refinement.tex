@@ -3169,6 +3169,25 @@ cannot use a pointer.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FRE-VIEW.EXTERNAL-01}[draft][functionalRequirement]{Links outside shown}
+WHILE a client displays an artifact, the client shall display each link of
+the specification's file of external links that leads to the artifact or
+from it, with the kind of the link and the words that the file gives the
+other end.
+
+Where the file gives the other end the address of a web page or a mail
+address, those words lead there.
+
+\emph{Rationale:} the file of external links holds what the repository does
+not: the standards that an artifact follows, and code kept elsewhere that
+satisfies it (\reqref{FRE-INTEROP.IMPORTLINKS-01}). A reader who sees an
+obligation met by such a link looks for the link beside the artifact.
+
+\deriveReqt{HLR-VIEW.NAVIGATE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{FRE-VIEW.OUTLINE-01}[draft][functionalRequirement]{Outline of the document}
 reqman shall display in a client the outline of a specification: the titles
 of its narrative sections, nested and ordered as in its document, each

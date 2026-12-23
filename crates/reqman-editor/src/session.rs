@@ -13,6 +13,7 @@
 // IMP-EDITOR.UNDO-01: satisfy FDS-EDIT.KEEP-01 the undoing, its failures and its invariants; the keeping is in store.rs of reqman-ui
 // IMP-EDITOR.NOTICE-01: satisfy FDS-INTEROP.NOTICE-01 the files compared and read again; store.rs of reqman-ui asks every two seconds, and loads the index again
 // IMP-EDITOR.RENAME-01: satisfy FDS-EDIT.RENAME-01 partial: steps 2 and 3, a new key checked, then written with its record and the references that follow it
+// IMP-EDITOR.EXTERNALS-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: steps 4 and 5 in the editor, the rows beside the artifact and the rows that follow an edit; the page shows them
 
 use crate::overview::Overview;
 use crate::problems::{self, Placed};
@@ -23,7 +24,7 @@ use reqman_core::cite::Citation;
 use reqman_core::ident::{Ident, Key, without_versions};
 use reqman_core::marks::{self, AlterationKind};
 use reqman_core::model::{
-    AgentsConfig, Artifact, ObTarget, Placement, RelKind, Role, RulesConfig, SourceConfig, Status,
+    AgentsConfig, Artifact, External, ObTarget, Placement, RelKind, Role, RulesConfig, SourceConfig, Status,
 };
 use reqman_core::{State, edits, format, render};
 use reqman_git::Repo;
@@ -464,6 +465,8 @@ impl Session {
     fn watched(&self) -> Vec<PathBuf> {
         let mut out: Vec<PathBuf> = self.now.files.keys().map(|f| self.root.join(f)).collect();
         out.push(self.config.file.clone());
+        // The file of external links, also before there is one.
+        out.push(self.root.join(reqman_import::externals_file(&self.main)));
         if self.repo.is_some() {
             let logs = self.root.join(".git/logs");
             out.push(logs.join("HEAD"));
@@ -504,6 +507,14 @@ impl Session {
         if let Some(base) = &self.base {
             out.extend(check::compare(&base.state, state, &Default::default()));
         }
+        // The file of external links lies beside the main file.
+        for d in &mut out {
+            if let Place::SpecFile { file, .. } = &mut d.place
+                && file == format::EXTERNALS_FILE
+            {
+                *file = reqman_import::externals_file(&self.main);
+            }
+        }
         out
     }
 
@@ -515,7 +526,7 @@ impl Session {
         unknown
             .filter_map(|prefix| {
                 let message = format!("gives a role to the type {prefix}, which {} does not declare", self.main);
-                let place = Place::SpecFile { file: file.clone() };
+                let place = Place::SpecFile { file: file.clone(), line: None };
                 Diagnostic::new(&state.project, "format.schema", place, prefix, message)
             })
             .collect()
@@ -817,6 +828,11 @@ impl Session {
             stamp: stamp(&self.now.files[path][found.span.clone()]),
             html: text::html(&a.body, &Home::Artifact(key.clone()), &self.now.imported),
             citations: self.now.citations.iter().filter(|c| c.cited.key == key).map(citation).collect(),
+            externals: st
+                .externals_of(&key)
+                .into_iter()
+                .map(|(row, into)| external(row, into, &reqman_import::externals_file(&self.main)))
+                .collect(),
             difference: before.filter(|(b, renames)| edits::altered(b, a, renames)).map(|(b, _)| api::Difference {
                 from: b.id.to_string(),
                 html: problems::difference(&words(b), &words(a)),
@@ -1170,9 +1186,24 @@ impl Session {
                 let stale = renamed && id.key == current.key && id.version < current.version;
                 (*id == current || id.to_string() == parts.id || stale).then(|| ident.clone())
             };
+            // A row of the file of external links that leads to the artifact
+            // takes its new key alone, and keeps the version that it names
+            // (FDS-INTEROP.EXTERNALS-01).
+            let externals = reqman_import::externals_file(&self.main);
+            let row = |end: format::End, id: &Ident| {
+                let to = successor(id)?;
+                match end {
+                    format::End::Source => Some(to),
+                    format::End::Target => Some(to.key.with_version(id.version)).filter(|to| to != id),
+                }
+            };
             for (path, text) in &self.now.files {
                 let text = files.get(path).unwrap_or(text);
-                let (renamed, n) = source::rename(text, &successor);
+                let (renamed, n) = if *path == externals {
+                    format::follow_externals(text, &row)
+                } else {
+                    source::rename(text, &successor)
+                };
                 if renamed != *text {
                     // The artifact's own identifier is no reference.
                     let n = n - usize::from(*path == home);
@@ -1459,6 +1490,26 @@ fn citation(c: &Citation) -> api::Citation {
         cited: c.cited.to_string(),
         marker: c.marker.as_ref().map(|m| format!("{} {}", m.id, m.rel.outgoing_label())),
         note: c.marker.as_ref().and_then(|m| m.note.clone()),
+    }
+}
+
+/// A row of the file of external links, seen from the artifact at one of its
+/// ends (FRE-VIEW.EXTERNAL-01). Only the address of a web page or a mail
+/// address becomes a link.
+fn external(row: &External, into: bool, file: &str) -> api::External {
+    let kind = match RelKind::parse(row.kind.trim()) {
+        Some(k) if into => k.incoming_label().to_string(),
+        Some(k) => k.outgoing_label().to_string(),
+        None => row.kind.trim().to_string(),
+    };
+    let address = row.address.trim();
+    let followed = ["https://", "http://", "mailto:"].iter().any(|s| address.to_ascii_lowercase().starts_with(s));
+    api::External {
+        kind,
+        other: row.other_end(into).to_string(),
+        address: followed.then(|| address.to_string()),
+        file: file.to_string(),
+        line: row.line,
     }
 }
 
