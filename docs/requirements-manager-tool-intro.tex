@@ -447,4 +447,9 @@ Each can be reversed.
     and the filters of relationship kinds and of marks stay as they were.
     The other types come back as they went: one by one, or all at once with
     the rest of the filters (\reqref{FRE-VIEW.ONETYPE-01}).
+  \item On a workstation, the changes are counted from the main line as
+    fetched from the origin, where there is a copy of it: commits made on the
+    repository's own main line and not pushed yet count among the changes,
+    since a change set is accepted only once it reaches the origin
+    (\reqref{ADR-ARCH.STORAGE-03}, \reqref{FDS-VIEW.CHANGEBASE-01}).
 \end{itemize}

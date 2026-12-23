@@ -10,6 +10,7 @@
 // IMP-TEST.PDF-01: satisfy TC-VIEW.PDF-01 partial: steps 1 to 5, on what the session says; the requests of steps 1 to 3 are in server.rs, step 6 is in shared.rs, and step 7, in the browser, has no automatic test yet
 // IMP-TEST.RENAMED-01: satisfy TC-EDIT.RENAMES-01 partial: steps 1 to 4, and the refusals of step 6, on what the session answers and writes
 // IMP-TEST.RENAMEFLOW-01: satisfy TC-EDIT.RENAME-01 partial: steps 1, 2 and 5 to 7, on what the session answers and writes; step 3 is in route.rs of reqman-ui, and step 4 and the page itself have no automatic test yet
+// IMP-TEST.CHANGEBASEEDIT-01: satisfy TC-VIEW.CHANGEBASE-01 partial: steps 1, 2, 4 and 5, on what the session finds; step 3 with a local main line for the origin's, and the page's words are in marks.rs of reqman-ui
 // IMP-TEST.EXTERNALSEDIT-01: satisfy TC-INTEROP.EXTERNALS-01 partial: steps 1 to 4, on what the session answers and writes; the page itself has no automatic test yet
 
 mod common;
@@ -38,7 +39,7 @@ fn the_index_holds_the_specification() {
     let spec = s.spec();
     assert_eq!(spec.main, "doc/main.tex");
     assert_eq!(spec.title, "Fixture Specification");
-    assert!(spec.base.as_deref().unwrap().starts_with("main at "));
+    assert!(spec.base.as_ref().unwrap().label().starts_with("main at "));
     let keys: Vec<&str> = spec.artifacts.iter().map(|a| a.key.as_str()).collect();
     assert_eq!(keys, ["NEED-STORE.KEEP", "NEED-FIND.WORD", "DES-STORE.FILE", "CHK-STORE.FILE"]);
     let sections: Vec<(&str, usize, bool)> =
@@ -210,7 +211,7 @@ fn versions_count_from_the_main_line_whatever_its_name() {
         f.git(&["commit", "-q", "-a", "-m", "Alter it"]);
         // Altered again before the branch is merged: the same version still.
         assert_eq!([first, id(&mut s, " Faster.")], [expected, expected]);
-        assert!(s.spec().base.is_some_and(|b| b.starts_with(base)), "{:?}", s.spec().base);
+        assert!(s.spec().base.is_some_and(|b| b.label().starts_with(base)), "{:?}", s.spec().base);
         f.git(&["commit", "-q", "-a", "-m", "Alter it again"]);
     };
     f.git(&["branch", "-m", "master"]);
@@ -224,6 +225,39 @@ fn versions_count_from_the_main_line_whatever_its_name() {
     );
     f.git(&["branch", "trunk"]);
     versions("NEED-FIND.WORD-03", "trunk at ");
+}
+
+#[test]
+fn the_page_is_told_what_is_compared_with_what() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let base = |s: &Session| s.spec().base.expect("a base");
+    let start = base(&s);
+    let said = |b: &api::Base| (b.line.clone(), b.branch.clone(), b.ahead, b.behind);
+    assert_eq!(said(&start), (Some("main".into()), Some("main".into()), 0, 0));
+    assert_eq!(start.at, start.head, "on the main line, the base is the commit checked out");
+
+    f.git(&["switch", "-q", "-c", "work"]);
+    f.git(&["commit", "-q", "--allow-empty", "-m", "Work"]);
+    let before = s.revision();
+    assert!(s.refresh() && s.revision() > before, "a commit alone is news");
+    let work = base(&s);
+    assert_eq!(said(&work), (Some("main".into()), Some("work".into()), 1, 0));
+    assert_eq!(work.at, start.at);
+    assert_ne!(work.head, start.head);
+
+    f.git(&["switch", "-q", "main"]);
+    f.git(&["commit", "-q", "--allow-empty", "-m", "Elsewhere"]);
+    f.git(&["switch", "-q", "work"]);
+    assert!(s.refresh());
+    assert_eq!((base(&s).at, said(&base(&s))), (start.at.clone(), (Some("main".into()), Some("work".into()), 1, 1)));
+
+    f.git(&["switch", "-q", "--detach"]);
+    assert!(s.refresh());
+    assert_eq!((base(&s).branch, base(&s).head), (None, work.head.clone()));
+
+    std::fs::remove_dir_all(f.path().join(".git")).unwrap();
+    assert_eq!(f.open().spec().base, None, "nothing to compare with");
 }
 
 #[test]

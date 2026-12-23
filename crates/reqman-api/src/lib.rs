@@ -25,7 +25,7 @@ pub struct Spec {
     pub user: Option<User>,
     /// What versions and changes are counted from, if there is an earlier
     /// state.
-    pub base: Option<String>,
+    pub base: Option<Base>,
     /// Why the files as they are now cannot be read, if they cannot. The
     /// index then shows the last ones that could.
     pub trouble: Option<String>,
@@ -57,6 +57,42 @@ pub struct Now {
     pub revision: u64,
     pub user: Option<User>,
     pub pdf: Option<Pdf>,
+}
+
+/// The two states that the changes are the differences between: the main
+/// line where the work at hand left it, and the files as they stand.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Base {
+    /// The branch that holds the main line, such as `origin/main`. Without
+    /// one, the base is the commit checked out.
+    pub line: Option<String>,
+    /// The base: the last commit that the main line and the work share,
+    /// abbreviated.
+    pub at: String,
+    /// The branch checked out, if one is.
+    pub branch: Option<String>,
+    /// The commit checked out, abbreviated.
+    pub head: String,
+    /// The commits of the work since the base.
+    pub ahead: usize,
+    /// The commits of the main line since the base, which the comparison
+    /// leaves out.
+    pub behind: usize,
+}
+
+impl Base {
+    /// The base in words, such as “origin/main at 1a2b3c4”.
+    pub fn label(&self) -> String {
+        match &self.line {
+            Some(line) => format!("{line} at {}", self.at),
+            None => format!("the commit {}", self.at),
+        }
+    }
+
+    /// The work: the branch checked out, or else its commit.
+    pub fn work(&self) -> String {
+        self.branch.clone().unwrap_or_else(|| format!("the commit {}", self.head))
+    }
 }
 
 /// The PDF that LaTeX made of a specification. The editor makes none.

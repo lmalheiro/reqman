@@ -236,7 +236,7 @@ title: The Editor's Program
 
 *Figure: States: a person, as a shared editor knows them.*
 
-**The open specification.** [A `Session`](as-built.the-editor-s-program.md) holds the sources as they were read last, with what they say (`Sources`), the project file (`Config`), and the state of the main line that the working copy started from (`Base`), from which the next versions are counted. An edit that is applied but not written yet is an `Applied`; one that is written becomes a `Step`, which can be undone until the program ends.
+**The open specification.** [A `Session`](as-built.the-editor-s-program.md) holds the sources as they were read last, with what they say (`Sources`), the project file (`Config`), and the state of the main line that the working copy started from (`Base`), from which the next versions are counted, with what the page says of it. An edit that is applied but not written yet is an `Applied`; one that is written becomes a `Step`, which can be undone until the program ends.
 
 ```latex
 \begin{figure}[H]
@@ -297,7 +297,7 @@ title: The Editor's Program
       \- import(main, read) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{base}{config.south west}{struct}{editor::session}{Base}
-      \- label: String \\
+      \- shown: Base \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{step}{base.south west}{struct}{editor::session}{Step}
       \- by: Option<String> \\

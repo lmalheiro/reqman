@@ -18,6 +18,8 @@ These test cases verify the graph views, from the graph of domains down to one a
 
 [TC-VIEW.FILTER-03](../artifacts/TC/VIEW.FILTER.md)
 
+[TC-VIEW.CHANGEBASE-01](../artifacts/TC/VIEW.CHANGEBASE.md)
+
 [TC-VIEW.DOMAINS-01](../artifacts/TC/VIEW.DOMAINS.md)
 
 [TC-VIEW.WORKSPACE-01](../artifacts/TC/VIEW.WORKSPACE.md)

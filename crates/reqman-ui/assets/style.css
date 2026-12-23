@@ -223,6 +223,10 @@ kbd {
 .sheet.right { left: auto; right: 0; }
 .sheet h4 { padding: 7px 8px 3px; }
 .account .note { padding: 0 8px 7px; }
+.compared > summary { gap: 5px; max-width: 34ch; }
+.compared > summary .quiet { color: var(--ink-3); font-weight: 400; }
+.compared .sheet { width: 330px; }
+.compared .note { padding: 0 8px 6px; }
 .card-menu { position: fixed; z-index: 40; top: auto; left: auto; max-height: none; }
 .card-menu .icon { color: var(--ink-3); }
 .card-menu .swatch { margin: 0 3.5px; }
@@ -680,6 +684,8 @@ textarea.field { display: block; resize: none; line-height: 1.5; overflow: hidde
   .parts .tab[aria-current="page"] { background: var(--chosen); box-shadow: none; }
   .head .sheet { left: auto; right: 0; }
   .head h2 + .line, .head .actions { gap: 6px; }
+  /* Under the bar, across the window, wherever the button lies. */
+  .compared .sheet { position: fixed; top: 52px; left: 8px; right: 8px; width: auto; }
   .notices { bottom: 60px; }
 }
 /* Phones: the names of sections and artifacts need the whole line. */

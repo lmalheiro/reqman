@@ -2,7 +2,7 @@
 title: What the Page and the Program Exchange
 ---
 
-The types of `reqman-api` are what the two say to each other, as JSON. Only the PDF goes to the page as the file that it is. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed. Both name the `Pdf`, since that comes, grows old and goes without a new revision.
+The types of `reqman-api` are what the two say to each other, as JSON. Only the PDF goes to the page as the file that it is. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed. Both name the `Pdf`, since that comes, grows old and goes without a new revision. The `Base` of the specification names the two sides of the changes: the main line at the commit where the work left it, and the branch or the commit checked out, with the commits of each since then.
 
 ```latex
 \begin{figure}[H]
@@ -13,7 +13,7 @@ The types of `reqman-api` are what the two say to each other, as JSON. Only the 
       \+ title: String \\
       \+ main: String \\
       \+ root: String \\
-      \+ base: Option<String> \\
+      \+ base: Option<Base> \\
       \+ trouble: Option<String> \\
       \+ statuses: Vec<String> \\
       \+ stereotypes: Vec<String> \\
@@ -88,6 +88,17 @@ The types of `reqman-api` are what the two say to each other, as JSON. Only the 
       \+ of\_type: bool \\
       \+ note: Option<String> \\
       \+ met: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{base}{ob.south west}{struct}{api}{Base}
+      \+ line: Option<String> \\
+      \+ at: String \\
+      \+ branch: Option<String> \\
+      \+ head: String \\
+      \+ ahead: usize \\
+      \+ behind: usize \\
+      \umlops
+      \+ label(): String \\
+      \+ work(): String \\
     \end{umlclass}
     \begin{umlclass}{problem}{12, 0 |- artifact.north west}{struct}{api}{Problem}
       \+ rule: String \\

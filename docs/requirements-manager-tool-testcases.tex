@@ -2042,6 +2042,36 @@ of the front end.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-VIEW.CHANGEBASE-01}[draft][verify]{Knowing what is compared}
+\textbf{Method:} client, with the editor on a workstation.
+
+\textbf{Setup:} a repository that holds the sample project on its main line,
+with a copy of the main line fetched from its origin, open in the editor.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item On the main line, as fetched: expect the top of the page to name the
+    branch since the main line, and its sheet to give the commit checked out
+    as the base, with no commit on either side.
+  \item Create a branch, commit an altered artifact on it, and alter a second
+    without committing. Expect the branch named since the main line, at the
+    same base; the sheet to count one commit of the branch and to say that the
+    files are compared as they stand; and both artifacts marked as altered
+    (\reqref{FRE-VIEW.CHANGEBASE-01}).
+  \item Commit on the main line of the origin, and fetch it. Expect the same
+    base, and the sheet to count one commit of the main line, which the
+    comparison leaves out.
+  \item Check out a commit rather than a branch. Expect the commit named in
+    place of the branch.
+  \item Open a specification outside any repository. Expect the top of the
+    page to say that nothing is compared, and no edit to make a new version.
+\end{enumerate}
+
+\verify{FRE-VIEW.CHANGEBASE-01}
+\verify{FDS-VIEW.CHANGEBASE-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 \begin{requirement}{TC-VIEW.DOMAINS-01}[draft][verify]{Domains and search on the graph}
 \textbf{Method:} client, with the desktop and the web client.
 

@@ -8,16 +8,16 @@ use super::icons::{Icon, MarkIcon, Swatch};
 use super::net::Failure;
 use super::outline::Outline;
 use super::pins::PinBar;
-use super::store::{Dialog, Store, Tab, store};
+use super::store::{Dialog, Part, Store, Tab, store};
 use super::{artifact_name, close_menus, count, message, message_in_list, open_menu, phrase, spot};
 use crate::index::{Index, marked};
-use crate::marks::Mark;
+use crate::marks::{self, Mark};
 use crate::places::Place;
 use crate::route::Shown;
 use leptos::ev;
 use leptos::html;
 use leptos::prelude::*;
-use reqman_api::{Change, Pdf, PdfState, Problem, Severity};
+use reqman_api::{Base, Change, Pdf, PdfState, Problem, Severity};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -390,7 +390,7 @@ fn Changes() -> impl IntoView {
             })
             .collect_view();
         let nothing = ix.spec.removed.is_empty() && ix.spec.artifacts.iter().all(|a| a.change == Change::None);
-        let base = ix.spec.base.clone();
+        let base = ix.spec.base.as_ref().map(Base::label);
         view! {
             <p class="note">
                 {match (base, nothing) {
@@ -512,6 +512,55 @@ fn Problems() -> impl IntoView {
     view! { <div class="problems">{rows}</div> }
 }
 
+/// What the changes are counted from, and more of it on request
+/// (FDS-VIEW.CHANGEBASE-01, steps 3 and 4).
+#[component]
+fn Compared() -> impl IntoView {
+    let store = store();
+    let base = Memo::new(move |_| store.index.with(|ix| ix.spec.base.clone()));
+    move || {
+        let words = marks::compared(base.get().as_ref());
+        let said = words.said.iter().map(|s| view! { <p class="note">{phrase(s)}</p> }).collect_view();
+        let named = match words.since {
+            // The spaces are for those who listen: a flex box drops them.
+            Some(since) => view! {
+                <span class="word cut">{words.work}</span>
+                " "
+                <span class="word quiet">"since"</span>
+                " "
+                <span class="word cut">{since}</span>
+            }
+            .into_any(),
+            None => view! { <span class="word">{words.work}</span> }.into_any(),
+        };
+        view! {
+            <details class="menu compared">
+                <summary class="button small" title="What the changes are counted from">
+                    <Icon name="branch" />
+                    {named}
+                    <Icon name="down" />
+                </summary>
+                <div class="sheet">
+                    <h4>"What the changes are counted from"</h4>
+                    {said}
+                    <button
+                        class="choice"
+                        on:click=move |_| {
+                            close_menus(store, None);
+                            store.query.set(String::new());
+                            store.tab.set(Tab::Changes);
+                            store.bring(Part::List);
+                        }
+                    >
+                        <Icon name="list" />
+                        "See the changes"
+                    </button>
+                </div>
+            </details>
+        }
+    }
+}
+
 /// Who is signed in to an editor that several people share, and the way out.
 #[component]
 fn Account() -> impl IntoView {
@@ -623,6 +672,7 @@ pub fn TopBar() -> impl IntoView {
             <span class="quiet" title=path>
                 {move || store.index.with(|ix| ix.spec.main.clone())}
             </span>
+            <Compared />
             <PinBar />
             <span class="spacer"></span>
             <Show when=move || store.writes()>

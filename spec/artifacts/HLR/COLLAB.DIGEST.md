@@ -10,6 +10,7 @@ coverage:
   - FRE-COLLAB.DIGESTORDER-01: "Settle the order of the account: along the refinement chain, the most abstract artifact first."
   - FRE-COLLAB.DIGESTPARTS-01: Show apart, for each artifact, the changes of its status, relationships and obligations, and those of its text.
   - FRE-VIEW.CHANGEMARKS-01: "Show on a graph too what a change set does: what it adds and alters, the breaches that it brings in, and the dependents that it would make suspect."
+  - FRE-VIEW.CHANGEBASE-01: Say which two states the changes shown are the differences between.
 ---
 
 WHEN a user opens a change set for review, reqman shall present it artifact by artifact: each artifact it adds, alters or removes, with the artifact's differences, the rule breaches the change set brings into it, and the dependents it would make suspect.

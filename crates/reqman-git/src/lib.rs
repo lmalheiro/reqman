@@ -122,6 +122,18 @@ impl Repo {
         Ok(self.run(&["merge-base", a, b])?.trim().to_string())
     }
 
+    /// The branch checked out, if HEAD names one.
+    pub fn branch(&self) -> Option<String> {
+        let name = self.run(&["symbolic-ref", "--quiet", "--short", "HEAD"]).ok()?;
+        Some(name.trim().to_string()).filter(|n| !n.is_empty())
+    }
+
+    /// How many commits a range such as `a..b` holds.
+    pub fn count(&self, range: &str) -> Result<usize, String> {
+        let n = self.run(&["rev-list", "--count", range])?;
+        n.trim().parse().map_err(|e| format!("git rev-list --count {range}: {e}"))
+    }
+
     /// The files of the working copy that git does not ignore, tracked or
     /// not, relative to the root.
     pub fn working_files(&self) -> Result<Vec<String>, String> {

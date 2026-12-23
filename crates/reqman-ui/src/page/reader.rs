@@ -19,7 +19,7 @@ use leptos::ev;
 use leptos::html;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use reqman_api::{Artifact, Change, Document, Problem, SectionText, Severity};
+use reqman_api::{Artifact, Base, Change, Document, Problem, SectionText, Severity};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -444,7 +444,7 @@ fn Head(i: usize) -> impl IntoView {
 
 /// What the reader should know before the text.
 fn notes(store: Store, ix: &Arc<Index>, a: &Artifact) -> AnyView {
-    let base = ix.spec.base.clone().unwrap_or_default();
+    let base = ix.spec.base.as_ref().map(Base::label).unwrap_or_default();
     let change = match a.change {
         Change::None => None,
         Change::New => Some((Mark::New, format!("New since {base}."))),

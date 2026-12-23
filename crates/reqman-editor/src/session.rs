@@ -62,7 +62,8 @@ struct Config {
 /// The state that versions and changes are counted from: where the current
 /// branch left the main line.
 struct Base {
-    label: String,
+    /// What the page says of it.
+    shown: api::Base,
     state: State,
 }
 
@@ -483,11 +484,12 @@ impl Session {
         remote.chain(names.iter().map(|b| (format!("refs/heads/{b}"), b.to_string()))).collect()
     }
 
+    // IMP-EDITOR.CHANGEBASE-01: satisfy FDS-VIEW.CHANGEBASE-01 partial: steps 1 and 2, the main line, the base, and the work compared with it
     fn find_base(&self) -> Option<Base> {
         let repo = self.repo.as_ref()?;
-        let head = ("HEAD".to_string(), "HEAD".to_string());
-        let (name, label) = self.main_lines().into_iter().chain([head]).find(|(r, _)| repo.exists(r))?;
-        let commit = repo.merge_base("HEAD", &name).ok()?;
+        let line = self.main_lines().into_iter().find(|(r, _)| repo.exists(r));
+        let name = line.as_ref().map_or("HEAD", |(r, _)| r.as_str());
+        let commit = repo.merge_base("HEAD", name).ok()?;
         let read = |path: &str| -> Result<String, String> {
             let path = path.to_string();
             let mut files = repo.read_at(&commit, std::slice::from_ref(&path))?;
@@ -495,7 +497,16 @@ impl Session {
             Ok(String::from_utf8_lossy(&bytes).into_owned())
         };
         let state = self.config.import(&self.main, &read).ok()?.state;
-        Some(Base { label: format!("{label} at {}", &commit[..commit.len().min(7)]), state })
+        let short = |c: &str| c[..c.len().min(7)].to_string();
+        let shown = api::Base {
+            at: short(&commit),
+            branch: repo.branch(),
+            head: short(&repo.rev_parse("HEAD").ok()?),
+            ahead: repo.count(&format!("{commit}..HEAD")).unwrap_or(0),
+            behind: line.as_ref().map_or(0, |(r, _)| repo.count(&format!("{commit}..{r}")).unwrap_or(0)),
+            line: line.map(|(_, label)| label),
+        };
+        Some(Base { shown, state })
     }
 
     /// Every check of a state, and its comparison with the base.
@@ -553,11 +564,11 @@ impl Session {
                 let same = now.files == self.now.files
                     && now.citations == self.now.citations
                     && config.text == self.config.text;
-                let base = self.base.as_ref().map(|b| b.label.clone());
+                let base = self.base.as_ref().map(|b| b.shown.clone());
                 self.now = now;
                 self.config = config;
                 self.settle();
-                if same && before.is_none() && base == self.base.as_ref().map(|b| b.label.clone()) {
+                if same && before.is_none() && base == self.base.as_ref().map(|b| b.shown.clone()) {
                     return false;
                 }
             }
@@ -719,7 +730,7 @@ impl Session {
                 Some(_) => String::new(),
             },
             user: self.user.clone(),
-            base: self.base.as_ref().map(|b| b.label.clone()),
+            base: self.base.as_ref().map(|b| b.shown.clone()),
             trouble: self.trouble.clone(),
             types: st
                 .project

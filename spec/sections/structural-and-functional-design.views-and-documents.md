@@ -22,6 +22,8 @@ These designs give the scene that a graph view draws, the parts of a client's pa
 
 [FDS-VIEW.DOWNLOAD-01](../artifacts/FDS/VIEW.DOWNLOAD.md)
 
+[FDS-VIEW.CHANGEBASE-01](../artifacts/FDS/VIEW.CHANGEBASE.md)
+
 [FDS-VIEW.FORMULA-01](../artifacts/FDS/VIEW.FORMULA.md)
 
 [FDS-VIEW.PICTURE-02](../artifacts/FDS/VIEW.PICTURE.md)

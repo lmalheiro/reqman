@@ -122,8 +122,8 @@ Crate & Modules & What it holds \\
 \endhead
 \texttt{reqman-core} & \texttt{model}, \texttt{ident}, \texttt{state}, \texttt{format}, \texttt{rules}, \texttt{check}, \texttt{marks}, \texttt{impact}, \texttt{edits}, \texttt{cite}, \texttt{records}, \texttt{diff}, \texttt{render}, \texttt{math} & The model, its files and its rules, and every computation over them, down to the HTML of a text and its formulas (\reqref{SDS-MODEL.CORE-02}, \reqref{SDS-CHECK.REGISTRY-02}, \reqref{SDS-CHECK.DIAGNOSTIC-01}, \reqref{FDS-IMPACT.MARKS-01}, \reqref{FDS-IMPACT.TRAVERSE-01}, \reqref{FDS-VIEW.FORMULA-01}). \\
 \texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source}, \texttt{arrange} & The LaTeX sources, read as data and edited in place (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-03}, \reqref{FDS-EDIT.ARRANGE-01}). \\
-\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{pdf} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, and the PDF that it left (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-TENANT.ENTRY-02}). \\
-\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-04}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}). \\
+\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{pdf} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, and the PDF that it left (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}). \\
+\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-04}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}). \\
 \texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
 \texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
 \texttt{reqman-git} & & The history of a repository, read with the program \texttt{git} (\reqref{FDS-INTEROP.MAINLINE-02}). \\
@@ -1135,7 +1135,8 @@ so that a new role, a new password or a removal counts at once.
 \hyperref[fig:built-session]{A \texttt{Session}} holds the sources as they were
 read last, with what they say (\texttt{Sources}), the project file
 (\texttt{Config}), and the state of the main line that the working copy
-started from (\texttt{Base}), from which the next versions are counted. An
+started from (\texttt{Base}), from which the next versions are counted, with
+what the page says of it. An
 edit that is applied but not written yet is an \texttt{Applied}; one that is
 written becomes a \texttt{Step}, which can be undone until the program ends.
 
@@ -1197,7 +1198,7 @@ written becomes a \texttt{Step}, which can be undone until the program ends.
       \- import(main, read) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{base}{config.south west}{struct}{editor::session}{Base}
-      \- label: String \\
+      \- shown: Base \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{step}{base.south west}{struct}{editor::session}{Step}
       \- by: Option<String> \\
@@ -1508,7 +1509,10 @@ asks for
 relationships, its obligations and its breaches, and its text to search in.
 Every two seconds it asks for \texttt{Now}, and for the specification again
 once the revision in it has changed. Both name the \texttt{Pdf}, since that
-comes, grows old and goes without a new revision.
+comes, grows old and goes without a new revision. The \texttt{Base} of the
+specification names the two sides of the changes: the main line at the commit
+where the work left it, and the branch or the commit checked out, with the
+commits of each since then.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1518,7 +1522,7 @@ comes, grows old and goes without a new revision.
       \+ title: String \\
       \+ main: String \\
       \+ root: String \\
-      \+ base: Option<String> \\
+      \+ base: Option<Base> \\
       \+ trouble: Option<String> \\
       \+ statuses: Vec<String> \\
       \+ stereotypes: Vec<String> \\
@@ -1593,6 +1597,17 @@ comes, grows old and goes without a new revision.
       \+ of\_type: bool \\
       \+ note: Option<String> \\
       \+ met: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{base}{ob.south west}{struct}{api}{Base}
+      \+ line: Option<String> \\
+      \+ at: String \\
+      \+ branch: Option<String> \\
+      \+ head: String \\
+      \+ ahead: usize \\
+      \+ behind: usize \\
+      \umlops
+      \+ label(): String \\
+      \+ work(): String \\
     \end{umlclass}
     \begin{umlclass}{problem}{12, 0 |- artifact.north west}{struct}{api}{Problem}
       \+ rule: String \\
@@ -1805,6 +1820,7 @@ listen to the user, and talk to the program.
     \umluses{drawing}{left=5mm}{api}{}
     \umluses{starts}{left=5mm}{api}{}
     \umluses{index}{left=5mm}{api}{}
+    \umluses{marks}{left=5mm}{api}{}
     \umluses{page}{down=12mm}{api}{}
     \umluses{page}{down=158mm}{layout}{}
     \umluses{[xshift=80mm]page.south west}{--}{[xshift=80mm]page.south west |- plain.north}{}

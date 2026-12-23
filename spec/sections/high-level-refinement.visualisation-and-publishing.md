@@ -22,6 +22,8 @@ title: Visualisation and Publishing
 
 [FRE-VIEW.CHANGEMARKS-01](../artifacts/FRE/VIEW.CHANGEMARKS.md)
 
+[FRE-VIEW.CHANGEBASE-01](../artifacts/FRE/VIEW.CHANGEBASE.md)
+
 [FRE-VIEW.MARKFILTER-02](../artifacts/FRE/VIEW.MARKFILTER.md)
 
 [FRE-VIEW.FOLLOW-01](../artifacts/FRE/VIEW.FOLLOW.md)
