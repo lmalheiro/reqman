@@ -1,7 +1,7 @@
-//! The identifiers of TC-MODEL.IDENT-02, read from a file that the
+//! The identifiers of TC-MODEL.IDENT-03, read from a file that the
 //! project's citation scan leaves out.
 
-// IMP-TEST.IDENTDATA-01: satisfy TC-MODEL.IDENT-02 steps 1, 2 and 4: the identifiers accepted, refused, and their next versions
+// IMP-TEST.IDENTDATA-01: satisfy TC-MODEL.IDENT-03 steps 1, 2 and 4: the identifiers accepted, refused, and their next versions
 
 use reqman_core::ident::Ident;
 

@@ -10,6 +10,8 @@ These test cases verify that an author writes an artifact without markup outside
 
 [TC-EDIT.ARRANGE-01](../artifacts/TC/EDIT.ARRANGE.md)
 
+[TC-EDIT.RENAME-01](../artifacts/TC/EDIT.RENAME.md)
+
 [TC-EDIT.DIAGRAM-01](../artifacts/TC/EDIT.DIAGRAM.md)
 
 [TC-EDIT.RECOVER-01](../artifacts/TC/EDIT.RECOVER.md)
@@ -29,6 +31,8 @@ These test cases verify that an author writes an artifact without markup outside
 [TC-EDIT.PROPOSE-02](../artifacts/TC/EDIT.PROPOSE.md)
 
 [TC-EDIT.PLACE-01](../artifacts/TC/EDIT.PLACE.md)
+
+[TC-EDIT.RENAMES-01](../artifacts/TC/EDIT.RENAMES.md)
 
 [TC-EDIT.KEEP-01](../artifacts/TC/EDIT.KEEP.md)
 

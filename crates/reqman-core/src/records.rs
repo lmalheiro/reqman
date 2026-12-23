@@ -129,7 +129,7 @@ const CROCKFORD: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 /// A record's identifier: a ULID made of the time of writing, in
 /// milliseconds, and 80 random bits, so that records written on two branches
-/// never share a name and their names sort by time (SDS-INTEROP.LAYOUT-02).
+/// never share a name and their names sort by time (SDS-INTEROP.LAYOUT-03).
 /// The caller supplies the time and the randomness, which the core library
 /// cannot read.
 pub fn ulid(time_ms: u64, random: u128) -> String {

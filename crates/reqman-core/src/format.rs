@@ -1,5 +1,5 @@
 //! Reading and writing the project file (SDS-INTEROP.PROJECTFILE-02), one YAML
-//! file per record (SDS-INTEROP.LAYOUT-02), and one Markdown file with YAML
+//! file per record (SDS-INTEROP.LAYOUT-03), and one Markdown file with YAML
 //! front matter per artifact and per narrative section.
 //!
 //! A specification's master copy is its LaTeX, which the crate
@@ -11,8 +11,9 @@
 //! change keep their bytes, so that an artifact reqman does not alter keeps
 //! its file (FRE-INTEROP.STABLE-01).
 
-// IMP-CORE.FORMAT-01: satisfy SDS-INTEROP.LAYOUT-02 partial: records/KIND/ID.yaml, read and written; the LaTeX is read and rewritten by the crate reqman-import
+// IMP-CORE.FORMAT-01: satisfy SDS-INTEROP.LAYOUT-03 partial: records/KIND/ID.yaml, read and written; the LaTeX is read and rewritten by the crate reqman-import
 // IMP-CORE.PROJECTFILE-01: satisfy SDS-INTEROP.PROJECTFILE-02 partial: the project, type, rules, rules.roles, source and agents tables, each with its defaults
+// IMP-CORE.FORMERLY-01: satisfy FDS-EDIT.RENAME-01 partial: step 1, the list formerly of the front matter
 
 use crate::ident::{Ident, Key};
 use crate::model::{
@@ -337,6 +338,8 @@ struct ArtifactFront {
     coverage: serde_yaml::Mapping,
     #[serde(default)]
     terminal: Option<serde_yaml::Value>,
+    #[serde(default)]
+    formerly: Vec<String>,
 }
 
 fn items(kind: &str, value: &serde_yaml::Value) -> Result<Vec<(String, Option<String>)>, String> {
@@ -410,6 +413,11 @@ pub fn parse_artifact(key: &Key, text: &str) -> Result<Artifact, String> {
         Some(serde_yaml::Value::String(reason)) => Some(reason),
         Some(_) => return Err("`terminal` is `true` or the reason for the marker".to_string()),
     };
+    let formerly = front
+        .formerly
+        .iter()
+        .map(|k| Key::parse(k).map_err(|e| format!("formerly: {k}: {e}")))
+        .collect::<Result<Vec<Key>, String>>()?;
     Ok(Artifact {
         id: key.with_version(front.version),
         title: front.title,
@@ -420,6 +428,7 @@ pub fn parse_artifact(key: &Key, text: &str) -> Result<Artifact, String> {
         obligations,
         terminal,
         body: body.trim_end().to_string(),
+        formerly,
     })
 }
 
@@ -454,6 +463,12 @@ pub fn write_artifact(a: &Artifact) -> String {
     out.push_str(&format!("title: {}\n", yaml_scalar(&a.title)));
     if a.interface {
         out.push_str("interface: true\n");
+    }
+    if !a.formerly.is_empty() {
+        out.push_str("formerly:\n");
+        for key in &a.formerly {
+            out.push_str(&format!("  - {key}\n"));
+        }
     }
     if !a.relationships.is_empty() {
         out.push_str("relationships:\n");

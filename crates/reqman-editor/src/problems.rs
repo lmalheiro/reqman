@@ -207,7 +207,9 @@ fn field(d: &Diagnostic, key: Option<&Key>, parts: &Parts) -> (Field, Option<Ran
     let relationship = |found: Option<usize>| found.map(Field::Relationship).unwrap_or(Field::Relationships);
     let statement = || first_paragraph(&parts.body);
     match d.rule.as_str() {
-        "model.undeclared-prefix" | "model.key-fixed" | "history.version" => (Field::Identifier, None),
+        "model.undeclared-prefix" | "model.former-key" | "model.former-taken" | "history.version" => {
+            (Field::Identifier, None)
+        }
         "writing.title-length" => (Field::Title, None),
         "writing.shall" | "writing.ears" => (Field::Body, Some(statement())),
         "writing.vague" | "writing.escape" => {

@@ -26,4 +26,6 @@ These designs give the registry of rules, the diagnostics that the rules yield, 
 
 [FDS-EDIT.ARRANGE-01](../artifacts/FDS/EDIT.ARRANGE.md)
 
+[FDS-EDIT.RENAME-01](../artifacts/FDS/EDIT.RENAME.md)
+
 [FDS-EDIT.KEEP-01](../artifacts/FDS/EDIT.KEEP.md)

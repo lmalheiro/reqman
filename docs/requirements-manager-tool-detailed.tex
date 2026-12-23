@@ -242,16 +242,16 @@ them for their diagrams, their PDF document and their rendering there.
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-MODEL.CORE-02}[draft][designConstraint]{One model library for all tiers}
+\begin{requirement}{ADR-MODEL.CORE-03}[draft][designConstraint]{One model library for all tiers}
 \textbf{Decision:} the model of a specification, and every rule over it, is
 one Rust library without input or output, compiled into the service and the
 command-line interface, and, as WebAssembly, into the clients. In it:
 \begin{itemize}
   \item an artifact's key is its type prefix and SUBID, and its version an
     attribute, so that two artifacts cannot share a key
-    (\reqref{FRE-MODEL.UNIQUE-01}), a change set cannot change an
-    artifact's key (\reqref{FRE-MODEL.KEYFIXED-01}), and the next version
-    is computed from the version number
+    (\reqref{FRE-MODEL.UNIQUE-01}), a renamed artifact keeps its earlier
+    key as a former key (\reqref{FRE-MODEL.FORMERKEY-02}), and the next
+    version is computed from the version number
     (\reqref{FRE-MODEL.NEXTVERSION-01});
   \item identifiers are parsed by the grammar of
     \reqref{FRE-MODEL.GRAMMAR-02}, and an artifact's stereotype is resolved
@@ -293,7 +293,7 @@ Aeneas appendix}).
 \satisfy{FRE-MODEL.UNIQUE-01}
 \satisfy{FRE-MODEL.STEREOTYPE-01}
 \satisfy{FRE-MODEL.GRAMMAR-02}
-\satisfy{FRE-MODEL.KEYFIXED-01}
+\satisfy{FRE-MODEL.FORMERKEY-02}
 \satisfy{FRE-MODEL.TYPEROLE-01}
 \satisfy{FRE-MODEL.UNDECLARED-01}
 \satisfy{FRE-MODEL.TYPEINUSE-02}
@@ -602,7 +602,7 @@ changed word can change an obligation.
 \end{itemize}
 
 \textbf{Consequences:} the comparison is a function of the core library
-(\reqref{ADR-MODEL.CORE-02}), so clients, documents and agents show the
+(\reqref{ADR-MODEL.CORE-03}), so clients, documents and agents show the
 same differences. The edits that reqman generates, such as reference
 updates, are labelled apart from the author's
 (\reqref{ADR-IMPACT.PROPAGATE-01}).
@@ -687,7 +687,7 @@ each edit itself.
     title, type and status (\reqref{FRE-EDIT.OFFER-01}). Picking one inserts
     a link to its current version (\reqref{FRE-EDIT.PICK-01}).
   \item The client checks each edit with the core library
-    (\reqref{ADR-MODEL.CORE-02}), compiled into it, against an index of the
+    (\reqref{ADR-MODEL.CORE-03}), compiled into it, against an index of the
     whole project that it holds and keeps current through the event
     channel: the identifier, type, status, relationships and obligations of
     every artifact, without the bodies. It shows each breach at the field or
@@ -727,7 +727,7 @@ allows.
 \satisfy{FRE-EDIT.BREACHWIDE-01}
 \satisfy{FRE-EDIT.OFFER-01}
 \satisfy{FRE-EDIT.PICK-01}
-\trace{ADR-MODEL.CORE-02}
+\trace{ADR-MODEL.CORE-03}
 \trace{ADR-ARCH.CLIENTS-01}
 \trace{ADR-INTEROP.FORMAT-03}
 \reqcover{satisfy}{SDS}
@@ -944,6 +944,64 @@ without a file of its own stands in the main file, under the chapter's title.
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
+\begin{requirement}{ADR-EDIT.RENAME-01}[draft][designConstraint]{Former keys in a comment}
+\textbf{Decision:} a renamed artifact keeps the keys that it had, the earliest
+first, in a line of comment right under its header, such as
+\texttt{\% formerly FRE-MODEL.KEYFIXED}, and in the copy in Markdown as the
+list \texttt{formerly} of its front matter (\reqref{FRE-MODEL.FORMERKEY-02}).
+\begin{itemize}
+  \item The editor writes the line when an author saves another type or SUBID
+    in the form (\reqref{FRE-EDIT.RENAME-01}), with the key that the main line
+    knows the artifact by, and every reference follows in the same edit
+    (\reqref{FRE-EDIT.RENAMEREFS-01}).
+  \item reqman pairs each artifact of a change set with the one of its base
+    that has its key or, failing that, one of its former keys. It compares
+    their texts with each reference reduced to its target, so that neither the
+    rename nor the references that follow it alter anything
+    (\reqref{FRE-MODEL.RENAMED-01}).
+  \item A former key stays its artifact's (\reqref{FRE-MODEL.FORMERTAKEN-01}),
+    and leads to it wherever a user names it
+    (\reqref{FRE-MODEL.FORMERFOUND-01}).
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-EDIT.RENAME-01}. The LaTeX sources are the
+master (\reqref{ADR-INTEROP.FORMAT-03}), and other projects build their
+documents with copies of \texttt{reqman.sty} of their own. Git tells a renamed
+file only by the likeness of its contents, and a LaTeX file holds many
+artifacts.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A lasting identifier apart from the key, as ReqIF's IDENTIFIER or the
+    MID of StrictDoc: no record of renames, but every artifact would carry a
+    second identifier that authors neither read nor choose, and that an import
+    would have to make up.
+  \item An argument or a macro of \texttt{reqman.sty}: LaTeX would read it, but
+    a copy of the package from before it would stop the build.
+  \item A rename inferred from an unchanged text, as Git infers one: no record,
+    but a rename that comes with an alteration would read as a removal and an
+    addition.
+  \item A table of renames in the project file: all renames in one place, but
+    apart from the artifacts they concern, and kept by hand.
+\end{itemize}
+
+\textbf{Consequences:} the header of a renamed artifact has one more line,
+which the predecessor's post-processor does not read: the document shows the
+artifact under its current identifier alone. The keys that a project has used
+stay taken.
+
+\satisfy{FRE-EDIT.RENAME-01}
+\satisfy{FRE-EDIT.RENAMEREFS-01}
+\satisfy{FRE-MODEL.RENAMED-01}
+\satisfy{FRE-MODEL.FORMERKEY-02}
+\satisfy{FRE-MODEL.FORMERTAKEN-01}
+\satisfy{FRE-MODEL.FORMERFOUND-01}
+\trace{ADR-EDIT.INPLACE-01}
+\trace{ADR-INTEROP.FORMAT-03}
+\trace{ADR-MODEL.CORE-03}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
 \begin{requirement}{ADR-EDIT.KEEP-01}[draft][designConstraint]{Drafts in the client, undo by text}
 \textbf{Decision:} an edit stays in the client that it is made in until its
 author saves it, and a saved one is undone by giving the files back the text
@@ -1006,7 +1064,7 @@ reports, and how continuous integration checks a change.
 
 \begin{requirement}{ADR-CHECK.RULES-01}[draft][designConstraint]{Rules in the core, set per project}
 \textbf{Decision:} each rule is a function of the core library
-(\reqref{ADR-MODEL.CORE-02}), registered with an identifier, its kind,
+(\reqref{ADR-MODEL.CORE-03}), registered with an identifier, its kind,
 relationship rule or writing rule, its default state, on or off and blocking
 or not, its settings with their defaults, and a description: an
 explanation, an example of a breach and an example of its fix.
@@ -1062,7 +1120,7 @@ no project's continuous integration.
 \satisfy{FRE-CHECK.RULECHANGE-01}
 \satisfy{FRE-AGENT.RULEDOC-01}
 \satisfy{FRE-AGENT.RULEBLOCK-01}
-\trace{ADR-MODEL.CORE-02}
+\trace{ADR-MODEL.CORE-03}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -1239,7 +1297,7 @@ an altered artifact, with a shortest chain to each, and
     computes it again.
   \item Recursive queries in the store's database: no index in memory, but
     the clients and the command-line program, which have no database,
-    would compute impact differently, which \reqref{ADR-MODEL.CORE-02}
+    would compute impact differently, which \reqref{ADR-MODEL.CORE-03}
     rules out.
 \end{itemize}
 
@@ -1251,7 +1309,7 @@ Being a pure function, it is among the first candidates for proofs
 \satisfy{FRE-IMPACT.PENDING-01}
 \satisfy{FRE-IMPACT.REMOVAL-02}
 \satisfy{FRE-IMPACT.CODEREACH-01}
-\trace{ADR-MODEL.CORE-02}
+\trace{ADR-MODEL.CORE-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -1373,7 +1431,7 @@ change within the change set that makes it
 
 \textbf{Consequences:} the generated edits are a function of the start
 state and the author's edits, so the clients, the service and the program
-generate the same ones (\reqref{ADR-MODEL.CORE-02}). The differences of a
+generate the same ones (\reqref{ADR-MODEL.CORE-03}). The differences of a
 change set show both kinds, labelled (\reqref{ADR-MODEL.DIFF-02}).
 
 \satisfy{FRE-IMPACT.REFSHOWN-01}
@@ -1384,7 +1442,7 @@ change set show both kinds, labelled (\reqref{ADR-MODEL.DIFF-02}).
 \satisfy{FRE-MODULE.UPREMOVED-01}
 \satisfy{FRE-INTEROP.FIXUP-01}
 \satisfy{FRE-EDIT.EFFECT-01}
-\trace{ADR-MODEL.CORE-02}
+\trace{ADR-MODEL.CORE-03}
 \trace{ADR-MODEL.LOG-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -1804,7 +1862,7 @@ with its file and line, its kind and the version it cites
 (\reqref{FRE-IMPACT.CITEDETAIL-01}). From it, the checks report each
 citation of a deprecated artifact (\reqref{FRE-CODE.CITEDEPRECATED-01}),
 and each citation of a superseded version, with the current one
-(\reqref{FRE-CODE.CITEFIX-01}). Each place links to its file and line at the
+(\reqref{FRE-CODE.CITEFIX-02}). Each place links to its file and line at the
 revision scanned, through a template of the project file for the
 repository's web view, as the predecessor's REQMAN\_SOURCE\_URL does
 (\reqref{FRE-CODE.SOURCELINK-01}).
@@ -1835,7 +1893,7 @@ named \texttt{.claude} or the project file excludes it.
 \satisfy{FRE-CODE.MARKERS-01}
 \satisfy{FRE-CODE.TESTNAMES-01}
 \satisfy{FRE-CODE.SOURCELINK-01}
-\satisfy{FRE-CODE.CITEFIX-01}
+\satisfy{FRE-CODE.CITEFIX-02}
 \satisfy{FRE-CODE.CITEFILES-03}
 \satisfy{FRE-CODE.CITEDEPRECATED-01}
 \satisfy{FRE-CODE.TRANSMARK-01}
@@ -2318,7 +2376,7 @@ package of the Cargo workspace, whose manifest gives its name and the
 version of its latest release (\reqref{FRE-MODULE.MEMBER-01}).
 \begin{itemize}
   \item Its build script reads the specification with reqman's core library
-    (\reqref{ADR-MODEL.CORE-02}), and reports its breaches as warnings of the
+    (\reqref{ADR-MODEL.CORE-03}), and reports its breaches as warnings of the
     build. It generates one Rust constant for each version of each artifact,
     named after the identifier with its hyphens and dots written as
     underscores, which code cites as an item of the package. The constants
@@ -2367,7 +2425,7 @@ breach in the specification does not stop a developer's build.
 \satisfy{FRE-MODULE.PKGCITE-01}
 \satisfy{FRE-MODULE.TRACKLIST-01}
 \satisfy{FRE-MODULE.UNTRACKEDRULE-01}
-\trace{ADR-MODEL.CORE-02}
+\trace{ADR-MODEL.CORE-03}
 \reqcover{satisfy}{SDS}
 \end{requirement}
 

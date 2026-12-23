@@ -4,7 +4,7 @@ status: draft
 title: Crates of reqman's workspace
 relationships:
   satisfy:
-  - ADR-MODEL.CORE-02
+  - ADR-MODEL.CORE-03
   - REQ-ARCH.STABLE-01
 coverage:
   satisfy:
@@ -13,7 +13,7 @@ coverage:
   - TC
 ---
 
-reqman's code is one Cargo workspace. Its crates, and the direction of the dependencies between them, keep the model and its rules free of input and output, so that every tier compiles the same code ([ADR-MODEL.CORE-02](../ADR/MODEL.CORE.md)).
+reqman's code is one Cargo workspace. Its crates, and the direction of the dependencies between them, keep the model and its rules free of input and output, so that every tier compiles the same code ([ADR-MODEL.CORE-03](../ADR/MODEL.CORE.md)).
 
 **Elements:**
 

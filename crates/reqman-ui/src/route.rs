@@ -85,6 +85,27 @@ impl Shown {
 }
 
 impl Route {
+    /// The route with each artifact that it names by a key of before a rename
+    /// named by its current key, which `renamed` gives, if it names one so
+    /// (FDS-EDIT.RENAME-01).
+    pub fn renamed(&self, renamed: impl Fn(&str) -> Option<String>) -> Option<Route> {
+        let mut out = self.clone();
+        let mut changed = false;
+        if let Shown::Artifact(k) = &mut out.show
+            && let Some(now) = renamed(k)
+        {
+            *k = now;
+            changed = true;
+        }
+        if let Scope::Around(a) = &mut out.scope
+            && let Some(now) = renamed(&a.key)
+        {
+            a.key = now;
+            changed = true;
+        }
+        changed.then_some(out)
+    }
+
     /// The place that the fragment of an address names. What it does not
     /// name, or names badly, is as at the start.
     pub fn parse(fragment: &str) -> Route {
@@ -150,6 +171,7 @@ impl fmt::Display for Route {
 #[cfg(test)]
 mod tests {
     // IMP-TEST.ADDRESS-01: satisfy TC-VIEW.WORKSPACE-01 partial: the addresses of step 3; the page itself has no automatic test yet
+    // IMP-TEST.FORMERADDRESS-01: satisfy TC-EDIT.RENAMES-01 partial: the address of step 8
 
     use super::*;
 
@@ -175,6 +197,19 @@ mod tests {
                 assert_eq!(Route::parse(&format!("#{route}")), route);
             }
         }
+    }
+
+    #[test]
+    fn an_address_that_names_an_earlier_key_leads_to_the_current_one() {
+        let mut spec = crate::index::tests::sample().spec;
+        spec.artifacts[0].formerly = vec!["NEED-POWER.COLD".into()];
+        let ix = crate::index::Index::new(spec);
+        let renamed = |k: &str| ix.renamed(k).map(str::to_string);
+        let route = Route::parse("#around=NEED-POWER.COLD&depth=3&show=NEED-POWER.COLD");
+        let now = route.renamed(renamed).unwrap();
+        assert_eq!(format!("{now}"), "around=NEED-POWER.START&depth=3&show=NEED-POWER.START");
+        assert_eq!(now.renamed(renamed), None);
+        assert_eq!(Route::parse("#around=NEED-GONE.X").renamed(renamed), None);
     }
 
     #[test]

@@ -10,7 +10,7 @@ These decisions shape the rest: the tiers of the service, where a specification 
 
 [ADR-INTEROP.FORMAT-03](../artifacts/ADR/INTEROP.FORMAT.md)
 
-[ADR-MODEL.CORE-02](../artifacts/ADR/MODEL.CORE.md)
+[ADR-MODEL.CORE-03](../artifacts/ADR/MODEL.CORE.md)
 
 [ADR-MODEL.LOG-02](../artifacts/ADR/MODEL.LOG.md)
 

@@ -100,6 +100,14 @@ minutes.
   artifact names the section and the place in it, and asks for them where
   nothing suggests one. A moved artifact keeps its version, and Undo puts it
   back.
+- **Renaming.** The type and the SUBID are fields of the form too. A new name
+  keeps the version, and every reference follows it. The artifact keeps its
+  earlier key in a comment right under its header, such as
+  `% formerly FRE-MODEL.KEYFIXED`, so that its history, its marks and old links
+  still find it. A rename is no change: it gives no new version, and nothing
+  that relies on the artifact becomes suspect. Renaming by hand, write that
+  line yourself: `reqman check --base` refuses a renamed file of `spec/`
+  whose artifact does not keep its earlier key.
 - **Diagrams** show in the text as LaTeX draws them in the PDF, sequence
   diagrams and other TikZ pictures among them. Click one to see it large.
   While you edit, the diagram at the cursor stays beside its code and follows

@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-INTEROP.FORMAT-03
   trace:
-  - SDS-INTEROP.LAYOUT-02
+  - SDS-INTEROP.LAYOUT-03
   - SDS-INTEROP.PROJECTFILE-02
 coverage:
   satisfy:

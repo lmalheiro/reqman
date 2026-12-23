@@ -2,6 +2,7 @@
 
 // IMP-TEST.EVERYPLACE-01: satisfy TC-EDIT.PLACE-01 partial: steps 1 and 5, on each section and on artifacts of this specification
 // IMP-TEST.SOURCES-01: satisfy TC-EDIT.INPLACE-02 partial: step 1, and step 2 for a body and a relationship, on each artifact of this specification
+// IMP-TEST.RECORD-01: satisfy TC-EDIT.RENAMES-01 partial: step 9
 
 use reqman_core::Key;
 use reqman_core::model::Placement;
@@ -71,6 +72,15 @@ fn every_environment_is_read_whole_and_written_back_alike() {
             let again = source::find(&edited).unwrap();
             assert_eq!(again[0].parts, parts);
             assert_eq!(source::rewrite(&edited, &again[0], &f.parts, &layout), alone, "{file}: {id}");
+            // A former key goes into the line right under the header, and out again.
+            let mut renamed = f.parts.clone();
+            renamed.formerly.push("ABC-X.FORMER".into());
+            let edited = source::rewrite(alone, &found[0], &renamed, &layout);
+            let line = if f.parts.formerly.is_empty() { "\n% formerly ABC-X.FORMER" } else { ", ABC-X.FORMER" };
+            assert_eq!(edited.len(), alone.len() + line.len(), "{file}: {id}");
+            let again = source::find(&edited).unwrap();
+            assert_eq!(again[0].parts, renamed, "{file}: {id}");
+            assert_eq!(source::rewrite(&edited, &again[0], &f.parts, &layout), alone, "{file}: {id}");
         }
     }
     assert!(artifacts > 500, "{artifacts}");
@@ -111,6 +121,7 @@ fn every_section_takes_an_artifact_at_its_end() {
             title: "New".into(),
             body: "Words.".into(),
             statements: Vec::new(),
+            formerly: Vec::new(),
         };
         let text = files.get_mut(file).unwrap();
         *text = source::insert(text, *at, &parts, &Layout::default());

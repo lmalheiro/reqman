@@ -7,7 +7,7 @@ relationships:
   - FRE-CODE.MARKERS-01
   - FRE-CODE.TESTNAMES-01
   - FRE-CODE.SOURCELINK-01
-  - FRE-CODE.CITEFIX-01
+  - FRE-CODE.CITEFIX-02
   - FRE-CODE.CITEFILES-03
   - FRE-CODE.CITEDEPRECATED-01
   - FRE-CODE.TRANSMARK-01
@@ -24,7 +24,7 @@ coverage:
 - a transition marker: a comment line that starts with the word STATE and names the state before a transition, the state after it, and the function that makes it ([FRE-CODE.TRANSMARK-01](../FRE/CODE.TRANSMARK.md));
 - any other occurrence: in a comment, a string, the tag of a scenario, or as an item of the specification's package ([ADR-MODULE.PACKAGING-01](MODULE.PACKAGING.md)).
 
-The scan builds a citation index: for each artifact's key, each citation with its file and line, its kind and the version it cites ([FRE-IMPACT.CITEDETAIL-01](../FRE/IMPACT.CITEDETAIL.md)). From it, the checks report each citation of a deprecated artifact ([FRE-CODE.CITEDEPRECATED-01](../FRE/CODE.CITEDEPRECATED.md)), and each citation of a superseded version, with the current one ([FRE-CODE.CITEFIX-01](../FRE/CODE.CITEFIX.md)). Each place links to its file and line at the revision scanned, through a template of the project file for the repository's web view, as the predecessor's REQMAN\_SOURCE\_URL does ([FRE-CODE.SOURCELINK-01](../FRE/CODE.SOURCELINK.md)).
+The scan builds a citation index: for each artifact's key, each citation with its file and line, its kind and the version it cites ([FRE-IMPACT.CITEDETAIL-01](../FRE/IMPACT.CITEDETAIL.md)). From it, the checks report each citation of a deprecated artifact ([FRE-CODE.CITEDEPRECATED-01](../FRE/CODE.CITEDEPRECATED.md)), and each citation of a superseded version, with the current one ([FRE-CODE.CITEFIX-02](../FRE/CODE.CITEFIX.md)). Each place links to its file and line at the revision scanned, through a template of the project file for the repository's web view, as the predecessor's REQMAN\_SOURCE\_URL does ([FRE-CODE.SOURCELINK-01](../FRE/CODE.SOURCELINK.md)).
 
 **Context:** [HLR-CODE.TRACE-01](../HLR/CODE.TRACE.md) links artifacts to the places in code that implement or verify them, and [HLR-CODE.CITATIONS-01](../HLR/CODE.CITATIONS.md) reports unknown and stale citations. The predecessor reads implementation markers in Rust files.
 

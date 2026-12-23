@@ -129,6 +129,7 @@ title: Reading and Writing the Sources
       \+ stereotype: String \\
       \+ title: String \\
       \+ body: String \\
+      \+ formerly: Vec<String> \\
       \umlops
       \+ latex(layout): String \\
     \end{umlclass}

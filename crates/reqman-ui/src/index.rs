@@ -1,6 +1,7 @@
 //! The index of the specification, as the front end looks things up in it.
 
 // IMP-UI.INDEX-01: satisfy SDS-EDIT.CLIENTINDEX-03 partial: the project index, the attribute form, the link editor and the body editor; the index also holds the texts, to search them, and the checker runs in the editor's local server, not in a worker
+// IMP-UI.FORMER-01: satisfy FDS-EDIT.RENAME-01 partial: step 7, an artifact found by a former key; page/store.rs writes the current key into addresses and pins
 
 use crate::marks::Mark;
 use reqman_api::{Artifact, Change, Field, Link, Problem, SectionInfo, Severity, Spec, TypeInfo};
@@ -12,6 +13,8 @@ use std::collections::{BTreeMap, HashMap};
 pub struct Index {
     pub spec: Spec,
     by_key: HashMap<String, usize>,
+    /// Each former key, with the artifact that keeps it.
+    formerly: HashMap<String, usize>,
     /// For each artifact, the relationships that point at it: their sources,
     /// with the positions among the sources' links.
     incoming: Vec<Vec<(usize, usize)>>,
@@ -44,10 +47,16 @@ impl Index {
     pub fn new(spec: Spec) -> Index {
         let by_key: HashMap<String, usize> =
             spec.artifacts.iter().enumerate().map(|(i, a)| (a.key.clone(), i)).collect();
+        let mut formerly = HashMap::new();
+        for (i, a) in spec.artifacts.iter().enumerate() {
+            for f in &a.formerly {
+                formerly.entry(f.clone()).or_insert(i);
+            }
+        }
         let mut incoming = vec![Vec::new(); spec.artifacts.len()];
         for (i, a) in spec.artifacts.iter().enumerate() {
             for (l, link) in a.links.iter().enumerate() {
-                if let Some(&t) = by_key.get(&link.to) {
+                if let Some(&t) = by_key.get(&link.to).or_else(|| formerly.get(&link.to)) {
                     incoming[t].push((i, l));
                 }
             }
@@ -76,6 +85,7 @@ impl Index {
                 .collect(),
             types: spec.types.iter().enumerate().map(|(i, t)| (t.prefix.clone(), i)).collect(),
             by_key,
+            formerly,
             incoming,
             sections,
             domains,
@@ -92,12 +102,20 @@ impl Index {
         &self.spec.artifacts[i]
     }
 
+    /// The artifact of a key, or of a key that it had before a rename: an
+    /// address, a pin or a link that names the earlier key leads to it.
     pub fn find(&self, key: &str) -> Option<usize> {
-        self.by_key.get(key).copied()
+        self.by_key.get(key).or_else(|| self.formerly.get(key)).copied()
     }
 
     pub fn get(&self, key: &str) -> Option<&Artifact> {
         self.find(key).map(|i| self.artifact(i))
+    }
+
+    /// The current key of the artifact that `key` named before a rename, if
+    /// it is not `key` itself.
+    pub fn renamed(&self, key: &str) -> Option<&str> {
+        self.get(key).map(|a| a.key.as_str()).filter(|k| *k != key)
     }
 
     pub fn incoming(&self, i: usize) -> &[(usize, usize)] {

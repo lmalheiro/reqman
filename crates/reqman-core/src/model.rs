@@ -246,6 +246,9 @@ pub struct Artifact {
     pub terminal: Option<String>,
     /// The body, in Markdown.
     pub body: String,
+    /// The keys that the artifact had before it was renamed, the earliest
+    /// first (FRE-MODEL.FORMERKEY-02).
+    pub formerly: Vec<Key>,
 }
 
 impl Artifact {

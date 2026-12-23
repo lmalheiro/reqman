@@ -106,6 +106,7 @@ title: The Page
     \begin{umlclass}[yshift=-6mm]{route}{index.south west}{struct}{ui::route}{Route}
       \umlops
       \+ parse(fragment): Route \\
+      \+ renamed(renamed): Option<Route> \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{editing}{route.south west}{struct}{ui::page::store}{Editing}
       \+ was: RwSignal<Document> \\

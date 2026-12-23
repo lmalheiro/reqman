@@ -152,7 +152,6 @@ pub fn Editor(editing: Editing) -> impl IntoView {
     };
     let close = shown.clone();
     let home = shown.clone();
-    let named = is_new || e.was.with_untracked(|w| w.renamable);
     view! {
         <header class="head">
             <div class="line">
@@ -163,9 +162,8 @@ pub fn Editor(editing: Editing) -> impl IntoView {
                             let prefix = e.draft.with(|d| d.prefix.clone());
                             view! { <Swatch at=ix.type_at(&prefix) /> }
                         })
-                }} <h2 class="ids" data-field=(!named).then(|| field_name(Field::Identifier))>
-                    {version}
-                </h2> <span class="spacer"></span> {Place::of(&shown).map(|place| view! { <PinButton place /> })}
+                }} <h2 class="ids">{version}</h2> <span class="spacer"></span>
+                {Place::of(&shown).map(|place| view! { <PinButton place /> })}
                 <button class="button" on:click=move |_| store.close(e)>
                     {move || if e.changed() || is_new { "Discard" } else { "Close" }}
                 </button>
@@ -181,7 +179,7 @@ pub fn Editor(editing: Editing) -> impl IntoView {
             </div>
         </header>
         <div node_ref=form class="scroll pad form">
-            {named.then(|| view! { <Naming e is_new /> })}
+            <Naming e is_new />
             <div class="row-field" data-field=field_name(Field::Title)>
                 <label for="title">"Title"</label>
                 <WordsField
@@ -330,8 +328,8 @@ fn Effects(
     }
 }
 
-/// The type and the name of an artifact that the main line does not hold yet,
-/// and the place of one that no file holds.
+/// The type and the name of an artifact, which its author may change
+/// (FRE-EDIT.RENAME-01), and the place of one that no file holds.
 #[component]
 fn Naming(e: Editing, is_new: bool) -> impl IntoView {
     let store = store();
@@ -355,14 +353,18 @@ fn Naming(e: Editing, is_new: bool) -> impl IntoView {
         let ix = store.now();
         e.draft.update(|d| {
             let old = std::mem::replace(&mut d.prefix, p);
+            // What the old type brought goes with it; of an artifact that is
+            // renamed, the stereotype alone.
+            let stereotype = |prefix: &str| ix.type_info(prefix).map(|t| t.stereotype.clone()).unwrap_or_default();
+            if is_new || d.stereotype == stereotype(&old) {
+                d.stereotype = stereotype(&d.prefix);
+            }
             if !is_new {
                 return;
             }
-            // What the old type brought goes with it.
             if d.obligations == starts::usual_obligations(&ix, &old) {
                 d.obligations = starts::usual_obligations(&ix, &d.prefix);
             }
-            d.stereotype = ix.type_info(&d.prefix).map(|t| t.stereotype.clone()).unwrap_or_default();
             if let (Some(kind), [l]) = (starts::usual_kind(&ix, &d.prefix), d.relationships.as_mut_slice()) {
                 l.kind = kind;
             }

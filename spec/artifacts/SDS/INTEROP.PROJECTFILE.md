@@ -8,7 +8,7 @@ relationships:
   - ADR-CHECK.RULES-01
   - ADR-MODEL.PARAMETERS-02
   trace:
-  - SDS-INTEROP.LAYOUT-02
+  - SDS-INTEROP.LAYOUT-03
 coverage:
   satisfy:
   - IMP
@@ -21,7 +21,7 @@ The project file is a TOML file that holds what applies to the whole specificati
 **Elements:**
 
 - `project`: the project's lasting identifier, drawn when the project is created and never changed; its name, by default the document's title; the version of the format of its files; the release of reqman that it pins ([ADR-CHECK.CI-02](../ADR/CHECK.CI.md)); and the branch of its main line.
-- `type`: one entry per artifact type whose role the project sets, with the type's prefix and its role ([FRE-MODEL.TYPEROLE-01](../FRE/MODEL.TYPEROLE.md)). The types themselves are declared in the main file ([SDS-INTEROP.LAYOUT-02](INTEROP.LAYOUT.md)).
+- `type`: one entry per artifact type whose role the project sets, with the type's prefix and its role ([FRE-MODEL.TYPEROLE-01](../FRE/MODEL.TYPEROLE.md)). The types themselves are declared in the main file ([SDS-INTEROP.LAYOUT-03](INTEROP.LAYOUT.md)).
 - `rules`: the release of reqman whose default rules the project took when it was created, and one entry per rule that the project sets, on or off, blocking or not, with its settings ([SDS-CHECK.REGISTRY-02](CHECK.REGISTRY.md)).
 - `rules.roles.KIND`: for a relationship kind, the roles that the project allows at its ends ([FRE-CHECK.SETTINGS-01](../FRE/CHECK.SETTINGS.md)). Each key is a role of the source, and its value lists the roles that the target may have; a role of the source without a key keeps reqman's default. In the table `rules.roles.satisfy`, for instance, the line `design = ["requirement"]` lets no design satisfy a decision.
 - `parameter`: one entry per parameter, with its name, its unit in UCUM and its description ([ADR-MODEL.PARAMETERS-02](../ADR/MODEL.PARAMETERS.md)).

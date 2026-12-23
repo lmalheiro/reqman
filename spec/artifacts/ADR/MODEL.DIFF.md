@@ -26,4 +26,4 @@ coverage:
 - Differences by line, as Git shows them: familiar, but a paragraph whose lines are wrapped again shows as wholly changed.
 - Differences of the rendered text: closer to what the reader sees, but a change to the markup alone, such as a link's target, would not show.
 
-**Consequences:** the comparison is a function of the core library ([ADR-MODEL.CORE-02](MODEL.CORE.md)), so clients, documents and agents show the same differences. The edits that reqman generates, such as reference updates, are labelled apart from the author's ([ADR-IMPACT.PROPAGATE-01](IMPACT.PROPAGATE.md)).
+**Consequences:** the comparison is a function of the core library ([ADR-MODEL.CORE-03](MODEL.CORE.md)), so clients, documents and agents show the same differences. The edits that reqman generates, such as reference updates, are labelled apart from the author's ([ADR-IMPACT.PROPAGATE-01](IMPACT.PROPAGATE.md)).

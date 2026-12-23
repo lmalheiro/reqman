@@ -1,4 +1,4 @@
-# The identifiers of TC-MODEL.IDENT-02. A line is "accept ID PREFIX SUBID VERSION"
+# The identifiers of TC-MODEL.IDENT-03. A line is "accept ID PREFIX SUBID VERSION"
 # or "refuse ID". The project file excludes this directory from the citation scan.
 accept FRE-CHECK.RUN-01 FRE CHECK.RUN 1
 accept HLR-A-100 HLR A 100

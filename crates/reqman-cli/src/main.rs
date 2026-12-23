@@ -67,7 +67,9 @@ enum Cmd {
         /// An address, or a pattern, by which commits name agents.
         #[arg(long)]
         agent: Vec<String>,
-        /// Write into a directory that is not empty.
+        /// Write into a directory that is not empty, such as the copy of an
+        /// earlier import, and take away from it the artifacts and the
+        /// sections that the sources no longer hold.
         #[arg(long)]
         force: bool,
         /// The project's lasting identifier; a new one when not given, as
@@ -369,7 +371,7 @@ fn run(cli: Cli) -> Res {
                     (before, keys)
                 }
                 None => {
-                    let keys = ids.iter().map(|i| key_of(i)).collect::<Result<Vec<_>, _>>()?;
+                    let keys = ids.iter().map(|i| Ok(state.current(&key_of(i)?))).collect::<Result<Vec<_>, String>>()?;
                     (state, keys)
                 }
             };
@@ -386,7 +388,7 @@ fn run(cli: Cli) -> Res {
         Cmd::Review { dependent, answers, verdict, reviewer, agent } => {
             let state = ws.load()?.state;
             let key = key_of(&dependent)?;
-            let dep = state.get(&key).ok_or_else(|| format!("the specification holds no {key}"))?;
+            let dep = state.holder(&key).ok_or_else(|| format!("the specification holds no {key}"))?;
             let answers = Ident::parse(&answers).map_err(|e| format!("{answers}: {e}"))?;
             if verdict != "holds" && verdict != "revised" {
                 return Err(Failed(2, "the verdict is `holds` or `revised`".to_string()));
@@ -429,7 +431,7 @@ fn run(cli: Cli) -> Res {
         Cmd::Citations { id } => {
             let state = ws.load()?.state;
             let cites = ws.citations(&state, None)?;
-            let filter = id.as_deref().map(key_of).transpose()?;
+            let filter = id.as_deref().map(key_of).transpose()?.map(|k| state.current(&k));
             print!("{}", text::citations_text(&cites, filter.as_ref()));
             Ok(())
         }
@@ -461,7 +463,7 @@ fn run(cli: Cli) -> Res {
             let state = ws.load()?.state;
             let key = key_of(&id)?;
             let versions = ws.history(&key, &state)?;
-            let current = state.get(&key).ok_or_else(|| format!("the specification holds no {key}"))?;
+            let current = state.holder(&key).ok_or_else(|| format!("the specification holds no {key}"))?;
             let pick = |v: Option<u32>, default_last: bool| -> Option<(String, String)> {
                 match v {
                     Some(n) if n == current.id.version => Some((current.title.clone(), current.body.clone())),
@@ -566,8 +568,22 @@ fn import(
     if link.is_some() {
         imported.state.project.source.link = link;
     }
-    for (path, text) in imported.state.files() {
-        reqman_ops::write_file(&out.join(&path), &text)?;
+    let files = imported.state.files();
+    for (path, text) in &files {
+        reqman_ops::write_file(&out.join(path), text)?;
+    }
+    // The file that an earlier import wrote for an artifact that the sources
+    // have renamed or removed since would stand beside its successor, and
+    // hold its former key: it goes, and so does a section's.
+    let gone = left_over(&out, &files);
+    for path in &gone {
+        let file = out.join(path);
+        std::fs::remove_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        // The directory of a type that holds no artifact any more; it stays
+        // if it holds anything else.
+        if let Some(dir) = file.parent().filter(|d| d.parent() == Some(out.join("artifacts").as_path())) {
+            let _ = std::fs::remove_dir(dir);
+        }
     }
     let state = &imported.state;
     println!(
@@ -577,6 +593,9 @@ fn import(
         state.sections.len(),
         out.display()
     );
+    if !gone.is_empty() {
+        println!("Removed what the sources no longer hold: {}.", gone.join(", "));
+    }
     let root_rel = |p: &str| -> String {
         let abs = Path::new(p);
         abs.strip_prefix(&root).map(|x| x.to_string_lossy().into_owned()).unwrap_or_else(|_| p.to_string())
@@ -624,6 +643,29 @@ fn import(
         }
     }
     Ok(())
+}
+
+/// The files of artifacts and sections in `out` that the import did not
+/// write: an earlier import's, whose artifact or section the sources have
+/// renamed or removed since. Only plain files count, in plain directories.
+fn left_over(out: &Path, written: &std::collections::BTreeMap<String, String>) -> Vec<String> {
+    let mut left = Vec::new();
+    let mut dirs = vec![out.join("artifacts"), out.join("sections")];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let (path, kind) = (entry.path(), entry.file_type());
+            if kind.as_ref().is_ok_and(|k| k.is_dir()) {
+                dirs.push(path);
+            } else if kind.is_ok_and(|k| k.is_file()) && path.extension().is_some_and(|e| e == "md") {
+                let name = path.strip_prefix(out).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+                if !written.contains_key(&name) {
+                    left.push(name);
+                }
+            }
+        }
+    }
+    left.sort();
+    left
 }
 
 /// The differences between reqman's checks and the predecessor's JSON

@@ -8,6 +8,7 @@
 
 // IMP-CORE.CHECK-01: satisfy FDS-CHECK.PIPELINE-02 partial: steps 2 to 6 on a state read from a working copy or a revision; the service's jobs are left for later
 // IMP-CORE.DIAGNOSTIC-01: satisfy SDS-CHECK.DIAGNOSTIC-01 diagnostics with rule, blocking, place, words, related places and fingerprint; the report in JSON and SARIF 2.1.0
+// IMP-CORE.FORMERCHECK-01: satisfy FDS-EDIT.RENAME-01 partial: step 6, the breaches of renames and former keys
 
 use crate::cite::{CiteKind, Citation};
 use crate::format;
@@ -436,7 +437,14 @@ pub fn check(input: &Input) -> Report {
     }
 
     let reference_checks = |ds: &mut Vec<Diagnostic>, place: &Place, target: &Ident, what: &str| {
-        match st.get(&target.key) {
+        match st.holder(&target.key) {
+            Some(t) if *t.key() != target.key => ds.extend(Diagnostic::new(
+                p,
+                "history.stale-reference",
+                place.clone(),
+                target.to_string(),
+                format!("{what} {target}, which was renamed; the current identifier is {}", t.id),
+            )),
             None => ds.extend(Diagnostic::new(
                 p,
                 "model.dangling",
@@ -461,6 +469,34 @@ pub fn check(input: &Input) -> Report {
             _ => {}
         }
     };
+
+    // A former key stays its artifact's (FRE-MODEL.FORMERTAKEN-01).
+    let mut kept: BTreeMap<&Key, &Artifact> = BTreeMap::new();
+    for a in st.artifacts.values() {
+        for f in &a.formerly {
+            if let Some(other) = st.get(f) {
+                let message = if other.key() == a.key() {
+                    format!("{} keeps its own key as a former key", a.id)
+                } else {
+                    format!("{} takes the key {f}, which {} keeps as a former key", other.id, a.id)
+                };
+                ds.extend(Diagnostic::new(p, "model.former-taken", Place::artifact(other), f.to_string(), message));
+            }
+            match kept.get(f) {
+                Some(first) if first.key() != a.key() => ds.extend(Diagnostic::new(
+                    p,
+                    "model.former-taken",
+                    Place::artifact(a),
+                    f.to_string(),
+                    format!("{} and {} both keep the former key {f}", first.id, a.id),
+                )),
+                Some(_) => {}
+                None => {
+                    kept.insert(f, a);
+                }
+            }
+        }
+    }
 
     let mut relationship_count = 0;
     let mut obligation_count = 0;
@@ -542,13 +578,15 @@ pub fn check(input: &Input) -> Report {
                     ob.words(),
                     format!("the obligation `{}`: the project declares no type {prefix}", ob.words()),
                 )),
-                ObTarget::Artifact(id) => match st.get(&id.key) {
+                ObTarget::Artifact(id) => match st.holder(&id.key) {
                     None if !a.is_deprecated() => plan.entry(id.clone()).or_default().push(Expectation {
                         source: a.id.to_string(),
                         kind: ob.kind.clone(),
                         note: ob.note.clone(),
                     }),
-                    Some(t) if id.version < t.id.version => reference_checks(&mut ds, &place, id, "an obligation naming"),
+                    Some(t) if *t.key() != id.key || id.version < t.id.version => {
+                        reference_checks(&mut ds, &place, id, "an obligation naming")
+                    }
                     _ => {}
                 },
                 _ => {}
@@ -701,7 +739,14 @@ pub fn check(input: &Input) -> Report {
             CiteKind::TestName => "test name",
             CiteKind::Mention => "mention",
         };
-        match st.get(&c.cited.key) {
+        match st.holder(&c.cited.key) {
+            Some(t) if *t.key() != c.cited.key => ds.extend(Diagnostic::new(
+                p,
+                "code.stale-citation",
+                place,
+                c.cited.to_string(),
+                format!("the {kind} cites {}, which was renamed; the current identifier is {}", c.cited, t.id),
+            )),
             None => ds.extend(Diagnostic::new(
                 p,
                 "code.unknown-citation",
@@ -740,7 +785,7 @@ pub fn check(input: &Input) -> Report {
         by_dependent.entry(&m.dependent).or_default().push(m);
     }
     for (key, marks) in by_dependent {
-        if let Some(a) = st.get(key) {
+        if let Some(a) = st.holder(key) {
             let altered: Vec<String> = marks.iter().map(|m| m.alteration_label()).collect();
             ds.extend(Diagnostic::new(
                 p,
@@ -801,11 +846,12 @@ pub struct ChangeFacts {
 /// The rules that compare a change's base and head (ADR-CHECK.CI-02).
 pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnostic> {
     let p = &head.project;
+    let renames = crate::edits::Renames::between(base, head);
     let mut ds = Vec::new();
-    for (key, h) in &head.artifacts {
-        match base.get(key) {
+    for h in head.artifacts.values() {
+        match crate::edits::earlier(base, head, h) {
             Some(b) => {
-                let altered = crate::edits::altered(b, h);
+                let altered = crate::edits::altered(b, h, &renames);
                 if altered && h.id.version != b.id.version + 1 {
                     ds.extend(Diagnostic::new(
                         p,
@@ -815,7 +861,7 @@ pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnosti
                         format!(
                             "the title or the body changed since {}, so the version should be {}",
                             b.id,
-                            b.id.next()
+                            h.key().with_version(b.id.version + 1)
                         ),
                     ));
                 } else if !altered && h.id.version != b.id.version {
@@ -843,15 +889,16 @@ pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnosti
             (format::classify(old), format::classify(new))
         {
             let place = match head.get(&new_key) {
+                Some(a) if a.formerly.contains(&old_key) => continue,
                 Some(a) => Place::artifact(a),
                 None => Place::SpecFile { file: new.clone() },
             };
             ds.extend(Diagnostic::new(
                 p,
-                "model.key-fixed",
+                "model.former-key",
                 place,
                 old_key.to_string(),
-                format!("the change renames {old_key} to {new_key}: add the new artifact and deprecate the old instead"),
+                format!("the change renames {old_key} to {new_key}, which does not keep {old_key} as a former key"),
             ));
         }
     }

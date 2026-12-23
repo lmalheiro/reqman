@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-INTEROP.IMPORT-03
   trace:
-  - SDS-INTEROP.LAYOUT-02
+  - SDS-INTEROP.LAYOUT-03
   - FDS-INTEROP.READ-01
 coverage:
   satisfy:

@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-EDIT.INPLACE-01
   trace:
-  - SDS-INTEROP.LAYOUT-02
+  - SDS-INTEROP.LAYOUT-03
   - FDS-INTEROP.READ-01
   - FDS-IMPACT.GENERATE-01
 coverage:

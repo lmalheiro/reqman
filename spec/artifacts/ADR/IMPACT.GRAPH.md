@@ -8,7 +8,7 @@ relationships:
   - FRE-IMPACT.REMOVAL-02
   - FRE-IMPACT.CODEREACH-01
   trace:
-  - ADR-MODEL.CORE-02
+  - ADR-MODEL.CORE-03
 coverage:
   satisfy:
   - FDS
@@ -25,6 +25,6 @@ coverage:
 **Alternatives:**
 
 - A transitive closure computed in advance: instant answers, but its size grows with the square of the artifacts, and every change set computes it again.
-- Recursive queries in the store's database: no index in memory, but the clients and the command-line program, which have no database, would compute impact differently, which [ADR-MODEL.CORE-02](MODEL.CORE.md) rules out.
+- Recursive queries in the store's database: no index in memory, but the clients and the command-line program, which have no database, would compute impact differently, which [ADR-MODEL.CORE-03](MODEL.CORE.md) rules out.
 
 **Consequences:** the traversal takes time in proportion to the artifacts and relationships that it reaches, not to the specification. Being a pure function, it is among the first candidates for proofs ([the Charon and Aeneas appendix](../../sections/rust-verification-with-charon-and-aeneas.md)).

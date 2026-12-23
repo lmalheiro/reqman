@@ -1,5 +1,5 @@
 //! reqman's core library: the model of a specification, its rules, and every
-//! computation over it (ADR-MODEL.CORE-02, SDS-MODEL.CORE-02).
+//! computation over it (ADR-MODEL.CORE-03, SDS-MODEL.CORE-02).
 //!
 //! The library reads no files, opens no connections, starts no threads and
 //! reads no clock: the caller supplies the text of the files, the time and

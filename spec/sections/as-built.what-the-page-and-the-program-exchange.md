@@ -75,6 +75,7 @@ The types of `reqman-api` are what the two say to each other, as JSON. Only the 
       \+ text: String \\
       \+ affected\_by: Vec<String> \\
       \+ citations: usize \\
+      \+ formerly: Vec<String> \\
     \end{umlclass}
     \begin{umlclass}{link}{0, -8.6}{struct}{api}{Link}
       \+ kind: String \\
@@ -171,7 +172,6 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
       \+ stamp: String \\
       \+ html: String \\
       \+ difference: Option<Difference> \\
-      \+ renamable: bool \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{draft}{doc.south west}{struct}{api}{Draft}
       \+ key: Option<String> \\

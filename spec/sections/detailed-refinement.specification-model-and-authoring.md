@@ -18,4 +18,6 @@ These decisions settle how reqman compares versions, holds parameters, lets a hu
 
 [ADR-EDIT.ARRANGE-01](../artifacts/ADR/EDIT.ARRANGE.md)
 
+[ADR-EDIT.RENAME-01](../artifacts/ADR/EDIT.RENAME.md)
+
 [ADR-EDIT.KEEP-01](../artifacts/ADR/EDIT.KEEP.md)

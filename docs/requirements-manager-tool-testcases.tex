@@ -248,7 +248,7 @@ section altered by two.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-MODEL.IDENT-02}[draft][verify]{Identifiers, keys and versions}
+\begin{requirement}{TC-MODEL.IDENT-03}[draft][verify]{Identifiers, keys and versions}
 \textbf{Method:} crate tests of the core library; API.
 
 \textbf{Steps:}
@@ -274,14 +274,14 @@ section altered by two.
   \item Alter and accept artifacts at versions 01, 09, 99 and 100. Expect
         versions 02, 10, 100 and 101 (\reqref{FRE-MODEL.NEXTVERSION-01}).
   \item Submit a change set that changes the SUBID of an accepted artifact,
-    and one that changes its type. Expect each rejected
-    (\reqref{FRE-MODEL.KEYFIXED-01}).
+    and one that changes its type, neither of which keeps the earlier key as
+    a former key. Expect each rejected (\reqref{FRE-MODEL.FORMERKEY-02}).
 \end{enumerate}
 
 \verify{FRE-MODEL.GRAMMAR-02}
 \verify{FRE-MODEL.UNIQUE-01}
 \verify{FRE-MODEL.NEXTVERSION-01}
-\verify{FRE-MODEL.KEYFIXED-01}
+\verify{FRE-MODEL.FORMERKEY-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -658,6 +658,40 @@ one type, in the last chapter.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-EDIT.RENAME-01}[draft][verify]{Renaming an artifact}
+\textbf{Method:} acceptance; client.
+
+\textbf{Setup:} the sample project in a repository, with an accepted
+requirement on which a design and a test case rely.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Main flow, steps 1 to 3: in the form of the accepted requirement,
+    write another SUBID. Before the save, expect the new identifier at the
+    version that the requirement has, and the number of references and files
+    that follow. Save it, and expect the new identifier in the outline, in the
+    graph and in every artifact that referred to it.
+  \item Main flow, step 4: display the design and the test case. Expect no
+    mark on either, and the requirement shown as edited.
+  \item Main flow, step 5: open the page at an address that names the earlier
+    identifier. Expect the requirement under its new identifier, and the new
+    identifier in the address.
+  \item First alternative flow: give the requirement the type of a base
+    requirement. Expect, before the save, a breach for each of its
+    relationships that the new type may not hold.
+  \item Second alternative flow: write the key of another artifact, then the
+    former key of another. Expect each refused, naming that artifact.
+  \item Third alternative flow: change the SUBID and the title. Expect the next
+    version of the requirement, once.
+  \item Fourth alternative flow: give the requirement its earlier SUBID back,
+    then undo each edit. Expect the files byte for byte as they were before
+    the rename.
+\end{enumerate}
+
+\verify{UC-EDIT.RENAME-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 \begin{requirement}{TC-EDIT.DIAGRAM-01}[draft][verify]{Changing a diagram}
 \textbf{Method:} acceptance; client, for the display; on a machine with
 LaTeX, and on one without it.
@@ -1010,6 +1044,71 @@ own, one is empty, and one inputs a figure into its text.
 \verify{FRE-EDIT.MOVE-01}
 \verify{FRE-EDIT.INOUTLINE-01}
 \verify{FDS-EDIT.ARRANGE-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.RENAMES-01}[draft][verify]{Renames and former keys}
+\textbf{Method:} crate tests of the core library, of the reading of LaTeX, of
+the editor's service and of the front end; the command-line interface, on
+repositories made for the test.
+
+\textbf{Setup:} this specification, and a small one in a repository whose
+main line holds a need, a design that refers to it, code that cites the
+design and a test case of the design.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item In the form of the need, write another SUBID. Expect the check to give
+    the new identifier at the version that the need has, and the number of
+    references and files that follow. Save it. Expect the header with the new
+    identifier, the record of the earlier key right under it, every reference
+    with the new identifier, and no other line changed
+    (\reqref{FRE-EDIT.RENAME-01}, \reqref{FRE-EDIT.RENAMEREFS-01},
+    \reqref{FDS-EDIT.RENAME-01}). Rename an artifact that the main line does
+    not hold, and expect no record.
+  \item After step 1, expect the need shown as edited, not altered, and with
+    no difference, and no artifact that refers to it shown as altered or
+    affected. Between the two states, expect no version generated, no
+    alteration and no breach (\reqref{FRE-MODEL.RENAMED-01}).
+  \item Alter the title of the renamed need, then its body. Expect its next
+    version, once; its difference from the need of the main line; and the
+    design affected (\reqref{FRE-MODEL.RENAMED-01}).
+  \item Give the need its earlier SUBID, title and body back, then undo each
+    edit. Expect the files byte for byte as they were at each step back
+    (\reqref{FDS-EDIT.RENAME-01}).
+  \item On a branch, rename the file of an artifact of the copy in Markdown,
+    without the earlier key and then with it. Expect the check of the change
+    to fail the first time, and to pass the second
+    (\reqref{FRE-MODEL.FORMERKEY-02}).
+  \item Give an artifact a key that another keeps as a former key, as a new
+    artifact and as a rename; give two artifacts the same former key; and give
+    an artifact its own key as a former key. Expect each refused, naming the
+    artifacts (\reqref{FRE-MODEL.FORMERTAKEN-01}).
+  \item Name a former key in a relationship, in a reference, in an obligation
+    and in a citation in code. Expect each reported as stale, with the current
+    identifier, and none as unknown or planned
+    (\reqref{FRE-EDIT.RENAMEREFS-01}, \reqref{FRE-CODE.CITEFIX-02}). Generate
+    the edits of the change set, and expect the relationship and the
+    reference to name the current identifier, the link to its file included.
+  \item Ask for the history, the context and the impact of an artifact by its
+    former key, and open the page at an address and a pin that name it.
+    Expect the artifact under its current identifier, with its versions from
+    before the rename, and the current key in the address and the pin
+    (\reqref{FRE-MODEL.FORMERFOUND-01}). Expect a suspect mark made before the
+    rename, and a review that names either key, to hold for the artifact.
+  \item Read the LaTeX sources of this specification, give each artifact a
+    former key and take it away again. Expect each record read back as it was
+    written, then the earlier bytes (\reqref{FDS-EDIT.RENAME-01}).
+\end{enumerate}
+
+\verify{FRE-EDIT.RENAME-01}
+\verify{FRE-EDIT.RENAMEREFS-01}
+\verify{FRE-MODEL.RENAMED-01}
+\verify{FRE-MODEL.FORMERKEY-02}
+\verify{FRE-MODEL.FORMERTAKEN-01}
+\verify{FRE-MODEL.FORMERFOUND-01}
+\verify{FRE-CODE.CITEFIX-02}
+\verify{FDS-EDIT.RENAME-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -2381,7 +2480,7 @@ versions; and, in the working copy, a file that Git ignores.
 \begin{enumerate}
   \item Cite an artifact at version 01 after it has taken version 02.
     Expect the citation reported with version 02
-    (\reqref{FRE-CODE.CITEFIX-01}).
+    (\reqref{FRE-CODE.CITEFIX-02}).
   \item Cite a deprecated artifact. Expect the citation reported with its
     file and line (\reqref{FRE-CODE.CITEDEPRECATED-01}).
   \item Follow the link of a citation, with the project's link template set
@@ -2390,7 +2489,7 @@ versions; and, in the working copy, a file that Git ignores.
     copy (\reqref{FRE-CODE.SOURCELINK-01}).
 \end{enumerate}
 
-\verify{FRE-CODE.CITEFIX-01}
+\verify{FRE-CODE.CITEFIX-02}
 \verify{FRE-CODE.CITEDEPRECATED-01}
 \verify{FRE-CODE.SOURCELINK-01}
 \reqcover{satisfy}{IMP}
@@ -3683,13 +3782,13 @@ repository in the fixtures.
     package, declares the types and opens the chapters in their order; each
     artifact as an environment in its section, its statements after its
     body; a project file with the tables of its design; and a file per record
-    under its kind's directory (\reqref{SDS-INTEROP.LAYOUT-02},
+    under its kind's directory (\reqref{SDS-INTEROP.LAYOUT-03},
     \reqref{SDS-INTEROP.PROJECTFILE-02}). Expect LaTeX to make a PDF of it
     without an error.
   \item Validate the project file and the records against the release's
     schemas, after adding an unknown key to the project file and to one
     record. Expect the two keys reported, and nothing else
-    (\reqref{SDS-INTEROP.LAYOUT-02}).
+    (\reqref{SDS-INTEROP.LAYOUT-03}).
   \item Take out of the project file each key in turn, then take the file
     away. Expect the specification read each time, with reqman's default in
     place of what is missing (\reqref{SDS-INTEROP.PROJECTFILE-02}).
@@ -3704,12 +3803,12 @@ repository in the fixtures.
   \item Write records on two branches and merge them. Expect no two
     records with the same file name, and their names in the order of
     their times; then alter a record's file, and expect a blocking breach
-    (\reqref{SDS-INTEROP.LAYOUT-02}).
+    (\reqref{SDS-INTEROP.LAYOUT-03}).
   \item Rename the project. Expect its lasting identifier unchanged
     (\reqref{SDS-INTEROP.PROJECTFILE-02}).
 \end{enumerate}
 
-\verify{SDS-INTEROP.LAYOUT-02}
+\verify{SDS-INTEROP.LAYOUT-03}
 \verify{SDS-INTEROP.PROJECTFILE-02}
 \verify{FRE-INTEROP.STABLE-01}
 \verify{FRE-INTEROP.EDITABLE-01}

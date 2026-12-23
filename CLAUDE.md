@@ -36,7 +36,8 @@ only master: reqman reads them as data, without running TeX, and edits them in p
   specification beside a graph of its artifacts (see "The editor" below).
 - `spec/`: this specification converted to Markdown by `reqman import`, for the `reqman` commands and
   the MCP server, which do not read the LaTeX sources yet. Regenerate it after a change to them
-  (command below), and never edit it.
+  (command below), and never edit it. With `--force` the import also takes away the files of
+  artifacts and sections that the sources no longer hold, such as a renamed artifact's old file.
 - `skills/`: three Claude skills (`req-writing`, `req-checking`, `reqman-context`). They are meant to
   be installed into a consuming project's `.claude/skills/`. Their text therefore uses paths like
   `./.claude/skills/reqman-context/...`, and its examples come from `durable-cache`. In this repository
@@ -215,7 +216,12 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   (`Layout` in `source.rs`), and nothing that their sources hold already may keep an edit from being
   saved (`stumbles` in `session.rs`): `source::lint` claims an error only for what it knows.
 - Whether an edit makes a new version is the core's rule (`edits::versions`), counted from the
-  merge base with the main branch. An update of a reference is no alteration.
+  merge base with the main branch. An update of a reference is no alteration, and neither is a rename.
+- A renamed artifact keeps its earlier keys in the comment `% formerly KEY, ...` right under its
+  header (`source::read_record`; `formerly:` in the Markdown), and `edits::earlier` pairs it with the
+  base through them. `edits::altered` compares texts through `Renames`, so that the references that
+  follow a rename alter nothing. A former key stays its artifact's (`model.former-taken`): look up a
+  key that a user gives with `State::holder` or `State::current`, which know the former ones.
 - Positions in texts are UTF-16 units in `reqman-api`, and bytes everywhere else.
 - The source of a drawing is its name between the page and the server, so it must come out the same
   from the files and from a draft: `convert::drawings` and the Markdown both take it from

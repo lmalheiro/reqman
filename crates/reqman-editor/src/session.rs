@@ -12,6 +12,7 @@
 // IMP-EDITOR.ARRANGE-01: satisfy FDS-EDIT.ARRANGE-01 partial: the places found in the files as they now are, those that are missing or gone, and step 6, a move written at once; arrange.rs of reqman-import computes the texts
 // IMP-EDITOR.UNDO-01: satisfy FDS-EDIT.KEEP-01 the undoing, its failures and its invariants; the keeping is in store.rs of reqman-ui
 // IMP-EDITOR.NOTICE-01: satisfy FDS-INTEROP.NOTICE-01 the files compared and read again; store.rs of reqman-ui asks every two seconds, and loads the index again
+// IMP-EDITOR.RENAME-01: satisfy FDS-EDIT.RENAME-01 partial: steps 2 and 3, a new key checked, then written with its record and the references that follow it
 
 use crate::overview::Overview;
 use crate::problems::{self, Placed};
@@ -599,6 +600,7 @@ impl Session {
         }
         let mut affected: HashMap<Key, Vec<String>> = HashMap::new();
         let mut removed = Vec::new();
+        let renames = self.base.as_ref().map(|b| edits::Renames::between(&b.state, st)).unwrap_or_default();
         if let Some(base) = &self.base {
             let alterations = marks::alterations(&base.state, st);
             let altered: BTreeSet<&Key> =
@@ -614,8 +616,9 @@ impl Session {
                     removed.push(api::Named { id: a.before.to_string(), title });
                 }
                 for (dep, _) in base.state.dependents(&a.before.key) {
-                    if !altered.contains(&dep) && st.get(&dep).is_some_and(|d| !d.is_deprecated()) {
-                        affected.entry(dep).or_default().push(what.clone());
+                    let now = st.get(renames.of(&dep)).filter(|d| !d.is_deprecated());
+                    if let Some(now) = now.filter(|_| !altered.contains(&dep)) {
+                        affected.entry(now.key().clone()).or_default().push(what.clone());
                     }
                 }
             }
@@ -665,10 +668,11 @@ impl Session {
                         .collect(),
                     terminal: a.terminal.clone(),
                     text: text::plain(&a.body, &self.now.imported.labels),
-                    change: self.change(key),
+                    change: self.change(key, &renames),
                     affected_by: affected.remove(key).unwrap_or_default(),
                     problems: by_artifact.remove(&key.to_string()).unwrap_or_default(),
                     citations: cited.get(key).copied().unwrap_or_default(),
+                    formerly: a.formerly.iter().map(Key::to_string).collect(),
                 }
             })
             .collect();
@@ -761,25 +765,36 @@ impl Session {
             .collect()
     }
 
-    fn change(&self, key: &Key) -> api::Change {
+    /// What the change from the base does to an artifact. A rename is an
+    /// edit, and alters neither the artifact nor those that refer to it
+    /// (FRE-MODEL.RENAMED-01).
+    fn change(&self, key: &Key, renames: &edits::Renames) -> api::Change {
         let Some(base) = &self.base else {
             return api::Change::None;
         };
-        let (Some(now), before) = (self.now.state().get(key), base.state.get(key)) else {
+        let st = self.now.state();
+        let Some(now) = st.get(key) else {
             return api::Change::None;
         };
-        match before {
+        match edits::earlier(&base.state, st, now) {
             None => api::Change::New,
-            Some(b) if edits::altered(b, now) => api::Change::Altered,
+            Some(b) if edits::altered(b, now, renames) => api::Change::Altered,
             Some(b) => {
-                let links = |a: &Artifact| -> Vec<String> {
+                let links = |a: &Artifact, renames: &edits::Renames| -> Vec<String> {
                     let mut v: Vec<String> =
-                        a.relationships.iter().map(|r| format!("{} {}", r.kind, r.target.key)).collect();
-                    v.extend(a.obligations.iter().map(|o| format!("{} {:?}", without_versions(&o.words()), o.note)));
+                        a.relationships.iter().map(|r| format!("{} {}", r.kind, renames.of(&r.target.key))).collect();
+                    v.extend(a.obligations.iter().map(|o| {
+                        let target = match &o.target {
+                            ObTarget::Artifact(id) => renames.of(&id.key).to_string(),
+                            ObTarget::Type(prefix) => prefix.clone(),
+                        };
+                        format!("{} {target} {:?}", o.kind, o.note)
+                    }));
                     v.push(format!("{:?} {:?} {}", a.terminal, a.stereotype, a.status));
                     v
                 };
-                if links(b) == links(now) { api::Change::None } else { api::Change::Edited }
+                let same = b.key() == now.key() && links(b, renames) == links(now, &edits::Renames::default());
+                if same { api::Change::None } else { api::Change::Edited }
             }
         }
     }
@@ -791,7 +806,10 @@ impl Session {
         let (path, found) = self.now.found.get(&key).ok_or_else(gone)?;
         let st = self.now.state();
         let a = st.get(&key).ok_or_else(gone)?;
-        let before = self.base.as_ref().map(|b| b.state.get(&key));
+        let before = self.base.as_ref().and_then(|b| {
+            let earlier = edits::earlier(&b.state, st, a)?;
+            Some((earlier, edits::Renames::between(&b.state, st)))
+        });
         let words = |a: &Artifact| format!("{}\n\n{}", a.title, text::plain(&a.body, &self.now.imported.labels));
         Ok(api::Document {
             key: key.to_string(),
@@ -799,11 +817,10 @@ impl Session {
             stamp: stamp(&self.now.files[path][found.span.clone()]),
             html: text::html(&a.body, &Home::Artifact(key.clone()), &self.now.imported),
             citations: self.now.citations.iter().filter(|c| c.cited.key == key).map(citation).collect(),
-            difference: before
-                .flatten()
-                .filter(|b| edits::altered(b, a))
-                .map(|b| api::Difference { from: b.id.to_string(), html: problems::difference(&words(b), &words(a)) }),
-            renamable: before == Some(None),
+            difference: before.filter(|(b, renames)| edits::altered(b, a, renames)).map(|(b, _)| api::Difference {
+                from: b.id.to_string(),
+                html: problems::difference(&words(b), &words(a)),
+            }),
         })
     }
 
@@ -958,7 +975,9 @@ impl Session {
         let mut error = |field: Field, message: String| errors.push(problems::error(field, message));
         // References follow the artifacts they name, also those that took
         // another version while the draft was open.
-        let successor = |id: &Ident| st.get(&id.key).map(|a| a.id.clone()).filter(|now| id.version < now.version);
+        let successor = |id: &Ident| {
+            st.holder(&id.key).map(|a| a.id.clone()).filter(|now| now.key != id.key || id.version < now.version)
+        };
         let follow = |text: &str| source::rename(text, &successor).0;
         // What the source says already keeps no edit from being saved.
         let held = |parts: &Parts, kind: &str| {
@@ -1046,6 +1065,7 @@ impl Session {
             title,
             body: follow(draft.body.trim()),
             statements,
+            formerly: old.map(|o| o.formerly.clone()).unwrap_or_default(),
         };
         errors.extend(stumbles(&parts, old).into_iter().filter(|p| p.severity == api::Severity::Error));
         (parts, errors)
@@ -1068,10 +1088,11 @@ impl Session {
                 errors.push(problems::error(api::Field::Identifier, format!("{k} exists already")));
                 None
             }
-            Ok(k) if Some(&k) != key && key.is_some_and(|old| !self.renamable(old)) => {
+            Ok(k) if Some(&k) != key && st.renamed(&k).is_some_and(|a| Some(a.key()) != key) => {
+                let holder = st.renamed(&k).map(|a| a.id.to_string()).unwrap_or_default();
                 errors.push(problems::error(
                     api::Field::Identifier,
-                    "an artifact keeps its type and its name: add another, and deprecate this one".into(),
+                    format!("{k} is a former key of {holder}, and stays its own"),
                 ));
                 None
             }
@@ -1108,6 +1129,15 @@ impl Session {
             (Some((path, found)), _) => {
                 let id = Ident::parse(&found.parts.id).map_err(|e| refuse(format!("{}: {e}", found.parts.id)))?;
                 parts.id = wanted.with_version(id.version).to_string();
+                // A renamed artifact keeps the key that the base knows it by
+                // (FRE-MODEL.FORMERKEY-02), and no longer the one it takes back.
+                if wanted != id.key {
+                    parts.formerly.retain(|k| *k != wanted.to_string());
+                    let known = self.base.as_ref().is_none_or(|b| b.state.get(&id.key).is_some());
+                    if known && !parts.formerly.contains(&id.key.to_string()) {
+                        parts.formerly.push(id.key.to_string());
+                    }
+                }
                 let text = source::rewrite(&self.now.files[path], found, &parts, &self.now.layout);
                 files.insert(path.to_string(), text);
                 (path.to_string(), id)
@@ -1134,7 +1164,12 @@ impl Session {
         let was = (old.is_some() && ident != current).then(|| current.clone());
         let (mut references, mut referring) = (0, 0);
         if was.is_some() || ident.to_string() != parts.id {
-            let successor = |id: &Ident| (*id == current || id.to_string() == parts.id).then(|| ident.clone());
+            // After a rename, a reference to an earlier version follows too.
+            let renamed = ident.key != current.key;
+            let successor = |id: &Ident| {
+                let stale = renamed && id.key == current.key && id.version < current.version;
+                (*id == current || id.to_string() == parts.id || stale).then(|| ident.clone())
+            };
             for (path, text) in &self.now.files {
                 let text = files.get(path).unwrap_or(text);
                 let (renamed, n) = source::rename(text, &successor);
@@ -1184,11 +1219,6 @@ impl Session {
             }
         }
         Ok(Ok(Applied { files, imported, report, ident, was, references, referring, warnings }))
-    }
-
-    /// Whether an artifact may take another key: the base does not hold it.
-    fn renamable(&self, key: &Key) -> bool {
-        self.base.as_ref().is_some_and(|b| b.state.get(key).is_none())
     }
 
     fn import(&self, changed: &Files) -> Answer<Imported> {

@@ -4,7 +4,7 @@ title: Definitions
 
 - **Account:** an independent tenancy of the reqman service, with its own projects, members, groups and roles.
 - **Agent:** an AI program that works with reqman on behalf of a human user.
-- **Alteration (of an artifact):** a change to its title or its body, other than one that only updates a reference to another artifact's new version. To alter an artifact is to make an alteration of it.
+- **Alteration (of an artifact):** a change to its title or its body, other than one that only updates a reference to another artifact's new version or new key. A change of its own type or SUBID is no alteration either ([FRE-MODEL.RENAMED-01](../artifacts/FRE/MODEL.RENAMED.md)). To alter an artifact is to make an alteration of it.
 - **Artifact:** an identified, typed element of a specification: a requirement, use case, decision, design, test case or implementation marker.
 - **Axiom:** a statement that a proof assistant accepts without proof, such as the behaviour stated by hand for a function that cannot be translated into the proof assistant.
 - **Change set:** a group of edits to a specification, accepted or rejected as a whole.
@@ -13,6 +13,7 @@ title: Definitions
 - **Dependent:** an artifact that holds a relationship, other than a conflict, whose target is a given artifact.
 - **Deployment descriptor:** a file in the governed system's repository that defines how the system is deployed, such as a container image definition or an orchestration manifest.
 - **Formal model:** a description of a system's behaviour in a formal language, with properties that a tool checks against every behaviour the model allows, such as a TLA+ specification and its invariants.
+- **Former key (of an artifact):** a key that the artifact had before it was given another type or SUBID, and that it keeps ([FRE-MODEL.FORMERKEY-02](../artifacts/FRE/MODEL.FORMERKEY.md)).
 - **Governed system:** the system, component or tool whose development a project's specification orients.
 - **Group:** a set of an account's members, through which they receive roles together.
 - **Operator:** the person who deploys and runs the reqman service.

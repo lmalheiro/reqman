@@ -4,7 +4,9 @@
 //! caller walks it, and the core library compares the states.
 
 // IMP-CORE.MARKS-01: satisfy FDS-IMPACT.MARKS-01 steps 1, 3 and 4: marks from each change set of the log, cleared by reviews; an agent's review of an agreed artifact waits for an approval
+// IMP-CORE.RENAMEMARKS-01: satisfy FDS-EDIT.RENAME-01 partial: the marks of step 5, which follow a renamed artifact and its dependents
 
+use crate::edits::Renames;
 use crate::ident::{Ident, Key};
 use crate::model::Status;
 use crate::records::{Approval, Review};
@@ -40,18 +42,20 @@ impl Alteration {
 
 /// The alterations between two states: each artifact whose title or body
 /// changed, that was removed, or that became deprecated
-/// (FRE-IMPACT.REMOVAL-02).
+/// (FRE-IMPACT.REMOVAL-02). A renamed artifact is neither removed nor, for
+/// its rename, altered (FRE-MODEL.RENAMED-01).
 pub fn alterations(before: &State, after: &State) -> Vec<Alteration> {
+    let renames = Renames::between(before, after);
     let mut out = Vec::new();
     for (key, b) in &before.artifacts {
-        match after.get(key) {
+        match after.get(renames.of(key)) {
             None => out.push(Alteration {
                 kind: AlterationKind::Removed,
                 before: b.id.clone(),
                 after: None,
             }),
             Some(a) => {
-                if crate::edits::altered(b, a) {
+                if crate::edits::altered(b, a, &renames) {
                     out.push(Alteration {
                         kind: AlterationKind::Altered,
                         before: b.id.clone(),
@@ -147,20 +151,26 @@ pub struct Waiting {
 
 /// The marks still open in the current state, after the reviews: a review
 /// answers one alteration, and clears the mark of that alteration and every
-/// earlier mark on its dependent (FRE-IMPACT.MARK-02).
+/// earlier mark on its dependent (FRE-IMPACT.MARK-02). A mark and a review
+/// name the dependent by the key that it had then, and the marks that stay
+/// open name it by its current one.
 pub fn open_marks(
     marks: Vec<Mark>,
     reviews: &[Review],
     approvals: &[Approval],
     now: &State,
 ) -> (Vec<Mark>, Vec<Waiting>) {
+    let current = |key: &Key| now.current(key);
+    // A review names the version that it answers by the key of its time.
+    let same = |a: &Ident, b: &Ident| a.version == b.version && current(&a.key) == current(&b.key);
+    let marks: Vec<Mark> = marks.into_iter().map(|m| Mark { dependent: current(&m.dependent), ..m }).collect();
     let mut waiting = Vec::new();
     // For each dependent, the latest position that a counted review clears.
     let mut cleared: BTreeMap<Key, usize> = BTreeMap::new();
     let mut reviews: Vec<&Review> = reviews.iter().collect();
     reviews.sort_by(|a, b| (&a.time, &a.id).cmp(&(&b.time, &b.id)));
     for r in reviews {
-        let dep = &r.dependent.key;
+        let dep = &current(&r.dependent.key);
         let agreed = now
             .get(dep)
             .is_some_and(|a| matches!(a.status, Status::Accepted | Status::Implemented));
@@ -178,7 +188,7 @@ pub fn open_marks(
         }
         let answered = marks
             .iter()
-            .filter(|m| &m.dependent == dep && m.alteration.answered_by() == &r.answers)
+            .filter(|m| &m.dependent == dep && same(m.alteration.answered_by(), &r.answers))
             .map(|m| m.position)
             .max();
         if let Some(pos) = answered {

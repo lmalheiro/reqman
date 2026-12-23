@@ -293,6 +293,50 @@ for it, and none took a new version to get there.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{UC-EDIT.RENAME-01}[draft][useCase]{Rename an artifact}
+An author gives an artifact a name that fits what it says, and nothing that
+relies on it has to be reviewed for that.
+
+\textbf{Actor:} an author, a human user.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The author reads an accepted requirement whose SUBID no longer fits:
+    its domain goes by another name now, and its name says less than its
+    title.
+  \item In the artifact's form, the author writes another SUBID. reqman shows
+    the identifier that the artifact will take, at the version that it has,
+    and how many references, in how many files, will follow it.
+  \item The author saves the artifact. It takes its new identifier, and every
+    reference to it in the specification follows.
+  \item The author looks at the artifacts that rely on it. None of them shows
+    a mark, and the renamed one shows that it was edited, not altered.
+  \item Later, a reviewer follows a link that names the earlier identifier,
+    sent before the rename. It leads to the artifact, under its new
+    identifier.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 2, the author gives the artifact another type, such as that
+    of a base requirement in the place of a functional one. reqman checks its
+    relationships against the roles that the new type joins.
+  \item At step 2, another artifact has the key that the author writes, or
+    had it before a rename of its own. reqman refuses the key, and names that
+    artifact.
+  \item At step 3, the author has also changed the title. The artifact takes
+    its next version, once, as for any alteration.
+  \item After step 3, the author gives the artifact its earlier name back, or
+    undoes the rename. The files are as they were before it.
+\end{itemize}
+
+\textbf{Outcome:} the artifact goes by a name that fits it, at the version
+that it had, and no reviewer reads anything again for a new name.
+
+\refine{HLR-EDIT.RENAME-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{UC-EDIT.DIAGRAM-01}[draft][useCase]{Change a diagram}
 An author changes a sequence diagram in the body of an artifact, and sees at
 each change what its readers will see.
@@ -1736,16 +1780,64 @@ spelling, so that two spellings cannot name one artifact or one version.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-MODEL.KEYFIXED-01}[draft][functionalRequirement]{Type and SUBID fixed}
-IF a change set changes the type or the SUBID of an artifact that the
-project already holds, THEN reqman shall reject the change set.
+\begin{requirement}{FRE-MODEL.FORMERKEY-02}[draft][functionalRequirement]{Renamed artifacts keep their keys}
+% formerly FRE-MODEL.KEYFIXED
+IF a change set gives an artifact that the project already holds another
+type or SUBID, and the artifact does not keep its earlier key as a former
+key, THEN reqman shall reject the change set.
 
 \emph{Rationale:} the type's prefix and the SUBID are the artifact's key, on
-which its history, the references to it and its citations in code rest
-(\reqref{HLR-MODEL.HISTORY-01}). To rename an artifact, an author adds a
-new one and deprecates the old.
+which its history, the reviews of it and its citations in code rest
+(\reqref{HLR-MODEL.HISTORY-01}). Kept with the artifact, the earlier key
+still leads to it, and tells a renamed artifact from one that was removed
+while another was added.
 
-\deriveReqt{HLR-MODEL.IDENTIFIER-01}
+\deriveReqt{HLR-EDIT.RENAME-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-MODEL.RENAMED-01}[draft][functionalRequirement]{A rename is no alteration}
+reqman shall count neither a change of an artifact's type or SUBID, nor the
+update of a reference that follows such a change, as an alteration.
+
+\emph{Rationale:} a rename changes what an artifact is called, not what it
+says. As an alteration, it would give the artifact its next version
+(\reqref{HLR-MODEL.VERSION-01}), and mark as suspect each artifact that
+relies on it (\reqref{FRE-IMPACT.MARK-02}), although none of them reads
+differently.
+
+\deriveReqt{HLR-EDIT.RENAME-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-MODEL.FORMERTAKEN-01}[draft][functionalRequirement]{Former keys stay reserved}
+IF a change set leaves a key that an artifact keeps as a former key to an
+artifact as its key, or to another artifact as a former key, THEN reqman
+shall reject the change set.
+
+\emph{Rationale:} a citation, an address or a review written before the
+rename names the former key, which would then name two artifacts. A former
+key therefore stays its artifact's, as a key does
+(\reqref{FRE-MODEL.UNIQUE-01}).
+
+\deriveReqt{HLR-EDIT.RENAME-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-MODEL.FORMERFOUND-01}[draft][functionalRequirement]{Artifacts found by former keys}
+WHEN a user asks for an artifact by a key that the artifact keeps as a former
+key, reqman shall give the artifact under its current identifier.
+
+A user asks for an artifact by an address, a pin or a link of a client, or
+by a command or a tool that names it.
+
+\emph{Rationale:} what was written before a rename, such as a link in a
+message, a pin or the note of an agent, names the earlier key.
+
+\deriveReqt{HLR-EDIT.RENAME-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2082,6 +2174,34 @@ the chapter where it belongs stand a short way apart there. The stakeholder
 asks to move requirements in it.
 
 \deriveReqt{HLR-EDIT.PLACE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.RENAME-01}[draft][functionalRequirement]{Artifact renamed in its form}
+WHEN a human user saves the form of an artifact with another type or SUBID,
+reqman shall write the artifact under that type and SUBID.
+
+\emph{Rationale:} the type and the SUBID stand in the form beside the title,
+and an author changes them as they change the title. Without this, an author
+adds an artifact under the new name, deprecates the old one, and moves each
+reference by hand.
+
+\deriveReqt{HLR-EDIT.RENAME-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.RENAMEREFS-01}[draft][functionalRequirement]{References follow a rename}
+WHEN reqman writes an artifact under another type or SUBID, reqman shall give
+each reference to the artifact in the specification the artifact's new
+identifier, in the same edit.
+
+\emph{Rationale:} a reference that keeps the earlier key names an artifact
+that the document no longer shows. By hand, an author misses the references
+in files that they do not have open.
+
+\deriveReqt{HLR-EDIT.RENAME-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -3342,9 +3462,10 @@ revision.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-CODE.CITEFIX-01}[draft][functionalRequirement]{Current version of stale citations}
-WHEN reqman reports a citation of a superseded version of an artifact,
-reqman shall give with it the artifact's current version.
+\begin{requirement}{FRE-CODE.CITEFIX-02}[draft][functionalRequirement]{Current IDs for stale citations}
+WHEN reqman reports a citation of a superseded version of an artifact, or of
+a key that the artifact keeps as a former key, reqman shall give with it the
+artifact's current identifier.
 
 \deriveReqt{HLR-CODE.CITATIONS-01}
 \reqcover{satisfy}{ADR}

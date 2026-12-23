@@ -267,7 +267,7 @@ pub fn without_versions(text: &str) -> String {
 mod tests {
     use super::*;
 
-    // IMP-TEST.IDENT-01: satisfy TC-MODEL.IDENT-02 parsing, refusal and next version; the refused forms are in tests/data/identifiers.txt
+    // IMP-TEST.IDENT-01: satisfy TC-MODEL.IDENT-03 parsing, refusal and next version; the refused forms are in tests/data/identifiers.txt
 
     #[test]
     fn next_version_keeps_two_digits() {

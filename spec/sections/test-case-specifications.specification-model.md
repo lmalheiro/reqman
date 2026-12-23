@@ -6,7 +6,7 @@ These test cases verify the parts of a specification and their rules: identifier
 
 [TC-MODEL.HISTORY-02](../artifacts/TC/MODEL.HISTORY.md)
 
-[TC-MODEL.IDENT-02](../artifacts/TC/MODEL.IDENT.md)
+[TC-MODEL.IDENT-03](../artifacts/TC/MODEL.IDENT.md)
 
 [TC-MODEL.TYPES-02](../artifacts/TC/MODEL.TYPES.md)
 

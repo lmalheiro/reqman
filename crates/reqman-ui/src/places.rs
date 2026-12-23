@@ -221,12 +221,34 @@ impl Pins {
     pub fn remove(&mut self, place: &Place) {
         self.0.retain(|p| p != place);
     }
+
+    /// Names each pinned artifact by its current key, which `renamed` gives
+    /// after a rename, and says whether any pin changed. Two pins of one
+    /// artifact become one.
+    pub fn follow(&mut self, renamed: impl Fn(&str) -> Option<String>) -> bool {
+        let renamed = |p: &Place| match p {
+            Place::Artifact(k) => renamed(k).map(Place::Artifact),
+            Place::Section(_) => None,
+        };
+        if !self.0.iter().any(|p| renamed(p).is_some()) {
+            return false;
+        }
+        let pins = std::mem::take(&mut self.0);
+        for p in pins {
+            let p = renamed(&p).unwrap_or(p);
+            if !self.holds(&p) {
+                self.0.push(p);
+            }
+        }
+        true
+    }
 }
 
 #[cfg(test)]
 mod tests {
     // IMP-TEST.VISITS-01: satisfy TC-VIEW.VISITS-01 partial: where going back and forth leads, in steps 1 to 6, on the notes of the history; the page itself has no automatic test yet
     // IMP-TEST.PINS-01: satisfy TC-VIEW.PINS-01 partial: the order of the pins, unpinning them, and keeping them, in steps 1, 3 and 5; the page itself has no automatic test yet
+    // IMP-TEST.FORMERPIN-01: satisfy TC-EDIT.RENAMES-01 partial: the pin of step 8
 
     use super::*;
 
@@ -380,6 +402,22 @@ mod tests {
         assert_eq!(order(&back), [a("NEED-A.B"), a("DES-A.C")]);
         assert!(Pins::read("[{\"Artifact\": 3}").is_empty());
         assert_eq!(Pins::read(r#"[{"Section":"intro"},{"Section":"intro"}]"#).iter().count(), 1);
+    }
+
+    #[test]
+    fn a_pin_follows_its_artifact_to_its_new_key() {
+        let mut spec = crate::index::tests::sample().spec;
+        spec.artifacts[0].formerly = vec!["NEED-POWER.COLD".into()];
+        let ix = crate::index::Index::new(spec);
+        let renamed = |k: &str| ix.renamed(k).map(str::to_string);
+        let mut pins = Pins::default();
+        for p in [a("NEED-POWER.COLD"), s("intro"), a("NEED-POWER.START"), a("DES-POWER.CELL")] {
+            pins.toggle(p.unwrap());
+        }
+        assert!(pins.follow(renamed));
+        let order: Vec<Option<Place>> = pins.iter().cloned().map(Some).collect();
+        assert_eq!(order, [a("NEED-POWER.START"), s("intro"), a("DES-POWER.CELL")]);
+        assert!(!pins.follow(renamed), "nothing more to follow");
     }
 
     #[test]

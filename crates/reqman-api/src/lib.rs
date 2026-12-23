@@ -154,6 +154,8 @@ pub struct Artifact {
     pub problems: Vec<Problem>,
     /// How many places of the code cite it.
     pub citations: usize,
+    /// The keys that it had before it was renamed, the earliest first.
+    pub formerly: Vec<String>,
 }
 
 /// A relationship, kept by its source.
@@ -323,8 +325,6 @@ pub struct Document {
     pub citations: Vec<Citation>,
     /// The title and the body against those of the base, where they differ.
     pub difference: Option<Difference>,
-    /// Whether the key may still change: the base does not hold it.
-    pub renamable: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

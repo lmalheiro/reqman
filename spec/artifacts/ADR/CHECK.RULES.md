@@ -12,14 +12,14 @@ relationships:
   - FRE-AGENT.RULEDOC-01
   - FRE-AGENT.RULEBLOCK-01
   trace:
-  - ADR-MODEL.CORE-02
+  - ADR-MODEL.CORE-03
 coverage:
   satisfy:
   - SDS
   - FDS
 ---
 
-**Decision:** each rule is a function of the core library ([ADR-MODEL.CORE-02](MODEL.CORE.md)), registered with an identifier, its kind, relationship rule or writing rule, its default state, on or off and blocking or not, its settings with their defaults, and a description: an explanation, an example of a breach and an example of its fix.
+**Decision:** each rule is a function of the core library ([ADR-MODEL.CORE-03](MODEL.CORE.md)), registered with an identifier, its kind, relationship rule or writing rule, its default state, on or off and blocking or not, its settings with their defaults, and a description: an explanation, an example of a breach and an example of its fix.
 
 - A project adopts rules in its project file. It turns each default rule on or off, and marks each rule that is on as blocking a change or not ([FRE-CHECK.ADOPT-01](../FRE/CHECK.ADOPT.md)). It changes their settings: the list of vague terms, the list of escape clauses, the limit on the length of a title, and the roles allowed at each end of each relationship kind ([FRE-CHECK.SETTINGS-01](../FRE/CHECK.SETTINGS.md)). The project file is a file of the specification, so a change to it applies only through an accepted change set ([FRE-CHECK.RULECHANGE-01](../FRE/CHECK.RULECHANGE.md)).
 - The relationship rules check the roles at each end of each relationship against those settings, whose defaults are the [table of relationship kinds](../../sections/introduction.the-refinement-model.md) ([FRE-CHECK.ROLES-01](../FRE/CHECK.ROLES.md)).

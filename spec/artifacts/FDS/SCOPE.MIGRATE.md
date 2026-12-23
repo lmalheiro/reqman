@@ -7,7 +7,7 @@ relationships:
   - ADR-SCOPE.MIGRATION-01
   trace:
   - SDS-MODEL.STORE-03
-  - SDS-INTEROP.LAYOUT-02
+  - SDS-INTEROP.LAYOUT-03
 coverage:
   satisfy:
   - IMP

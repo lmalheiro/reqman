@@ -9,6 +9,7 @@
 // IMP-OPS.CICHECK-01: satisfy FDS-CHECK.CICHECK-02 steps 1 to 4, 6 and 7: the pinned release, the base and the head, the rules that compare them, the breaches brought in and the report; the formal checks and the digest's posting are left for later
 // IMP-OPS.MARKS-01: trace FDS-IMPACT.MARKS-01 the log walked on the main line, with the reviews of the current state
 // IMP-OPS.PAST-01: trace FRE-MODEL.PAST-01 earlier versions read from the commits that produced them
+// IMP-OPS.FORMER-01: satisfy FDS-EDIT.RENAME-01 partial: step 7, the history followed through former keys; the commands take them through State::current
 
 use reqman_core::check::{self, ChangeFacts, Diagnostic, Input, Report};
 use reqman_core::cite::Citation;
@@ -270,11 +271,16 @@ impl Workspace {
     }
 
     /// The versions of an artifact on the main line, oldest first
-    /// (HLR-MODEL.HISTORY-01).
+    /// (HLR-MODEL.HISTORY-01), under its former keys too
+    /// (FRE-MODEL.FORMERKEY-02).
     pub fn history(&self, key: &Key, now: &State) -> Result<Vec<Version>, String> {
+        let keys: Vec<Key> = match now.holder(key) {
+            Some(a) => std::iter::once(a.key()).chain(a.formerly.iter().rev()).cloned().collect(),
+            None => vec![key.clone()],
+        };
         let mut out: Vec<Version> = Vec::new();
         for (c, s) in self.walk_log(now)? {
-            let Some(a) = s.as_ref().and_then(|s| s.get(key)) else {
+            let Some(a) = s.as_ref().and_then(|s| keys.iter().find_map(|k| s.get(k))) else {
                 continue;
             };
             let changed = match out.last() {

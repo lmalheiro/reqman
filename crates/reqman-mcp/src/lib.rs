@@ -178,7 +178,7 @@ pub fn call(ws: &Workspace, name: &str, args: &Value) -> Result<String, String> 
                 .ok_or("the argument `ids` is required")?
                 .iter()
                 .filter_map(Value::as_str)
-                .map(key_of)
+                .map(|id| Ok(state.current(&key_of(id)?)))
                 .collect::<Result<Vec<Key>, String>>()?;
             let depth = args.get("depth").and_then(Value::as_u64).unwrap_or(0) as u32;
             let cites = ws.citations(state, None)?;
@@ -190,7 +190,7 @@ pub fn call(ws: &Workspace, name: &str, args: &Value) -> Result<String, String> 
         }
         "impact_review" => {
             let dependent = key_of(str_arg(args, "dependent")?)?;
-            let dep = state.get(&dependent).ok_or_else(|| format!("the specification holds no {dependent}"))?;
+            let dep = state.holder(&dependent).ok_or_else(|| format!("the specification holds no {dependent}"))?;
             let answers = Ident::parse(str_arg(args, "answers")?).map_err(|e| e.to_string())?;
             let verdict = str_arg(args, "verdict")?;
             if verdict != "holds" && verdict != "revised" {
@@ -214,7 +214,7 @@ pub fn call(ws: &Workspace, name: &str, args: &Value) -> Result<String, String> 
         }
         "code_citations" => {
             let cites = ws.citations(state, None)?;
-            let filter = args.get("id").and_then(Value::as_str).map(key_of).transpose()?;
+            let filter = args.get("id").and_then(Value::as_str).map(key_of).transpose()?.map(|k| state.current(&k));
             Ok(text::citations_text(&cites, filter.as_ref()))
         }
         "history_get" => {

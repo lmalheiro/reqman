@@ -27,6 +27,8 @@ pub struct State {
     incoming: BTreeMap<Key, Vec<Incoming>>,
     placement: BTreeMap<Key, String>,
     children: BTreeMap<String, Vec<Placement>>,
+    /// Each former key, with the key of the first artifact that keeps it.
+    formers: BTreeMap<Key, Key>,
 }
 
 /// A state read from files, with the breaches of the format found reading it.
@@ -53,6 +55,12 @@ impl State {
                 });
             }
         }
+        let mut formers = BTreeMap::new();
+        for a in artifacts.values() {
+            for f in &a.formerly {
+                formers.entry(f.clone()).or_insert_with(|| a.key().clone());
+            }
+        }
         let mut placement = BTreeMap::new();
         let mut children = BTreeMap::new();
         for s in sections.values() {
@@ -72,6 +80,7 @@ impl State {
             incoming,
             placement,
             children,
+            formers,
         }
     }
 
@@ -132,6 +141,24 @@ impl State {
 
     pub fn get(&self, key: &Key) -> Option<&Artifact> {
         self.artifacts.get(key)
+    }
+
+    /// The artifact that keeps `key` as a former key: the one that had it
+    /// before a rename (FRE-MODEL.FORMERKEY-02).
+    pub fn renamed(&self, key: &Key) -> Option<&Artifact> {
+        self.formers.get(key).and_then(|k| self.get(k))
+    }
+
+    /// The artifact that holds `key` now, or else the one that had it before a
+    /// rename.
+    pub fn holder(&self, key: &Key) -> Option<&Artifact> {
+        self.get(key).or_else(|| self.renamed(key))
+    }
+
+    /// The key by which the artifact of `key` goes now: its current one if it
+    /// had `key` before a rename, and else `key` (FRE-MODEL.FORMERFOUND-01).
+    pub fn current(&self, key: &Key) -> Key {
+        self.holder(key).map_or_else(|| key.clone(), |a| a.key().clone())
     }
 
     /// The artifact that bears exactly this identifier, version included.

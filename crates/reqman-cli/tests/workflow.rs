@@ -10,6 +10,7 @@
 // IMP-TEST.RELATIONS-01: satisfy TC-MODEL.RELATIONS-02 partial: steps 1 and 2 on a removed artifact, through the check of a change
 // IMP-TEST.TRAVERSE-01: satisfy TC-IMPACT.TRAVERSE-02 partial: depths, chains and citations of the dependents reached
 // IMP-TEST.LATEX-01: satisfy TC-INTEROP.LATEX-03 partial: step 1 on this specification, through the copy in Markdown that the command writes; step 3 is a run of `reqman import --compare` after a build
+// IMP-TEST.RENAMECLI-01: satisfy TC-EDIT.RENAMES-01 partial: step 5, the stale reference of step 7, and the history, the context and the impact of step 8, through the commands
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -334,14 +335,37 @@ fn citations_of_earlier_versions_fail_the_check() {
 #[test]
 fn renames_records_and_agents_are_checked() {
     let f = Fixture::new();
-    // A renamed artifact changes its key.
+    // A renamed artifact keeps its earlier key, and its version.
     f.git(&["checkout", "-q", "-b", "rename"]);
     f.git(&["mv", "spec/artifacts/CHK/USE.md", "spec/artifacts/CHK/USAGE.md"]);
     f.edit("spec/sections/index.md", "[CHK-USE-01](../artifacts/CHK/USE.md)", "[CHK-USAGE-01](../artifacts/CHK/USAGE.md)");
     f.commit_all("Rename a check", None);
     let out = f.reqman(&["check", "--base", "main"]);
     assert_eq!(out.code, 1);
-    assert_has(&out, "model.key-fixed");
+    assert_has(&out, "model.former-key");
+    f.edit("spec/artifacts/CHK/USAGE.md", "title: Store and find\n", "title: Store and find\nformerly:\n  - CHK-USE\n");
+    f.commit_all("Keep the check's earlier key", None);
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    // A reference to the earlier key is stale, and says what the key is now.
+    f.edit("spec/sections/index.md", "[CHK-USAGE-01](../artifacts/CHK/USAGE.md)", "[CHK-USE-01](../artifacts/CHK/USE.md)");
+    let out = f.reqman(&["check", "--base", "main"]);
+    assert_eq!(out.code, 1);
+    assert_has(&out, "which was renamed; the current identifier is CHK-USAGE-01");
+    f.git(&["checkout", "-q", "--", "."]);
+    // Merged, its history goes back past the rename, by either key.
+    f.git(&["checkout", "-q", "main"]);
+    f.git(&["merge", "-q", "--ff-only", "rename"]);
+    for key in ["CHK-USE", "CHK-USAGE"] {
+        let out = f.reqman(&["history", key]);
+        assert_has(&out, "- CHK-USE-01 [draft]");
+        assert_has(&out, "- CHK-USAGE-01 [draft]");
+    }
+    // The other commands find it by its earlier key too.
+    let out = f.reqman(&["show", "CHK-USE-01"]);
+    assert_has(&out, "CHK-USE-01 was renamed: the specification holds CHK-USAGE-01.");
+    let out = f.reqman(&["impact", "USE-STORE", "--depth", "1"]);
+    assert_has(&out, "CHK-USAGE-01");
 
     // Records are only added.
     f.git(&["checkout", "-q", "main"]);
@@ -482,4 +506,102 @@ fn this_specification_imports_from_latex() {
     assert!(spec.join("artifacts/HLR/SCOPE.BOOTSTRAP.md").is_file());
     let ctx = std::fs::read_to_string(spec.join("sections/system-context.md")).unwrap();
     assert!(ctx.contains("```latex"));
+}
+
+const LATEX_MAIN: &str = r"\documentclass{report}
+\usepackage{reqman}
+\begin{document}
+\reqmantype{NEED}{stakeholderRequirement}{Need: what someone needs.}
+\reqmantype{DES}{functionalRequirement}{Design: how it works.}[terminal]
+
+\chapter{Needs}
+\input{needs}
+
+\chapter{Search}
+\input{search}
+\end{document}
+";
+
+const LATEX_NEEDS: &str = r"\section{Storage}
+
+\begin{requirement}{NEED-KEEP-01}[draft][stakeholderRequirement]{Keep things}
+The tool shall keep things.
+
+\reqcover{satisfy}{DES}
+\end{requirement}
+
+\begin{requirement}{NEED-FIND-01}[draft][stakeholderRequirement]{Find things}
+The tool shall find things.
+
+\reqcover{satisfy}{DES}
+\end{requirement}
+
+\begin{requirement}{DES-FILE-01}[draft][functionalRequirement]{One file}
+The store is a file.
+
+\satisfy{NEED-KEEP-01}
+\satisfy{NEED-FIND-01}
+\end{requirement}
+";
+
+/// NEED-KEEP renamed NEED-HOLD, and NEED-FIND removed.
+const LATEX_NEEDS_AFTER: &str = r"\section{Storage}
+
+\begin{requirement}{NEED-HOLD-01}[draft][stakeholderRequirement]{Keep things}
+% formerly NEED-KEEP
+The tool shall keep things.
+
+\reqcover{satisfy}{DES}
+\end{requirement}
+
+\begin{requirement}{DES-FILE-01}[draft][functionalRequirement]{One file}
+The store is a file.
+
+\satisfy{NEED-HOLD-01}
+\end{requirement}
+";
+
+#[test]
+fn an_import_into_an_earlier_copy_takes_away_what_the_sources_no_longer_hold() {
+    let f = Fixture { dir: tempfile::tempdir().unwrap() };
+    f.write("tex/main.tex", LATEX_MAIN);
+    f.write("tex/needs.tex", LATEX_NEEDS);
+    f.write("tex/search.tex", "\\section{Words}\nNothing yet.\n");
+    let import = |force: bool| {
+        let main = f.path("tex/main.tex").to_string_lossy().into_owned();
+        let mut args = vec!["import", main.as_str(), "--out", "copy"];
+        if force {
+            args.push("--force");
+        }
+        f.reqman(&args)
+    };
+    let first = import(false);
+    assert_eq!(first.code, 0, "{}{}", first.stdout, first.stderr);
+    for file in ["artifacts/NEED/KEEP.md", "artifacts/NEED/FIND.md", "artifacts/DES/FILE.md", "sections/search.md", "sections/search.words.md"] {
+        assert!(f.path("copy").join(file).is_file(), "{file}: {}", first.stdout);
+    }
+    assert!(!first.stdout.contains("Removed"), "{}", first.stdout);
+    // What no import writes stays, in the copy and in a type's directory.
+    f.write("copy/notes.md", "Kept.\n");
+    f.write("copy/artifacts/DES/notes.txt", "Kept.\n");
+    let refused = import(false);
+    assert_eq!(refused.code, 1, "a directory that is not empty takes --force: {}", refused.stdout);
+
+    f.write("tex/needs.tex", LATEX_NEEDS_AFTER);
+    f.write("tex/main.tex", &LATEX_MAIN.replace("\\chapter{Search}\n\\input{search}\n", ""));
+    let again = import(true);
+    assert_eq!(again.code, 0, "{}{}", again.stdout, again.stderr);
+    assert_has(
+        &again,
+        "Removed what the sources no longer hold: artifacts/NEED/FIND.md, artifacts/NEED/KEEP.md, sections/search.md, \
+         sections/search.words.md.",
+    );
+    let copy = f.path("copy");
+    for gone in ["artifacts/NEED/KEEP.md", "artifacts/NEED/FIND.md", "sections/search.md", "sections/search.words.md"] {
+        assert!(!copy.join(gone).exists(), "{gone} is left");
+    }
+    assert!(f.read("copy/artifacts/NEED/HOLD.md").contains("formerly:\n  - NEED-KEEP\n"));
+    assert!(f.read("copy/artifacts/DES/FILE.md").contains("NEED-HOLD-01"));
+    assert_eq!(f.read("copy/notes.md"), "Kept.\n");
+    assert_eq!(f.read("copy/artifacts/DES/notes.txt"), "Kept.\n");
 }

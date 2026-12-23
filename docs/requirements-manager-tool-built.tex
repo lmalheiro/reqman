@@ -251,6 +251,7 @@ one version to the next.
       \+ interface: bool \\
       \+ terminal: Option<String> \\
       \+ body: String \\
+      \+ formerly: Vec<Key> \\
       \umlops
       \+ key(): Key \\
       \+ statement(): str \\
@@ -532,7 +533,12 @@ tells the breaches of a change from those that were there before.
 \hyperref[fig:built-changes]{Three modules} work out what a change brings
 about: \texttt{marks} which artifacts become suspect, and which reviews settle
 that; \texttt{edits} which versions go up, and which references follow; and
-\texttt{impact} what a change reaches, with the citations in the code.
+\texttt{impact} what a change reaches, with the citations in the code. To
+\texttt{edits}, an artifact is the one of the base that has its key or one of
+its former keys (\texttt{earlier()}). \texttt{Renames} holds the keys that
+changed from the base to the head, and \texttt{altered()} reads the texts
+through it, so that neither a rename nor the references that follow it alter
+anything (\reqref{FDS-EDIT.RENAME-01}).
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -593,7 +599,8 @@ that; \texttt{edits} which versions go up, and which references follow; and
     \begin{umlclass}{edits}{11.6, 0}{module}{core}{edits}
       \+ versions(base, head) \\
       \+ generate(base, head) \\
-      \+ altered(before, after) \\
+      \+ earlier(base, head, a) \\
+      \+ altered(before, after, renames) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{edit}{edits.south west}{enum}{core::edits}{GeneratedEdit}
       Version \{ from: Ident, to: Ident \} \\
@@ -783,6 +790,7 @@ within a file (\texttt{shift()}) or into another (\texttt{transfer()}).
       \+ stereotype: String \\
       \+ title: String \\
       \+ body: String \\
+      \+ formerly: Vec<String> \\
       \umlops
       \+ latex(layout): String \\
     \end{umlclass}
@@ -1511,6 +1519,7 @@ comes, grows old and goes without a new revision.
       \+ text: String \\
       \+ affected\_by: Vec<String> \\
       \+ citations: usize \\
+      \+ formerly: Vec<String> \\
     \end{umlclass}
     \begin{umlclass}{link}{0, -8.6}{struct}{api}{Link}
       \+ kind: String \\
@@ -1608,7 +1617,6 @@ one that moves, is to stand: beside another, or at the end of a section's text.
       \+ stamp: String \\
       \+ html: String \\
       \+ difference: Option<Difference> \\
-      \+ renamable: bool \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{draft}{doc.south west}{struct}{api}{Draft}
       \+ key: Option<String> \\
@@ -1815,6 +1823,7 @@ the \texttt{Pins}, under the specification and the user's name.
     \begin{umlclass}[yshift=-6mm]{route}{index.south west}{struct}{ui::route}{Route}
       \umlops
       \+ parse(fragment): Route \\
+      \+ renamed(renamed): Option<Route> \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{editing}{route.south west}{struct}{ui::page::store}{Editing}
       \+ was: RwSignal<Document> \\
@@ -2401,7 +2410,7 @@ Design & What it says & What the program does \\
 \reqref{ADR-ARCH.CLIENTS-01}, \reqref{SDS-ARCH.CLIENT-01} & The desktop client is a window of its own, in a Tauri shell. & The editor opens in the user's browser. \\
 \reqref{ADR-ARCH.TIERS-01}, \reqref{SDS-ARCH.WORKSTATION-03} & A service keeps its work in a store, tells its clients of events, and runs jobs. & The editor is a program of its own for one specification, which it holds in memory. It has no store and no jobs, and its page asks every two seconds whether anything is new. \\
 \reqref{SDS-ARCH.CRATES-02} & Crates for the store, the service, the shell, the model of code and the build. The client of the API is generated from its description. & None of these crates exists. \texttt{reqman-import}, \texttt{reqman-ops} and \texttt{reqman-editor} do, and \texttt{reqman-api} is written by hand. \\
-\reqref{ADR-INTEROP.FORMAT-03} & Everything reads the LaTeX sources. & The editor does. The commands and the agents' server read \texttt{spec/}, a copy in Markdown that \texttt{reqman import} writes. \\
+\reqref{ADR-INTEROP.FORMAT-03} & Everything reads the LaTeX sources. & The editor does. The commands and the agents' server read \texttt{spec/}, a copy in Markdown that \texttt{reqman import} writes; with \texttt{-{}-force}, it takes away what the sources no longer hold. \\
 \reqref{ADR-AGENT.PROTOCOL-01}, \reqref{SDS-AGENT.SURFACES-01} & Commands and tools are made from the description of an HTTP API, and call it. & They are written by hand, and call the library of operations. \\
 \reqref{FDS-INTEROP.MAINLINE-02} & The service commits an edit to a branch of its author's, and pushes it. & The editor writes the files of the working copy. The user commits them. \\
 \reqref{ADR-EDIT.EDITOR-02}, \reqref{FDS-EDIT.VALIDATE-03} & The client checks an edit itself, with the core library, on the artifacts around it. & The program checks it, on the whole specification. \\

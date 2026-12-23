@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-MODULE.PACKAGING-01
   trace:
-  - SDS-INTEROP.LAYOUT-02
+  - SDS-INTEROP.LAYOUT-03
 coverage:
   satisfy:
   - IMP
@@ -14,7 +14,7 @@ coverage:
   - TC
 ---
 
-In a Rust project, the specification's directory is a package of the Cargo workspace ([ADR-MODULE.PACKAGING-01](../ADR/MODULE.PACKAGING.md)), with these files beside those of [SDS-INTEROP.LAYOUT-02](INTEROP.LAYOUT.md).
+In a Rust project, the specification's directory is a package of the Cargo workspace ([ADR-MODULE.PACKAGING-01](../ADR/MODULE.PACKAGING.md)), with these files beside those of [SDS-INTEROP.LAYOUT-03](INTEROP.LAYOUT.md).
 
 **Elements:**
 

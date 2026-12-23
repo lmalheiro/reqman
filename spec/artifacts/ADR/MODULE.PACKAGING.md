@@ -11,7 +11,7 @@ relationships:
   - FRE-MODULE.TRACKLIST-01
   - FRE-MODULE.UNTRACKEDRULE-01
   trace:
-  - ADR-MODEL.CORE-02
+  - ADR-MODEL.CORE-03
 coverage:
   satisfy:
   - SDS
@@ -19,7 +19,7 @@ coverage:
 
 **Decision:** in a Rust project, the specification's directory is a package of the Cargo workspace, whose manifest gives its name and the version of its latest release ([FRE-MODULE.MEMBER-01](../FRE/MODULE.MEMBER.md)).
 
-- Its build script reads the specification with reqman's core library ([ADR-MODEL.CORE-02](MODEL.CORE.md)), and reports its breaches as warnings of the build. It generates one Rust constant for each version of each artifact, named after the identifier with its hyphens and dots written as underscores, which code cites as an item of the package. The constants of superseded versions and of deprecated artifacts are marked deprecated, so that the compiler warns where code cites them. A citation of an artifact that the specification does not hold names no item, and the citing code does not build ([FRE-MODULE.PKGCITE-01](../FRE/MODULE.PKGCITE.md)).
+- Its build script reads the specification with reqman's core library ([ADR-MODEL.CORE-03](MODEL.CORE.md)), and reports its breaches as warnings of the build. It generates one Rust constant for each version of each artifact, named after the identifier with its hyphens and dots written as underscores, which code cites as an item of the package. The constants of superseded versions and of deprecated artifacts are marked deprecated, so that the compiler warns where code cites them. A citation of an artifact that the specification does not hold names no item, and the citing code does not build ([FRE-MODULE.PKGCITE-01](../FRE/MODULE.PKGCITE.md)).
 - Code tracks a release of the specification by depending on that version of the package. A release of the source project, a tag of its repository, tracks the version that its lock file holds ([FRE-MODULE.TRACKLIST-01](../FRE/MODULE.TRACKLIST.md)). A default rule, blocking by default, reports a release of the source project that tracks no release of the specification made before it ([FRE-MODULE.UNTRACKEDRULE-01](../FRE/MODULE.UNTRACKEDRULE.md)).
 - Further build systems come as extensions of the kind that [ADR-CODE.PLUGINS-01](CODE.PLUGINS.md) describes, each placing the specification among its packages and generating its items.
 

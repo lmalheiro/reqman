@@ -8,7 +8,7 @@ title: Source Code
 
 [FRE-CODE.SOURCELINK-01](../artifacts/FRE/CODE.SOURCELINK.md)
 
-[FRE-CODE.CITEFIX-01](../artifacts/FRE/CODE.CITEFIX.md)
+[FRE-CODE.CITEFIX-02](../artifacts/FRE/CODE.CITEFIX.md)
 
 [FRE-CODE.CITEFILES-03](../artifacts/FRE/CODE.CITEFILES.md)
 

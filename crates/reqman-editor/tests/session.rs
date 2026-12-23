@@ -8,6 +8,8 @@
 // IMP-TEST.INVOLVED-01: satisfy TC-CHECK.INVOLVED-01 partial: step 2, on a small specification; step 1 is in the tests of reqman-core
 // IMP-TEST.NOTICE-01: satisfy TC-INTEROP.NOTICE-01 partial: steps 1 and 3 to 5, on what the session says; step 2 is in the browser
 // IMP-TEST.PDF-01: satisfy TC-VIEW.PDF-01 partial: steps 1 to 5, on what the session says; the requests of steps 1 to 3 are in server.rs, step 6 is in shared.rs, and step 7, in the browser, has no automatic test yet
+// IMP-TEST.RENAMED-01: satisfy TC-EDIT.RENAMES-01 partial: steps 1 to 4, and the refusals of step 6, on what the session answers and writes
+// IMP-TEST.RENAMEFLOW-01: satisfy TC-EDIT.RENAME-01 partial: steps 1, 2 and 5 to 7, on what the session answers and writes; step 3 is in route.rs of reqman-ui, and step 4 and the page itself have no automatic test yet
 
 mod common;
 
@@ -697,7 +699,6 @@ fn what_would_break_the_document_is_not_written() {
             Field::Obligation(1),
         ),
         (broken(&|d| d.subid = "STORE.KEEP".into()), Field::Identifier),
-        (broken(&|d| d.subid = "FIND.OTHER".into()), Field::Identifier),
     ];
     for (draft, field) in cases {
         let checked = s.check(&draft).unwrap();
@@ -896,13 +897,13 @@ fn an_artifact_is_added_renamed_and_deleted() {
     assert_eq!(artifact(&saved.spec, "USE-STORE.KEEP").change, Change::New);
     assert!(s.save(&api::Save { draft: draft.clone(), stamp: String::new() }).is_err(), "a second one of that name");
 
-    // A new artifact may still take another name; references follow.
-    let doc = s.document("USE-STORE.KEEP").unwrap();
-    assert!(doc.renamable);
+    // It takes another name; references follow. The main line never knew
+    // the first one, so nothing keeps it.
     let saved = edit(&mut s, "USE-STORE.KEEP", |d| d.subid = "STORE.PUT".into());
     assert_eq!(saved.key.as_deref(), Some("USE-STORE.PUT"));
     let text = f.read("doc/needs.tex");
     assert!(text.contains("\\reqexpect{refine}{USE-STORE.PUT-01}") && !text.contains("USE-STORE.KEEP"), "{text}");
+    assert_eq!(artifact(&saved.spec, "USE-STORE.PUT").formerly, Vec::<String>::new());
 
     // It goes, unless something still refers to it.
     let stamp = s.document("NEED-STORE.KEEP").unwrap().stamp;
@@ -948,6 +949,90 @@ fn an_artifact_is_added_renamed_and_deleted() {
         assert!(checked.html.is_some(), "its text reads the same all the while");
         assert!(s.save(&api::Save { draft: draft.clone(), stamp: String::new() }).is_err());
     }
+}
+
+#[test]
+fn a_renamed_artifact_keeps_its_version_and_its_earlier_key() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    let before = breached(&s.spec()).len();
+    let doc = s.document("NEED-STORE.KEEP").unwrap();
+    let mut draft = doc.draft.clone();
+    draft.subid = "STORE.HOLD".into();
+    let checked = s.check(&draft).unwrap();
+    assert_eq!(checked.id, "NEED-STORE.HOLD-01", "a new name is no new version");
+    assert_eq!((checked.references, checked.files), (3, 2));
+    assert!(checked.saves(), "{:?}", checked.problems);
+    let saved = s.save(&api::Save { draft, stamp: doc.stamp }).unwrap();
+    assert_eq!(
+        saved.message,
+        "Saved NEED-STORE.HOLD-01, which was NEED-STORE.KEEP-01. 3 references in 2 files follow."
+    );
+    let renamed = NEEDS
+        .replace("NEED-STORE.KEEP-01", "NEED-STORE.HOLD-01")
+        .replace("{Keep things}\n", "{Keep things}\n% formerly NEED-STORE.KEEP\n");
+    assert_eq!(f.read("doc/needs.tex"), renamed);
+    assert_eq!(f.read("doc/designs.tex"), DESIGNS.replace("NEED-STORE.KEEP-01", "NEED-STORE.HOLD-01"));
+
+    // A rename alters neither the artifact nor those that refer to it.
+    let need = artifact(&saved.spec, "NEED-STORE.HOLD");
+    assert_eq!((need.change, need.formerly.clone()), (Change::Edited, vec!["NEED-STORE.KEEP".to_string()]));
+    for key in ["DES-STORE.FILE", "CHK-STORE.FILE", "NEED-FIND.WORD"] {
+        let other = artifact(&saved.spec, key);
+        assert_eq!((other.change, other.affected_by.len()), (Change::None, 0), "{key}");
+    }
+    assert!(s.document("NEED-STORE.HOLD").unwrap().difference.is_none());
+    assert_eq!(breached(&saved.spec).len(), before, "{:?}", breached(&saved.spec));
+
+    // The earlier key stays the artifact's.
+    for new in [false, true] {
+        let mut draft = s.document("NEED-FIND.WORD").unwrap().draft;
+        draft.subid = "STORE.KEEP".into();
+        if new {
+            draft.key = None;
+            draft.place = Some(Place::After("NEED-FIND.WORD".into()));
+        }
+        let checked = s.check(&draft).unwrap();
+        let refused: Vec<(Field, &str)> = checked
+            .problems
+            .iter()
+            .filter(|p| p.severity == Severity::Error)
+            .map(|p| (p.field, p.message.as_str()))
+            .collect();
+        assert_eq!(
+            refused,
+            [(Field::Identifier, "NEED-STORE.KEEP is a former key of NEED-STORE.HOLD-01, and stays its own")],
+            "a new one: {new}"
+        );
+    }
+
+    // An alteration after it takes the next version, once.
+    let saved = edit(&mut s, "NEED-STORE.HOLD", |d| d.title = api::Words::plain("Hold things"));
+    assert_eq!(
+        saved.message,
+        "Saved NEED-STORE.HOLD-02, which was NEED-STORE.HOLD-01. 3 references in 2 files follow."
+    );
+    assert_eq!(artifact(&saved.spec, "NEED-STORE.HOLD").change, Change::Altered);
+    assert_eq!(artifact(&saved.spec, "DES-STORE.FILE").affected_by, ["NEED-STORE.HOLD-02 changed"]);
+    assert_eq!(s.document("NEED-STORE.HOLD").unwrap().difference.unwrap().from, "NEED-STORE.KEEP-01");
+    let saved = edit(&mut s, "NEED-STORE.HOLD", |d| d.body.push_str(" Always."));
+    assert_eq!(saved.message, "Saved NEED-STORE.HOLD-02.");
+
+    // The earlier name and words give the bytes back, and so does undoing.
+    edit(&mut s, "NEED-STORE.HOLD", |d| {
+        d.subid = "STORE.KEEP".into();
+        d.title = api::Words::plain("Keep things");
+        d.body = "The tool shall keep 100\\,\\% of the\nthings it is given.".into();
+    });
+    assert_eq!(f.read("doc/needs.tex"), NEEDS);
+    assert_eq!(f.read("doc/designs.tex"), DESIGNS);
+    s.step_back(false).unwrap();
+    s.step_back(false).unwrap();
+    s.step_back(false).unwrap();
+    assert_eq!(f.read("doc/needs.tex"), renamed);
+    s.step_back(false).unwrap();
+    assert_eq!(f.read("doc/needs.tex"), NEEDS);
+    assert_eq!(f.read("doc/designs.tex"), DESIGNS);
 }
 
 /// The artifacts of a section, in their order.

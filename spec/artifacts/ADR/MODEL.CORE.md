@@ -1,5 +1,5 @@
 ---
-version: 2
+version: 3
 status: draft
 title: One model library for all tiers
 relationships:
@@ -7,7 +7,7 @@ relationships:
   - FRE-MODEL.UNIQUE-01
   - FRE-MODEL.STEREOTYPE-01
   - FRE-MODEL.GRAMMAR-02
-  - FRE-MODEL.KEYFIXED-01
+  - FRE-MODEL.FORMERKEY-02
   - FRE-MODEL.TYPEROLE-01
   - FRE-MODEL.UNDECLARED-01
   - FRE-MODEL.TYPEINUSE-02
@@ -23,7 +23,7 @@ coverage:
 
 **Decision:** the model of a specification, and every rule over it, is one Rust library without input or output, compiled into the service and the command-line interface, and, as WebAssembly, into the clients. In it:
 
-- an artifact's key is its type prefix and SUBID, and its version an attribute, so that two artifacts cannot share a key ([FRE-MODEL.UNIQUE-01](../FRE/MODEL.UNIQUE.md)), a change set cannot change an artifact's key ([FRE-MODEL.KEYFIXED-01](../FRE/MODEL.KEYFIXED.md)), and the next version is computed from the version number ([FRE-MODEL.NEXTVERSION-01](../FRE/MODEL.NEXTVERSION.md));
+- an artifact's key is its type prefix and SUBID, and its version an attribute, so that two artifacts cannot share a key ([FRE-MODEL.UNIQUE-01](../FRE/MODEL.UNIQUE.md)), a renamed artifact keeps its earlier key as a former key ([FRE-MODEL.FORMERKEY-02](../FRE/MODEL.FORMERKEY.md)), and the next version is computed from the version number ([FRE-MODEL.NEXTVERSION-01](../FRE/MODEL.NEXTVERSION.md));
 - identifiers are parsed by the grammar of [FRE-MODEL.GRAMMAR-02](../FRE/MODEL.GRAMMAR.md), and an artifact's stereotype is resolved from its own or its type's ([FRE-MODEL.STEREOTYPE-01](../FRE/MODEL.STEREOTYPE.md));
 - types and their roles come from the project file ([FRE-MODEL.TYPEROLE-01](../FRE/MODEL.TYPEROLE.md));
 - a change set is validated against the state it would produce: undeclared prefixes ([FRE-MODEL.UNDECLARED-01](../FRE/MODEL.UNDECLARED.md)), types still in use ([FRE-MODEL.TYPEINUSE-02](../FRE/MODEL.TYPEINUSE.md)), relationships and references whose target does not exist ([FRE-MODEL.DANGLING-02](../FRE/MODEL.DANGLING.md)), and obligations that no relationship could meet ([FRE-MODEL.MEETABLE-02](../FRE/MODEL.MEETABLE.md));

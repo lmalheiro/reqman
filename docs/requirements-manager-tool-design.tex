@@ -41,7 +41,7 @@ running when an instance fails.
 reqman's code is one Cargo workspace. Its crates, and the direction of the
 dependencies between them, keep the model and its rules free of input and
 output, so that every tier compiles the same code
-(\reqref{ADR-MODEL.CORE-02}).
+(\reqref{ADR-MODEL.CORE-03}).
 
 \textbf{Elements:}
 \begin{itemize}
@@ -91,7 +91,7 @@ Continuous integration builds the three crates for WebAssembly, and
 compares the dependency graph that Cargo's metadata gives with these
 invariants.
 
-\satisfy{ADR-MODEL.CORE-02}
+\satisfy{ADR-MODEL.CORE-03}
 \satisfy{REQ-ARCH.STABLE-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -102,7 +102,7 @@ The core library, \texttt{reqman-core}, is a set of modules over one
 immutable value: the state of a specification. Every function takes values
 and returns values. The caller supplies what the library cannot compute
 without input or output, such as the time, the identifiers of new records
-and the text of files (\reqref{ADR-MODEL.CORE-02}).
+and the text of files (\reqref{ADR-MODEL.CORE-03}).
 
 \textbf{Elements:}
 \begin{itemize}
@@ -110,7 +110,7 @@ and the text of files (\reqref{ADR-MODEL.CORE-02}).
     grammar of \reqref{FRE-MODEL.GRAMMAR-02}. A key is a type prefix and a
     SUBID; a version is a number, written with two digits or more.
   \item \texttt{format}: the reading of the files of
-    \reqref{SDS-INTEROP.LAYOUT-02} (\reqref{FDS-INTEROP.READ-01}), their
+    \reqref{SDS-INTEROP.LAYOUT-03} (\reqref{FDS-INTEROP.READ-01}), their
     rewriting in place (\reqref{FDS-EDIT.INPLACE-03}), and the reading and
     writing of the project file of
     \reqref{SDS-INTEROP.PROJECTFILE-02}, with a reader for each format
@@ -122,7 +122,7 @@ and the text of files (\reqref{ADR-MODEL.CORE-02}).
     parts, so a copy with a change set's edits applied costs in proportion
     to the edits.
   \item \texttt{validate}: the validation of a change set against the state
-    it would produce, as \reqref{ADR-MODEL.CORE-02} lists it.
+    it would produce, as \reqref{ADR-MODEL.CORE-03} lists it.
   \item \texttt{rules} and \texttt{check}: the registry of rules
     (\reqref{SDS-CHECK.REGISTRY-02}) and the assembly of a report
     (\reqref{SDS-CHECK.DIAGNOSTIC-01}).
@@ -147,7 +147,7 @@ returns is in a defined order. It starts no thread; a caller that wants
 parallel work, such as the service running independent rules, calls it
 from several threads on shared states.
 
-\satisfy{ADR-MODEL.CORE-02}
+\satisfy{ADR-MODEL.CORE-03}
 \trace{SDS-ARCH.CRATES-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -538,7 +538,7 @@ flows that read the files, turn the main line into change sets, derive what
 is open from the records, keep the repository and the store in step, and
 carry a project to a later release of reqman.
 
-\begin{requirement}{SDS-INTEROP.LAYOUT-02}[draft][structuralRequirement]{Files of a specification}
+\begin{requirement}{SDS-INTEROP.LAYOUT-03}[draft][structuralRequirement]{Files of a specification}
 A specification is a LaTeX document in a directory of a repository, with a
 project file (\reqref{ADR-INTEROP.FORMAT-03}). Its files are laid out as
 follows.
@@ -556,7 +556,9 @@ follows.
     the order in which they are read.
   \item Artifacts: each is a \texttt{requirement} environment, whose
     arguments are its identifier, its status, the stereotype that it states,
-    if any, and its title. Its body follows, and then its statements, each a
+    if any, and its title. A renamed artifact keeps its former keys in a line
+    of comment right under the header (\reqref{ADR-EDIT.RENAME-01}). Its body
+    follows, and then its statements, each a
     macro: \texttt{deriveReqt}, \texttt{refine}, \texttt{satisfy},
     \texttt{verify}, \texttt{trace}, \texttt{copies} or
     \texttt{conflictsWith}, with the target's identifier;
@@ -632,7 +634,7 @@ default, and so has a specification without a project file.
   \item \texttt{type}: one entry per artifact type whose role the project
     sets, with the type's prefix and its role
     (\reqref{FRE-MODEL.TYPEROLE-01}). The types themselves are declared in
-    the main file (\reqref{SDS-INTEROP.LAYOUT-02}).
+    the main file (\reqref{SDS-INTEROP.LAYOUT-03}).
   \item \texttt{rules}: the release of reqman whose default rules the
     project took when it was created, and one entry per rule that the
     project sets, on or off, blocking or not, with its settings
@@ -677,7 +679,7 @@ accepted (\reqref{FRE-CHECK.RULECHANGE-01}).
 \satisfy{ADR-INTEROP.FORMAT-03}
 \satisfy{ADR-CHECK.RULES-01}
 \satisfy{ADR-MODEL.PARAMETERS-02}
-\trace{SDS-INTEROP.LAYOUT-02}
+\trace{SDS-INTEROP.LAYOUT-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -729,7 +731,7 @@ update or a delete. Only a migration converts them
 in SQLite with the triggers dropped while it runs. The derived indexes,
 built again from the log and the records, equal those that the service has
 kept current. In the bootstrap release, the store holds no log and no
-records, which the repository holds (\reqref{SDS-INTEROP.LAYOUT-02}), but
+records, which the repository holds (\reqref{SDS-INTEROP.LAYOUT-03}), but
 only what it can derive from them, besides its queue, its events and the
 agents' tokens.
 
@@ -785,7 +787,7 @@ breach and every reported construct names its place. The same files give the
 same state.
 
 \satisfy{ADR-INTEROP.FORMAT-03}
-\trace{SDS-INTEROP.LAYOUT-02}
+\trace{SDS-INTEROP.LAYOUT-03}
 \trace{SDS-INTEROP.PROJECTFILE-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -898,7 +900,7 @@ thread, is derived from the records, which are only ever added
   \item Writing a record: the service gives the record its identifier and
     time, and adds it as a row of the store or, in the bootstrap release, as
     a file in the working tree of the user's clone, which reaches the main
-    line with the user's next change (\reqref{SDS-INTEROP.LAYOUT-02}). There,
+    line with the user's next change (\reqref{SDS-INTEROP.LAYOUT-03}). There,
     a review that revises its dependent by a change set, or a resolution
     that removes its conflict by one, is written on that change set's
     branch and names no change set: the change set that brings the record
@@ -931,7 +933,7 @@ head.
 \satisfy{ADR-MODEL.RECORDS-01}
 \satisfy{ADR-ARCH.STORAGE-03}
 \trace{SDS-MODEL.STORE-03}
-\trace{SDS-INTEROP.LAYOUT-02}
+\trace{SDS-INTEROP.LAYOUT-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1020,7 +1022,7 @@ read each one.
 
 \satisfy{ADR-SCOPE.MIGRATION-01}
 \trace{SDS-MODEL.STORE-03}
-\trace{SDS-INTEROP.LAYOUT-02}
+\trace{SDS-INTEROP.LAYOUT-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1273,7 +1275,7 @@ none (\reqref{ADR-IMPACT.SUSPECT-02}).
 updates with each accepted change set and each review, and which equals
 the one that replaying the log and the reviews builds. In the bootstrap
 release, the log is the main line (\reqref{FDS-INTEROP.MAINLINE-02}) and the
-reviews are files (\reqref{SDS-INTEROP.LAYOUT-02}).
+reviews are files (\reqref{SDS-INTEROP.LAYOUT-03}).
 
 \satisfy{ADR-IMPACT.SUSPECT-02}
 \trace{FDS-COLLAB.ACCEPT-02}
@@ -1703,7 +1705,7 @@ the last hundred edits can be taken back while the files are as it left them,
 which gives their earlier bytes.
 
 \satisfy{ADR-EDIT.INPLACE-01}
-\trace{SDS-INTEROP.LAYOUT-02}
+\trace{SDS-INTEROP.LAYOUT-03}
 \trace{FDS-INTEROP.READ-01}
 \trace{FDS-IMPACT.GENERATE-01}
 \reqcover{satisfy}{IMP}
@@ -1854,6 +1856,63 @@ files their earlier bytes.
 \trace{FDS-EDIT.PROPOSE-02}
 \trace{FDS-EDIT.KEEP-01}
 \trace{SDS-VIEW.WORKSPACE-04}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-EDIT.RENAME-01}[draft][functionalRequirement]{Renaming an artifact}
+A renamed artifact keeps its former keys in a line of comment, through which
+reqman pairs it with what it was (\reqref{ADR-EDIT.RENAME-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item The record: the line right under the header of an environment, where
+    nothing follows the title, that holds \texttt{\%}, the word
+    \texttt{formerly} and keys apart by commas, the earliest first. Any other
+    line there belongs to the body. The reading takes the keys as the
+    artifact's former keys (\reqref{FDS-INTEROP.READ-01}), and the copy in
+    Markdown writes them as the list \texttt{formerly} of the front matter.
+  \item The form: the type and the SUBID are fields of every artifact's form.
+    The check of a draft that changes them gives the identifier that the
+    artifact would take, and how many references, in how many files, would
+    follow (\reqref{FDS-EDIT.VALIDATE-03}). A key that another artifact has,
+    or keeps as a former key, is refused at the field of the identifier.
+  \item Writing: the service writes the header with the new identifier, at the
+    version of step 5. It adds the earlier key to the record if the main line
+    holds it, takes out of the record the key that the artifact takes back,
+    and removes a record that keeps no key. What stood after the title on the
+    header's line goes under the record. Every reference to the earlier
+    identifier, or to an earlier version of the artifact, takes the new one,
+    in every file, in the same edit (\reqref{FDS-EDIT.INPLACE-03}).
+  \item Pairing: each artifact of a change set's head is paired with the one
+    of its base that has its key or, failing that, with the one that has the
+    latest of its former keys that the head leaves free. An artifact of the
+    base that none pairs with was removed.
+  \item Comparing: the title and the body are compared with each reference
+    reduced to its target's key, and each key of the base to the one of the
+    artifact paired with it. An artifact that differs takes the version after
+    its base's, and one that does not keeps its base's
+    (\reqref{FDS-IMPACT.GENERATE-01}). The marks compare the states of the log
+    in the same way (\reqref{FDS-IMPACT.MARKS-01}): a rename marks no
+    dependent, and a mark or a review that names an earlier key holds for the
+    artifact.
+  \item Checking: a renamed file of the copy in Markdown whose artifact does
+    not keep the earlier key, a former key that an artifact has as its key or
+    that two keep, and a reference or a citation that names a former key are
+    breaches. The last two say the current identifier.
+  \item Following: the history of an artifact follows its former keys back
+    through the log. The commands and the tools that take an identifier, and
+    the page, take a former key for the artifact that keeps it, and the page
+    writes the current key into an address or a pin that names a former one.
+\end{enumerate}
+
+\textbf{Invariants:} a rename changes the header, the record and the
+references, and nothing else. Undoing it gives the files their earlier bytes.
+
+\satisfy{ADR-EDIT.RENAME-01}
+\trace{FDS-EDIT.INPLACE-03}
+\trace{FDS-IMPACT.GENERATE-01}
+\trace{FDS-INTEROP.READ-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2620,7 +2679,7 @@ same scan.
 \begin{enumerate}
   \item List the files of the revision, or those of the working copy that
     Git does not ignore. Leave out the specification's directory
-    (\reqref{SDS-INTEROP.LAYOUT-02}), every directory named
+    (\reqref{SDS-INTEROP.LAYOUT-03}), every directory named
     \texttt{.claude} with what it holds, the files that the project file
     excludes, and those whose first eight kilobytes hold a zero byte.
   \item Build one pattern for identifiers, from the prefixes that the
@@ -2640,7 +2699,7 @@ same scan.
   \item From the index, report each citation of an identifier that no
     artifact bears, of a deprecated artifact, and of a superseded version,
     with the current version (\reqref{FRE-CODE.CITEDEPRECATED-01},
-    \reqref{FRE-CODE.CITEFIX-01}).
+    \reqref{FRE-CODE.CITEFIX-02}).
   \item Give each citation the link that the project's template makes from
     its path, line and revision (\reqref{FRE-CODE.SOURCELINK-01}).
 \end{enumerate}
@@ -2917,7 +2976,7 @@ the flows that release a specification and resolve its dependencies.
 \begin{requirement}{SDS-MODULE.PACKAGE-01}[draft][structuralRequirement]{The specification's package}
 In a Rust project, the specification's directory is a package of the Cargo
 workspace (\reqref{ADR-MODULE.PACKAGING-01}), with these files beside those
-of \reqref{SDS-INTEROP.LAYOUT-02}.
+of \reqref{SDS-INTEROP.LAYOUT-03}.
 
 \textbf{Elements:}
 \begin{itemize}
@@ -2945,7 +3004,7 @@ a superseded or deprecated one. A breach of the specification never fails
 the build; only the CI check fails on it (\reqref{FDS-CHECK.CICHECK-02}).
 
 \satisfy{ADR-MODULE.PACKAGING-01}
-\trace{SDS-INTEROP.LAYOUT-02}
+\trace{SDS-INTEROP.LAYOUT-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -3136,7 +3195,7 @@ The command \texttt{reqman import} takes over a specification written with
 \end{enumerate}
 
 \satisfy{ADR-INTEROP.IMPORT-03}
-\trace{SDS-INTEROP.LAYOUT-02}
+\trace{SDS-INTEROP.LAYOUT-03}
 \trace{FDS-INTEROP.READ-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}

@@ -81,6 +81,7 @@ struct RawArtifact {
     relationships: Vec<Relationship>,
     obligations: Vec<(String, ObTarget, Option<String>)>,
     terminal: Option<String>,
+    formerly: Vec<Key>,
     file: String,
     /// The line of `\begin{requirement}`, and the one where the body starts.
     line: u32,
@@ -114,6 +115,9 @@ struct Importer<'r> {
     artifacts: BTreeMap<Key, RawArtifact>,
     order: Vec<Key>,
     warnings: Vec<String>,
+    /// The former keys of the renamed artifacts of the file being read, by
+    /// identifier, which its comments keep.
+    formerly: BTreeMap<String, Vec<Key>>,
 }
 
 fn slug(title: &str) -> String {
@@ -211,6 +215,14 @@ impl<'r> Importer<'r> {
 
     fn parse_file(&mut self, path: &str) -> Result<(), String> {
         let raw = (self.read)(path)?;
+        // A renamed artifact keeps its former keys in a comment, which the
+        // reading leaves out (FDS-EDIT.RENAME-01).
+        if raw.contains("formerly") {
+            for f in source::find(&raw).unwrap_or_default() {
+                let keys = f.parts.formerly.iter().filter_map(|k| Key::parse(k).ok());
+                self.formerly.insert(f.parts.id.clone(), keys.collect());
+            }
+        }
         let text = latex::strip_comments(&raw);
         self.parse_text(&text, path, 1)
     }
@@ -311,6 +323,7 @@ impl<'r> Importer<'r> {
             return Err(format!("{file}:{line}: a second artifact {} (FRE-MODEL.UNIQUE-01)", id.key));
         }
         self.labels.add_artifact(&body, &id, &convert::normalize(&plain_title(title)));
+        let formerly = self.formerly.remove(id_text.trim()).unwrap_or_default();
         let key = id.key.clone();
         self.artifacts.insert(
             key.clone(),
@@ -323,6 +336,7 @@ impl<'r> Importer<'r> {
                 relationships,
                 obligations,
                 terminal,
+                formerly,
                 file: file.to_string(),
                 line,
                 body_line,
@@ -454,6 +468,7 @@ pub fn import(
         artifacts: BTreeMap::new(),
         order: Vec::new(),
         warnings: Vec::new(),
+        formerly: BTreeMap::new(),
     };
 
     // The preamble: the type declarations and the title.
@@ -570,6 +585,7 @@ pub fn import(
                     .collect(),
                 terminal: raw.terminal.clone(),
                 body,
+                formerly: raw.formerly.clone(),
             },
         );
     }

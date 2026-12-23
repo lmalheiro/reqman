@@ -9,10 +9,11 @@
 
 // IMP-IMPORT.SOURCE-01: satisfy FDS-EDIT.INPLACE-03 partial: steps 1 to 5 and the refusals: the passages of an artifact, the texts that replace them, and what would break the document
 // IMP-IMPORT.ADVICE-01: satisfy FDS-VIEW.FORMULA-01 partial: the advice, in what would break the document or may
+// IMP-IMPORT.RECORD-01: satisfy FDS-EDIT.RENAME-01 partial: steps 1 and 3, the record of former keys read and written in the LaTeX sources
 
 use crate::convert::LOSS_ENVS;
 use crate::latex;
-use reqman_core::ident::{Ident, find_idents};
+use reqman_core::ident::{Ident, Key, find_idents};
 use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
 
@@ -143,6 +144,23 @@ pub struct Parts {
     /// Their order counts among those of one group only: the source decides
     /// which group comes first.
     pub statements: Vec<Statement>,
+    /// The keys that the artifact had before it was renamed, the earliest
+    /// first, from the line of comment right under its header
+    /// (FDS-EDIT.RENAME-01).
+    pub formerly: Vec<String>,
+}
+
+/// The line of comment that keeps a renamed artifact's former keys.
+pub fn record(formerly: &[String]) -> String {
+    format!("% formerly {}", formerly.join(", "))
+}
+
+/// The former keys that a line keeps, if it is the record of them: a comment
+/// that says `formerly`, then keys alone, apart by commas.
+fn read_record(line: &str) -> Option<Vec<String>> {
+    let keys = line.trim().strip_prefix('%')?.trim_start().strip_prefix("formerly ")?;
+    let keys: Vec<String> = keys.split(',').map(|k| k.trim().to_string()).collect();
+    keys.iter().all(|k| Key::parse(k).is_ok()).then_some(keys)
 }
 
 impl Parts {
@@ -158,6 +176,9 @@ impl Parts {
             out.push_str(&format!("[{}]", self.stereotype));
         }
         out.push_str(&format!("{{{}}}\n", self.title));
+        if !self.formerly.is_empty() {
+            out.push_str(&format!("{lead}{}\n", record(&self.formerly)));
+        }
         if !self.body.trim().is_empty() {
             out.push_str(&format!("{lead}{}\n", indented(self.body.trim(), lead)));
         }
@@ -241,6 +262,8 @@ pub struct Found {
     status: Option<Range<usize>>,
     stereotype: Option<Range<usize>>,
     title: Range<usize>,
+    /// The record of the former keys, from the end of the header's line.
+    record: Option<Range<usize>>,
     body: Range<usize>,
     statements: Vec<Placed>,
     /// The space that starts its lines. None if it has nothing but a header.
@@ -314,6 +337,14 @@ pub fn find(text: &str) -> Result<Vec<Found>, String> {
         let (title, header_end) =
             latex::arg(&masked, pos).ok_or_else(|| format!("line {line}: {} has no title", &text[id.clone()]))?;
         let title = content(&masked, title, header_end);
+        // The record of former keys is the line right under the header.
+        let record = text[header_end..].split_once('\n').and_then(|(rest, next)| {
+            let line = next.split('\n').next().unwrap_or(next).trim_end_matches('\r');
+            let keys = rest.trim().is_empty().then(|| read_record(line))??;
+            let end = header_end + rest.len() + 1 + line.len();
+            Some((header_end..end, keys))
+        });
+        let head_end = record.as_ref().map_or(header_end, |(r, _)| r.end);
 
         // The statements, wherever they stand, then those of the block that
         // ends the body: after the first of them comes nothing else.
@@ -348,7 +379,7 @@ pub fn find(text: &str) -> Result<Vec<Found>, String> {
             statements.push(Placed { span: start..end, at, statement });
         }
         let block = statements.first().map_or(inner_end, |s| s.span.start);
-        let body = trimmed(text, header_end..block);
+        let body = trimmed(text, head_end..block);
         let indent = line_start(text, statements.first().map_or(body.start, |s| s.span.start)).map(str::to_string);
         let lead = line_start(text, body.start).unwrap_or("");
         let (plain, lead) = match unindented(&text[body.clone()], lead) {
@@ -364,6 +395,7 @@ pub fn find(text: &str) -> Result<Vec<Found>, String> {
                 title: of(&title),
                 body: plain,
                 statements: statements.iter().map(|s| s.statement.clone()).collect(),
+                formerly: record.as_ref().map(|(_, keys)| keys.clone()).unwrap_or_default(),
             },
             line,
             span: start..end,
@@ -371,6 +403,7 @@ pub fn find(text: &str) -> Result<Vec<Found>, String> {
             status: optional.first().cloned(),
             stereotype: optional.get(1).cloned(),
             title,
+            record: record.map(|(r, _)| r),
             body,
             statements,
             indent,
@@ -499,9 +532,21 @@ pub fn rewrite(text: &str, found: &Found, parts: &Parts, layout: &Layout) -> Str
     if parts.title != old.title {
         edits.push((found.title.clone(), parts.title.clone()));
     }
+    let lead = found.indent.as_ref().unwrap_or(&layout.indent);
+    // The record goes before a body that starts at the same place.
+    let head_end = found.record.as_ref().map_or(found.title.end + 1, |r| r.end);
+    if parts.formerly != old.formerly {
+        // What stands after the title on its line goes under the record.
+        let rest = text[head_end..].split('\n').next().unwrap_or_default();
+        let line = match &found.record {
+            _ if parts.formerly.is_empty() => String::new(),
+            None if !rest.trim().is_empty() => format!("\n{lead}{}\n{lead}", record(&parts.formerly)),
+            _ => format!("\n{lead}{}", record(&parts.formerly)),
+        };
+        edits.push((found.record.clone().unwrap_or(head_end..head_end), line));
+    }
     // The body and its statements are one piece, so that the space between
     // them is settled here.
-    let lead = found.indent.as_ref().unwrap_or(&layout.indent);
     let bare = found.body.is_empty();
     let body = match parts.body.trim() {
         b if b == old.body => text[found.body.clone()].to_string(),
@@ -509,7 +554,7 @@ pub fn rewrite(text: &str, found: &Found, parts: &Parts, layout: &Layout) -> Str
         b => indented(&fold(b, &old.body, &found.lead), &found.lead),
     };
     let statements = block(text, &found.statements, &parts.statements, lead, layout);
-    let body_at = if bare { found.title.end + 1..found.title.end + 1 } else { found.body.clone() };
+    let body_at = if bare { head_end..head_end } else { found.body.clone() };
     let mut piece = String::new();
     if bare && !body.is_empty() {
         piece.push_str(&format!("\n{lead}"));
@@ -1003,6 +1048,7 @@ mod tests {
     use super::*;
 
     // IMP-TEST.ADVICE-01: satisfy TC-VIEW.FORMULA-01 partial: the note of step 1, and step 6, on texts alone
+    // IMP-TEST.RECORDLINES-01: satisfy TC-EDIT.RENAMES-01 partial: the record of step 1, written, read back, changed and taken away, on texts alone
 
     const FILE: &str = "% A file \\begin{requirement}{ABC-NO-01}\n\
 \\section{Things}\n\
@@ -1091,6 +1137,60 @@ Text.\n\
         assert!(
             rewrite(FILE, &found[1], &parts, &Layout::default()).contains("{ABC-X.TWO-01}[draft][requirement]{Second}")
         );
+    }
+
+    #[test]
+    fn the_former_keys_stand_right_under_the_header() {
+        // Added, read back, changed and taken away; nothing else moves.
+        let renamed = changed(|p| p.formerly = vec!["ABC-X.FIRST".into()]);
+        assert_eq!(renamed, FILE.replace("{First thing}\n", "{First thing}\n% formerly ABC-X.FIRST\n"));
+        let found = find(&renamed).unwrap();
+        let before = find(FILE).unwrap();
+        assert_eq!(found[0].parts.formerly, ["ABC-X.FIRST"]);
+        assert_eq!((&found[0].parts.body, found[0].line), (&before[0].parts.body, before[0].line));
+        let again = |f: &dyn Fn(&mut Parts)| {
+            let mut parts = found[0].parts.clone();
+            f(&mut parts);
+            rewrite(&renamed, &found[0], &parts, &Layout::default())
+        };
+        assert_eq!(again(&|_| {}), renamed);
+        assert_eq!(
+            again(&|p| p.formerly.push("ABC-Y.ONE".into())),
+            FILE.replace("{First thing}\n", "{First thing}\n% formerly ABC-X.FIRST, ABC-Y.ONE\n")
+        );
+        assert_eq!(again(&|p| p.formerly.clear()), FILE);
+        assert_eq!(
+            again(&|p| {
+                p.formerly.clear();
+                p.body = "Other text.".into();
+            }),
+            FILE.replace("The thing shall hold 5\\,\\% % not \\end{requirement}\nof \\reqref{ABC-X.TWO-01}.", "Other text.")
+        );
+
+        // At the indentation of the lines, and before a body that it lacked.
+        let text = other(1, |p| p.formerly = vec!["ABC-X.SECOND".into()]);
+        assert!(text.contains("{Second}\n  % formerly ABC-X.SECOND\n\n  Text.\n"), "{text}");
+        let bare = "\\begin{requirement}{ABC-X.TWO-01}{Second}\n\\end{requirement}\n";
+        let found = find(bare).unwrap();
+        let parts = Parts { formerly: vec!["ABC-X.B".into()], body: "Text.".into(), ..found[0].parts.clone() };
+        let text = rewrite(bare, &found[0], &parts, &Layout::default());
+        assert_eq!(text, "\\begin{requirement}{ABC-X.TWO-01}{Second}\n% formerly ABC-X.B\nText.\n\\end{requirement}\n");
+        assert_eq!(find(&text).unwrap()[0].parts, parts);
+
+        // What stood after the title on its line comes under the record.
+        let label = FILE.replace("{First thing}\n", "{First thing}\\label{r:one}\n");
+        let found = find(&label).unwrap();
+        let parts = Parts { formerly: vec!["ABC-X.FIRST".into()], ..found[0].parts.clone() };
+        let text = rewrite(&label, &found[0], &parts, &Layout::default());
+        assert_eq!(text, FILE.replace("{First thing}\n", "{First thing}\n% formerly ABC-X.FIRST\n\\label{r:one}\n"));
+        assert_eq!(find(&text).unwrap()[0].parts.formerly, ["ABC-X.FIRST"]);
+
+        // Any other comment there is part of the body.
+        for line in ["% formerly, it held 4 \\%.", "% formerly ABC X", "% Formerly ABC-X.A"] {
+            let text = FILE.replace("{First thing}\n", &format!("{{First thing}}\n{line}\n"));
+            let found = find(&text).unwrap();
+            assert!(found[0].parts.formerly.is_empty() && found[0].parts.body.starts_with(line), "{line}");
+        }
     }
 
     /// As another specification lays them out: indented, the obligations
@@ -1245,12 +1345,17 @@ Text.\n\
             title: "Third".into(),
             body: "Words.".into(),
             statements: vec![Statement::Terminal { reason: String::new() }],
+            formerly: Vec::new(),
         };
         let found = find(FILE).unwrap();
         let text = insert(FILE, found[0].span.end, &parts, &Layout::default());
         let again = find(&text).unwrap();
         assert_eq!(again[1].parts, parts);
         assert_eq!(remove(&text, &again[1]), FILE);
+        let renamed = Parts { formerly: vec!["ABC-Y".into()], ..parts.clone() };
+        let text = insert(FILE, found[0].span.end, &renamed, &Layout::default());
+        assert!(text.contains("{Third}\n% formerly ABC-Y\nWords.\n"), "{text}");
+        assert_eq!(find(&text).unwrap()[1].parts, renamed);
         // Lines that stand close to what follows get a blank line on both sides.
         let close = "\\begin{requirement}{ABC-A-01}{A}\nA.\n\\end{requirement}\n\\section{B}\n";
         let text = insert(close, find(close).unwrap()[0].span.end, &parts, &Layout::default());

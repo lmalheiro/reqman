@@ -44,6 +44,7 @@ title: The Core Library
       \+ interface: bool \\
       \+ terminal: Option<String> \\
       \+ body: String \\
+      \+ formerly: Vec<Key> \\
       \umlops
       \+ key(): Key \\
       \+ statement(): str \\
@@ -321,7 +322,7 @@ title: The Core Library
 
 *Figure: Classes: a check and its report.*
 
-**What follows a change.** [Three modules](as-built.the-core-library.md) work out what a change brings about: `marks` which artifacts become suspect, and which reviews settle that; `edits` which versions go up, and which references follow; and `impact` what a change reaches, with the citations in the code.
+**What follows a change.** [Three modules](as-built.the-core-library.md) work out what a change brings about: `marks` which artifacts become suspect, and which reviews settle that; `edits` which versions go up, and which references follow; and `impact` what a change reaches, with the citations in the code. To `edits`, an artifact is the one of the base that has its key or one of its former keys (`earlier()`). `Renames` holds the keys that changed from the base to the head, and `altered()` reads the texts through it, so that neither a rename nor the references that follow it alter anything ([FDS-EDIT.RENAME-01](../artifacts/FDS/EDIT.RENAME.md)).
 
 ```latex
 \begin{figure}[H]
@@ -383,7 +384,8 @@ title: The Core Library
     \begin{umlclass}{edits}{11.6, 0}{module}{core}{edits}
       \+ versions(base, head) \\
       \+ generate(base, head) \\
-      \+ altered(before, after) \\
+      \+ earlier(base, head, a) \\
+      \+ altered(before, after, renames) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{edit}{edits.south west}{enum}{core::edits}{GeneratedEdit}
       Version \{ from: Ident, to: Ident \} \\

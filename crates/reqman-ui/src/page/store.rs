@@ -536,6 +536,8 @@ impl Store {
     }
 
     fn turn_to(self, route: Route, push: bool) {
+        let route =
+            self.index.with_untracked(|ix| route.renamed(|k| ix.renamed(k).map(str::to_string))).unwrap_or(route);
         if self.route.with_untracked(|r| *r == route) {
             return;
         }
@@ -569,7 +571,11 @@ impl Store {
         self.stepping.set_value(false);
         let opens = self.shown.with_untracked(|s| *s != route.show);
         self.bring(if opens { Part::Panel } else { Part::Graph });
-        self.arrive(route);
+        // An address of before a rename goes on to the artifact's new key.
+        match self.index.with_untracked(|ix| route.renamed(|k| ix.renamed(k).map(str::to_string))) {
+            Some(now) => self.replace(now),
+            None => self.arrive(route),
+        }
     }
 
     fn keep_trail(self) {
@@ -884,6 +890,17 @@ impl Store {
             self.pins.set(kept(&self.shelf_of("pins")).map(|t| Pins::read(&t)).unwrap_or_default());
             self.loaded.set(true);
         }
+        // What names an artifact by a key of before a rename follows it.
+        let ix = self.now();
+        let renamed = |k: &str| ix.renamed(k).map(str::to_string);
+        let mut pins = self.pins.get_untracked();
+        if pins.follow(renamed) {
+            self.pins.set(pins);
+            self.keep_pins();
+        }
+        if let Some(now) = self.route.with_untracked(|r| r.renamed(renamed)) {
+            self.replace(now);
+        }
         // A reader who becomes an author finds what they left as one.
         let again = wrote == Some(false) && self.now().writes() && self.drafts.with_untracked(Vec::is_empty);
         if wrote.is_none() || again {
@@ -1078,7 +1095,7 @@ impl Store {
             return;
         }
         let shown = Shown::New(self.number());
-        let was = Document { draft: draft.clone(), renamable: true, ..Default::default() };
+        let was = Document { draft: draft.clone(), ..Default::default() };
         self.open(shown.clone(), was, draft).placed.set(placed);
         self.set_shown(shown);
     }

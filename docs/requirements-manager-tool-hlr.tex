@@ -327,6 +327,30 @@ chapter where it belongs misses one that stands elsewhere.
 \reqexpect{deriveReqt}{FRE-EDIT.INOUTLINE-01}{Let an author move an artifact in the outline of the document.}
 \end{requirement}
 
+\begin{requirement}{HLR-EDIT.RENAME-01}[draft][stakeholderRequirement]{Artifact renamed unaltered}
+reqman shall let a human user give an artifact another type or SUBID, as an
+edit that alters neither that artifact nor any artifact that refers to it.
+
+The artifact keeps its version, its history and the reviews of it, and the
+references to it follow it.
+
+\emph{Rationale:} the stakeholder asks for a way to rename the identifiers of
+requirements, and that a rename not count as a change of the requirements. A
+SUBID names a domain and a concern (\reqref{HLR-MODEL.IDENTIFIER-01}), and
+both get other names as a specification grows. A rename says nothing new: as
+an alteration, it would have every artifact that relies on the renamed one
+reviewed again (\reqref{HLR-IMPACT.SUSPECT-01}), for a text that has not
+changed.
+
+\reqexpect{refine}{UC-EDIT.RENAME-01}{Show an author giving an artifact a name that fits it, and the specification taking the new name everywhere.}
+\reqexpect{deriveReqt}{FRE-EDIT.RENAME-01}{Let an author give an artifact another type or SUBID in its form.}
+\reqexpect{deriveReqt}{FRE-EDIT.RENAMEREFS-01}{Settle what becomes of the references to a renamed artifact.}
+\reqexpect{deriveReqt}{FRE-MODEL.RENAMED-01}{Settle that neither a rename nor the references that follow it alter anything.}
+\reqexpect{deriveReqt}{FRE-MODEL.FORMERKEY-02}{Keep with a renamed artifact the key that it had, on which its history, its reviews and its citations rest.}
+\reqexpect{deriveReqt}{FRE-MODEL.FORMERTAKEN-01}{Keep each former key to its artifact.}
+\reqexpect{deriveReqt}{FRE-MODEL.FORMERFOUND-01}{Lead whoever names the earlier key to the artifact.}
+\end{requirement}
+
 \begin{requirement}{HLR-EDIT.PREVIEW-01}[draft][stakeholderRequirement]{Body previewed while edited}
 WHILE a human user edits the body of an artifact, reqman shall display the
 body as its readers will see it, its diagrams drawn.
@@ -811,7 +835,7 @@ hides code that may no longer do what its artifact says. The predecessor
 checks neither.
 
 \reqexpect{refine}{UC-CODE.CITE-01}{Show a developer finding and fixing citations that name no artifact, or an earlier version of one.}
-\reqexpect{deriveReqt}{FRE-CODE.CITEFIX-01}{Give with each citation of a superseded version the artifact's current version, so that the fix is known.}
+\reqexpect{deriveReqt}{FRE-CODE.CITEFIX-02}{Give with each citation of a superseded version the artifact's current version, so that the fix is known.}
 \reqexpect{deriveReqt}{FRE-CODE.CITEFILES-03}{Settle which files are read for citations: every file of the repository except those the project excludes, not only Rust sources.}
 \reqexpect{deriveReqt}{FRE-CODE.CITEDEPRECATED-01}{Report also each citation of a deprecated artifact.}
 \end{requirement}

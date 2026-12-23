@@ -12,6 +12,8 @@ title: Authoring
 
 [HLR-EDIT.PLACE-01](../artifacts/HLR/EDIT.PLACE.md)
 
+[HLR-EDIT.RENAME-01](../artifacts/HLR/EDIT.RENAME.md)
+
 [HLR-EDIT.PREVIEW-01](../artifacts/HLR/EDIT.PREVIEW.md)
 
 [HLR-EDIT.KEPT-01](../artifacts/HLR/EDIT.KEPT.md)

@@ -79,11 +79,14 @@ pub struct ContextPage {
     pub next_size: Option<usize>,
 }
 
+/// The key of an identifier or a key that a user gives: an artifact's
+/// current one, also for a key that it had before a rename.
 fn find_key(state: &State, id: &str) -> Option<Key> {
-    if let Ok(ident) = Ident::parse(id) {
-        return Some(ident.key);
-    }
-    Key::parse(id).ok().filter(|k| state.get(k).is_some())
+    let key = match Ident::parse(id) {
+        Ok(ident) => ident.key,
+        Err(_) => Key::parse(id).ok().filter(|k| state.holder(k).is_some())?,
+    };
+    Some(state.current(&key))
 }
 
 fn walk(state: &State, start: &Key, depth: u32, direction: Direction) -> Vec<(u32, Key)> {
@@ -254,7 +257,9 @@ pub fn context(
     match state.get(&key) {
         Some(a) => {
             if let Ok(asked) = Ident::parse(&req.id) {
-                if asked.version != a.id.version {
+                if asked.key != a.id.key {
+                    head.push_str(&format!("> {asked} was renamed: the specification holds {}.\n\n", a.id));
+                } else if asked.version != a.id.version {
                     head.push_str(&format!(
                         "> {} is not the current version: the specification holds {}.\n\n",
                         asked, a.id
