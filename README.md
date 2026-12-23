@@ -72,13 +72,33 @@ It needs `git` and the Rust toolchain that `rust-toolchain.toml` pins, and not
 Node. LaTeX is needed only to show diagrams. The first build takes a few
 minutes.
 
+![The graph of the domain TENANT, with one of its requirements open beside it](docs/screenshots/graph.png)
+
+*The graph of one domain, with one of its requirements open beside it.*
+
+![The form of a requirement, with a sentence being added, its preview, and at the foot the next version and the references that follow](docs/screenshots/editing.png)
+
+*Editing: the preview shows the text as the PDF will, and the foot of the form
+says what saving would do.*
+
+![A sequence diagram of the chapter As Built, drawn by LaTeX and shown large in the place of the graph](docs/screenshots/drawing.png)
+
+*A diagram that LaTeX draws, as in the PDF, shown large in the place of the
+graph.*
+
+![The list of changes since the main line, the new requirements on the graph, and the sheet that says what is compared with what](docs/screenshots/changes.png)
+
+*The changes since the main line, on the list and on the graph, and what they
+are counted from.*
+
 - **The graph** shows the domains, the artifacts of one domain, those around
   one artifact, or all of them. Click an artifact to open it, and
   double-click it to centre the graph on it. Types, relationship kinds and
   marks (new, altered, uncovered and so on) can be filtered: Shift+click a
-  type to see it alone. A search steps through its matches on the graph. In a narrow window, the list, the
-  graph and the open artifact take turns, and the bar at the foot switches
-  between them. On a touch screen, two fingers zoom.
+  type to see it alone. A search steps through its matches on the graph. In
+  a narrow window, the list, the graph and the open artifact take turns, and
+  the bar at the foot switches between them. On a touch screen, two fingers
+  zoom.
 - **Going back and pinning.** The arrows at the top go back and forth
   through the artifacts and sections that you opened, along the browser's
   own history but past the turns of the graph. The pin in the head of an
@@ -127,6 +147,10 @@ minutes.
   with links to the others; “Edit” there opens the form at the field or the
   passage to mend. A relationship that breaches a rule is also marked in the
   artifact's list and on the graph.
+- **Changes** are counted from the main line, where your branch left it: the
+  button beside the file's name at the top names both, such as “main since
+  origin/main”, and opens a sheet that says which commits each side holds.
+  “Changes”, in the list on the left, lists what is new, altered or edited.
 - **Saving** writes the `.tex` files in `docs/`, and changes only the lines
   that the edit concerns. It can be undone. The editor commits nothing:
   `git diff` shows what it wrote. It never changes source code: code that
