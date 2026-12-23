@@ -232,6 +232,7 @@ title: The Page
       \+ mark: Option<Mark> \\
       \umlops
       \+ is\_empty(): bool \\
+      \+ alone(prefix, all) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{scene}{filter.south west}{struct}{ui::scene}{Scene}
       \+ width: f64 \\

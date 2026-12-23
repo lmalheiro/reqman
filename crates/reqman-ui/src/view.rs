@@ -62,6 +62,12 @@ impl Filter {
     pub fn is_empty(&self) -> bool {
         *self == Filter::default()
     }
+
+    /// Shows the artifacts of the type of `prefix` and hides those of every
+    /// other type of `all`; the kinds and the mark stay as they are.
+    pub fn alone(&mut self, prefix: &str, all: &[String]) {
+        self.types = all.iter().filter(|p| *p != prefix).cloned().collect();
+    }
 }
 
 /// The artifacts that an artifact's relationships lead to, up to those that
@@ -210,7 +216,7 @@ pub fn domains(ix: &Index, filter: &Filter) -> Domains {
 
 #[cfg(test)]
 mod tests {
-    // IMP-TEST.FILTER-01: satisfy TC-VIEW.FILTER-02 partial: steps 1 and 4, and one mark of step 3, on what the graph is to show
+    // IMP-TEST.FILTER-01: satisfy TC-VIEW.FILTER-03 partial: steps 1 and 5, and one mark of step 4, on what the graph is to show
 
     use super::*;
     use crate::index::tests::sample;
@@ -268,6 +274,27 @@ mod tests {
         assert_eq!(v.types, [3, 2, 1, 0]);
         let v = show(Filter { mark: Some(Mark::Unmet), ..Default::default() });
         assert_eq!(keys(&ix, &v), ["NEED-POWER.STOP"]);
+    }
+
+    // IMP-TEST.ONETYPE-01: satisfy TC-VIEW.FILTER-03 partial: step 2, on what the graph is to show
+    #[test]
+    fn one_type_alone_hides_every_other_and_keeps_the_kinds() {
+        let ix = sample();
+        let all: Vec<String> = ["NEED", "DES", "TEST"].map(String::from).into();
+        let mut f = Filter { types: ["TEST".to_string()].into(), kinds: ["trace".to_string()].into(), mark: None };
+        f.alone("TEST", &all);
+        assert_eq!(
+            f.types,
+            ["NEED".to_string(), "DES".to_string()].into(),
+            "the type alone shows, though hidden before"
+        );
+        assert_eq!(f.kinds, ["trace".to_string()].into());
+        let v = select(&ix, &Scope::Everything, &f, &BTreeSet::new());
+        assert!(v.nodes.iter().all(|n| ix.artifact(n.artifact).prefix == "TEST"));
+        assert_eq!(v.nodes.len(), 1);
+        let before = f.clone();
+        f.alone("TEST", &all);
+        assert_eq!(f, before, "asked again, it stays alone");
     }
 
     #[test]

@@ -75,8 +75,8 @@ minutes.
 - **The graph** shows the domains, the artifacts of one domain, those around
   one artifact, or all of them. Click an artifact to open it, and
   double-click it to centre the graph on it. Types, relationship kinds and
-  marks (new, altered, uncovered and so on) can be filtered, and a search
-  steps through its matches on the graph. In a narrow window, the list, the
+  marks (new, altered, uncovered and so on) can be filtered: Shift+click a
+  type to see it alone. A search steps through its matches on the graph. In a narrow window, the list, the
   graph and the open artifact take turns, and the bar at the foot switches
   between them. On a touch screen, two fingers zoom.
 - **Going back and pinning.** The arrows at the top go back and forth

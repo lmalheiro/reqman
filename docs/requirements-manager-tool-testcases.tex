@@ -2010,13 +2010,16 @@ of the front end.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-VIEW.FILTER-02}[draft][verify]{Filters and focus on the graph}
+\begin{requirement}{TC-VIEW.FILTER-03}[draft][verify]{Filters and focus on the graph}
 \textbf{Method:} client, with the desktop and the web client.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item Hide the test cases and the trace relationships, then show them
     again. Expect them gone, then back (\reqref{FRE-VIEW.FILTER-01}).
+  \item Ask to see the test cases alone, then show every type again. Expect
+    the test cases alone at once, then every type
+    (\reqref{FRE-VIEW.ONETYPE-01}).
   \item In a change set, add an artifact, alter the title of a second, change
     the status of a third, and give a fourth a relationship that its kind does
     not allow. Expect each marked on the graph as what it is, and the
@@ -2032,6 +2035,7 @@ of the front end.
 \end{enumerate}
 
 \verify{FRE-VIEW.FILTER-01}
+\verify{FRE-VIEW.ONETYPE-01}
 \verify{FRE-VIEW.CHANGEMARKS-01}
 \verify{FRE-VIEW.MARKFILTER-02}
 \verify{FRE-VIEW.DIRECTION-01}

@@ -3027,6 +3027,19 @@ the types and the relationships of the kinds that the user chooses.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FRE-VIEW.ONETYPE-01}[draft][functionalRequirement]{One type shown alone}
+WHEN a human user asks to see the artifacts of one type alone, reqman shall
+show on the graph the artifacts of that type and of no other type.
+
+\emph{Rationale:} hiding the other types one by one takes a step for each of
+them, while a reader often wants a single type by itself, such as the test
+cases of a domain.
+
+\deriveReqt{HLR-VIEW.GRAPH-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{FRE-VIEW.DETAIL-01}[draft][functionalRequirement]{Artifact opened from the graph}
 WHEN a human user selects an artifact on the graph, reqman shall display the
 artifact's full content beside the graph.

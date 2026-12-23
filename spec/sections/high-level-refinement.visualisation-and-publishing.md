@@ -6,6 +6,8 @@ title: Visualisation and Publishing
 
 [FRE-VIEW.FILTER-01](../artifacts/FRE/VIEW.FILTER.md)
 
+[FRE-VIEW.ONETYPE-01](../artifacts/FRE/VIEW.ONETYPE.md)
+
 [FRE-VIEW.DETAIL-01](../artifacts/FRE/VIEW.DETAIL.md)
 
 [FRE-VIEW.MATCHES-01](../artifacts/FRE/VIEW.MATCHES.md)

@@ -356,7 +356,7 @@ button.row:hover { background: var(--hover); }
 .scopes .group { flex: none; }
 .legend { display: flex; align-items: center; gap: 2px; padding: 7px 10px 7px 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 .legend .link { padding: 0 8px; }
-.type { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px; border-radius: 6px; font-weight: 550; }
+.type { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px; border-radius: 6px; font-weight: 550; user-select: none; }
 .type:hover { background: var(--hover); }
 .type[aria-pressed="false"] { color: var(--ink-3); text-decoration: line-through; }
 .type[aria-pressed="false"] .swatch { background: none; box-shadow: inset 0 0 0 1.5px var(--line-2); }

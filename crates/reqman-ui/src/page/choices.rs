@@ -166,27 +166,27 @@ pub fn Legend() -> impl IntoView {
                 let prefix = t.prefix.clone();
                 let (pressed, toggled, alone) = (prefix.clone(), prefix.clone(), prefix.clone());
                 let all: Vec<String> = ix.spec.types.iter().map(|t| t.prefix.clone()).collect();
+                let every = all.clone();
                 view! {
                     <button
                         class="type"
-                        title=format!("{}. Click to hide or show them, double-click to see them alone.", t.description)
+                        title=format!(
+                            "{}. Click to hide or show them, Shift+click or double-click to see them alone.",
+                            t.description.trim_end_matches('.'),
+                        )
                         aria-pressed=move || store.filter.with(|f| !f.types.contains(&pressed)).to_string()
-                        on:click=move |_| {
+                        on:click=move |ev| {
                             store
                                 .filter
                                 .update(|f| {
-                                    if !f.types.remove(&toggled) {
+                                    if ev.shift_key() {
+                                        f.alone(&toggled, &every);
+                                    } else if !f.types.remove(&toggled) {
                                         f.types.insert(toggled.clone());
                                     }
                                 })
                         }
-                        on:dblclick=move |_| {
-                            store
-                                .filter
-                                .update(|f| {
-                                    f.types = all.iter().filter(|p| **p != alone).cloned().collect();
-                                })
-                        }
+                        on:dblclick=move |_| store.filter.update(|f| f.alone(&alone, &all))
                     >
                         <Swatch at=Some(i) />
                         {prefix}

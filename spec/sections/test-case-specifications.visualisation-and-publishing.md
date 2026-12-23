@@ -16,7 +16,7 @@ These test cases verify the graph views, from the graph of domains down to one a
 
 [TC-VIEW.GRAPH-01](../artifacts/TC/VIEW.GRAPH.md)
 
-[TC-VIEW.FILTER-02](../artifacts/TC/VIEW.FILTER.md)
+[TC-VIEW.FILTER-03](../artifacts/TC/VIEW.FILTER.md)
 
 [TC-VIEW.DOMAINS-01](../artifacts/TC/VIEW.DOMAINS.md)
 
