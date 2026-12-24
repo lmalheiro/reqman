@@ -307,9 +307,18 @@ user's brings the TLS. The server listens on the loopback interface in any case.
 Git, TeX Live, Poppler, Python with Jinja2 and Graphviz as dependencies, and `dpkg-shlibdeps`
 gives the libraries. `packaging/windows/fetch.ps1` lays out what the Windows installer carries,
 in the directories of `programs::CARRIED`, each download checked against a SHA-256 in the script:
-a new version of one needs its new digest. `reqman.nsi` builds the installer, for the user alone;
+a new version of one needs its new digest. TeX Live changes daily, so it is checked by its
+signature instead: GnuPG's own gpg for Windows (pinned, unpacked with 7-Zip, carried by no
+installer) checks `install-tl.zip` against the fingerprint of TeX Live's key in the script, and the
+TeX Live installer, which finds that gpg first on its `PATH`, checks its package database; the
+script stops unless the installer reports it "(verified)". Git for Windows's gpg will not do: it
+is an MSYS2 program, which takes the installer's `D:\...` paths for relative ones. The script names
+itself to the CTAN mirrors only as `PowerShell/<version>`: some refuse a browser's name, and a
+project's name has no place there. `reqman.nsi` builds the installer, for the user alone;
 its uninstaller removes only what it installed. `release.yml` runs all of them, by hand or for a
-tag `v*`; nothing of the Windows side has run on Windows yet. Building the `.deb` here, give it a
+tag `v*`, and installs the packages: the `.deb` in bare Debian and Ubuntu containers, the
+installer on GitHub's Windows Server 2025, where it runs each carried program with only Windows on
+the `PATH`. Nothing has run on Windows 11 yet. Building the `.deb` here, give it a
 `CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in release.
 
 ## Build pipeline (spans reqman.sty, latexmkrc and reqman-report.py)

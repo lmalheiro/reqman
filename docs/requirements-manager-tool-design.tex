@@ -448,7 +448,12 @@ archive, and starts the client there; and the Ubuntu package likewise on
 Ubuntu 24.04. It installs and starts the packages for the other systems on
 those systems, with nothing installed beforehand, and loads the web client in
 the two latest major releases of Firefox, Chrome, Edge and Safari, as the
-client tests do (\reqref{SDS-TEST.SUITES-02}).
+client tests do (\reqref{SDS-TEST.SUITES-02}). The build of the installer for
+Windows, and of the disk image for macOS, lays out no program that it has not
+checked: each download against a SHA-256 that the build holds, and the TeX
+Live tree, whose packages change from day to day, against TeX Live's
+signature, made with the key whose fingerprint the build holds. A check that
+fails stops the build.
 
 \satisfy{REQ-ARCH.OSLIST-01}
 \satisfy{REQ-ARCH.DEBPKG-01}

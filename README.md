@@ -212,11 +212,15 @@ install:
   Jinja2 and Graphviz come from the system's archive as its dependencies:
   `sudo apt install ./reqman_0.1.0_amd64.deb`.
 - **Windows 11**: an installer for the user alone, which carries Git, TeX
-  Live, Poppler, Python and Graphviz beside reqman's programs. It has not run
-  on Windows yet.
+  Live, Poppler, Python and Graphviz beside reqman's programs. The workflow
+  installs it on Windows Server 2025; it has not run on Windows 11 yet.
 
 The workflow [`release.yml`](.github/workflows/release.yml) builds the three
-when it is run by hand, or for a tag that starts with `v`.
+when it is run by hand, or for a tag that starts with `v`, and installs each
+on a system with nothing else installed. Every download that goes into the
+installer is checked first: against a SHA-256 written in
+[`fetch.ps1`](packaging/windows/fetch.ps1), or, for TeX Live, against TeX
+Live's signature.
 
 The checks of the model's rules need nothing more. The checks that need
 judgement, such as whether a requirement keeps to EARS in its sense as well as

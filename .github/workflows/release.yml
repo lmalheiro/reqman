@@ -57,7 +57,7 @@ jobs:
   # system's archive alone, brings every program and LaTeX package that
   # reqman runs.
   # IMP-PACKAGE.INSTALLTEST-01: satisfy TC-ARCH.STANDALONE-01 partial: step 1 on Debian 13 and Ubuntu 24.04, in bare containers, and that what reqman runs comes with the package; the steps with a window have no automatic test yet
-  # IMP-PACKAGE.RELEASETEST-01: satisfy TC-ARCH.PLATFORMS-02 partial: step 1, and of step 2 the install on a bare Debian 13 from its archive alone; the client's window, the PDF and the other steps have no automatic test yet
+  # IMP-PACKAGE.RELEASETEST-01: satisfy TC-ARCH.PLATFORMS-03 partial: step 1, of step 2 the install on a bare Debian 13 from its archive alone, and of step 3 the install on Windows Server 2025, in the job windows; the client's window, the PDF and the other steps have no automatic test yet
   installs:
     name: Installs on bare ${{ matrix.image }}
     needs: [debian, ubuntu]
@@ -113,3 +113,69 @@ jobs:
         with:
           name: reqman-windows-11
           path: target/windows/*.exe
+      # The installer on this machine, which has nothing of reqman's: the
+      # programs that reqman runs must come with it, and run from where it
+      # puts them. GitHub has no Windows 11 to run it on.
+      # IMP-PACKAGE.WININSTALL-01: satisfy TC-ARCH.STANDALONE-01 partial: step 1 on Windows Server 2025, by an administrator, and that what reqman runs comes with the installer and runs from where it puts it; Windows 11 and the steps with a window have no automatic test yet
+      - name: Install it, and nothing else
+        shell: pwsh
+        run: |
+          # What the installer was made from goes out of reach, so that
+          # nothing installed can lean on it.
+          Rename-Item target/windows/stage stage-installed
+          $installer = Get-Item target/windows/reqman-*-windows-x86_64.exe
+          $run = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "the installer ended with $($run.ExitCode)" }
+      - name: Find what reqman runs
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\reqman'
+          Get-ChildItem $dir | Select-Object -ExpandProperty Name
+          $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\reqman'
+          if ($entry.InstallLocation -ne $dir) { throw "the installer recorded $($entry.InstallLocation), not $dir" }
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'reqman.lnk'))) {
+            throw 'the Start menu holds no reqman'
+          }
+          $opener = (Get-ItemProperty 'HKCU:\Software\Classes\reqman.tex\shell\open\command').'(default)'
+          if ($opener -notlike "*$dir\reqman-desktop.exe*") { throw "LaTeX files open with $opener" }
+
+          # Windows alone on the PATH.
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          function Invoke-Installed([string]$Program, [string[]]$Arguments) {
+            & (Join-Path $dir $Program) @Arguments
+            if ($LASTEXITCODE -ne 0) { throw "$Program $Arguments ended with $LASTEXITCODE" }
+          }
+          Invoke-Installed 'reqman.exe' '--version'
+          Invoke-Installed 'reqman-editor.exe' '--help'
+          Invoke-Installed 'git\cmd\git.exe' '--version'
+          Invoke-Installed 'python\python.exe' '-c', 'import jinja2, markupsafe'
+          foreach ($package in 'xltabular', 'adjustbox', 'enumitem', 'tikz', 'pdfpages', 'caption', 'float', 'xcolor', 'lmodern') {
+            Invoke-Installed 'tex\bin\windows\kpsewhich.exe' "$package.sty"
+          }
+          'digraph { a -> b }' | & (Join-Path $dir 'graphviz\bin\dot.exe') -Tplain
+          if ($LASTEXITCODE -ne 0) { throw "dot ended with $LASTEXITCODE" }
+
+          # reqman-desktop belongs to the Windows subsystem, without a console
+          # of its own: its help goes to a file.
+          $help = Join-Path $env:RUNNER_TEMP 'reqman-desktop-help.txt'
+          $run = Start-Process -FilePath (Join-Path $dir 'reqman-desktop.exe') -ArgumentList '--help' `
+            -Wait -PassThru -NoNewWindow -RedirectStandardOutput $help
+          Get-Content $help
+          if ($run.ExitCode -ne 0 -or -not (Select-String -Quiet -Pattern 'Usage' -Path $help)) {
+            throw "reqman-desktop --help ended with $($run.ExitCode)"
+          }
+
+          # A drawing as the editor makes one: pdfTeX with reqman's packages,
+          # then Poppler's SVG.
+          $styles = Join-Path $PWD 'docs\tools'
+          $drawing = Join-Path $env:RUNNER_TEMP 'reqman-drawing'
+          New-Item -ItemType Directory -Force -Path $drawing | Out-Null
+          Set-Content -Encoding ascii (Join-Path $drawing 'check.tex') @(
+            '\documentclass{article}', '\usepackage{reqman}', '\usepackage{reqman-uml}', '\begin{document}',
+            '\begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}', '\end{document}')
+          $env:TEXINPUTS = "$styles;"
+          Push-Location $drawing
+          Invoke-Installed 'tex\bin\windows\pdflatex.exe' '-interaction=nonstopmode', '-halt-on-error', 'check.tex'
+          Invoke-Installed 'poppler\bin\pdftocairo.exe' '-svg', 'check.pdf', 'check.svg'
+          Pop-Location
+          if ((Get-Item (Join-Path $drawing 'check.svg')).Length -eq 0) { throw 'pdftocairo made an empty drawing' }

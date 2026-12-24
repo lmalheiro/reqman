@@ -4480,7 +4480,7 @@ last step.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-ARCH.PLATFORMS-02}[draft][verify]{Packages for each platform}
+\begin{requirement}{TC-ARCH.PLATFORMS-03}[draft][verify]{Packages for each platform}
 \textbf{Method:} scripted steps that continuous integration runs on each
 release; client.
 
@@ -4502,6 +4502,10 @@ release; client.
     (\reqref{REQ-ARCH.BROWSERS-01}).
   \item Load it in a browser with WebGL2 turned off. Expect it to name
     what the browser lacks (\reqref{SDS-ARCH.PLATFORMS-04}).
+  \item Build the installer for Windows with one of its SHA-256 digests
+    altered, and again with another fingerprint for TeX Live's key. Expect
+    each build stopped at that check, naming the download that failed it
+    (\reqref{SDS-ARCH.PLATFORMS-04}).
 \end{enumerate}
 
 \verify{REQ-ARCH.DEBPKG-01}
