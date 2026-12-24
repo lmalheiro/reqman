@@ -5,7 +5,7 @@
 //! that is. It runs no build: a project brings the programs of its own, and
 //! none of them runs because somebody reads the specification.
 
-// IMP-EDITOR.PDF-01: satisfy FDS-VIEW.DOWNLOAD-01 partial: steps 1 and 3, and the failures; the server sends it, and navigator.rs and store.rs of reqman-ui show it and save it
+// IMP-EDITOR.PDF-01: satisfy FDS-VIEW.DOWNLOAD-02 partial: steps 1 and 3, and the failures; the server sends it, and navigator.rs and store.rs of reqman-ui show it and save it
 
 use reqman_api as api;
 use std::fs::File;

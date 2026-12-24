@@ -268,6 +268,12 @@ impl Server {
         self.stop.notify_one();
     }
 
+    /// Says what the desktop client around the page offers now, for the next
+    /// index that the page loads.
+    pub fn in_window(&self, desktop: api::Desktop) {
+        self.session.lock().unwrap_or_else(|e| e.into_inner()).in_window(desktop);
+    }
+
     /// The session, at work for somebody.
     fn session(&self, user: Option<&User>) -> MutexGuard<'_, Session> {
         // A request that failed half way wrote all its files or none.

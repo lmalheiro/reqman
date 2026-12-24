@@ -2,7 +2,7 @@
 title: What the Page and the Program Exchange
 ---
 
-The types of `reqman-api` are what the two say to each other, as JSON. Only the PDF goes to the page as the file that it is. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed. Both name the `Pdf`, since that comes, grows old and goes without a new revision. The `Base` of the specification names the two sides of the changes: the main line at the commit where the work left it, and the branch or the commit checked out, with the commits of each since then. Where the specification lies in no Git repository, `read_only` says so, and the page offers no edit ([FDS-ARCH.NOREPO-01](../artifacts/FDS/ARCH.NOREPO.md)).
+The types of `reqman-api` are what the two say to each other, as JSON. Only the PDF goes to the page as the file that it is. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed. Both name the `Pdf`, since that comes, grows old and goes without a new revision. The `Base` of the specification names the two sides of the changes: the main line at the commit where the work left it, and the branch or the commit checked out, with the commits of each since then. Where the specification lies in no Git repository, `read_only` says so, and the page offers no edit ([FDS-ARCH.NOREPO-01](../artifacts/FDS/ARCH.NOREPO.md)). In the desktop client, `desktop` lists the specifications opened lately, each by its title and the path of its main file, for the menu of the project; the page answers with an `Ask`, which goes to the window and not to the server. A browser, and anybody signed in, receive none ([FDS-EDIT.SWITCH-01](../artifacts/FDS/EDIT.SWITCH.md)).
 
 ```latex
 \begin{figure}[H]
@@ -23,6 +23,7 @@ The types of `reqman-api` are what the two say to each other, as JSON. Only the 
       \+ problems: Vec<Problem> \\
       \+ undo: Option<String> \\
       \+ redo: Option<String> \\
+      \+ desktop: Option<Desktop> \\
     \end{umlclass}
     \begin{umlclass}{pdf}{5.8, 2.7}{struct}{api}{Pdf}
       \+ name: String \\

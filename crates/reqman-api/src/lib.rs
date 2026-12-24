@@ -51,6 +51,9 @@ pub struct Spec {
     pub redo: Option<String>,
     /// The PDF of the specification, if there is one to download.
     pub pdf: Option<Pdf>,
+    /// What the desktop client around the page offers: none in a web browser,
+    /// and none to somebody signed in to a shared editor.
+    pub desktop: Option<Desktop>,
 }
 
 /// What the page asks every other second: whether its index still holds. A
@@ -96,6 +99,38 @@ impl Base {
     pub fn work(&self) -> String {
         self.branch.clone().unwrap_or_else(|| format!("the commit {}", self.head))
     }
+}
+
+/// What the desktop client offers around the page, besides the page itself
+/// (FDS-EDIT.SWITCH-01).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Desktop {
+    /// The specifications that its user opened last, the latest first, without
+    /// the one on display.
+    pub recent: Vec<Recent>,
+}
+
+/// A specification opened lately.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Recent {
+    pub title: String,
+    /// The path of its main file, as the user's machine writes it.
+    pub path: String,
+}
+
+/// What the page asks of the desktop client around it, as JSON through the
+/// channel of its web view: never of the server.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Ask {
+    /// A new specification, in a directory that the user chooses.
+    Start,
+    /// A specification whose main file the user chooses.
+    Open,
+    /// One of those opened lately, by the path of its main file.
+    Recent(String),
+    /// None: the client asks as at its start.
+    Close,
 }
 
 /// The PDF that LaTeX made of a specification. The editor makes none.

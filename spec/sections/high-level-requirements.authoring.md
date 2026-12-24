@@ -21,3 +21,5 @@ title: Authoring
 [HLR-EDIT.UNDO-01](../artifacts/HLR/EDIT.UNDO.md)
 
 [HLR-EDIT.NEWSPEC-01](../artifacts/HLR/EDIT.NEWSPEC.md)
+
+[HLR-EDIT.SWITCH-01](../artifacts/HLR/EDIT.SWITCH.md)

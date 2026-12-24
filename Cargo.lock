@@ -2803,9 +2803,12 @@ dependencies = [
  "clap",
  "dirs",
  "gtk",
+ "reqman-api",
  "reqman-editor",
  "rfd",
+ "serde_json",
  "tao",
+ "tempfile",
  "wry",
 ]
 

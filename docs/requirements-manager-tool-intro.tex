@@ -328,6 +328,14 @@ earlier questions are recorded in
     whose first commit is in the user's name, or in reqman's where Git knows
     no user. A user can neither choose the types nor bring a template of
     their own yet.
+  \item Does a client turn to another specification as
+    \reqref{ADR-EDIT.SWITCH-01} has it? The desktop client alone does: the web
+    client and a shared editor offer the PDF alone in the menu of the
+    project. The list of those opened lately holds ten, is the user's on that
+    machine, and is the same in every window. Closing a specification asks,
+    as at the client's start, for another, and the client ends where the user
+    chooses none. Switching asks nothing about unsaved edits, which stay with
+    their specification.
 \end{enumerate}
 
 To apply the findings of an audit of the first draft, and to word the
@@ -397,7 +405,7 @@ Each can be reversed.
   \item The PDF that a client offers is the one that the user's own build left
     beside the main file. reqman says how old it is, and builds none, since a
     build runs the programs that come with a specification
-    (\reqref{ADR-VIEW.DOWNLOAD-01}). Whoever may read a specification may
+    (\reqref{ADR-VIEW.DOWNLOAD-02}). Whoever may read a specification may
     download its PDF (\reqref{FRE-VIEW.PDFSENT-01}).
   \item A client sets a formula itself, as MathML that the browser lays out,
     rather than as a picture that LaTeX draws: it shows at once and without
@@ -481,7 +489,7 @@ Each can be reversed.
     and Ubuntu, the single install is the step in which the system's package
     manager installs reqman's package with its dependencies from the system's
     archive (\reqref{REQ-ARCH.ONEINSTALL-01}).
-  \item The PDF stays the user's own build (\reqref{ADR-VIEW.DOWNLOAD-01}):
+  \item The PDF stays the user's own build (\reqref{ADR-VIEW.DOWNLOAD-02}):
     reqman's installation brings LaTeX for the drawings, and reqman builds no
     document with it yet.
   \item Ubuntu stands for its long-term releases from 24.04, and Windows for

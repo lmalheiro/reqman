@@ -1211,6 +1211,48 @@ Windows 11.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-EDIT.SWITCH-01}[draft][verify]{Switching specifications}
+\textbf{Method:} automated tests of the desktop client, of the editor and of
+the page; client, on Debian 13 and on Windows 11.
+
+\textbf{Setup:} three small specifications, A, B and C, each in a repository
+of its own.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Open A, B and C in turn in the desktop client. Expect in the menu of
+    the project, with C on display, B and then A, each under its title and the
+    path of its main file (\reqref{FRE-EDIT.SWITCHLAST-01}).
+  \item Open twelve specifications in turn. Expect the last ten on the list
+    kept, the latest first, each once (\reqref{FDS-EDIT.SWITCH-01}).
+  \item With an unsaved edit in C, choose A in the menu. Expect A in the same
+    window, which takes its title, and no question asked. Choose C. Expect the
+    edit as it was left (\reqref{FRE-EDIT.SWITCHIN-01}).
+  \item Move B's directory, and choose B in the menu. Expect a dialog that
+    says why B cannot be opened, A still on display, and B no longer on the
+    list (\reqref{FRE-EDIT.SWITCHGONE-01}).
+  \item Choose Open specification\ldots{} and B's main file in its new place;
+    then New specification\ldots{} and an empty directory. Expect each
+    displayed in the window in turn (\reqref{FRE-EDIT.SWITCHIN-01}).
+  \item Choose Close. Expect the dialog of the client's start. Choose A. Expect
+    A on display. Choose Close again, and then neither a main file nor a new
+    specification. Expect the client ended
+    (\reqref{FRE-EDIT.SWITCHCLOSE-01}).
+  \item Open A's page in a web browser, and as a user signed in to a shared
+    editor. Expect the menu to offer the PDF alone, and the index to hold no
+    list. Post a choice to the client from an address other than its page's.
+    Expect it ignored (\reqref{FDS-EDIT.SWITCH-01}).
+\end{enumerate}
+
+\verify{UC-EDIT.SWITCH-01}
+\verify{FRE-EDIT.SWITCHIN-01}
+\verify{FRE-EDIT.SWITCHLAST-01}
+\verify{FRE-EDIT.SWITCHGONE-01}
+\verify{FRE-EDIT.SWITCHCLOSE-01}
+\verify{FDS-EDIT.SWITCH-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Consistency Checks}
 
@@ -2176,7 +2218,7 @@ the front end, for the addresses.
 \verify{FRE-VIEW.KEYS-01}
 \verify{FRE-VIEW.LARGE-01}
 \verify{FRE-CHECK.GOTO-01}
-\verify{SDS-VIEW.WORKSPACE-04}
+\verify{SDS-VIEW.WORKSPACE-05}
 \verify{FDS-VIEW.NAVIGATE-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
@@ -2358,7 +2400,7 @@ and of a client.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-VIEW.PDF-01}[draft][verify]{PDF found, dated and sent}
+\begin{requirement}{TC-VIEW.PDF-02}[draft][verify]{PDF found, dated and sent}
 \textbf{Method:} API; client, in windows 1600 and 320 pixels wide, for the
 last step.
 
@@ -2378,25 +2420,25 @@ last step.
   \item Save an edit, write the PDF again, and alter a source with another
     program. Expect the PDF behind, current and behind, in turn
     (\reqref{FRE-VIEW.PDFAGE-01}). Alter the project file and a file of code.
-    Expect no difference (\reqref{FDS-VIEW.DOWNLOAD-01}).
+    Expect no difference (\reqref{FDS-VIEW.DOWNLOAD-02}).
   \item Write the PDF once more, and take it away. Expect the revision of the
-    specification unchanged (\reqref{FDS-VIEW.DOWNLOAD-01}).
+    specification unchanged (\reqref{FDS-VIEW.DOWNLOAD-02}).
   \item Request the PDF of a shared specification without a session, and as a
     reader. Expect a refusal, and the PDF (\reqref{FRE-VIEW.PDFSENT-01}). Put a
     link in its place, to a PDF outside the main file's directory, and then to
     one below it. Expect none, and then the PDF
-    (\reqref{FDS-VIEW.DOWNLOAD-01}).
+    (\reqref{FDS-VIEW.DOWNLOAD-02}).
   \item In a client, turn to each tab of the list, and search. Expect the
-    offer in view each time, with the PDF's day and time, and no part of the
-    page wider than the window (\reqref{SDS-VIEW.WORKSPACE-04}). Download the
-    PDF. Expect no key in the addresses that the browser keeps
-    (\reqref{FDS-VIEW.DOWNLOAD-01}).
+    state of the PDF in view each time, with its day and time, and no part of
+    the page wider than the window (\reqref{SDS-VIEW.WORKSPACE-05}). Download
+    the PDF from the menu of the project. Expect no key in the addresses that
+    the browser keeps (\reqref{FDS-VIEW.DOWNLOAD-02}).
 \end{enumerate}
 
 \verify{FRE-VIEW.PDFSENT-01}
 \verify{FRE-VIEW.PDFAGE-01}
 \verify{FRE-VIEW.PDFNONE-01}
-\verify{FDS-VIEW.DOWNLOAD-01}
+\verify{FDS-VIEW.DOWNLOAD-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 

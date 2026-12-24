@@ -1,8 +1,10 @@
 //! The pane on the left: the search, the outline of the document, what
-//! changed, the problems, and the document itself to download.
+//! changed, the problems, and the state of the document; and the bar at the
+//! top, with the menu of the project.
 
 // IMP-UI.SEARCH-01: satisfy FRE-VIEW.MATCHES-01
-// IMP-UI.PDF-01: satisfy FDS-VIEW.DOWNLOAD-01 partial: steps 2 and 4, and what the page says of the failures; store.rs fetches the file and saves it, and pdf.rs of reqman-editor finds it
+// IMP-UI.PDF-01: satisfy FDS-VIEW.DOWNLOAD-02 partial: steps 2 and 4, and what the page says of the failures; store.rs fetches the file and saves it, and pdf.rs of reqman-editor finds it
+// IMP-UI.SWITCH-01: satisfy FDS-EDIT.SWITCH-01 partial: steps 2 and 3 and the failures, the menu of the project; index.rs gives its entries, and store.rs posts the choice
 
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::net::Failure;
@@ -10,14 +12,14 @@ use super::outline::Outline;
 use super::pins::PinBar;
 use super::store::{Dialog, Part, Store, Tab, store};
 use super::{artifact_name, close_menus, count, message, message_in_list, open_menu, phrase, spot};
-use crate::index::{Index, marked};
+use crate::index::{Entry, Index, marked};
 use crate::marks::{self, Mark};
 use crate::places::Place;
 use crate::route::Shown;
 use leptos::ev;
 use leptos::html;
 use leptos::prelude::*;
-use reqman_api::{Base, Change, Pdf, PdfState, Problem, Severity};
+use reqman_api::{Ask, Base, Change, Pdf, PdfState, Problem, Severity};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -74,34 +76,138 @@ pub fn Navigator() -> impl IntoView {
             >
                 <Found />
             </Show>
-            <Download />
+            <PdfStanding />
         </aside>
     }
 }
 
-/// The document as LaTeX last made it, to save. It stays at the foot of the
-/// pane, whatever that shows.
+/// The state of the document as LaTeX last made it. It stays at the foot of
+/// the pane, whatever that shows; the menu of the project downloads it.
 #[component]
-fn Download() -> impl IntoView {
+fn PdfStanding() -> impl IntoView {
     let store = store();
-    let ready = move || store.pdf.with(|p| p.as_ref().is_some_and(|p| p.state != PdfState::Unfinished));
     view! {
-        <button
-            class="row download"
-            disabled=move || !ready()
-            title=move || store.pdf.with(|p| p.as_ref().map(|p| p.name.clone()))
-            on:click=move |_| store.download()
-        >
-            <Icon name="download" />
+        <div class="row download" title=move || store.pdf.with(|p| p.as_ref().map(|p| p.name.clone()))>
+            <Icon name="file" />
             <span class="grow">
-                <span class="title">"Download the PDF"</span>
+                <span class="title">"The PDF"</span>
                 <span class="second">
                     {move || store.pdf.with(|p| standing(p.as_ref()))} <Show when=move || store.fetching.get()>
                         <span class="waits">", on its way…"</span>
                     </Show>
                 </span>
             </span>
-        </button>
+        </div>
+    }
+}
+
+/// The menu of the project, at the start of the bar at the top: where the
+/// desktop client shows the page, the specifications that it turns to; in
+/// every client, the PDF to download.
+#[component]
+fn Project() -> impl IntoView {
+    let store = store();
+    let entries = Memo::new(move |_| store.index.with(|ix| ix.project()));
+    let ready = move || store.pdf.with(|p| p.as_ref().is_some_and(|p| p.state != PdfState::Unfinished));
+    // The page goes while the client turns: nothing may be half saved then.
+    let busy = move || store.saving.get();
+    let ask = move |a: Ask| {
+        close_menus(store, None);
+        store.ask_desktop(&a);
+    };
+    let entry = move |e: Entry| match e {
+        Entry::Start => view! {
+            <button class="choice" disabled=busy on:click=move |_| ask(Ask::Start)>
+                <Icon name="plus" />
+                "New specification…"
+            </button>
+        }
+        .into_any(),
+        Entry::Open => view! {
+            <button class="choice" disabled=busy on:click=move |_| ask(Ask::Open)>
+                <Icon name="folder" />
+                "Open specification…"
+            </button>
+        }
+        .into_any(),
+        Entry::Recent(i) => {
+            let recent =
+                store.index.with_untracked(|ix| ix.spec.desktop.as_ref().and_then(|d| d.recent.get(i).cloned()));
+            let recent = recent.unwrap_or_default();
+            let (path, title, shown) = (recent.path.clone(), recent.path.clone(), recent.path);
+            view! {
+                <button
+                    class="choice"
+                    title=title
+                    disabled=busy
+                    on:click=move |_| ask(Ask::Recent(path.clone()))
+                >
+                    <Icon name="file" />
+                    <span class="grow">
+                        <span class="title">{recent.title}</span>
+                        <span class="second">{shown}</span>
+                    </span>
+                </button>
+            }
+            .into_any()
+        }
+        Entry::Close => view! {
+            <button class="choice" disabled=busy on:click=move |_| ask(Ask::Close)>
+                <Icon name="close" />
+                "Close"
+            </button>
+        }
+        .into_any(),
+        Entry::Pdf => view! {
+            <button
+                class="choice"
+                disabled=move || !ready()
+                on:click=move |_| {
+                    close_menus(store, None);
+                    store.download();
+                }
+            >
+                <Icon name="download" />
+                <span class="grow">
+                    <span class="title">"Download the PDF"</span>
+                    <span class="second">{move || store.pdf.with(|p| standing(p.as_ref()))}</span>
+                </span>
+            </button>
+        }
+        .into_any(),
+    };
+    // A rule between the groups, and a heading over those opened last.
+    let group = |e: &Entry| match e {
+        Entry::Start | Entry::Open => 0,
+        Entry::Recent(_) => 1,
+        Entry::Close => 2,
+        Entry::Pdf => 3,
+    };
+    view! {
+        <details class="menu project">
+            <summary class="button" title="The project: open another specification, start one, close it, or download its PDF">
+                <Icon name="file" />
+                <span class="word">"Project"</span>
+                <Icon name="down" />
+            </summary>
+            <div class="sheet">
+                {move || {
+                    let entries = entries.get();
+                    let mut last = None;
+                    entries
+                        .into_iter()
+                        .map(|e| {
+                            let rule = last
+                                .is_some_and(|l| l != group(&e))
+                                .then(|| view! { <div class="apart" role="separator"></div> });
+                            let heading = (e == Entry::Recent(0)).then(|| view! { <h4>"Opened lately"</h4> });
+                            last = Some(group(&e));
+                            view! { {rule} {heading} {entry(e)} }
+                        })
+                        .collect_view()
+                }}
+            </div>
+        </details>
     }
 }
 
@@ -659,6 +765,7 @@ pub fn TopBar() -> impl IntoView {
     view! {
         <header class="top">
             <img src="icon.svg" alt="" width="20" height="20" />
+            <Project />
             <div class="group" role="group" aria-label="Back and forward">
                 {way(false)}
                 {way(true)}

@@ -227,6 +227,13 @@ kbd {
 .compared > summary .quiet { color: var(--ink-3); font-weight: 400; }
 .compared .sheet { width: 330px; }
 .compared .note { padding: 0 8px 6px; }
+.project .sheet { width: 360px; max-width: calc(100vw - 56px); }
+.project .apart { height: 1px; margin: 4px 2px; background: var(--line); }
+.project .choice .grow { min-width: 0; text-align: left; }
+.project .choice .title, .project .choice .second { display: block; overflow: hidden; text-overflow: ellipsis; }
+.project .choice .second { color: var(--ink-3); font-size: 12px; }
+.project .choice:disabled { cursor: default; }
+.project .choice:disabled > * { opacity: .5; }
 .card-menu { position: fixed; z-index: 40; top: auto; left: auto; max-height: none; }
 .card-menu .icon { color: var(--ink-3); }
 .card-menu .swatch { margin: 0 3.5px; }
@@ -346,8 +353,6 @@ button.row:hover { background: var(--hover); }
    there is nothing to download. */
 .download { flex: none; gap: 5px; padding: 7px 10px 8px; border-top: 1px solid var(--line); border-radius: 0; }
 .row.download .second { white-space: normal; }
-.download:disabled { opacity: 1; }
-.download:disabled .title, .download:disabled .icon { opacity: .5; }
 .group-head { display: flex; align-items: center; gap: 6px; padding: 12px 8px 4px; }
 .group-head h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-head .link { margin-left: auto; font-size: 12px; }

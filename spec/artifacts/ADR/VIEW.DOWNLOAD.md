@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: PDF of the last build offered
 relationships:
@@ -20,7 +20,7 @@ coverage:
 
 - The build stays the user's. They run it themselves, or have their editor for LaTeX run it after each change. reqman looks for what it leaves whenever it looks for changed files.
 - The times of the files tell when the PDF was built, and whether a source is newer ([FRE-VIEW.PDFAGE-01](../FRE/VIEW.PDFAGE.md)). The mark with which a PDF ends tells whether LaTeX has finished it ([FRE-VIEW.PDFNONE-01](../FRE/VIEW.PDFNONE.md)).
-- The page fetches the PDF as it fetches everything else, and has the browser save it. The offer stands under the list on the left, whatever that shows.
+- The page fetches the PDF as it fetches everything else, and has the browser save it. The offer stands in the menu of the project, in the bar at the top ([ADR-EDIT.SWITCH-01](EDIT.SWITCH.md)), and the state of the PDF under the list on the left, whatever that shows.
 
 **Context:** [HLR-VIEW.DOWNLOAD-01](../HLR/VIEW.DOWNLOAD.md). A project builds its PDF with a build file and with programs of its own, such as the predecessor's post-processor, in several passes, which take minutes for a large specification. Publishing as [ADR-VIEW.PUBLISH-03](VIEW.PUBLISH.md) decides, with a package of reqman's own and with LaTeX confined, is not there yet.
 

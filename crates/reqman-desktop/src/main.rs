@@ -1,27 +1,34 @@
 //! reqman's desktop client: a specification in a window of its own, whose
 //! web view shows the editor's page (ADR-ARCH.CLIENTS-01). The client serves
 //! the page itself, on the loopback interface and with a key, as the editor
-//! does; no web browser runs for it (REQ-ARCH.OWNWINDOW-01).
+//! does; no web browser runs for it (REQ-ARCH.OWNWINDOW-01). From the page's
+//! menu of the project, it shows another specification in the same window
+//! (ADR-EDIT.SWITCH-01).
 
 // On Windows, no console opens beside the window.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-// IMP-DESKTOP.WINDOW-01: satisfy FDS-ARCH.WINDOW-01 partial: steps 2 to 7 and the failures; the entries of step 1 in the system's menus come with the packages
+// IMP-DESKTOP.WINDOW-01: satisfy FDS-ARCH.WINDOW-01 partial: steps 2 to 8 and the failures; the entries of step 1 in the system's menus come with the packages
+
+mod recent;
 
 use clap::Parser;
+use recent::List;
+use reqman_api::Ask;
 use reqman_editor::server::Server;
 use reqman_editor::session::{Session, holds_none};
 use reqman_editor::start::{Repository, start};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::JoinHandle;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoop};
+use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder};
 use tao::platform::run_return::EventLoopExtRunReturn;
-use tao::window::WindowBuilder;
-use wry::{NewWindowResponse, WebContext, WebViewBuilder};
+use tao::window::{Window, WindowBuilder};
+use wry::{NewWindowResponse, WebContext, WebView, WebViewBuilder};
 
 #[derive(Parser)]
 #[command(name = "reqman-desktop", version, about = "Opens a specification in a window of its own")]
@@ -43,10 +50,11 @@ const WEB_VIEW: &str = if cfg!(windows) {
 fn main() {
     let args = Args::parse();
     // The event loop comes first: on Linux it starts GTK, which the dialogs
-    // take from it.
-    let mut event_loop = EventLoop::new();
-    let Some(session) = choose(args.path) else { return };
-    if let Err(e) = show(&mut event_loop, session) {
+    // take from it. It carries what the page asks of the client.
+    let mut event_loop = EventLoopBuilder::<Ask>::with_user_event().build();
+    let Some(session) = choose(args.path.map_or(Wish::Pick, Wish::Open)) else { return };
+    let mut recent = List::load(List::file());
+    if let Err(e) = show(&mut event_loop, session, &mut recent) {
         dialogs::tell(&e);
         std::process::exit(1);
     }
@@ -58,6 +66,17 @@ enum Wish {
     Open(PathBuf),
     /// A new specification, in this directory.
     Start(PathBuf),
+    /// A specification whose main file the user chooses, or else a new one.
+    Pick,
+}
+
+/// What came of a wish.
+enum Outcome {
+    Opened(Box<Session>),
+    /// The user went no further, or a dialog said why it failed.
+    Not,
+    /// The user chose neither a main file nor a new specification.
+    Ended,
 }
 
 /// What the client asks a user who chooses no main file.
@@ -65,99 +84,199 @@ const ANEW: &str = "Start a new specification?\n\nreqman writes its files, witho
                     choose next, and opens it.";
 
 // IMP-DESKTOP.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-01 partial: steps 1 and 6 in the desktop client, and its failures
-/// The specification to open: the one named, or else one that the user
-/// chooses, or starts. Where it can be neither opened nor started, the user
-/// reads why and chooses again, or chooses none.
-fn choose(path: Option<PathBuf>) -> Option<Session> {
-    let mut next = path.map(Wish::Open);
-    loop {
-        let wish = match next.take() {
-            Some(Wish::Open(p)) if holds_none(&p) => {
-                if !dialogs::ask(&format!("{} holds no specification.\n\nStart a new one there?", p.display())) {
-                    continue;
-                }
-                Wish::Start(p)
+/// The specification that a wish leads to, after what the user answers on
+/// the way. Where it can be neither opened nor started, a dialog says why.
+fn attempt(wish: Wish) -> Outcome {
+    let p = match wish {
+        Wish::Pick => {
+            return match dialogs::pick() {
+                Some(p) => attempt(Wish::Open(p)),
+                None if dialogs::ask(ANEW) => dialogs::folder().map_or(Outcome::Not, |d| attempt(Wish::Start(d))),
+                None => Outcome::Ended,
+            };
+        }
+        Wish::Open(p) if holds_none(&p) => {
+            if !dialogs::ask(&format!("{} holds no specification.\n\nStart a new one there?", p.display())) {
+                return Outcome::Not;
             }
-            Some(wish) => wish,
-            None => match dialogs::pick() {
-                Some(p) => Wish::Open(p),
-                None if dialogs::ask(ANEW) => match dialogs::folder() {
-                    Some(dir) => Wish::Start(dir),
-                    None => continue,
-                },
-                None => return None,
-            },
-        };
-        let p = match wish {
-            Wish::Open(p) => p,
-            Wish::Start(dir) => match start(&dir) {
-                Ok(started) => {
-                    if let Repository::Failed(why) = &started.repository {
-                        dialogs::tell(&format!(
-                            "The specification is written, but Git made no repository for it: {why}"
-                        ));
-                    }
-                    started.main
+            return attempt(Wish::Start(p));
+        }
+        Wish::Open(p) => p,
+        Wish::Start(dir) => match start(&dir) {
+            Ok(started) => {
+                if let Repository::Failed(why) = &started.repository {
+                    dialogs::tell(&format!("The specification is written, but Git made no repository for it: {why}"));
                 }
-                Err(e) => {
-                    dialogs::tell(&format!("No specification was started in {}: {e}", dir.display()));
-                    next = dialogs::folder().map(Wish::Start);
-                    continue;
-                }
-            },
-        };
-        let (from, main) = if p.is_dir() { (p.as_path(), None) } else { (Path::new("."), Some(p.as_path())) };
-        match Session::open(from, main) {
-            Ok(session) => return Some(session),
-            Err(e) => dialogs::tell(&format!("{} cannot be opened: {e}", p.display())),
+                started.main
+            }
+            Err(e) => {
+                dialogs::tell(&format!("No specification was started in {}: {e}", dir.display()));
+                return dialogs::folder().map_or(Outcome::Not, |d| attempt(Wish::Start(d)));
+            }
+        },
+    };
+    let (from, main) = if p.is_dir() { (p.as_path(), None) } else { (Path::new("."), Some(p.as_path())) };
+    match Session::open(from, main) {
+        Ok(session) => Outcome::Opened(Box::new(session)),
+        Err(e) => {
+            dialogs::tell(&format!("{} cannot be opened: {e}", p.display()));
+            Outcome::Not
         }
     }
 }
 
-/// Serves the page and shows it until the user closes the window.
-fn show(event_loop: &mut EventLoop<()>, session: Session) -> Result<(), String> {
-    let title = format!("{} — reqman", session.title());
-    let port = port_of(&session.main_path());
-    let server = Server::new(session, port)?;
-    let serving = server.clone();
-    let served = std::thread::spawn(move || serving.run());
-    let shown = window(event_loop, &server, &title);
-    server.stop();
-    match served.join() {
-        Ok(Err(e)) if shown.is_ok() => Err(e),
-        _ => shown,
+/// The specification to open at the start, or after the user closed one: the
+/// one wished for, or else one that the user chooses, or starts. None where
+/// the user chooses neither.
+fn choose(mut wish: Wish) -> Option<Session> {
+    loop {
+        match attempt(wish) {
+            Outcome::Opened(session) => return Some(*session),
+            Outcome::Ended => return None,
+            Outcome::Not => wish = Wish::Pick,
+        }
     }
 }
 
-/// The port of a specification: the same from one start to the next, so that
-/// the page's origin is, and with it what the page keeps in the web view's
-/// storage (ADR-EDIT.KEEP-01). Outside the ports that systems hand out.
-fn port_of(main: &Path) -> u16 {
-    // FNV-1a, which no release of Rust changes.
-    let hash = main
-        .to_string_lossy()
-        .bytes()
-        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
-    20000 + (hash % 10000) as u16
+/// The page of a specification, as it is served.
+struct Served {
+    server: Arc<Server>,
+    running: JoinHandle<Result<(), String>>,
+    /// Its main file, as the list of those opened last names it.
+    main: PathBuf,
 }
 
-fn window(event_loop: &mut EventLoop<()>, server: &Arc<Server>, title: &str) -> Result<(), String> {
+impl Served {
+    /// Stops serving the page, and says whether the server failed.
+    fn end(self) -> Result<(), String> {
+        self.server.stop();
+        self.running.join().unwrap_or(Ok(()))
+    }
+}
+
+/// The window and its web view, which show one specification after another.
+struct Shell {
+    // The web view goes before its window.
+    webview: WebView,
+    window: Window,
+    /// Where the page on display is served: the only page that the client
+    /// takes requests from, and that stays in the window.
+    origin: Arc<Mutex<String>>,
+}
+
+impl Shell {
+    // IMP-DESKTOP.SWITCH-01: satisfy FDS-EDIT.SWITCH-01 partial: steps 1 and 4 to 6, and the failures, in the desktop client
+    /// Serves a specification, and loads its page.
+    fn serve(&self, mut session: Session, recent: &mut List) -> Result<Served, String> {
+        let main = session.main_path();
+        let title = session.title().to_string();
+        recent.remember(&main, &title);
+        session.in_window(recent.offered(&main));
+        let server = Server::new(session, port_of(&main))?;
+        let serving = server.clone();
+        let running = std::thread::spawn(move || serving.run());
+        *lock(&self.origin) = server.local();
+        self.window.set_title(&format!("{title} — reqman"));
+        let served = Served { server, running, main };
+        match self.webview.load_url(&served.server.address()) {
+            Ok(()) => Ok(served),
+            Err(e) => {
+                let _ = self.blank(served);
+                Err(format!("The window loads no page: {e}"))
+            }
+        }
+    }
+
+    /// Stops serving a specification, and shows an empty page meanwhile.
+    fn blank(&self, served: Served) -> Result<(), String> {
+        lock(&self.origin).clear();
+        let _ = self.webview.load_url("about:blank");
+        self.window.set_title("reqman");
+        served.end()
+    }
+
+    /// Shows `session` in place of what the window shows. Where it cannot be
+    /// served, a dialog says why, and the user chooses again, as at the start.
+    fn turn(&self, served: &mut Option<Served>, session: Session, recent: &mut List) {
+        // The same specification takes the same port again: the server that
+        // holds it stops first.
+        if let Some(old) = served.take() {
+            let _ = self.blank(old);
+        }
+        let mut next = Some(session);
+        while let Some(session) = next.take() {
+            match self.serve(session, recent) {
+                Ok(s) => *served = Some(s),
+                Err(e) => {
+                    dialogs::tell(&e);
+                    next = choose(Wish::Pick);
+                }
+            }
+        }
+    }
+
+    /// Does what the page asked. Where the user closes the specification and
+    /// chooses no other, `served` is left with none, and the client ends.
+    fn answer(&self, served: &mut Option<Served>, ask: Ask, recent: &mut List) {
+        let outcome = match ask {
+            Ask::Open => dialogs::pick().map_or(Outcome::Not, |p| attempt(Wish::Open(p))),
+            Ask::Start => dialogs::folder().map_or(Outcome::Not, |d| attempt(Wish::Start(d))),
+            Ask::Recent(path) => {
+                let outcome = attempt(Wish::Open(PathBuf::from(&path)));
+                if let (Outcome::Not, Some(s)) = (&outcome, served.as_ref()) {
+                    // The dialog said why: the page loads again without it.
+                    recent.forget(&path);
+                    s.server.in_window(recent.offered(&s.main));
+                    let _ = self.webview.reload();
+                }
+                outcome
+            }
+            Ask::Close => {
+                if let Some(old) = served.take() {
+                    let _ = self.blank(old);
+                }
+                choose(Wish::Pick).map_or(Outcome::Ended, |s| Outcome::Opened(Box::new(s)))
+            }
+        };
+        if let Outcome::Opened(session) = outcome {
+            self.turn(served, *session, recent);
+        }
+    }
+}
+
+fn lock(origin: &Mutex<String>) -> MutexGuard<'_, String> {
+    origin.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Shows the specification, then those that the user turns to, until the
+/// window closes, or the user closes the specification and chooses no other.
+fn show(event_loop: &mut EventLoop<Ask>, session: Session, recent: &mut List) -> Result<(), String> {
     let window = WindowBuilder::new()
-        .with_title(title)
+        .with_title("reqman")
         .with_inner_size(LogicalSize::new(1400.0, 900.0))
         .with_min_inner_size(LogicalSize::new(400.0, 320.0))
         .build(event_loop)
         .map_err(|e| format!("The system opens no window: {e}"))?;
-    let origin = server.local();
-    let ours = move |url: &str| own(&origin, url);
+    let origin = Arc::new(Mutex::new(String::new()));
     let data = dirs::data_local_dir().map(|d| d.join("reqman").join("webview"));
     let mut context = WebContext::new(data);
+    let proxy = event_loop.create_proxy();
     let builder = WebViewBuilder::new_with_web_context(&mut context)
-        .with_url(server.address())
+        .with_url("about:blank")
         .with_clipboard(true)
+        // What the page asks of the client, from the page alone.
+        .with_ipc_handler({
+            let origin = origin.clone();
+            move |request| {
+                let ask = serde_json::from_str::<Ask>(request.body()).ok();
+                if let Some(ask) = ask.filter(|_| from_page(&lock(&origin), &request.uri().to_string())) {
+                    let _ = proxy.send_event(ask);
+                }
+            }
+        })
         .with_navigation_handler({
-            let ours = ours.clone();
-            move |url| ours(&url) || outside(&url)
+            let origin = origin.clone();
+            move |url| own(&lock(&origin), &url) || outside(&url)
         })
         .with_new_window_req_handler(|url, _| {
             outside(&url);
@@ -165,7 +284,10 @@ fn window(event_loop: &mut EventLoop<()>, server: &Arc<Server>, title: &str) -> 
         })
         // The web view puts what the page saves among the user's downloads,
         // without overwriting a file there.
-        .with_download_started_handler(move |url, _| ours(&url))
+        .with_download_started_handler({
+            let origin = origin.clone();
+            move |url, _| own(&lock(&origin), &url)
+        })
         .with_download_completed_handler(|_, path, done| {
             if let (true, Some(path)) = (done, path) {
                 open(&path);
@@ -181,22 +303,47 @@ fn window(event_loop: &mut EventLoop<()>, server: &Arc<Server>, title: &str) -> 
     #[cfg(not(target_os = "linux"))]
     let webview = builder.build(&window);
     let webview = webview.map_err(|e| format!("The window needs {WEB_VIEW}, which the system refused: {e}"))?;
+    let shell = Shell { webview, window, origin };
+    let mut served = Some(shell.serve(session, recent)?);
     event_loop.run_return(|event, _, flow| {
         *flow = ControlFlow::Wait;
-        if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = event {
-            *flow = ControlFlow::Exit;
+        match event {
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => *flow = ControlFlow::Exit,
+            Event::UserEvent(ask) => {
+                shell.answer(&mut served, ask, recent);
+                if served.is_none() {
+                    *flow = ControlFlow::Exit;
+                }
+            }
+            _ => {}
         }
     });
-    drop(webview);
-    drop(window);
-    Ok(())
+    let ended = served.map_or(Ok(()), Served::end);
+    drop(shell);
+    ended
 }
 
-/// Whether an address is the page's own, or a file that the page made of
-/// what its server sent.
+/// The port of a specification: the same from one start to the next, so that
+/// the page's origin is, and with it what the page keeps in the web view's
+/// storage (ADR-EDIT.KEEP-01). Outside the ports that systems hand out.
+fn port_of(main: &Path) -> u16 {
+    // FNV-1a, which no release of Rust changes.
+    let hash = main
+        .to_string_lossy()
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    20000 + (hash % 10000) as u16
+}
+
+/// Whether an address is that of the page on display.
+fn from_page(origin: &str, url: &str) -> bool {
+    !origin.is_empty() && url.strip_prefix(origin).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// Whether an address may show in the window: the page's own, a file that the
+/// page made of what its server sent, or the empty page between two.
 fn own(origin: &str, url: &str) -> bool {
-    let url = url.strip_prefix("blob:").unwrap_or(url);
-    url == "about:blank" || url.strip_prefix(origin).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    url == "about:blank" || from_page(origin, url.strip_prefix("blob:").unwrap_or(url))
 }
 
 /// Opens a link to the web, or to a mail address, in the system's application
@@ -365,5 +512,28 @@ mod tests {
         assert!(!own(origin, "http://127.0.0.1:20001/"));
         assert!(!own(origin, "https://example.org/"));
         assert!(!own(origin, "file:///home/someone/notes.txt"));
+        // Between two specifications, the window shows an empty page.
+        assert!(own("", "about:blank"));
+        assert!(!own("", "http://127.0.0.1:2000/"));
+    }
+
+    // IMP-TEST.SWITCH-01: satisfy TC-EDIT.SWITCH-01 partial: step 7, what the client takes from a page, without a window
+    #[test]
+    fn only_the_page_on_display_asks_the_client() {
+        let origin = "http://127.0.0.1:2000";
+        assert!(from_page(origin, "http://127.0.0.1:2000/?key=abc#/DES-POWER.CELL"));
+        assert!(!from_page(origin, "http://127.0.0.1:20001/?key=abc"));
+        assert!(!from_page(origin, "about:blank"));
+        assert!(!from_page(origin, "https://example.org/"));
+        // Nothing asks while no page is on display.
+        assert!(!from_page("", "http://127.0.0.1:2000/"));
+        // What the page sends, as it sends it.
+        let asks = [Ask::Start, Ask::Open, Ask::Recent("/specs/a/docs/a.tex".into()), Ask::Close];
+        for ask in asks {
+            let sent = serde_json::to_string(&ask).unwrap();
+            assert_eq!(serde_json::from_str::<Ask>(&sent).unwrap(), ask);
+        }
+        assert_eq!(serde_json::to_string(&Ask::Close).unwrap(), r#""close""#);
+        assert!(serde_json::from_str::<Ask>(r#""delete""#).is_err());
     }
 }

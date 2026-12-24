@@ -328,6 +328,33 @@ impl Index {
         let path = path.replace('%', "%25").replace('#', "%23").replace('?', "%3F");
         Some(format!("vscode://file{path}:{line}"))
     }
+
+    // IMP-UI.PROJECT-01: satisfy FDS-EDIT.SWITCH-01 partial: step 2, the entries of the menu of the project; page/navigator.rs shows them, and page/store.rs posts the choice
+    /// The entries of the menu of the project, in order: those that switch
+    /// the specification where the desktop client shows the page, and the
+    /// PDF in every client.
+    pub fn project(&self) -> Vec<Entry> {
+        let switches = self.spec.desktop.as_ref().map(|d| {
+            let recent = (0..d.recent.len()).map(Entry::Recent);
+            [Entry::Start, Entry::Open].into_iter().chain(recent).chain([Entry::Close])
+        });
+        switches.into_iter().flatten().chain([Entry::Pdf]).collect()
+    }
+}
+
+/// An entry of the menu of the project.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Entry {
+    /// A new specification.
+    Start,
+    /// A specification, by its main file.
+    Open,
+    /// The specification at that position among those opened last.
+    Recent(usize),
+    /// None: the client asks as at its start.
+    Close,
+    /// The PDF, to download.
+    Pdf,
 }
 
 /// A text in pieces, each with whether it is something that a search for
@@ -376,7 +403,7 @@ fn passage(text: &str, small: &str, at: usize) -> String {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use reqman_api::{KindInfo, Obligation, User};
+    use reqman_api::{Desktop, KindInfo, Obligation, Recent, User};
 
     /// A small specification: needs, designs that satisfy them, and tests.
     pub fn sample() -> Index {
@@ -619,6 +646,22 @@ pub(crate) mod tests {
         // Characters that would end the path of an address, or stand for others.
         ix.spec.root = "/home/user/50% #2?".into();
         assert_eq!(ix.code_link("a.rs", 1).unwrap(), "vscode://file/home/user/50%25 %232%3F/a.rs:1");
+    }
+
+    // IMP-TEST.PROJECT-01: satisfy TC-EDIT.SWITCH-01 partial: steps 1 and 7, the entries of the menu with and without the desktop client
+    #[test]
+    fn the_menu_switches_specifications_in_the_desktop_client_alone() {
+        let mut ix = sample();
+        // In a web browser, or for somebody signed in to a shared editor.
+        assert_eq!(ix.project(), [Entry::Pdf]);
+        ix.spec.desktop = Some(Desktop::default());
+        assert_eq!(ix.project(), [Entry::Start, Entry::Open, Entry::Close, Entry::Pdf]);
+        let recent = |title: &str| Recent { title: title.into(), path: format!("/specs/{title}/docs/main.tex") };
+        ix.spec.desktop = Some(Desktop { recent: vec![recent("b"), recent("c")] });
+        assert_eq!(
+            ix.project(),
+            [Entry::Start, Entry::Open, Entry::Recent(0), Entry::Recent(1), Entry::Close, Entry::Pdf]
+        );
     }
 
     #[test]

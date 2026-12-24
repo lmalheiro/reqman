@@ -7,12 +7,13 @@
 // IMP-TEST.PROPOSE-01: satisfy TC-EDIT.PROPOSE-02 partial: step 5, in three tests; steps 1, 3, 4 and 6 are in starts.rs of reqman-ui, and the message of step 2 has no automatic test yet
 // IMP-TEST.INVOLVED-01: satisfy TC-CHECK.INVOLVED-01 partial: step 2, on a small specification; step 1 is in the tests of reqman-core
 // IMP-TEST.NOTICE-01: satisfy TC-INTEROP.NOTICE-01 partial: steps 1 and 3 to 5, on what the session says; step 2 is in the browser
-// IMP-TEST.PDF-01: satisfy TC-VIEW.PDF-01 partial: steps 1 to 5, on what the session says; the requests of steps 1 to 3 are in server.rs, step 6 is in shared.rs, and step 7, in the browser, has no automatic test yet
+// IMP-TEST.PDF-01: satisfy TC-VIEW.PDF-02 partial: steps 1 to 5, on what the session says; the requests of steps 1 to 3 are in server.rs, step 6 is in shared.rs, and step 7, in the browser, has no automatic test yet
 // IMP-TEST.RENAMED-01: satisfy TC-EDIT.RENAMES-01 partial: steps 1 to 4, and the refusals of step 6, on what the session answers and writes
 // IMP-TEST.RENAMEFLOW-01: satisfy TC-EDIT.RENAME-01 partial: steps 1, 2 and 5 to 7, on what the session answers and writes; step 3 is in route.rs of reqman-ui, and step 4 and the page itself have no automatic test yet
 // IMP-TEST.CHANGEBASEEDIT-01: satisfy TC-VIEW.CHANGEBASE-01 partial: steps 1, 2, 4 and 5, on what the session finds; step 3 with a local main line for the origin's, and the page's words are in marks.rs of reqman-ui
 // IMP-TEST.EXTERNALSEDIT-01: satisfy TC-INTEROP.EXTERNALS-01 partial: steps 1 to 4, on what the session answers and writes; the page itself has no automatic test yet
 // IMP-TEST.NOREPO-01: satisfy TC-ARCH.NOREPO-01 partial: steps 1 to 3, on what the session answers and writes; that the page offers no edit is in index.rs of reqman-ui
+// IMP-TEST.WINDOWED-01: satisfy TC-EDIT.SWITCH-01 partial: step 7, the list of the desktop client reaches neither a browser nor somebody signed in
 
 mod common;
 
@@ -69,6 +70,19 @@ fn the_index_holds_the_specification() {
         (unmet.rule.as_str(), unmet.severity, unmet.field),
         ("coverage.unmet", Severity::Open, Field::Obligation(0))
     );
+}
+
+#[test]
+fn the_list_of_the_window_goes_to_its_own_user_alone() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    assert_eq!(s.spec().desktop, None, "a browser is offered nothing of the window");
+    let window =
+        api::Desktop { recent: vec![api::Recent { title: "Another".into(), path: "/elsewhere/docs/main.tex".into() }] };
+    s.in_window(window.clone());
+    assert_eq!(s.spec().desktop, Some(window));
+    s.work_for(Some(api::User { name: "ana".into(), role: "author".into(), writes: true }));
+    assert_eq!(s.spec().desktop, None, "somebody signed in learns nothing of the machine's files");
 }
 
 #[test]

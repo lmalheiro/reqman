@@ -469,6 +469,55 @@ repository, and neither copied nor wrote its frame by hand.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{UC-EDIT.SWITCH-01}[draft][useCase]{Go from one specification to another}
+An author goes from one specification to another in the desktop client, and
+back, without losing an unsaved edit.
+
+\textbf{Actor:} an author, a human user.
+
+\textbf{Preconditions:} reqman's desktop client displays a specification, in
+which the author has an edit that they have not saved. The author has opened
+another specification in the client before.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The author opens the menu of the project, in the bar at the top of the
+    page. It lists the specifications that the client opened lately, the
+    latest first, without the one on display.
+  \item The author chooses the other specification. The client displays it in
+    the same window, which takes its title. reqman asks nothing about the
+    unsaved edit.
+  \item The author edits an artifact there, and saves it.
+  \item The author opens the menu again, and chooses the first specification,
+    which the list now holds. The client displays it, with the unsaved edit as
+    the author left it.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 2, the specification chosen has been moved or deleted since.
+    reqman says why it cannot be opened, and takes it off the list. The first
+    specification stays on display.
+  \item At step 1, the author chooses to open a specification that the list
+    does not hold. A dialog of the system asks for its main file, and the flow
+    goes on at step 2 with that specification.
+  \item At step 1, the author chooses to start a specification. A dialog asks
+    for the directory, and \reqref{UC-EDIT.NEWSPEC-01} goes on from its step 3,
+    in the same window.
+  \item After step 4, the author closes the specification. The client asks, as
+    at its start, for a main file, or else for a directory to start one in. The
+    author chooses neither, and the client ends.
+  \item The author reads a specification in a web browser, or signed in to a
+    shared editor. The menu of the project offers its PDF alone.
+\end{itemize}
+
+\textbf{Outcome:} the author works on two specifications in turn in one
+window, and loses no edit on the way.
+
+\refine{HLR-EDIT.SWITCH-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{UC-CHECK.AUDIT-01}[draft][useCase]{Audit a specification}
 A reviewer audits a specification, or part of it, against the project's
 rules.
@@ -2614,6 +2663,74 @@ chapters of an earlier document. A user who starts a specification there must
 not lose them.
 
 \deriveReqt{HLR-EDIT.NEWSPEC-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SWITCHIN-01}[draft][functionalRequirement]{Other specification in place}
+WHEN a human user opens or starts a specification in reqman's desktop client,
+reqman shall display that specification in place of the one on display.
+
+The desktop client alone turns to another specification. The web client and a
+shared editor serve the one specification that their service was started
+with, to users who may not reach the machine's other files: the derived
+requirements may reserve an operation to the desktop client
+(\reqref{HLR-ARCH.WEB-01}). The unsaved edits of the specification left stay
+kept (\reqref{HLR-EDIT.KEPT-01}), and come back when it is displayed again.
+
+\emph{Rationale:} one window for one specification at a time keeps the
+client as simple as it is at its start, and an author who turns back finds
+their work as they left it.
+
+\deriveReqt{HLR-EDIT.SWITCH-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SWITCHLAST-01}[draft][functionalRequirement]{Specifications opened lately}
+reqman's desktop client shall offer a human user the specifications that it
+opened last for that user, ten at most, the latest first, other than the one
+on display.
+
+Each is named by its title and by the path of its main file. The list stays
+from one start of the client to the next.
+
+\emph{Rationale:} an author works on few specifications, and turns to them
+again and again; a dialog of files for each turn would cost them the way to
+the main file each time.
+
+\deriveReqt{HLR-EDIT.SWITCH-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SWITCHGONE-01}[draft][functionalRequirement]{Gone from the list}
+IF a specification that a human user chooses among those opened last cannot be
+opened, THEN reqman shall take it off that list, naming the reason why it
+cannot be opened.
+
+The specification on display stays as it was.
+
+\emph{Rationale:} a specification moves or goes with its directory. Kept on
+the list, it would fail at each choice; taken off silently, it would leave the
+user wondering where it went.
+
+\deriveReqt{HLR-EDIT.SWITCH-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SWITCHCLOSE-01}[draft][functionalRequirement]{Specification closed}
+WHEN a human user closes the specification that reqman's desktop client
+displays, the client shall offer to open a specification or to start one, as
+at its start.
+
+Where the user chooses neither, the client ends.
+
+\emph{Rationale:} a user who is done with a specification either turns to one
+that the list does not hold, or has nothing more to do in the client.
+
+\deriveReqt{HLR-EDIT.SWITCH-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}

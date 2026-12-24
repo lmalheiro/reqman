@@ -112,6 +112,7 @@ of each, with the designs that it serves most.
     \umluses{ui}{right=7mm}{api}{}
     \umluses{editor}{down=69mm}{ui}{is built with}
     \umluses{desktop}{up=8mm}{editor}{}
+    \umluses{desktop}{up=30mm}{api}{}
   \end{tikzpicture}
   \end{adjustbox}
   \caption{Packages: the crates of the workspace.}
@@ -126,9 +127,9 @@ Crate & Modules & What it holds \\
 \endhead
 \texttt{reqman-core} & \texttt{model}, \texttt{ident}, \texttt{state}, \texttt{format}, \texttt{rules}, \texttt{check}, \texttt{marks}, \texttt{impact}, \texttt{edits}, \texttt{cite}, \texttt{records}, \texttt{diff}, \texttt{render}, \texttt{math} & The model, its files and its rules, and every computation over them, down to the HTML of a text and its formulas (\reqref{SDS-MODEL.CORE-02}, \reqref{SDS-CHECK.REGISTRY-02}, \reqref{SDS-CHECK.DIAGNOSTIC-01}, \reqref{FDS-IMPACT.MARKS-01}, \reqref{FDS-IMPACT.TRAVERSE-01}, \reqref{FDS-VIEW.FORMULA-01}). \\
 \texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source}, \texttt{arrange} & The LaTeX sources, read as data and edited in place (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-03}, \reqref{FDS-EDIT.ARRANGE-01}). \\
-\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{pdf}, \texttt{start} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, the PDF that it left, and a new specification (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-ARCH.PROGRAMS-01}, \reqref{FDS-EDIT.NEWSPEC-01}). \\
-\texttt{reqman-desktop} & & The desktop client: the editor's server and page in one process, and the page in a window of its own (\reqref{FDS-ARCH.WINDOW-01}, \reqref{FDS-EDIT.NEWSPEC-01}). \\
-\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-04}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-01}). \\
+\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{pdf}, \texttt{start} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, the PDF that it left, and a new specification (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-ARCH.PROGRAMS-01}, \reqref{FDS-EDIT.NEWSPEC-01}). \\
+\texttt{reqman-desktop} & \texttt{recent} & The desktop client: the editor's server and page in one process, the page in a window of its own, and the specifications that it opened lately (\reqref{FDS-ARCH.WINDOW-01}, \reqref{FDS-EDIT.NEWSPEC-01}, \reqref{FDS-EDIT.SWITCH-01}). \\
+\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-05}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-EDIT.SWITCH-01}). \\
 \texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
 \texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
 \texttt{reqman-git} & \texttt{programs} & The history of a repository, read with the program \texttt{git}, and where each program that reqman runs is found (\reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-ARCH.PROGRAMS-01}). \\
@@ -164,7 +165,11 @@ specification, both offer to start one there: \texttt{reqman-editor} names its
 command \texttt{new}, and the client asks, of a user who chooses no main file
 too. Then \texttt{start()} writes the files of the template under
 \texttt{docs}, and makes the directory a Git repository where it lies in none
-(\reqref{FDS-EDIT.NEWSPEC-01}).
+(\reqref{FDS-EDIT.NEWSPEC-01}). The client turns its window to another
+specification when the page's menu of the project asks it, through the web
+view rather than the server: it serves the other on that one's own port, and
+keeps the list of those opened lately in reqman's directory of the user's data
+(\reqref{FDS-EDIT.SWITCH-01}).
 
 LaTeX draws in a temporary directory. On Linux, the kernel holds it to the
 files of the one specification (\reqref{REQ-INTEROP.SANDBOX-01}).
@@ -177,7 +182,7 @@ Windows fills, and then on the \texttt{PATH}, where Debian's archive puts them
 (\reqref{FDS-ARCH.PROGRAMS-01}). A specification that holds no
 \texttt{reqman.sty} is drawn with the copy that reqman was built with. The PDF of the specification is not the
 editor's work: the user's own build leaves it beside the main file, and the
-editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-01}).
+editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-02}).
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1538,7 +1543,11 @@ specification names the two sides of the changes: the main line at the commit
 where the work left it, and the branch or the commit checked out, with the
 commits of each since then. Where the specification lies in no Git
 repository, \texttt{read\_only} says so, and the page offers no edit
-(\reqref{FDS-ARCH.NOREPO-01}).
+(\reqref{FDS-ARCH.NOREPO-01}). In the desktop client, \texttt{desktop} lists
+the specifications opened lately, each by its title and the path of its main
+file, for the menu of the project; the page answers with an \texttt{Ask},
+which goes to the window and not to the server. A browser, and anybody signed
+in, receive none (\reqref{FDS-EDIT.SWITCH-01}).
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1558,6 +1567,7 @@ repository, \texttt{read\_only} says so, and the page offers no edit
       \+ problems: Vec<Problem> \\
       \+ undo: Option<String> \\
       \+ redo: Option<String> \\
+      \+ desktop: Option<Desktop> \\
     \end{umlclass}
     \begin{umlclass}{pdf}{5.8, 2.7}{struct}{api}{Pdf}
       \+ name: String \\

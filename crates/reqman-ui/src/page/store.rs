@@ -2,7 +2,7 @@
 //! every part of the page reads, and the actions that change them.
 
 // IMP-UI.SHARE-01: satisfy FDS-TENANT.ENTRY-02 step 7: no edit offered to a reader, the role asked for again, and the unsaved edits of each user kept apart; navigator.rs shows who is signed in
-// IMP-UI.WORKSPACE-01: satisfy SDS-VIEW.WORKSPACE-04 the store; the address is in route.rs, the list and the bar at the top in navigator.rs, the outline in outline.rs, the middle in graph.rs, overlay.rs and drawing.rs, the panel in reader.rs and editor.rs, and the bar of a narrow window and the keys in mod.rs
+// IMP-UI.WORKSPACE-01: satisfy SDS-VIEW.WORKSPACE-05 the store; the address is in route.rs, the list and the bar at the top in navigator.rs, the outline in outline.rs, the middle in graph.rs, overlay.rs and drawing.rs, the panel in reader.rs and editor.rs, and the bar of a narrow window and the keys in mod.rs
 // IMP-UI.STEPS-01: satisfy FDS-VIEW.RETURN-01 going back and forth, and keeping the pins; places.rs notes the history and holds the pins, and navigator.rs and pins.rs show them
 // IMP-UI.NAVIGATE-01: satisfy FDS-VIEW.NAVIGATE-01 steps 1 to 4, 6 and 7, and the failures; step 5 is in scene.rs and graph.rs
 // IMP-UI.KEEP-01: satisfy FDS-EDIT.KEEP-01 the keeping; the undoing is in the session of reqman-editor
@@ -825,6 +825,20 @@ impl Store {
     fn knows_pdf(self, pdf: &Option<Pdf>) {
         if self.pdf.with_untracked(|p| p != pdf) {
             self.pdf.set(pdf.clone());
+        }
+    }
+
+    /// Asks the desktop client around the page for another specification, or
+    /// none, through the channel of its web view. The client replaces the
+    /// page, so what is not saved is kept first.
+    pub fn ask_desktop(self, ask: &reqman_api::Ask) {
+        self.keep_drafts();
+        let Ok(text) = serde_json::to_string(ask) else { return };
+        let ipc = js_sys::Reflect::get(&window(), &JsValue::from_str("ipc")).ok().filter(|i| i.is_object());
+        let post = ipc.as_ref().and_then(|i| js_sys::Reflect::get(i, &JsValue::from_str("postMessage")).ok());
+        match (ipc, post.and_then(|p| p.dyn_into::<js_sys::Function>().ok())) {
+            (Some(ipc), Some(post)) if post.call1(&ipc, &JsValue::from_str(&text)).is_ok() => {}
+            _ => self.say("The window around this page did not take the request.".to_string(), true, false),
         }
     }
 

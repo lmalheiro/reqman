@@ -620,6 +620,9 @@ view shows the editor's page (\reqref{ADR-ARCH.CLIENTS-01}).
     for it, such as its web browser. The window stays as it was.
   \item A file that the page saves, such as the PDF, goes to the user's
     directory of downloads, and opens in the system's application for it.
+  \item From the menu of the project, the user turns the window to another
+    specification, or closes the one on display and chooses the next as in
+    step 2 (\reqref{FDS-EDIT.SWITCH-01}).
   \item Closing the window stops serving the page, and ends the client.
 \end{enumerate}
 
@@ -1994,7 +1997,7 @@ files their earlier bytes.
 \trace{FDS-EDIT.INPLACE-03}
 \trace{FDS-EDIT.PROPOSE-02}
 \trace{FDS-EDIT.KEEP-01}
-\trace{SDS-VIEW.WORKSPACE-04}
+\trace{SDS-VIEW.WORKSPACE-05}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2162,6 +2165,66 @@ reqman's other programs do (\reqref{FDS-ARCH.PROGRAMS-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FDS-EDIT.SWITCH-01}[draft][functionalRequirement]{Switching specifications}
+The desktop client turns its window to another specification when its page
+asks (\reqref{ADR-EDIT.SWITCH-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Serving a specification, the client puts it first on the list of those
+    opened lately, which it keeps in \texttt{reqman/recent.json} in the
+    user's directory of local data: ten at most, each once, by the path of its
+    main file and its title. It gives the page, with the index, the others on
+    the list. The service gives them to the machine's own user alone: neither
+    a web browser nor anybody signed in to a shared editor receives them.
+  \item The menu of the project, first in the bar at the top, offers: New
+    specification\ldots, Open specification\ldots, the specifications opened
+    lately, under their title and the path of their main file, Close, and the
+    PDF (\reqref{FDS-VIEW.DOWNLOAD-02}). Without the list from the client, it
+    offers the PDF alone. While an edit is being saved, the other items are
+    disabled.
+  \item When the user selects one of the other items, the page keeps its
+    unsaved edits (\reqref{FDS-EDIT.KEEP-01}), and posts the choice, as JSON,
+    to the window through the channel of the web view: \texttt{start},
+    \texttt{open}, \texttt{\{"recent": PATH\}} or \texttt{close}. The client
+    takes a message only from the address of the page that it serves.
+  \item For New and Open, the client shows the dialog of the system that asks
+    for a directory or a main file, and goes on as at its start
+    (\reqref{FDS-ARCH.WINDOW-01}, \reqref{FDS-EDIT.NEWSPEC-01}). For one opened
+    lately, it opens the main file that the path names.
+  \item Once the other specification is open, the client stops serving the one
+    on display, serves the other on the port that follows from its main file's
+    path, names the window after it, and loads its page in the same web view.
+  \item For Close, the client stops serving the specification, empties the
+    web view, and asks as at its start for a main file, or else for a
+    directory to start one in. Where the user chooses neither, the client
+    ends.
+\end{enumerate}
+
+\textbf{Failures:} where the user leaves a dialog without a choice, the
+specification on display stays. Where one opened lately cannot be opened, a
+dialog says why; the client takes it off the list, and the page loads again
+without it. Where the other specification cannot be served, a dialog says
+why, and the client asks as at its start. Where the page finds no channel to
+a window, as in a web browser, it says that the request was not taken.
+
+\textbf{Invariants:}
+\begin{itemize}
+  \item The service opens no specification that a request names; the
+    client's process alone does, at its user's choice.
+  \item Each page keeps its unsaved edits under its own origin, so switching
+    loses none, and asks nothing about them.
+  \item The list holds ten paths at most, and none twice.
+\end{itemize}
+
+\satisfy{ADR-EDIT.SWITCH-01}
+\trace{FDS-ARCH.WINDOW-01}
+\trace{FDS-EDIT.NEWSPEC-01}
+\trace{FDS-EDIT.KEEP-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Views and Documents}
 
@@ -2213,7 +2276,7 @@ with the shapes of UML (\reqref{SDS-CODE.VIEWKINDS-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-VIEW.WORKSPACE-04}[draft][structuralRequirement]{Parts of a client's page}
+\begin{requirement}{SDS-VIEW.WORKSPACE-05}[draft][structuralRequirement]{Parts of a client's page}
 A client's page is made of parts that read one store
 (\reqref{ADR-VIEW.WORKSPACE-01}). Each change of the specification or of the
 address goes through an action of the store. What only concerns the look of the
@@ -2233,8 +2296,9 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     unsaved edits, the pictures of the diagrams, the choice that a form waits
     for, the artifact that a pointer carries, the state of the PDF, and what the
     page tells its user.
-  \item The bar at the top: the name of the specification and of its main
-    file, the buttons that go back and forth, and the pins
+  \item The bar at the top: the menu of the project
+    (\reqref{FDS-EDIT.SWITCH-01}), the name of the specification and of its
+    main file, the buttons that go back and forth, and the pins
     (\reqref{FDS-VIEW.RETURN-01}); then the buttons that undo and redo a saved
     edit, start an artifact, read the files again, list the keys and turn the
     page light or dark, and the user who is signed in.
@@ -2244,8 +2308,8 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     (\reqref{FDS-EDIT.ARRANGE-01}); the changes, the artifacts new, altered or
     removed since the accepted state and those that they affect; and the
     breaches, grouped by rule, the ones that fail the check first. At its foot,
-    whatever is above, stands the PDF to download
-    (\reqref{FDS-VIEW.DOWNLOAD-01}).
+    whatever is above, stands the state of the PDF
+    (\reqref{FDS-VIEW.DOWNLOAD-02}).
   \item The middle: the graph (\reqref{SDS-VIEW.SCENE-01}), the same as a
     table, or a diagram shown large.
   \item The panel, on the right: the reader of an artifact or a section, the
@@ -2277,7 +2341,8 @@ page, such as the artifact under the pointer, a part sets in the store itself.
 
 \satisfy{ADR-VIEW.WORKSPACE-01}
 \satisfy{ADR-VIEW.RETURN-01}
-\satisfy{ADR-VIEW.DOWNLOAD-01}
+\satisfy{ADR-VIEW.DOWNLOAD-02}
+\satisfy{ADR-EDIT.SWITCH-01}
 \satisfy{REQ-ARCH.NARROW-01}
 \satisfy{REQ-ARCH.TOUCH-01}
 \trace{SDS-ARCH.CLIENT-01}
@@ -2401,7 +2466,7 @@ way from everywhere (\reqref{ADR-VIEW.WORKSPACE-01}).
 does not hold, the panel says so, and the rest of the page works.
 
 \satisfy{ADR-VIEW.WORKSPACE-01}
-\trace{SDS-VIEW.WORKSPACE-04}
+\trace{SDS-VIEW.WORKSPACE-05}
 \trace{FDS-VIEW.DRAW-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -2471,7 +2536,7 @@ and the notes of the history as long as its loading.
 forward buttons lead too, a view at a time: the page has one history.
 
 \satisfy{ADR-VIEW.RETURN-01}
-\trace{SDS-VIEW.WORKSPACE-04}
+\trace{SDS-VIEW.WORKSPACE-05}
 \trace{FDS-VIEW.NAVIGATE-01}
 \trace{FDS-EDIT.KEEP-01}
 \reqcover{satisfy}{IMP}
@@ -2567,10 +2632,10 @@ says so in the place of the diagram, and publishing warns.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-VIEW.DOWNLOAD-01}[draft][functionalRequirement]{Downloading the PDF}
+\begin{requirement}{FDS-VIEW.DOWNLOAD-02}[draft][functionalRequirement]{Downloading the PDF}
 The page of a client on a workstation offers the PDF that LaTeX left beside
 the main file, and fetches it when its user asks for it
-(\reqref{ADR-VIEW.DOWNLOAD-01}).
+(\reqref{ADR-VIEW.DOWNLOAD-02}).
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -2582,22 +2647,23 @@ the main file, and fetches it when its user asks for it
     file does not begin as a PDF does, or if its last 1024 bytes lack the mark
     with which a PDF ends. It is behind if a file from which the service read
     the specification was written after the PDF, and otherwise current.
-  \item The foot of the list on the left, in each of its tabs and during a
-    search, holds a button that downloads the PDF. The words under it give the
-    day and the time at which the PDF was built, by the clock of the reader's
-    machine, and say so if the files are newer
+  \item The menu of the project, in the bar at the top, holds an item that
+    downloads the PDF (\reqref{FDS-EDIT.SWITCH-01}), and the foot of the list
+    on the left, in each of its tabs and during a search, its state. The words
+    in both give the day and the time at which the PDF was built, by the clock
+    of the reader's machine, and say so if the files are newer
     (\reqref{FRE-VIEW.PDFAGE-01}).
-  \item When the user selects the button, the page requests the PDF. The
+  \item When the user selects the item, the page requests the PDF. The
     request names no file. The service reads the PDF, looks again whether it
     is whole, and answers with its bytes (\reqref{FRE-VIEW.PDFSENT-01}). It
     goes on answering other requests meanwhile.
   \item The page has the browser save what came, under the name of the file.
-    If that takes a while, the words under the button say that the PDF is on
-    its way.
+    If that takes a while, the words at the foot of the list say that the PDF
+    is on its way.
 \end{enumerate}
 
-\textbf{Failures:} while there is no PDF, or an unfinished one, the button is
-disabled, and the words under it say which
+\textbf{Failures:} while there is no PDF, or an unfinished one, the item is
+disabled, and the words in it and at the foot of the list say which
 (\reqref{FRE-VIEW.PDFNONE-01}). If that is found only at the request, the
 service refuses it with the same reason, which the page shows.
 
@@ -2612,8 +2678,8 @@ service refuses it with the same reason, which the page shows.
     other one does, so no address that the browser keeps holds either.
 \end{itemize}
 
-\satisfy{ADR-VIEW.DOWNLOAD-01}
-\trace{SDS-VIEW.WORKSPACE-04}
+\satisfy{ADR-VIEW.DOWNLOAD-02}
+\trace{SDS-VIEW.WORKSPACE-05}
 \trace{FDS-INTEROP.NOTICE-01}
 \trace{FDS-TENANT.ENTRY-02}
 \reqcover{satisfy}{IMP}
@@ -3752,7 +3818,7 @@ specification and for the people whom they name
 
 \textbf{Reach:} the service sends no file but those of its page, which are
 part of the program, and the PDF of the specification
-(\reqref{FDS-VIEW.DOWNLOAD-01}). An author's edit brings no input into the
+(\reqref{FDS-VIEW.DOWNLOAD-02}). An author's edit brings no input into the
 sources (\reqref{FDS-EDIT.INPLACE-03}), so the service reads no file on their
 behalf that it did not read before, and LaTeX is confined. The page is not
 told in which directory of the workstation the files lie. The PDF is sent as

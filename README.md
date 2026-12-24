@@ -162,9 +162,10 @@ are counted from.*
   that the edit concerns. It can be undone. The editor commits nothing:
   `git diff` shows what it wrote. It never changes source code: code that
   cites the version before is named in the form.
-- **The PDF** that LaTeX last built can be downloaded at the foot of the list
-  on the left, which says when that was, and whether the files are newer. The
-  editor does not build it: `latexmk` does, run by you or by the LaTeX
+- **The PDF** that LaTeX last built can be downloaded from the menu
+  “Project”, at the start of the bar at the top. The foot of the list on the
+  left says when it was built, and whether the files are newer. The editor
+  does not build it: `latexmk` does, run by you or by the LaTeX
   extension of your code editor, and the page notices a new one by itself.
 
 The text between the artifacts can be read in the editor, but is edited in
@@ -203,6 +204,11 @@ On Linux, it builds with the development files of WebKitGTK
 plain `cargo build` leaves it out. A link to the web opens in your browser,
 and the PDF goes to your Downloads folder and opens there. What you have not
 saved stays in the window's own storage, from one start to the next.
+
+Its menu “Project” turns the window to another specification: one that you
+open or start, or one of the last ten that it opened, without asking about
+unsaved edits, which come back with their specification. Close leads back to
+the choice of the start. The editor in a browser offers the PDF alone there.
 
 The packages install it with everything that it runs, and nothing else to
 install:

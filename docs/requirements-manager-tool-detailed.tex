@@ -1214,6 +1214,75 @@ same.
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
+\begin{requirement}{ADR-EDIT.SWITCH-01}[draft][designConstraint]{Specifications switched in a window}
+\textbf{Decision:} the desktop client turns its window from one specification
+to another when its page asks, from a menu of the project in the bar at the
+top of the page.
+\begin{itemize}
+  \item The menu of the project stands first in the bar, in every client. In
+    each, it offers the PDF of the last build
+    (\reqref{ADR-VIEW.DOWNLOAD-02}). In the desktop client, it also offers to
+    start a specification, to open one, to open one of those opened lately,
+    and to close the one on display.
+  \item The page asks its window, not the service: the web view carries the
+    request to the client's process, which takes it only from the page that
+    it serves. The service, which a shared editor opens to other people,
+    opens no specification that a request names.
+  \item The client opens the other specification, stops serving the one on
+    display, and serves the other in the same web view, on the port that
+    follows from its main file's path (\reqref{FDS-ARCH.WINDOW-01}). Each
+    page keeps its unsaved edits under its own origin
+    (\reqref{ADR-EDIT.KEEP-01}), so the client asks nothing about them
+    (\reqref{FRE-EDIT.SWITCHIN-01}).
+  \item The client keeps the list of those opened lately in a file of its own,
+    in reqman's directory of the user's data, and gives it to the page with
+    the index (\reqref{FRE-EDIT.SWITCHLAST-01}). It takes off the list one that
+    fails to open (\reqref{FRE-EDIT.SWITCHGONE-01}).
+  \item Closing a specification leads to the dialogs of the client's start
+    (\reqref{FRE-EDIT.SWITCHCLOSE-01}).
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-EDIT.SWITCH-01}. The desktop client is a window
+whose web view shows the editor's page (\reqref{ADR-ARCH.CLIENTS-01}). The web
+client and a shared editor serve one specification, chosen where the service
+starts, to users who may not reach the machine's other files.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A menu bar of the window, from the system: where users of desktop
+    programs look first, but the page would stand under two bars, one of which
+    the web client lacks, and the menus would be built twice, for Linux and for
+    Windows.
+  \item A request of the service that opens the specification that it names:
+    one way for every client, but a shared editor would open, for anybody
+    signed in, files of the machine that its owner did not choose.
+  \item A window for each specification: two specifications side by side, but
+    one process serving several pages, and more windows to keep track of.
+  \item The list kept in the web view's storage: no file of the client's, but
+    each origin has its own storage, and the port follows the specification,
+    so each page would see a list of its own.
+  \item A question about unsaved edits before switching: what users of other
+    editors expect, but the edits are kept anyway, and come back with the
+    specification.
+\end{itemize}
+
+\textbf{Consequences:} the web client and a shared editor offer the PDF alone
+in the menu. A request that the window does not take is lost, and the page
+says so. The list names paths of the machine, which only the client's own user
+sees. A specification that has moved stays on the list until it is chosen.
+Opening another stops the server of the first, so a request that it was
+answering at that moment fails.
+
+\satisfy{FRE-EDIT.SWITCHIN-01}
+\satisfy{FRE-EDIT.SWITCHLAST-01}
+\satisfy{FRE-EDIT.SWITCHGONE-01}
+\satisfy{FRE-EDIT.SWITCHCLOSE-01}
+\trace{ADR-ARCH.CLIENTS-01}
+\trace{ADR-EDIT.KEEP-01}
+\trace{ADR-EDIT.NEWSPEC-01}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Consistency Checks}
 
@@ -1932,7 +2001,7 @@ which is what the comparison is there to find.
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-VIEW.DOWNLOAD-01}[draft][designConstraint]{PDF of the last build offered}
+\begin{requirement}{ADR-VIEW.DOWNLOAD-02}[draft][designConstraint]{PDF of the last build offered}
 \textbf{Decision:} on a workstation, a client offers the PDF that LaTeX last
 left beside the main file of the specification. reqman builds none for it.
 \begin{itemize}
@@ -1944,8 +2013,9 @@ left beside the main file of the specification. reqman builds none for it.
     ends tells whether LaTeX has finished it
     (\reqref{FRE-VIEW.PDFNONE-01}).
   \item The page fetches the PDF as it fetches everything else, and has the
-    browser save it. The offer stands under the list on the left, whatever
-    that shows.
+    browser save it. The offer stands in the menu of the project, in the bar
+    at the top (\reqref{ADR-EDIT.SWITCH-01}), and the state of the PDF under
+    the list on the left, whatever that shows.
 \end{itemize}
 
 \textbf{Context:} \reqref{HLR-VIEW.DOWNLOAD-01}. A project builds its PDF

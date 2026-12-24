@@ -34,6 +34,7 @@ pub fn Icon(name: &'static str) -> impl IntoView {
         "keys" => "M2 4.5h12v7H2ZM4.5 7h.01M7 7h.01M9.5 7h.01M11.7 7h.01M5 9.3h6",
         "reload" => "M13 8a5 5 0 1 1-1.6-3.7M13 2.2v2.9h-2.9",
         "file" => "M4 2h5l3 3v9H4ZM9 2v3h3",
+        "folder" => "M2 4.5V12.5h12V6H7.5L6 4.5Z",
         "download" => "M8 2v8M4.8 7L8 10.2L11.2 7M3 13.5h10",
         "code" => "M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5",
         "link" => {

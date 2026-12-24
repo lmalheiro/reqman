@@ -423,6 +423,29 @@ types by hand.
 \reqexpect{deriveReqt}{FRE-EDIT.NEWCLASH-01}{Settle what happens where a file to write exists already: reqman starts nothing, and overwrites nothing.}
 \end{requirement}
 
+\begin{requirement}{HLR-EDIT.SWITCH-01}[draft][stakeholderRequirement]{Another specification opened}
+WHILE a client displays a specification, reqman shall let a human user turn
+that client to another specification without starting the client again.
+
+The other specification may be one that exists, one that the user worked on
+lately, or a new one (\reqref{HLR-EDIT.NEWSPEC-01}). The user may also close
+the specification on display, and choose the next one as at the client's
+start. The edits that the user has not saved stay theirs
+(\reqref{HLR-EDIT.KEPT-01}).
+
+\emph{Rationale:} the stakeholder's question of 24 December 2026, whether a
+requirement covers closing, opening and starting specifications, perhaps from
+a menu of the project, which would also offer the PDF. Without this
+requirement, a user who works on two specifications ends the client and
+starts it again at each turn.
+
+\reqexpect{refine}{UC-EDIT.SWITCH-01}{Show an author going from one specification to another and back, without losing an unsaved edit.}
+\reqexpect{deriveReqt}{FRE-EDIT.SWITCHIN-01}{Settle where the other specification shows, and in which clients.}
+\reqexpect{deriveReqt}{FRE-EDIT.SWITCHLAST-01}{Offer the specifications that the user opened last.}
+\reqexpect{deriveReqt}{FRE-EDIT.SWITCHGONE-01}{Settle what happens where one opened last cannot be opened any more.}
+\reqexpect{deriveReqt}{FRE-EDIT.SWITCHCLOSE-01}{Settle what closing the specification on display leads to.}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Consistency Checks}
 

@@ -127,6 +127,8 @@ pub struct Session {
     user: Option<api::User>,
     undo: Vec<Step>,
     redo: Vec<Step>,
+    /// What the desktop client around the page offers, where one does.
+    desktop: Option<api::Desktop>,
 }
 
 /// A draft applied to the sources, in memory.
@@ -468,6 +470,7 @@ impl Session {
             user: None,
             undo: Vec::new(),
             redo: Vec::new(),
+            desktop: None,
         };
         session.settle();
         Ok(session)
@@ -477,6 +480,13 @@ impl Session {
     /// it: each undoes their own edits.
     pub fn work_for(&mut self, user: Option<api::User>) {
         self.user = user;
+    }
+
+    // IMP-EDITOR.WINDOWED-01: satisfy FDS-EDIT.SWITCH-01 partial: step 1, the list in the index, for the machine's own user alone
+    /// Says what the desktop client around the page offers: the index gives it
+    /// to the user of this machine, and never to somebody signed in.
+    pub fn in_window(&mut self, desktop: api::Desktop) {
+        self.desktop = Some(desktop);
     }
 
     /// The last step that the user made, or had made.
@@ -867,6 +877,7 @@ impl Session {
             undo: self.last(&self.undo).map(|i| self.undo[i].label.clone()),
             redo: self.last(&self.redo).map(|i| self.redo[i].label.clone()),
             pdf: self.pdf(),
+            desktop: self.desktop.clone().filter(|_| self.user.is_none()),
         }
     }
 

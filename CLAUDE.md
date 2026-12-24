@@ -311,11 +311,18 @@ user's brings the TLS. The server listens on the loopback interface in any case.
 - A type's colour follows the order of the `\reqmantype` declarations (`--t0` to `--t8` in
   `assets/style.css`, checked for colour-blind readers in that order). Text never takes it, and a mark
   always has a shape and a word beside its colour (FRE-VIEW.NOCOLOUR-01).
-- The PDF at the foot of the list is the one that the user's own build left beside the main file
-  (`pdf.rs`, FDS-VIEW.DOWNLOAD-01). The editor never runs `latexmk`: that would run the project's own
-  programs. Whether it is whole and as new as the files comes from its last line and from the files'
-  times, goes out with every `Now` and `Spec`, and raises no revision. The page fetches it with
+- The PDF in the menu of the project, whose state stands at the foot of the list, is the one that the
+  user's own build left beside the main file (`pdf.rs`, FDS-VIEW.DOWNLOAD-02). The editor never runs
+  `latexmk`: that would run the project's own programs. Whether it is whole and as new as the files
+  comes from its last line and from the files' times, goes out with every `Now` and `Spec`, and raises
+  no revision. The page fetches it with
   `net::file`: a link carries no header, and a key in an address would stay in the browser's history.
+- The menu of the project (`Project` in `navigator.rs`, its entries from `Index::project`) opens, starts
+  and closes specifications in the desktop client alone (FDS-EDIT.SWITCH-01). The page asks the window
+  through the web view's `window.ipc` with an `api::Ask`, never the server: no request of the server may
+  open a file that it names. The client takes a message only from the page that it serves (`from_page`
+  in `reqman-desktop`), and `Spec::desktop`, the list that `recent.rs` keeps, goes to the machine's own
+  user alone (`Session::in_window`), never to somebody signed in.
 - `assets/codemirror.js` is generated from `codemirror/`. Do not edit it.
 
 ### The packages
