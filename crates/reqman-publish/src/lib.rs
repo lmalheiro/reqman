@@ -411,7 +411,7 @@ pub fn document(state: &State, report: &Report, citations: &[Citation], state_la
 /// Prints an HTML file to PDF with a headless Chromium, if one is installed.
 pub fn print_pdf(html_path: &std::path::Path, pdf_path: &std::path::Path) -> Result<String, String> {
     let candidates = ["chromium", "chromium-browser", "google-chrome", "google-chrome-stable"];
-    let abs = std::fs::canonicalize(html_path).map_err(|e| e.to_string())?;
+    let abs = dunce::canonicalize(html_path).map_err(|e| e.to_string())?;
     for c in candidates {
         let status = std::process::Command::new(c)
             .args([

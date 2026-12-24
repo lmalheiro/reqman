@@ -548,7 +548,7 @@ fn import(
     }
     let root = Repo::discover(dir).map(|r| r.root).unwrap_or_else(|_| dir.to_path_buf());
     let rel = |p: &Path| -> String {
-        let abs = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let abs = dunce::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
         abs.strip_prefix(&root).unwrap_or(&abs).to_string_lossy().replace('\\', "/")
     };
     let mut excluded: Vec<String> = exclude.to_vec();

@@ -367,7 +367,7 @@ struct Site {
 }
 
 fn real(p: &Path) -> Result<PathBuf, String> {
-    std::fs::canonicalize(p).map_err(|e| format!("{}: {e}", p.display()))
+    dunce::canonicalize(p).map_err(|e| format!("{}: {e}", p.display()))
 }
 
 /// The repository that holds `dir`, with the real path of its root.
@@ -522,7 +522,7 @@ impl Session {
             return None;
         }
         let found = Repo::discover(dir).ok().and_then(|repo| {
-            let root = std::fs::canonicalize(&repo.root).ok()?;
+            let root = dunce::canonicalize(&repo.root).ok()?;
             let main = main.strip_prefix(&root).ok()?.to_string_lossy().replace('\\', "/");
             Some((root, repo, main))
         });
@@ -1732,7 +1732,7 @@ fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result
 
 /// Replaces a file whole: a reader sees the old text or the new one.
 fn replace(path: &Path, text: &str) -> std::io::Result<()> {
-    let path = &std::fs::canonicalize(path)?;
+    let path = &dunce::canonicalize(path)?;
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let beside = path.with_file_name(format!(".{name}.reqman"));
     std::fs::write(&beside, text)?;

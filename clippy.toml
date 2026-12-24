@@ -1,0 +1,9 @@
+# On Windows, std's canonicalize puts \\?\ before a path. The user then reads
+# it so, Path::starts_with no longer finds in it the root that Git gives
+# (D:/...), and a program that reads its own path, as pdfTeX does, may not
+# find what lies beside it. dunce's gives the path as Windows writes it,
+# wherever that form names the same file.
+disallowed-methods = [
+    { path = "std::fs::canonicalize", reason = "on Windows it gives \\\\?\\D:\\...: use dunce::canonicalize" },
+    { path = "std::path::Path::canonicalize", reason = "on Windows it gives \\\\?\\D:\\...: use dunce::canonicalize" },
+]

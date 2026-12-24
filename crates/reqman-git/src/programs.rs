@@ -28,7 +28,7 @@ pub const CARRIED: &[&str] = &[
 pub fn installed() -> &'static [PathBuf] {
     static FOUND: OnceLock<Vec<PathBuf>> = OnceLock::new();
     FOUND.get_or_init(|| {
-        let exe = std::env::current_exe().and_then(std::fs::canonicalize);
+        let exe = std::env::current_exe().and_then(dunce::canonicalize);
         exe.ok().and_then(|e| Some(e.parent()?.to_path_buf())).map(|d| carried(&d)).unwrap_or_default()
     })
 }
@@ -149,7 +149,8 @@ mod tests {
         std::fs::create_dir_all(&bin).unwrap();
         let dirs = carried(&bin);
         assert_eq!(dirs.len(), 1);
-        assert_eq!(find_in("pdflatex", &dirs, None).map(|p| p.canonicalize().unwrap()), Some(tex.canonicalize().unwrap()));
+        let found = find_in("pdflatex", &dirs, None).map(|p| dunce::canonicalize(p).unwrap());
+        assert_eq!(found, Some(dunce::canonicalize(&tex).unwrap()));
         std::fs::remove_dir_all(&root).unwrap();
     }
 

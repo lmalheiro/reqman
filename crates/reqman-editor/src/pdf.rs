@@ -54,7 +54,7 @@ pub fn read(main: &Path) -> Result<Vec<u8>, String> {
 /// not followed: what lies elsewhere is no part of the specification.
 fn find(main: &Path) -> Option<PathBuf> {
     let path = main.with_extension("pdf");
-    let (real, home) = (path.canonicalize().ok()?, main.parent()?.canonicalize().ok()?);
+    let (real, home) = (dunce::canonicalize(&path).ok()?, dunce::canonicalize(main.parent()?).ok()?);
     (real.starts_with(home) && real.is_file()).then_some(path)
 }
 

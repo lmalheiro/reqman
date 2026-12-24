@@ -544,7 +544,7 @@ fn installation() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> =
         std::env::split_paths(trees.trim()).map(|p| p.to_string_lossy().trim_start_matches('!').into()).collect();
     out.extend(ask(&["-all", "texmf.cnf"]).unwrap_or_default().lines().map(PathBuf::from));
-    let program = programs::find("pdflatex").and_then(|p| std::fs::canonicalize(p).ok());
+    let program = programs::find("pdflatex").and_then(|p| dunce::canonicalize(p).ok());
     out.extend(program.and_then(|p| Some(p.parent()?.to_path_buf())));
     // A tree around the user's whole home is none of LaTeX's.
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();

@@ -112,6 +112,43 @@ function Assert-TexLive([string]$Gpg, [string]$Keyring, [string]$Signed, [string
     }
 }
 
+# install-tl.zip, its checksum and the checksum's signature, the three from one
+# mirror of TeX Live, into $Directory; gives back that mirror's address.
+# $Repository is mirror.ctan.org's, which sends each request to a mirror of its
+# choosing, and two mirrors may stand at different days. Where the mirror does
+# not answer, answers with an error or stops halfway, it asks again, and
+# mirror.ctan.org may choose another: four times at most. Some mirrors refuse a
+# client that calls itself a browser, as PowerShell does unless told otherwise,
+# so it names itself as $Agent.
+function Get-TexLiveInstaller([string]$Repository, [string]$Directory, [string]$Agent) {
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            $answer = Invoke-WebRequest -Uri "$Repository/install-tl.zip" -PassThru -UserAgent $Agent `
+                -OutFile (Join-Path $Directory 'install-tl.zip')
+            $mirror = $answer.BaseResponse.RequestMessage.RequestUri.AbsoluteUri
+            if ($mirror -notmatch '/install-tl\.zip$') { throw "install-tl.zip came from $mirror" }
+            $mirror = $mirror -replace '/install-tl\.zip$', ''
+            foreach ($name in 'install-tl.zip.sha512', 'install-tl.zip.sha512.asc') {
+                Invoke-WebRequest -Uri "$mirror/$name" -OutFile (Join-Path $Directory $name) -UserAgent $Agent
+            }
+            return $mirror
+        }
+        catch {
+            # A failure of the network or of the mirror, in whatever PowerShell
+            # wraps it: a download cut short comes in an AggregateException.
+            # Any other failure is no mirror's, and another would not help.
+            $network = $false
+            for ($e = $_.Exception; $e; $e = $e.InnerException) {
+                $http = $e -is [System.Net.Http.HttpRequestException]
+                $network = $network -or $http -or ($e.GetType().Namespace -in 'System.Net.Http', 'System.Net.Sockets')
+            }
+            if ($attempt -ge 4 -or -not $network) { throw }
+            Write-Host "A mirror of TeX Live failed, at attempt $attempt of 4: $($_.Exception.Message)"
+            Start-Sleep -Seconds 5
+        }
+    }
+}
+
 try {
     # Poppler: the directory that holds pdftocairo, with its libraries.
     $unpacked = Join-Path $Work 'poppler'
@@ -142,19 +179,10 @@ try {
     $gpg = Join-Path $gnupg 'bin\gpg.exe'
     if (-not (Test-Path $gpg)) { throw "GnuPG's installer holds no bin\gpg.exe" }
 
-    # TeX Live, from one mirror: mirror.ctan.org sends each request to a
-    # mirror of its choosing, and two mirrors may stand at different days.
-    # Some mirrors refuse a client that calls itself a browser, as PowerShell
-    # does unless told otherwise: it names itself alone here.
-    $agent = "PowerShell/$($PSVersionTable.PSVersion)"
+    # TeX Live, all of it from one mirror, to which the script names itself
+    # as PowerShell alone.
     $installer = Join-Path $Work 'install-tl.zip'
-    $answer = Invoke-WebRequest -Uri "$TexLive/install-tl.zip" -OutFile $installer -PassThru -UserAgent $agent
-    $mirror = $answer.BaseResponse.RequestMessage.RequestUri.AbsoluteUri
-    if ($mirror -notmatch '/install-tl\.zip$') { throw "install-tl.zip came from $mirror" }
-    $mirror = $mirror -replace '/install-tl\.zip$', ''
-    foreach ($name in 'install-tl.zip.sha512', 'install-tl.zip.sha512.asc') {
-        Invoke-WebRequest -Uri "$mirror/$name" -OutFile (Join-Path $Work $name) -UserAgent $agent
-    }
+    $mirror = Get-TexLiveInstaller $TexLive $Work "PowerShell/$($PSVersionTable.PSVersion)"
 
     # The installer, as TeX Live signed it. Nothing of it runs before.
     Expand-Into $installer (Join-Path $Work 'tl')

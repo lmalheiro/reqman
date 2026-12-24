@@ -2764,6 +2764,7 @@ name = "reqman-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "dunce",
  "reqman-import",
  "reqman-mcp",
  "reqman-ops",
@@ -2814,6 +2815,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "ctrlc",
+ "dunce",
  "form_urlencoded",
  "getrandom",
  "http-body-util",
@@ -2839,6 +2841,9 @@ dependencies = [
 [[package]]
 name = "reqman-git"
 version = "0.1.0"
+dependencies = [
+ "dunce",
+]
 
 [[package]]
 name = "reqman-import"
@@ -2863,6 +2868,7 @@ dependencies = [
 name = "reqman-ops"
 version = "0.1.0"
 dependencies = [
+ "dunce",
  "reqman-code",
  "reqman-core",
  "reqman-git",
@@ -2872,6 +2878,7 @@ dependencies = [
 name = "reqman-publish"
 version = "0.1.0"
 dependencies = [
+ "dunce",
  "reqman-core",
 ]
 

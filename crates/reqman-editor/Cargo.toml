@@ -10,6 +10,7 @@ rust-version = "1.88"
 [dependencies]
 clap = { workspace = true }
 ctrlc = { workspace = true }
+dunce = { workspace = true }
 form_urlencoded = { workspace = true }
 getrandom = { workspace = true }
 http-body-util = { workspace = true }

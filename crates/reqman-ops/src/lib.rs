@@ -91,13 +91,13 @@ impl Workspace {
     /// holds `reqman.toml`, from `start` up to the repository's root, or the
     /// shallowest one that the repository tracks.
     pub fn open(start: &Path, spec: Option<&Path>) -> Result<Workspace, String> {
-        let start = std::fs::canonicalize(start).map_err(|e| format!("{}: {e}", start.display()))?;
+        let start = dunce::canonicalize(start).map_err(|e| format!("{}: {e}", start.display()))?;
         let repo = Repo::discover(&start).ok();
         let root = repo.as_ref().map(|r| r.root.clone()).unwrap_or_else(|| start.clone());
         let spec_abs = match spec {
             Some(s) => {
                 let s = if s.is_absolute() { s.to_path_buf() } else { start.join(s) };
-                std::fs::canonicalize(&s).map_err(|e| format!("{}: {e}", s.display()))?
+                dunce::canonicalize(&s).map_err(|e| format!("{}: {e}", s.display()))?
             }
             None => {
                 let mut found = None;

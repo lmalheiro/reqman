@@ -264,7 +264,7 @@ fn the_page_is_told_what_is_compared_with_what() {
 #[test]
 fn a_specification_opens_from_wherever_it_is_named() {
     let f = Fixture::new();
-    let main = f.path().join("doc/main.tex").canonicalize().unwrap();
+    let main = dunce::canonicalize(f.path().join("doc/main.tex")).unwrap();
     let names = |start: &std::path::Path, main: Option<&str>| {
         let s = Session::open(start, main.map(std::path::Path::new)).unwrap();
         (s.root().join(s.main()), s.spec().base.is_some(), s.others().to_vec())
@@ -282,13 +282,13 @@ fn a_specification_opens_from_wherever_it_is_named() {
     let other = above.path().join("b/deeper/main.tex");
     std::fs::create_dir_all(other.parent().unwrap()).unwrap();
     std::fs::write(&other, common::MAIN).unwrap();
-    let main = repository.join("doc/main.tex").canonicalize().unwrap();
-    assert_eq!(names(above.path(), None), (main, true, vec![other.canonicalize().unwrap()]));
+    let main = dunce::canonicalize(repository.join("doc/main.tex")).unwrap();
+    assert_eq!(names(above.path(), None), (main, true, vec![dunce::canonicalize(&other).unwrap()]));
     // One that is in no repository has no earlier state to count from.
     std::fs::write(other.with_file_name("needs.tex"), NEEDS).unwrap();
     std::fs::write(other.with_file_name("designs.tex"), DESIGNS).unwrap();
     let (found, based, _) = names(&above.path().join("b"), None);
-    assert_eq!((found, based), (other.canonicalize().unwrap(), false));
+    assert_eq!((found, based), (dunce::canonicalize(&other).unwrap(), false));
 }
 
 #[test]
@@ -1425,7 +1425,7 @@ fn drawings_are_found_in_every_text() {
 
     let document = s.drawn_in(Some("NEED-STORE.KEEP"), DRAWN);
     assert!(document.preamble.ends_with("\\title{Fixture Specification}\n"), "{}", document.preamble);
-    assert_eq!(document.directory, f.path().canonicalize().unwrap().join("doc"));
+    assert_eq!(document.directory, dunce::canonicalize(f.path()).unwrap().join("doc"));
     assert_eq!(document.names, Some(("NEED-STORE.KEEP-01".into(), "Keep things".into())));
     assert_eq!(document.overview, None);
     for key in [None, Some("NEED-STORE.NONE"), Some("nothing")] {
@@ -1489,7 +1489,7 @@ fn the_directories_with_packages_are_known() {
     f.write("tex/one/two.cls", "");
     f.write("tex/three.tikz", "");
     f.write("tex/four/notes.txt", "");
-    let root = f.path().canonicalize().unwrap();
+    let root = dunce::canonicalize(f.path()).unwrap();
     assert_eq!(f.open().drawn_in(None, "").packages, [root.join("tex"), root.join("tex/one")]);
 }
 

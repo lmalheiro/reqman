@@ -159,6 +159,10 @@ These rules are easy to break:
   `Command::new("name")`: an installation's own copies (`programs::CARRIED`, beside the
   executable) come first, and the program finds the others the same way (FDS-ARCH.PROGRAMS-01).
   The exceptions are the system's openers (`xdg-open`, `rundll32`).
+- Canonicalize a path with `dunce::canonicalize`, never with std's, which `clippy.toml` forbids. On
+  Windows, std's puts `\\?\` before the path: the user then reads it so, `starts_with` never finds
+  in it the root that Git gives (`D:/...`), and a program that finds its files from its own path, as
+  pdfTeX does, may not find them.
 - Which roles a relationship kind may connect is `RelKind::targets` in `model.rs`, and a project sets
   others in `reqman.toml`, under `[rules.roles.KIND]`. Ask `RulesConfig::allows`, which knows both.
   README.md and the two requirement skills repeat the default table.
@@ -322,7 +326,9 @@ TeX Live installer, which finds that gpg first on its `PATH`, checks its package
 script stops unless the installer reports it "(verified)". Git for Windows's gpg will not do: it
 is an MSYS2 program, which takes the installer's `D:\...` paths for relative ones. The script names
 itself to the CTAN mirrors only as `PowerShell/<version>`: some refuse a browser's name, and a
-project's name has no place there. `reqman.nsi` builds the installer, for the user alone;
+project's name has no place there. Where the mirror that `mirror.ctan.org` chose fails on the
+network, `Get-TexLiveInstaller` asks it for another, four times at most; a failed check stops the
+script at once. `reqman.nsi` builds the installer, for the user alone;
 its uninstaller removes only what it installed. `release.yml` runs all of them, by hand or for a
 tag `v*`, and installs the packages: the `.deb` in bare Debian and Ubuntu containers, the
 installer on GitHub's Windows Server 2025, where it runs each carried program with only Windows on

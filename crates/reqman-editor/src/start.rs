@@ -176,7 +176,7 @@ pub fn start(dir: &Path) -> Result<Started, String> {
 
 /// As `start`, with these variables in Git's environment besides.
 fn start_with(dir: &Path, env: &[(&str, &str)]) -> Result<Started, String> {
-    let made = std::fs::create_dir_all(dir).and_then(|()| std::fs::canonicalize(dir));
+    let made = std::fs::create_dir_all(dir).and_then(|()| dunce::canonicalize(dir));
     let dir = made.map_err(|e| format!("{}: {e}", dir.display()))?;
     let base = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let name = name_of(&base);
@@ -367,7 +367,7 @@ mod tests {
         let place = tempfile::tempdir().unwrap();
         let dir = place.path().join("Payments & Co_2");
         let started = git.start(&dir).unwrap();
-        let docs = dir.canonicalize().unwrap().join("docs");
+        let docs = dunce::canonicalize(&dir).unwrap().join("docs");
         assert_eq!(started.main, docs.join("payments-co-2.tex"));
         assert_eq!(started.repository, Repository::Made);
         assert_eq!(listed(&dir), sorted(paths("payments-co-2")));
