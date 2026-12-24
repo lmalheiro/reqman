@@ -370,6 +370,13 @@ fn real(p: &Path) -> Result<PathBuf, String> {
     dunce::canonicalize(p).map_err(|e| format!("{}: {e}", p.display()))
 }
 
+/// A path from the root as Git writes it (`docs/main.tex`), with the separators
+/// of this system. `join` keeps its `/`, and on Windows the user would read
+/// `D:\spec\docs/main.tex`.
+fn native(path: &str) -> PathBuf {
+    Path::new(path).components().collect()
+}
+
 /// The repository that holds `dir`, with the real path of its root.
 fn repo_of(dir: &Path) -> Option<(PathBuf, Repo)> {
     Repo::discover(dir).ok().and_then(|r| Some((real(&r.root).ok()?, r)))
@@ -411,7 +418,7 @@ impl Site {
             }
             None => {
                 let (around, mains) = surroundings(&start)?;
-                let mut mains = mains.into_iter().map(|m| around.join(m));
+                let mut mains = mains.into_iter().map(|m| around.join(native(&m)));
                 let main = mains.next().ok_or_else(|| {
                     format!(
                         "no LaTeX file under {} declares the types of a specification with \\reqmantype: name its main file",
@@ -436,7 +443,7 @@ impl Site {
 
 /// The main file of the specification that `Session::open` would open.
 pub fn main_file(start: &Path, main: Option<&Path>) -> Result<PathBuf, String> {
-    Site::find(start, main).map(|s| s.root.join(s.main))
+    Site::find(start, main).map(|s| s.root.join(native(&s.main)))
 }
 
 impl Session {
@@ -489,6 +496,11 @@ impl Session {
         &self.root
     }
 
+    /// The main file's path, as this system writes it.
+    pub fn main_path(&self) -> PathBuf {
+        self.root.join(native(&self.main))
+    }
+
     /// The main files of the other specifications found with this one.
     pub fn others(&self) -> &[PathBuf] {
         &self.others
@@ -513,7 +525,7 @@ impl Session {
         if self.repo.is_some() {
             return None;
         }
-        let main = self.root.join(&self.main);
+        let main = self.main_path();
         let dir = main.parent()?;
         // Git runs only for a directory of Git's that it has not refused yet.
         let git = dir.ancestors().map(|d| d.join(".git")).find(|g| g.exists())?;
@@ -690,7 +702,7 @@ impl Session {
     /// whether it is as new as the files are.
     fn pdf(&self) -> Option<api::Pdf> {
         let written = |f: &String| self.seen.get(&self.root.join(f)).copied().flatten().map(|(at, _)| at);
-        pdf::look(&self.root.join(&self.main), self.now.files.keys().filter_map(written).max())
+        pdf::look(&self.main_path(), self.now.files.keys().filter_map(written).max())
     }
 
     pub fn trouble(&self) -> Option<&str> {
@@ -1079,7 +1091,7 @@ impl Session {
         let found = key.and_then(|k| self.now.found.get(&Key::parse(k).ok()?));
         drawing::Document {
             preamble: main[..end].to_string(),
-            directory: self.root.join(&self.main).parent().unwrap_or(&self.root).to_path_buf(),
+            directory: self.main_path().parent().unwrap_or(&self.root).to_path_buf(),
             packages: self.now.packages.clone(),
             names: found.map(|(_, f)| (f.parts.id.clone(), f.parts.title.clone())),
             overview: self.pictures(source),
@@ -1743,4 +1755,15 @@ fn replace(path: &Path, text: &str) -> std::io::Result<()> {
         let _ = std::fs::remove_file(&beside);
     }
     moved
+}
+
+#[cfg(test)]
+mod tests {
+    use super::native;
+
+    #[test]
+    fn a_path_from_git_takes_the_separators_of_this_system() {
+        let path = native("docs/part/main.tex").display().to_string();
+        assert_eq!(path, ["docs", "part", "main.tex"].join(std::path::MAIN_SEPARATOR_STR));
+    }
 }

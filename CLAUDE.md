@@ -162,7 +162,9 @@ These rules are easy to break:
 - Canonicalize a path with `dunce::canonicalize`, never with std's, which `clippy.toml` forbids. On
   Windows, std's puts `\\?\` before the path: the user then reads it so, `starts_with` never finds
   in it the root that Git gives (`D:/...`), and a program that finds its files from its own path, as
-  pdfTeX does, may not find them.
+  pdfTeX does, may not find them. A path as Git writes it (`docs/main.tex`, as `Session::main` is)
+  keeps its `/` through `join`, and the user reads `D:\spec\docs/main.tex`: take the main file's
+  path from `Session::main_path`.
 - Which roles a relationship kind may connect is `RelKind::targets` in `model.rs`, and a project sets
   others in `reqman.toml`, under `[rules.roles.KIND]`. Ask `RulesConfig::allows`, which knows both.
   README.md and the two requirement skills repeat the default table.

@@ -219,6 +219,7 @@ jobs:
           if ($editor.HasExited) { throw "reqman-editor new ended with $($editor.ExitCode)" }
           Stop-Process -Id $editor.Id
           if (Select-String -Quiet -SimpleMatch -Pattern '\\?\' -Path $log) { throw 'reqman-editor named a path in the form \\?\...' }
+          if (Select-String -Quiet -Pattern '[A-Za-z]:\\\S*/' -Path $log) { throw 'reqman-editor named a path that mixes \ and /' }
           $subject = & (Join-Path $dir 'git\cmd\git.exe') -C $started log --format=%s
           if ($subject -ne 'Start the specification started') { throw "the first commit is: $subject" }
           Push-Location (Join-Path $started 'docs')

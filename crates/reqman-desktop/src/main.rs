@@ -117,7 +117,7 @@ fn choose(path: Option<PathBuf>) -> Option<Session> {
 /// Serves the page and shows it until the user closes the window.
 fn show(event_loop: &mut EventLoop<()>, session: Session) -> Result<(), String> {
     let title = format!("{} — reqman", session.title());
-    let port = port_of(&session.root().join(session.main()));
+    let port = port_of(&session.main_path());
     let server = Server::new(session, port)?;
     let serving = server.clone();
     let served = std::thread::spawn(move || serving.run());

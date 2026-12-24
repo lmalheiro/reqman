@@ -410,10 +410,7 @@ impl Server {
             Call::Pdf => {
                 // The request names no file: there is one PDF. It may be
                 // long, and the session is free while it is read.
-                let main = {
-                    let s = self.session(user);
-                    s.root().join(s.main())
-                };
+                let main = self.session(user).main_path();
                 match pdf::read(&main) {
                     Ok(bytes) => respond(200, "application/pdf", bytes),
                     Err(why) => refusal(409, &why),

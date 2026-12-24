@@ -179,7 +179,7 @@ fn new(dir: Option<&Path>, args: &Serve) -> Result<(), String> {
 }
 
 fn serve(session: Session, args: &Serve) -> Result<(), String> {
-    println!("{}\n{}", session.title(), session.root().join(session.main()).display());
+    println!("{}\n{}", session.title(), session.main_path().display());
     if let Some(why) = session.read_only() {
         println!("\n{why} It is for reading alone: run `git init` in {} to edit it.", session.root().display());
     }
@@ -189,7 +189,7 @@ fn serve(session: Session, args: &Serve) -> Result<(), String> {
     }
     let server = match &args.share {
         Some(address) => {
-            let users = Users::of(session.root().join(session.main()))?;
+            let users = Users::of(session.main_path())?;
             let idle = Duration::from_secs(u64::from(args.idle_hours) * 60 * 60);
             let list = users.list()?.into_iter().map(|u| format!("{} ({})", u.name, u.role.name()));
             let list = list.collect::<Vec<_>>().join(", ");

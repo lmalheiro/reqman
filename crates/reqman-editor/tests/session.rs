@@ -267,7 +267,7 @@ fn a_specification_opens_from_wherever_it_is_named() {
     let main = dunce::canonicalize(f.path().join("doc/main.tex")).unwrap();
     let names = |start: &std::path::Path, main: Option<&str>| {
         let s = Session::open(start, main.map(std::path::Path::new)).unwrap();
-        (s.root().join(s.main()), s.spec().base.is_some(), s.others().to_vec())
+        (s.main_path(), s.spec().base.is_some(), s.others().to_vec())
     };
     let alone = (main.clone(), true, vec![]);
     assert_eq!(names(f.path(), None), alone);
