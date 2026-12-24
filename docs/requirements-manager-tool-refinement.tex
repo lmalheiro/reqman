@@ -422,6 +422,53 @@ they regret is left.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{UC-EDIT.NEWSPEC-01}[draft][useCase]{Start a specification}
+A developer starts a specification in an empty directory, and writes its first
+artifact.
+
+\textbf{Actor:} a developer, a human user.
+
+\textbf{Preconditions:} reqman is installed on the developer's machine
+(\reqref{UC-ARCH.SETUP-01}). The directory is empty, and lies in no Git
+repository.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The developer starts reqman's desktop client from the system's menu of
+    applications, and chooses no main file. reqman offers to start a
+    specification.
+  \item The developer accepts, and chooses the empty directory.
+  \item reqman writes there the files of a specification named after the
+    directory, which declares its types of artifact and holds no artifact. It
+    makes the directory a Git repository whose first commit holds those files,
+    and opens the specification in a window of its own.
+  \item The developer adds a high-level requirement at the end of the chapter
+    of high-level requirements, and saves it. The chapter's file holds it, and
+    reqman marks it as a change since the first commit.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 1, the developer starts reqman with the path of the directory,
+    from a terminal. reqman finds no specification there, and offers to start
+    one. The flow goes on at step 3.
+  \item At step 2, the directory lies in a Git repository, such as that of the
+    project's code. reqman writes the files and makes no commit: the developer
+    commits them with their other work.
+  \item At step 3, a file that reqman would write exists already. reqman
+    writes nothing, names the file, and asks for another directory.
+  \item After step 4, the developer builds the document with a LaTeX
+    distribution installed apart from reqman. LaTeX builds it with the files
+    that reqman wrote, and the PDF holds the requirement.
+\end{itemize}
+
+\textbf{Outcome:} the developer has a specification of their own in a
+repository, and neither copied nor wrote its frame by hand.
+
+\refine{HLR-EDIT.NEWSPEC-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{UC-CHECK.AUDIT-01}[draft][useCase]{Audit a specification}
 A reviewer audits a specification, or part of it, against the project's
 rules.
@@ -1585,6 +1632,9 @@ for reqman: no LaTeX, no Git and no Python.
   \item At step 2, the developer chooses a specification that lies outside a
     Git repository. reqman displays it, offers no edit, and says that edits
     need a Git repository.
+  \item At step 2, the developer has no specification yet. reqman offers to
+    start one, in a directory that the developer chooses, and opens it
+    (\reqref{UC-EDIT.NEWSPEC-01}).
   \item At step 3, a diagram uses a LaTeX package that neither reqman's
     installation nor the specification holds. In the diagram's place, reqman
     shows its source and names the file that LaTeX did not find. Once the
@@ -2502,6 +2552,68 @@ WHEN a human user picks an artifact that reqman offers for a reference,
 reqman shall insert a reference to the artifact's current version.
 
 \deriveReqt{HLR-EDIT.REFERENCE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.NEWOFFER-01}[draft][functionalRequirement]{Offer of a new specification}
+WHEN a human user opens a directory that holds no specification, reqman shall
+offer to start a specification in that directory.
+
+A directory holds no specification where neither it nor the Git repository
+around it holds a main file that declares types of artifact.
+
+\emph{Rationale:} a user who has no specification yet learns how to start one
+at the moment they look for one.
+
+\deriveReqt{HLR-EDIT.NEWSPEC-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.NEWFILES-01}[draft][functionalRequirement]{Files of a new specification}
+WHEN a human user starts a specification in a directory, reqman shall write in
+that directory the files of a specification that LaTeX builds without any file
+of reqman's installation.
+
+The specification declares its types of artifact, and holds no artifact yet.
+
+\emph{Rationale:} a specification goes on being built where reqman is not
+installed, such as on a colleague's machine or a server of continuous
+integration, as the predecessor's specifications are.
+
+\deriveReqt{HLR-EDIT.NEWSPEC-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.NEWREPO-01}[draft][functionalRequirement]{Repository of a new specification}
+WHEN a human user starts a specification in a directory that lies in no Git
+repository, reqman shall make that directory a Git repository whose first
+commit holds the specification's files.
+
+\emph{Rationale:} editing takes a Git repository for granted
+(\reqref{REQ-ARCH.GITREPO-01}): without one, the new specification would open
+for reading alone. The first commit is the base from which reqman counts the
+changes.
+
+\deriveReqt{HLR-EDIT.NEWSPEC-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.NEWCLASH-01}[draft][functionalRequirement]{No file overwritten}
+IF a file that starting a specification would write exists already, THEN
+reqman shall refuse to start the specification, naming that file.
+
+reqman then writes none of the specification's files, and makes no
+repository.
+
+\emph{Rationale:} a directory may hold files of the same names, such as the
+chapters of an earlier document. A user who starts a specification there must
+not lose them.
+
+\deriveReqt{HLR-EDIT.NEWSPEC-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}

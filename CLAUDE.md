@@ -104,6 +104,7 @@ packaging/debian/build.sh            # target/debian/reqman_VERSION_ARCH.deb; CA
 
 # The editor, in the browser. It writes docs/*.tex: try a change to it on a copy of the repository.
 cargo run --release -p reqman-editor               # or [PATH] [--port N] [--no-browser]
+cargo run --release -p reqman-editor -- new DIR    # starts a specification in DIR/docs, then opens it
 cargo run --release -p reqman-editor -- users --help    # who may sign in to a shared one (--share)
 cargo test -p reqman-editor -p reqman-import -p reqman-ui -p reqman-layout
 cargo clippy -p reqman-ui --target wasm32-unknown-unknown   # src/page/ compiles for this target only
@@ -189,6 +190,13 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   `Session::read_only` says why, every edit passes `writable` (in `ready`, after `refresh`, which
   finds a repository made since, as with `git init`), and `Index::writes` offers no edit while
   `Spec::read_only` is set. A new kind of edit must pass `ready` or `writable` too.
+- A new specification comes from the template in `start.rs` (FDS-EDIT.NEWSPEC-01), which the
+  clients offer where `session::holds_none` finds no main file. It writes nothing where one of its
+  files exists, and commits only in a repository that it made, naming its files one by one, in
+  reqman's name where Git knows nobody. Its main file loads only packages that both installers
+  carry: give a new one a line in the `kpsewhich` lists of `release.yml`. Its type descriptions
+  keep the words before the colon that `infer_role` reads. A main file that declares no
+  `\reqmantype` is refused, whether named or looked for (`declares_types`).
 - Every request passes `Server::admit` (`server.rs`), which settles from its head alone who sends it
   and whether they may. A new request of the page goes into `Call::parse`, with its permission in
   `Call::takes`. The page offers an edit only where `Index::writes` allows it, and every other second

@@ -1,0 +1,31 @@
+---
+version: 1
+status: draft
+title: Starting a specification
+relationships:
+  satisfy:
+  - ADR-EDIT.NEWSPEC-01
+  trace:
+  - SDS-INTEROP.LAYOUT-03
+  - FDS-ARCH.WINDOW-01
+coverage:
+  satisfy:
+  - IMP
+  verify:
+  - TC
+---
+
+reqman starts a specification in a directory from the template of its release ([ADR-EDIT.NEWSPEC-01](../ADR/EDIT.NEWSPEC.md)).
+
+**Steps:**
+
+1. A client offers to start a specification. The desktop client asks in a dialog where the directory that the user opens holds no specification, and where the user chooses no main file ([FDS-ARCH.WINDOW-01](ARCH.WINDOW.md)). In the second case, the user then chooses the directory in a dialog of the system. The editor's program, given a directory that holds no specification, ends with a message that names its command `reqman-editor new`, which starts one in a directory and opens it.
+2. reqman names the specification after the directory: its name in lower case, with a hyphen for each run of characters other than ASCII letters and digits, and none at either end; or `specification`, where nothing is left. NAME stands for that name below.
+3. reqman checks that none of the files to write exists. They are, in the directory `docs`: the main file `NAME.tex`; a file `NAME-PART.tex` for each chapter, whose PART is `intro`, `hlr`, `refinement`, `detailed`, `design` or `testcases`; `reqman.sty` and `reqman-uml.sty`, copies of those of the release; `.gitignore`; and `build/.gitignore`.
+4. reqman writes them, and makes the directories that are missing. The main file loads `reqman.sty`, `reqman-uml.sty`, `pgf-umlsd`, and `lmodern` where the LaTeX distribution holds it. It names `build` as the directory of what a build writes, and takes the directory's name as the document's title. It declares the nine types, and takes in each chapter's file right after the line that opens the chapter. Each chapter's file holds a sentence on what the chapter holds, and no artifact. `.gitignore` leaves out what LaTeX writes beside the main file, and the document that it makes; `build/.gitignore` leaves out all but itself.
+5. Where the directory lies in no Git repository, reqman runs `git init` there, adds the files that it wrote, and commits them with the message “Start the specification NAME”. Where Git cannot name the user, the commit names reqman as its author, at an address that reaches nobody.
+6. The client opens the specification at its main file.
+
+**Failures:** where a file to write exists, reqman writes nothing, makes no repository, and names the file; the desktop client then asks for another directory. Where Git fails, the files stay written, and the client shows what Git answered. The specification then opens for reading alone if it lies in no repository ([FDS-ARCH.NOREPO-01](ARCH.NOREPO.md)).
+
+**Invariants:** reqman overwrites no file. It commits only in a repository that it made, and only the files that it wrote. Git runs as reqman's other programs do ([FDS-ARCH.PROGRAMS-01](ARCH.PROGRAMS.md)).

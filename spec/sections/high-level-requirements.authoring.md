@@ -19,3 +19,5 @@ title: Authoring
 [HLR-EDIT.KEPT-01](../artifacts/HLR/EDIT.KEPT.md)
 
 [HLR-EDIT.UNDO-01](../artifacts/HLR/EDIT.UNDO.md)
+
+[HLR-EDIT.NEWSPEC-01](../artifacts/HLR/EDIT.NEWSPEC.md)

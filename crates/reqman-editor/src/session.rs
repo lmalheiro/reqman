@@ -300,17 +300,20 @@ fn documents(root: &Path, main: &str) -> Vec<String> {
     out
 }
 
+/// Whether a LaTeX file is the main file of a specification: a document
+/// that declares its types.
+fn declares_types(text: &str) -> bool {
+    let text = source::mask_comments(text);
+    text.contains("\\begin{document}") && text.contains("\\reqmantype")
+}
+
 /// The main file of each specification: one that declares its types. The
 /// first is the nearest to the root.
 fn find_mains(root: &Path, files: &[String]) -> Vec<String> {
     let mut mains: Vec<&String> = files
         .iter()
         .filter(|f| f.ends_with(".tex"))
-        .filter(|f| {
-            let text = std::fs::read_to_string(root.join(f)).unwrap_or_default();
-            let text = source::mask_comments(&text);
-            text.contains("\\begin{document}") && text.contains("\\reqmantype")
-        })
+        .filter(|f| declares_types(&std::fs::read_to_string(root.join(f)).unwrap_or_default()))
         .collect();
     mains.sort_by_key(|f| (f.matches('/').count(), f.to_string()));
     mains.into_iter().cloned().collect()
@@ -363,22 +366,52 @@ struct Site {
     others: Vec<PathBuf>,
 }
 
+fn real(p: &Path) -> Result<PathBuf, String> {
+    std::fs::canonicalize(p).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+/// The repository that holds `dir`, with the real path of its root.
+fn repo_of(dir: &Path) -> Option<(PathBuf, Repo)> {
+    Repo::discover(dir).ok().and_then(|r| Some((real(&r.root).ok()?, r)))
+}
+
+/// Where specifications are looked for from `start`: the repository around
+/// it, or else `start` itself. With the main files found there, the nearest
+/// to the root first.
+fn surroundings(start: &Path) -> Result<(PathBuf, Vec<String>), String> {
+    let start = real(start)?;
+    let (around, repo) = repo_of(&start).map_or((start, None), |(root, r)| (root, Some(r)));
+    let mains = find_mains(&around, &list(&repo, &around)?);
+    Ok((around, mains))
+}
+
+/// Whether `dir` is a directory where no specification is found: neither in
+/// it nor in the repository around it. One may be started there.
+pub fn holds_none(dir: &Path) -> bool {
+    dir.is_dir() && surroundings(dir).is_ok_and(|(_, mains)| mains.is_empty())
+}
+
 impl Site {
     /// The specification whose main file is `main`, or else the first one
     /// found in the repository around `start`, or under `start`.
     fn find(start: &Path, main: Option<&Path>) -> Result<Site, String> {
-        let real = |p: &Path| std::fs::canonicalize(p).map_err(|e| format!("{}: {e}", p.display()));
-        let repo_of = |dir: &Path| Repo::discover(dir).ok().and_then(|r| Some((real(&r.root).ok()?, r)));
         let start = real(start)?;
         let (main, around, others) = match main {
             Some(m) => {
                 let main = real(&start.join(m))?;
+                let text = std::fs::read_to_string(&main).map_err(|e| format!("{}: {e}", main.display()))?;
+                if !declares_types(&text) {
+                    return Err(format!(
+                        "{} is no specification's main file: it declares no types of artifact with \\reqmantype",
+                        main.display()
+                    ));
+                }
                 let around = main.parent().unwrap_or(&start).to_path_buf();
                 (main, around, Vec::new())
             }
             None => {
-                let (around, repo) = repo_of(&start).map_or((start, None), |(root, r)| (root, Some(r)));
-                let mut mains = find_mains(&around, &list(&repo, &around)?).into_iter().map(|m| around.join(m));
+                let (around, mains) = surroundings(&start)?;
+                let mut mains = mains.into_iter().map(|m| around.join(m));
                 let main = mains.next().ok_or_else(|| {
                     format!(
                         "no LaTeX file under {} declares the types of a specification with \\reqmantype: name its main file",

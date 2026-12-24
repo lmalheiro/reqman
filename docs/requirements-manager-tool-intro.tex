@@ -320,6 +320,14 @@ earlier questions are recorded in
     a user edits, and if so, which agents? For now, the user runs the agent of
     their choice, which reaches reqman as any agent does, and reqman keeps its
     findings (\reqref{REQ-AGENT.ANYAGENT-01}).
+  \item Does a new specification start as \reqref{ADR-EDIT.NEWSPEC-01} has it?
+    It goes into a directory \texttt{docs} of the chosen directory, named after
+    that directory. It has the nine types and the levels of this
+    specification's refinement, a chapter file for each level, and no project
+    file. Where the directory lies in no Git repository, reqman makes one,
+    whose first commit is in the user's name, or in reqman's where Git knows
+    no user. A user can neither choose the types nor bring a template of
+    their own yet.
 \end{enumerate}
 
 To apply the findings of an audit of the first draft, and to word the

@@ -1167,6 +1167,50 @@ that \reqref{REQ-EDIT.DELAY-01} names.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-EDIT.NEWSPEC-01}[draft][verify]{Starting a specification}
+\textbf{Method:} automated tests of the editor; client, on Debian 13 and on
+Windows 11.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Start a specification in an empty directory that lies in no Git
+    repository. Expect in its directory \texttt{docs} the main file, named
+    after the directory, a file for each chapter, the two packages and the two
+    files of ignored paths; a repository whose one commit holds those files
+    and no other; and the specification open, with the nine types and no
+    artifact (\reqref{FDS-EDIT.NEWSPEC-01}, \reqref{FRE-EDIT.NEWREPO-01}).
+  \item Add a high-level requirement at the end of the chapter of high-level
+    requirements, and save it. Expect it in that chapter's file, as a change
+    since the first commit.
+  \item Build the document with \texttt{pdflatex} in the directory
+    \texttt{docs}, with nothing of reqman's installation on LaTeX's search
+    path. Expect the PDF, and the requirement among the artifacts that the
+    build lists (\reqref{FRE-EDIT.NEWFILES-01}).
+  \item Start a specification in a directory of a repository that has a
+    commit. Expect the files written, the repository's commits unchanged, and
+    the specification open for edits.
+  \item Start one where the file of the chapter of high-level requirements
+    exists already. Expect it refused, naming that file, with no file written
+    and no repository made (\reqref{FRE-EDIT.NEWCLASH-01}).
+  \item With the desktop client, open a directory that holds no
+    specification. Expect the offer to start one there. Accept it, and expect
+    the specification started and open. Start the client again without a
+    path, choose no main file, and decline the offer. Expect the client ended
+    (\reqref{FRE-EDIT.NEWOFFER-01}).
+  \item Start the editor's program on a directory that holds no
+    specification. Expect it to end with a message that names its command
+    \texttt{new}.
+\end{enumerate}
+
+\verify{UC-EDIT.NEWSPEC-01}
+\verify{FRE-EDIT.NEWOFFER-01}
+\verify{FRE-EDIT.NEWFILES-01}
+\verify{FRE-EDIT.NEWREPO-01}
+\verify{FRE-EDIT.NEWCLASH-01}
+\verify{FDS-EDIT.NEWSPEC-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Consistency Checks}
 
@@ -4593,6 +4637,8 @@ a copy of a clone of this specification's repository.
     the port.
   \item Start the client with a LaTeX file that is no specification. Expect a
     dialog that says why.
+  \item Start the client without a path, and choose no main file. Expect it
+    to offer to start a specification. Decline, and expect the client ended.
 \end{enumerate}
 
 \verify{FDS-ARCH.WINDOW-01}

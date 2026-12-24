@@ -401,6 +401,28 @@ hand leaves some of them behind. One who can undo it dares to try.
 \reqexpect{deriveReqt}{FRE-EDIT.UNDOGUARD-01}{Settle what happens when somebody has changed since what the edit wrote: reqman refuses to undo it, and overwrites nothing.}
 \end{requirement}
 
+\begin{requirement}{HLR-EDIT.NEWSPEC-01}[draft][stakeholderRequirement]{New specification started}
+reqman shall let a human user start a specification in a directory that holds
+none.
+
+The directory may be empty, or hold other files, such as the code of a
+project. The specification that reqman starts holds no artifact yet, and is
+ready for the first one.
+
+\emph{Rationale:} the stakeholder's question of 24 December 2026, whether the
+stand-alone product deals with an empty project directory
+(\reqref{HLR-ARCH.STANDALONE-01}). Whoever installs reqman to write a new
+specification has none to open. Without this requirement, they would copy
+another project's files and empty them, or write the declarations of the
+types by hand.
+
+\reqexpect{refine}{UC-EDIT.NEWSPEC-01}{Show a developer starting a specification in an empty directory, then writing its first artifact.}
+\reqexpect{deriveReqt}{FRE-EDIT.NEWOFFER-01}{Offer to start a specification where a user opens a directory that holds none.}
+\reqexpect{deriveReqt}{FRE-EDIT.NEWFILES-01}{Settle what a new specification's files are: LaTeX builds them without reqman.}
+\reqexpect{deriveReqt}{FRE-EDIT.NEWREPO-01}{Give a new specification the Git repository that editing takes for granted, where it lies in none.}
+\reqexpect{deriveReqt}{FRE-EDIT.NEWCLASH-01}{Settle what happens where a file to write exists already: reqman starts nothing, and overwrites nothing.}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Consistency Checks}
 

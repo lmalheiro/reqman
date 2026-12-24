@@ -84,11 +84,32 @@ jobs:
             command -v "$program"
           done
           python3 -c 'import jinja2'
-          for package in xltabular adjustbox enumitem tikz pdfpages caption float xcolor lmodern; do
+          for package in xltabular adjustbox enumitem tikz pdfpages caption float xcolor lmodern pgf-umlsd; do
             kpsewhich "$package.sty"
           done
           reqman --version
           reqman-desktop --help
+      # IMP-PACKAGE.NEWSPECTEST-01: satisfy TC-EDIT.NEWSPEC-01 partial: step 1, and step 3 without a requirement, on a bare Debian 13 and Ubuntu 24.04 with the LaTeX that the package brings, where Git knows nobody
+      - name: Start a specification, and build it
+        run: |
+          reqman-editor new /tmp/started --no-browser --port 0 > /tmp/started.log 2>&1 &
+          editor=$!
+          for i in $(seq 1 60); do
+            grep -q 'It runs until' /tmp/started.log && break
+            kill -0 "$editor" 2>/dev/null || break
+            sleep 1
+          done
+          cat /tmp/started.log
+          grep -q 'It runs until' /tmp/started.log
+          kill "$editor"
+          test "$(git -C /tmp/started log --format=%s)" = 'Start the specification started'
+          cd /tmp/started/docs
+          pdflatex -interaction=nonstopmode -halt-on-error started.tex
+          pdffonts started.pdf
+          if pdffonts started.pdf | grep -q 'Type 3'; then
+            echo 'The document is set in fonts of bitmaps, not in Latin Modern.'
+            exit 1
+          fi
 
   windows:
     name: Windows 11
@@ -149,7 +170,7 @@ jobs:
           Invoke-Installed 'reqman-editor.exe' '--help'
           Invoke-Installed 'git\cmd\git.exe' '--version'
           Invoke-Installed 'python\python.exe' '-c', 'import jinja2, markupsafe'
-          foreach ($package in 'xltabular', 'adjustbox', 'enumitem', 'tikz', 'pdfpages', 'caption', 'float', 'xcolor', 'lmodern') {
+          foreach ($package in 'xltabular', 'adjustbox', 'enumitem', 'tikz', 'pdfpages', 'caption', 'float', 'xcolor', 'lmodern', 'pgf-umlsd') {
             Invoke-Installed 'tex\bin\windows\kpsewhich.exe' "$package.sty"
           }
           'digraph { a -> b }' | & (Join-Path $dir 'graphviz\bin\dot.exe') -Tplain
@@ -179,3 +200,27 @@ jobs:
           Invoke-Installed 'poppler\bin\pdftocairo.exe' '-svg', 'check.pdf', 'check.svg'
           Pop-Location
           if ((Get-Item (Join-Path $drawing 'check.svg')).Length -eq 0) { throw 'pdftocairo made an empty drawing' }
+      # IMP-PACKAGE.NEWSPECWIN-01: satisfy TC-EDIT.NEWSPEC-01 partial: step 1, and step 3 without a requirement, on Windows Server 2025 with the Git and the TeX Live that the installer carries
+      - name: Start a specification, and build it
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\reqman'
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $started = Join-Path $env:RUNNER_TEMP 'started'
+          $log = Join-Path $env:RUNNER_TEMP 'started.log'
+          $editor = Start-Process -FilePath (Join-Path $dir 'reqman-editor.exe') `
+            -ArgumentList 'new', $started, '--no-browser', '--port', '0' `
+            -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+          for ($i = 0; $i -lt 60 -and -not $editor.HasExited; $i++) {
+            if (Select-String -Quiet -Pattern 'It runs until' -Path $log) { break }
+            Start-Sleep -Seconds 1
+          }
+          Get-Content $log, "$log.err"
+          if ($editor.HasExited) { throw "reqman-editor new ended with $($editor.ExitCode)" }
+          Stop-Process -Id $editor.Id
+          $subject = & (Join-Path $dir 'git\cmd\git.exe') -C $started log --format=%s
+          if ($subject -ne 'Start the specification started') { throw "the first commit is: $subject" }
+          Push-Location (Join-Path $started 'docs')
+          & (Join-Path $dir 'tex\bin\windows\pdflatex.exe') -interaction=nonstopmode -halt-on-error started.tex
+          if ($LASTEXITCODE -ne 0) { throw "pdflatex ended with $LASTEXITCODE" }
+          Pop-Location

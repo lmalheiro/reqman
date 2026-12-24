@@ -22,6 +22,8 @@ Each use case names its actors and goal, then gives a main flow, the alternative
 
 [UC-EDIT.RECOVER-01](../artifacts/UC/EDIT.RECOVER.md)
 
+[UC-EDIT.NEWSPEC-01](../artifacts/UC/EDIT.NEWSPEC.md)
+
 [UC-CHECK.AUDIT-01](../artifacts/UC/CHECK.AUDIT.md)
 
 [UC-CHECK.MEND-01](../artifacts/UC/CHECK.MEND.md)

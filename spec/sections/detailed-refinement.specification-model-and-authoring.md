@@ -21,3 +21,5 @@ These decisions settle how reqman compares versions, holds parameters, lets a hu
 [ADR-EDIT.RENAME-01](../artifacts/ADR/EDIT.RENAME.md)
 
 [ADR-EDIT.KEEP-01](../artifacts/ADR/EDIT.KEEP.md)
+
+[ADR-EDIT.NEWSPEC-01](../artifacts/ADR/EDIT.NEWSPEC.md)

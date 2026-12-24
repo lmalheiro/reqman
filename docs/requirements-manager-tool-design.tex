@@ -600,7 +600,11 @@ view shows the editor's page (\reqref{ADR-ARCH.CLIENTS-01}).
     applications, from a LaTeX file in the system's file manager, or from a
     terminal with the path of a specification.
   \item Without a path, a dialog of the system asks for the specification's
-    main file.
+    main file. Where the user chooses none, the client offers to start a
+    specification, in a directory that the user then chooses, and ends if the
+    user declines. Where the path names a directory that holds no
+    specification, the client offers to start one there
+    (\reqref{FDS-EDIT.NEWSPEC-01}).
   \item The client opens the specification, and serves the editor's page
     for it from its own process, as the editor does on a workstation
     (\reqref{FDS-TENANT.ENTRY-02}): on the loopback interface, with a key
@@ -619,9 +623,9 @@ view shows the editor's page (\reqref{ADR-ARCH.CLIENTS-01}).
   \item Closing the window stops serving the page, and ends the client.
 \end{enumerate}
 
-\textbf{Failures:} where the specification cannot be opened, a dialog says
-why, and the client asks for another, or ends if the user chooses none.
-Where the system lacks the web view, the client names it before it ends.
+\textbf{Failures:} where the specification cannot be opened or started, a
+dialog says why, and the client asks for another, as in step 2. Where the
+system lacks the web view, the client names it before it ends.
 
 \textbf{Invariants:} the page is served on the loopback interface alone, and
 only with the key. No web browser runs for it
@@ -2095,6 +2099,65 @@ it held before. A user undoes their own edits alone.
 
 \satisfy{ADR-EDIT.KEEP-01}
 \trace{FDS-EDIT.INPLACE-03}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-EDIT.NEWSPEC-01}[draft][functionalRequirement]{Starting a specification}
+reqman starts a specification in a directory from the template of its release
+(\reqref{ADR-EDIT.NEWSPEC-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item A client offers to start a specification. The desktop client asks in a
+    dialog where the directory that the user opens holds no specification, and
+    where the user chooses no main file (\reqref{FDS-ARCH.WINDOW-01}). In the
+    second case, the user then chooses the directory in a dialog of the
+    system. The editor's program, given a directory that holds no
+    specification, ends with a message that names its command
+    \texttt{reqman-editor new}, which starts one in a directory and opens it.
+  \item reqman names the specification after the directory: its name in lower
+    case, with a hyphen for each run of characters other than ASCII letters
+    and digits, and none at either end; or \texttt{specification}, where
+    nothing is left. NAME stands for that name below.
+  \item reqman checks that none of the files to write exists. They are, in the
+    directory \texttt{docs}: the main file \texttt{NAME.tex}; a file
+    \texttt{NAME-PART.tex} for each chapter, whose PART is \texttt{intro},
+    \texttt{hlr}, \texttt{refinement}, \texttt{detailed}, \texttt{design} or
+    \texttt{testcases}; \texttt{reqman.sty} and \texttt{reqman-uml.sty},
+    copies of those of the release; \texttt{.gitignore}; and
+    \texttt{build/.gitignore}.
+  \item reqman writes them, and makes the directories that are missing. The
+    main file loads \texttt{reqman.sty}, \texttt{reqman-uml.sty},
+    \texttt{pgf-umlsd}, and \texttt{lmodern} where the LaTeX distribution
+    holds it. It names \texttt{build} as the directory of what a build
+    writes, and takes the directory's name as the document's title. It
+    declares the nine types, and takes in each chapter's file right after the
+    line that opens the chapter. Each chapter's file holds a sentence on what
+    the chapter holds, and no artifact. \texttt{.gitignore} leaves out what
+    LaTeX writes beside the main file, and the document that it makes;
+    \texttt{build/.gitignore} leaves out all but itself.
+  \item Where the directory lies in no Git repository, reqman runs
+    \texttt{git init} there, adds the files that it wrote, and commits them
+    with the message ``Start the specification NAME''. Where Git cannot name
+    the user, the commit names reqman as its author, at an address that
+    reaches nobody.
+  \item The client opens the specification at its main file.
+\end{enumerate}
+
+\textbf{Failures:} where a file to write exists, reqman writes nothing, makes
+no repository, and names the file; the desktop client then asks for another
+directory. Where Git fails, the files stay written, and the client shows what
+Git answered. The specification then opens for reading alone if it lies in no
+repository (\reqref{FDS-ARCH.NOREPO-01}).
+
+\textbf{Invariants:} reqman overwrites no file. It commits only in a
+repository that it made, and only the files that it wrote. Git runs as
+reqman's other programs do (\reqref{FDS-ARCH.PROGRAMS-01}).
+
+\satisfy{ADR-EDIT.NEWSPEC-01}
+\trace{SDS-INTEROP.LAYOUT-03}
+\trace{FDS-ARCH.WINDOW-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}

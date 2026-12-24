@@ -16,4 +16,5 @@ pub mod pdf;
 pub mod problems;
 pub mod server;
 pub mod session;
+pub mod start;
 pub mod text;

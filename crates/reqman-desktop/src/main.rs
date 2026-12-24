@@ -10,7 +10,8 @@
 
 use clap::Parser;
 use reqman_editor::server::Server;
-use reqman_editor::session::Session;
+use reqman_editor::session::{Session, holds_none};
+use reqman_editor::start::{Repository, start};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -25,8 +26,8 @@ use wry::{NewWindowResponse, WebContext, WebViewBuilder};
 #[derive(Parser)]
 #[command(name = "reqman-desktop", version, about = "Opens a specification in a window of its own")]
 struct Args {
-    /// The specification's main file, or a directory where one is found.
-    /// Without it, a dialog asks for the main file.
+    /// The specification's main file, or a directory where one is found, or
+    /// else started. Without it, a dialog asks for the main file.
     path: Option<PathBuf>,
 }
 
@@ -51,17 +52,62 @@ fn main() {
     }
 }
 
+/// What the user asks for.
+enum Wish {
+    /// A specification, by its main file or by a directory where it is found.
+    Open(PathBuf),
+    /// A new specification, in this directory.
+    Start(PathBuf),
+}
+
+/// What the client asks a user who chooses no main file.
+const ANEW: &str = "Start a new specification?\n\nreqman writes its files, without artifacts, in a directory that you \
+                    choose next, and opens it.";
+
+// IMP-DESKTOP.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-01 partial: steps 1 and 6 in the desktop client, and its failures
 /// The specification to open: the one named, or else one that the user
-/// chooses. Where it cannot be opened, the user reads why and chooses again,
-/// or chooses none.
-fn choose(mut path: Option<PathBuf>) -> Option<Session> {
+/// chooses, or starts. Where it can be neither opened nor started, the user
+/// reads why and chooses again, or chooses none.
+fn choose(path: Option<PathBuf>) -> Option<Session> {
+    let mut next = path.map(Wish::Open);
     loop {
-        let p = match path.take() {
-            Some(p) => p,
-            None => dialogs::pick()?,
+        let wish = match next.take() {
+            Some(Wish::Open(p)) if holds_none(&p) => {
+                if !dialogs::ask(&format!("{} holds no specification.\n\nStart a new one there?", p.display())) {
+                    continue;
+                }
+                Wish::Start(p)
+            }
+            Some(wish) => wish,
+            None => match dialogs::pick() {
+                Some(p) => Wish::Open(p),
+                None if dialogs::ask(ANEW) => match dialogs::folder() {
+                    Some(dir) => Wish::Start(dir),
+                    None => continue,
+                },
+                None => return None,
+            },
         };
-        let (start, main) = if p.is_dir() { (p.as_path(), None) } else { (Path::new("."), Some(p.as_path())) };
-        match Session::open(start, main) {
+        let p = match wish {
+            Wish::Open(p) => p,
+            Wish::Start(dir) => match start(&dir) {
+                Ok(started) => {
+                    if let Repository::Failed(why) = &started.repository {
+                        dialogs::tell(&format!(
+                            "The specification is written, but Git made no repository for it: {why}"
+                        ));
+                    }
+                    started.main
+                }
+                Err(e) => {
+                    dialogs::tell(&format!("No specification was started in {}: {e}", dir.display()));
+                    next = dialogs::folder().map(Wish::Start);
+                    continue;
+                }
+            },
+        };
+        let (from, main) = if p.is_dir() { (p.as_path(), None) } else { (Path::new("."), Some(p.as_path())) };
+        match Session::open(from, main) {
             Ok(session) => return Some(session),
             Err(e) => dialogs::tell(&format!("{} cannot be opened: {e}", p.display())),
         }
@@ -204,6 +250,22 @@ mod dialogs {
         chosen
     }
 
+    /// A directory, as the user chooses it, for a new specification.
+    pub fn folder() -> Option<PathBuf> {
+        let dialog = gtk::FileChooserNative::new(
+            Some("Choose the directory of the new specification"),
+            None::<&gtk::Window>,
+            gtk::FileChooserAction::SelectFolder,
+            Some("Start"),
+            Some("Cancel"),
+        );
+        dialog.set_create_folders(true);
+        let chosen = if dialog.run() == gtk::ResponseType::Accept { dialog.filename() } else { None };
+        dialog.destroy();
+        settle();
+        chosen
+    }
+
     pub fn tell(message: &str) {
         let dialog = gtk::MessageDialog::new(
             None::<&gtk::Window>,
@@ -218,6 +280,22 @@ mod dialogs {
         settle();
     }
 
+    /// Whether the user answers yes.
+    pub fn ask(question: &str) -> bool {
+        let dialog = gtk::MessageDialog::new(
+            None::<&gtk::Window>,
+            gtk::DialogFlags::MODAL,
+            gtk::MessageType::Question,
+            gtk::ButtonsType::YesNo,
+            question,
+        );
+        dialog.set_title("reqman");
+        let yes = dialog.run() == gtk::ResponseType::Yes;
+        dialog.close();
+        settle();
+        yes
+    }
+
     /// Lets GTK take a closed dialog off the screen.
     fn settle() {
         while gtk::events_pending() {
@@ -228,7 +306,7 @@ mod dialogs {
 
 #[cfg(not(target_os = "linux"))]
 mod dialogs {
-    use rfd::{FileDialog, MessageButtons, MessageDialog, MessageLevel};
+    use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
     use std::path::PathBuf;
 
     /// The main file of a specification, as the user chooses it.
@@ -239,6 +317,11 @@ mod dialogs {
             .pick_file()
     }
 
+    /// A directory, as the user chooses it, for a new specification.
+    pub fn folder() -> Option<PathBuf> {
+        FileDialog::new().set_title("Choose the directory of the new specification").pick_folder()
+    }
+
     pub fn tell(message: &str) {
         MessageDialog::new()
             .set_level(MessageLevel::Error)
@@ -246,6 +329,17 @@ mod dialogs {
             .set_description(message)
             .set_buttons(MessageButtons::Ok)
             .show();
+    }
+
+    /// Whether the user answers yes.
+    pub fn ask(question: &str) -> bool {
+        let answer = MessageDialog::new()
+            .set_level(MessageLevel::Info)
+            .set_title("reqman")
+            .set_description(question)
+            .set_buttons(MessageButtons::YesNo)
+            .show();
+        answer == MessageDialogResult::Yes
     }
 }
 

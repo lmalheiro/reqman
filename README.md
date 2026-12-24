@@ -191,7 +191,8 @@ edits as soon as a repository holds the specification, without a restart.
 
 `reqman-desktop` is the same editor in a window of its own, and no browser
 runs for it. Name a specification's main file or a folder of its project, or
-start it without either and choose the main file in a dialog:
+start it without either and choose the main file in a dialog. Choose none,
+and it offers to [start a specification](#starting-a-specification):
 
 ```bash
 cargo run --release -p reqman-desktop -- docs/requirements-manager-tool.tex
@@ -250,6 +251,25 @@ main files of the others. To have two open at once, start it twice.
 - **Layout**: what an edit adds follows the way that project's sources are
   written, such as their indentation and the order of their relationships and
   obligations.
+
+### Starting a specification
+
+In a folder that holds no specification, the desktop client and the editor
+offer to start one. The client asks when you open such a folder, and when you
+choose no main file; the editor names its command:
+
+```bash
+cargo run --release -p reqman-editor -- new /path/to/project
+```
+
+reqman writes the specification under the folder's `docs`: a main file named
+after the folder, which declares the nine types of this specification, a file
+for each of its six chapters, copies of `reqman.sty` and `reqman-uml.sty`, and
+what Git leaves out. LaTeX builds it with those files alone (`latexmk -pdf
+NAME` in `docs`). Where the folder lies in no Git repository, reqman makes
+one, whose first commit holds those files: in your name if Git knows it, or
+else in reqman's. In a repository of yours, it writes the files and commits
+nothing. It overwrites no file: where one of them exists, it starts nothing.
 
 ### Sharing the editor
 

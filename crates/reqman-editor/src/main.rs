@@ -3,7 +3,8 @@
 use clap::{Parser, Subcommand};
 use reqman_editor::access::{Access, Address, Permission, Role, Users, named};
 use reqman_editor::server::Server;
-use reqman_editor::session::{Session, main_file};
+use reqman_editor::session::{Session, holds_none, main_file};
+use reqman_editor::start::{self, Repository};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -26,6 +27,13 @@ struct Open {
     /// of this project or any other. By default, the specification around the
     /// current directory.
     path: Option<PathBuf>,
+    #[command(flatten)]
+    serve: Serve,
+}
+
+/// How the editor is served.
+#[derive(clap::Args)]
+struct Serve {
     /// The port of the local server that the window talks to.
     #[arg(long, default_value_t = 7313)]
     port: u16,
@@ -47,6 +55,16 @@ struct Open {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Starts a specification in a directory, and opens it: its LaTeX files in
+    /// the directory's `docs`, from the template of this release, and a Git
+    /// repository whose first commit holds them, where the directory lies in
+    /// none. Overwrites no file.
+    New {
+        /// The directory, made if it is missing. By default, the current one.
+        dir: Option<PathBuf>,
+        #[command(flatten)]
+        serve: Serve,
+    },
     /// Lists who may sign in to a shared editor of the specification, or
     /// changes that. A change counts at once, also where somebody is signed in.
     Users {
@@ -74,6 +92,7 @@ enum Change {
 fn main() -> ExitCode {
     let args = Args::parse();
     let done = match &args.command {
+        Some(Commands::New { dir, serve }) => new(dir.as_deref(), serve),
         Some(Commands::Users { change, path }) => users(path.as_deref(), change.as_ref()),
         None => open(&args.open),
     };
@@ -131,9 +150,35 @@ fn users(path: Option<&Path>, change: Option<&Change>) -> Result<(), String> {
     Ok(())
 }
 
+// IMP-EDITOR.NEWCMD-01: satisfy FDS-EDIT.NEWSPEC-01 partial: steps 1 and 6 in the editor's program
 fn open(args: &Open) -> Result<(), String> {
     let (start, main) = place(args.path.as_deref());
-    let session = Session::open(start, main)?;
+    let session = Session::open(start, main).map_err(|e| {
+        if main.is_some() || !holds_none(start) {
+            return e;
+        }
+        let command = args
+            .path
+            .as_ref()
+            .map_or("reqman-editor new".to_string(), |p| format!("reqman-editor new {}", p.display()));
+        format!("{e}\n\nTo start a specification there, run `{command}`.")
+    })?;
+    serve(session, &args.serve)
+}
+
+/// Starts a specification in `dir`, and opens it.
+fn new(dir: Option<&Path>, args: &Serve) -> Result<(), String> {
+    let started = start::start(dir.unwrap_or(Path::new(".")))?;
+    println!("Started the specification {}", started.main.display());
+    match &started.repository {
+        Repository::Made => println!("in a Git repository of its own, whose first commit holds its files.\n"),
+        Repository::Found => println!("in the Git repository around it: commit its files with your other work.\n"),
+        Repository::Failed(why) => println!("in no Git repository, since Git failed: {why}\n"),
+    }
+    serve(Session::open(Path::new("."), Some(&started.main))?, args)
+}
+
+fn serve(session: Session, args: &Serve) -> Result<(), String> {
     println!("{}\n{}", session.title(), session.root().join(session.main()).display());
     if let Some(why) = session.read_only() {
         println!("\n{why} It is for reading alone: run `git init` in {} to edit it.", session.root().display());

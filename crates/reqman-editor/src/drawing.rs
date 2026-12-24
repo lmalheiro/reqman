@@ -62,8 +62,9 @@ const REACHED: &str = "reqman: the drawing begins";
 
 /// reqman's own LaTeX packages, as it was built with them, for a
 /// specification that holds none: under their names, and under `tools/`,
-/// where the predecessor's projects keep them.
-const PACKAGES: &[(&str, &str)] = &[
+/// where the predecessor's projects keep them. A new specification starts
+/// with copies of them.
+pub(crate) const PACKAGES: &[(&str, &str)] = &[
     ("reqman.sty", include_str!("../../../docs/tools/reqman.sty")),
     ("reqman-uml.sty", include_str!("../../../docs/tools/reqman-uml.sty")),
 ];

@@ -61,3 +61,11 @@ title: Authoring
 [FRE-EDIT.OFFER-01](../artifacts/FRE/EDIT.OFFER.md)
 
 [FRE-EDIT.PICK-01](../artifacts/FRE/EDIT.PICK.md)
+
+[FRE-EDIT.NEWOFFER-01](../artifacts/FRE/EDIT.NEWOFFER.md)
+
+[FRE-EDIT.NEWFILES-01](../artifacts/FRE/EDIT.NEWFILES.md)
+
+[FRE-EDIT.NEWREPO-01](../artifacts/FRE/EDIT.NEWREPO.md)
+
+[FRE-EDIT.NEWCLASH-01](../artifacts/FRE/EDIT.NEWCLASH.md)

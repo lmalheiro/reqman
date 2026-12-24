@@ -23,3 +23,4 @@ coverage:
 6. Download the PDF. Expect it in the directory of downloads, and open in the system's viewer.
 7. Close the window. Expect the client ended, and nothing answering on the port.
 8. Start the client with a LaTeX file that is no specification. Expect a dialog that says why.
+9. Start the client without a path, and choose no main file. Expect it to offer to start a specification. Decline, and expect the client ended.
