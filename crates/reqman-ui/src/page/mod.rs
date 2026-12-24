@@ -139,10 +139,9 @@ fn spot(store: Store, ix: &Arc<Index>, p: &Problem) -> AnyView {
 /// Words for a place in a source file. They open it in the user's code
 /// editor, unless the files are on another machine.
 fn source_place(ix: &Index, file: &str, line: u32, class: Option<&'static str>, words: AnyView) -> AnyView {
-    if ix.spec.root.is_empty() {
+    let Some(at) = ix.code_link(file, line) else {
         return view! { <span class="afar">{words}</span> }.into_any();
-    }
-    let at = format!("vscode://file{}/{file}:{line}", ix.spec.root);
+    };
     view! {
         <a class=class href=at title="Open in Visual Studio Code">
             {words}

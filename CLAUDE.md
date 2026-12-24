@@ -218,7 +218,10 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   and let every recursion go through `Reader::nested`, which stops at `DEEPEST`. `convert.rs` writes
   `\(…\)`, `\[…\]` and the display environments as dollars, and `math::text` gives the plain text.
 - A shared page is not told where the files lie (`Spec::root` is empty): use `source_place` for a
-  link to a source.
+  link to a source, and `Index::main_path` for the main file's path. The root comes as the user's
+  machine writes it (`D:\...` on Windows), and the files as Git writes them: never join the two
+  with a bare `/` where someone reads or opens the path. `Store::shelf_of` does, and must go on
+  doing so: its key names where the browser keeps the drafts and the pins.
 - `crates/reqman-editor/build.rs` builds the page: it runs cargo again for `reqman-ui`, into
   `target/ui`, and writes the bindings. `wasm-bindgen` and `wasm-bindgen-cli-support` must therefore be
   pinned to one version in `Cargo.toml`. With `REQMAN_UI_DIST=<dir>` the server reads the page's files

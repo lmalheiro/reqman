@@ -655,12 +655,7 @@ pub fn TopBar() -> impl IntoView {
             </button>
         }
     };
-    let path = move || {
-        store.index.with(|ix| match ix.spec.root.as_str() {
-            "" => ix.spec.main.clone(),
-            root => format!("{root}/{}", ix.spec.main),
-        })
-    };
+    let path = move || store.index.with(|ix| ix.main_path());
     view! {
         <header class="top">
             <img src="icon.svg" alt="" width="20" height="20" />

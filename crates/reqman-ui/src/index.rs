@@ -299,6 +299,35 @@ impl Index {
         let j = if after { i + 1 } else { i.checked_sub(1)? };
         self.spec.artifacts.get(j).map(|a| a.key.as_str())
     }
+
+    /// The main file's path as the user's machine writes it: the root comes
+    /// so (`/home/…`, or `D:\…` on Windows), and the main file as Git writes
+    /// it. Where the page is not told the root, the path from the root.
+    pub fn main_path(&self) -> String {
+        let main = &self.spec.main;
+        match self.spec.root.as_str() {
+            "" => main.clone(),
+            // Every absolute path of Unix starts with `/`, and none of Windows.
+            root if root.starts_with('/') => format!("{}/{main}", root.trim_end_matches('/')),
+            root => format!("{}\\{}", root.trim_end_matches('\\'), main.replace('/', "\\")),
+        }
+    }
+
+    /// The address that opens `file`, a path from the root as Git writes it,
+    /// at `line` in Visual Studio Code: `vscode://file/D:/…/docs/a.tex:12` on
+    /// Windows. None where the page is not told the root.
+    pub fn code_link(&self, file: &str, line: u32) -> Option<String> {
+        if self.spec.root.is_empty() {
+            return None;
+        }
+        // The path of an address takes `/` alone, and starts with one.
+        let root = self.spec.root.replace('\\', "/");
+        let lead = if root.starts_with('/') { "" } else { "/" };
+        let path = format!("{lead}{}/{file}", root.trim_end_matches('/'));
+        // What would end the path, or stand for another character.
+        let path = path.replace('%', "%25").replace('#', "%23").replace('?', "%3F");
+        Some(format!("vscode://file{path}:{line}"))
+    }
 }
 
 /// A text in pieces, each with whether it is something that a search for
@@ -568,6 +597,28 @@ pub(crate) mod tests {
         assert!(!ix.writes());
         ix.spec.user = Some(User { writes: true, ..Default::default() });
         assert!(!ix.writes());
+    }
+
+    #[test]
+    fn paths_are_written_as_the_users_machine_writes_them() {
+        let mut ix = sample();
+        ix.spec.main = "docs/main.tex".into();
+        // A shared page is not told where the files lie.
+        assert_eq!((ix.main_path(), ix.code_link("src/a.rs", 3)), ("docs/main.tex".into(), None));
+        for (root, main, link) in [
+            ("/home/user/spec", "/home/user/spec/docs/main.tex", "vscode://file/home/user/spec/src/a.rs:3"),
+            (r"D:\work\spec", r"D:\work\spec\docs\main.tex", "vscode://file/D:/work/spec/src/a.rs:3"),
+            // The roots of the file systems, and a share on a network.
+            ("/", "/docs/main.tex", "vscode://file/src/a.rs:3"),
+            (r"D:\", r"D:\docs\main.tex", "vscode://file/D:/src/a.rs:3"),
+            (r"\\host\share", r"\\host\share\docs\main.tex", "vscode://file//host/share/src/a.rs:3"),
+        ] {
+            ix.spec.root = root.into();
+            assert_eq!((ix.main_path(), ix.code_link("src/a.rs", 3)), (main.into(), Some(link.into())), "{root}");
+        }
+        // Characters that would end the path of an address, or stand for others.
+        ix.spec.root = "/home/user/50% #2?".into();
+        assert_eq!(ix.code_link("a.rs", 1).unwrap(), "vscode://file/home/user/50%25 %232%3F/a.rs:1");
     }
 
     #[test]
