@@ -1555,6 +1555,56 @@ same review as any other.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{UC-ARCH.SETUP-01}[draft][useCase]{Start on a bare machine}
+A developer installs reqman on a machine that has nothing else for it, and
+works there on a specification.
+
+\textbf{Actors:} a developer, a human user.
+
+\textbf{Preconditions:} the machine runs a system for which reqman has a
+version (\reqref{REQ-ARCH.OSLIST-01}), and holds a clone of the repository of
+a specification written with \texttt{reqman.sty}. Nothing is installed on it
+for reqman: no LaTeX, no Git and no Python.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The developer installs reqman's package for the system, in one step.
+  \item The developer starts reqman from the system's menu of applications,
+    and chooses the specification's main file. reqman opens it in a window of
+    its own.
+  \item reqman displays the specification: its outline, its graph, and each
+    artifact's text, with the diagrams that LaTeX draws, the domain overview
+    among them.
+  \item The developer edits an artifact, and saves the edit. The files of the
+    clone hold it, and reqman marks it as a change since the main line.
+  \item The developer closes the window. Nothing of reqman goes on running.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 2, the developer chooses a specification that lies outside a
+    Git repository. reqman displays it, offers no edit, and says that edits
+    need a Git repository.
+  \item At step 3, a diagram uses a LaTeX package that neither reqman's
+    installation nor the specification holds. In the diagram's place, reqman
+    shows its source and names the file that LaTeX did not find. Once the
+    developer has added the package's files to the specification's, reqman
+    draws the diagram.
+  \item At step 3, the developer follows a link to a web page in an
+    artifact's text. The system's web browser opens it, and reqman's window
+    stays as it was.
+  \item After step 4, the developer has a coding agent of their choice review
+    the edited artifact against the writing rules. reqman keeps the agent's
+    findings with the artifact (\reqref{REQ-AGENT.ANYAGENT-01}).
+\end{itemize}
+
+\textbf{Outcome:} the developer has read, drawn and edited the specification
+with reqman alone.
+
+\refine{HLR-ARCH.STANDALONE-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{UC-TENANT.ADMIN-01}[draft][useCase]{Administer an account}
 An account's administrator sets up the account for a team.
 

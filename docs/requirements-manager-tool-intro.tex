@@ -310,6 +310,16 @@ earlier questions are recorded in
     editor the offers of \reqref{HLR-EDIT.REFERENCE-01}. Without these
     four, the bootstrap release meets the requirements that rely on them
     only in part.
+  \item Must macOS keep a version of reqman?
+    \reqref{HLR-ARCH.PLATFORMS-01} names it among the desktop client's
+    systems, and \reqref{HLR-ARCH.STANDALONE-01} names Debian 13, Ubuntu and
+    Windows alone. Until this is settled, the design keeps a disk image for
+    macOS, which holds the programs that reqman runs as the installer for
+    Windows does (\reqref{SDS-ARCH.PLATFORMS-04}), and no release builds one.
+  \item Must reqman start a coding agent itself, from a client, to review what
+    a user edits, and if so, which agents? For now, the user runs the agent of
+    their choice, which reaches reqman as any agent does, and reqman keeps its
+    findings (\reqref{REQ-AGENT.ANYAGENT-01}).
 \end{enumerate}
 
 To apply the findings of an audit of the first draft, and to word the
@@ -452,4 +462,27 @@ Each can be reversed.
     repository's own main line and not pushed yet count among the changes,
     since a change set is accepted only once it reaches the origin
     (\reqref{ADR-ARCH.STORAGE-03}, \reqref{FDS-VIEW.CHANGEBASE-01}).
+  \item A web view of the operating system, WebKitGTK or WebView2, is no web
+    browser: the desktop client shows its page in one, in a window of its own
+    (\reqref{REQ-ARCH.OWNWINDOW-01}). A link to a page elsewhere opens in the
+    system's browser, where the system has one.
+  \item All the LaTeX of a specification is what LaTeX sets with the TeX Live
+    packages that reqman's installation brings and with the specification's
+    files. A package outside those is one of the specification's files, and
+    reqman fetches none from CTAN (\reqref{ADR-ARCH.INSTALL-01}). On Debian
+    and Ubuntu, the single install is the step in which the system's package
+    manager installs reqman's package with its dependencies from the system's
+    archive (\reqref{REQ-ARCH.ONEINSTALL-01}).
+  \item The PDF stays the user's own build (\reqref{ADR-VIEW.DOWNLOAD-01}):
+    reqman's installation brings LaTeX for the drawings, and reqman builds no
+    document with it yet.
+  \item Ubuntu stands for its long-term releases from 24.04, and Windows for
+    Windows 11 on x86-64 (\reqref{REQ-ARCH.OSLIST-01}). The versions for
+    64-bit ARM processors follow those for x86-64.
+  \item A specification outside a Git repository is for reading alone, and
+    reqman makes no repository by itself (\reqref{REQ-ARCH.GITREPO-01}).
+  \item \reqref{HLR-ARCH.STANDALONE-01} is not part of the bootstrap release
+    as confirmed (\reqref{HLR-SCOPE.BOOTSTRAP-01}), though the editor that
+    comes before that release meets it in part, as the chapter As Built
+    tells.
 \end{itemize}

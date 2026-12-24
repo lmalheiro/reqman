@@ -9,6 +9,7 @@ relationships:
   - HLR-ARCH.PLATFORMS-01
   - HLR-ARCH.ONECODE-01
   - HLR-TEST.GUI-01
+  - HLR-ARCH.STANDALONE-01
   trace:
   - ADR-ARCH.TIERS-01
 coverage:

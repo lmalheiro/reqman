@@ -5,6 +5,7 @@ title: MCP tools and commands
 relationships:
   satisfy:
   - ADR-AGENT.PROTOCOL-01
+  - REQ-AGENT.ANYAGENT-01
   trace:
   - SDS-ARCH.API-01
 coverage:

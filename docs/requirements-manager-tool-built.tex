@@ -63,10 +63,12 @@ members in the one of its own part, and three dots in the others.
 \section{Packages}
 \label{sec:built-packages}
 
-Two programs come out of the workspace. \texttt{reqman-editor} is the editor
-with its graph: a program with a small HTTP server, and a page that the
-browser shows. \texttt{reqman} holds the commands, and the server for agents.
-Both stand on one core library, which holds the model and every rule, and
+Three programs come out of the workspace. \texttt{reqman-editor} is the
+editor with its graph: a program with a small HTTP server, and a page that the
+browser shows. \texttt{reqman-desktop} is the desktop client: the same server
+and page in one process, with the page in a window of its own
+(\reqref{FDS-ARCH.WINDOW-01}). \texttt{reqman} holds the commands, and the
+server for agents. All stand on one core library, which holds the model and every rule, and
 which reads no file, opens no connection and asks for no time
 (\reqref{SDS-ARCH.CRATES-02}).
 \hyperref[fig:built-crates]{The diagram of the packages} has an arrow for
@@ -88,6 +90,7 @@ of each, with the designs that it serves most.
     \umlpackage[minimum width=28mm, minimum height=14mm]{layout}{0, -12.6}{reqman-layout}{the positions\\of a graph}
     \umlpackage[minimum width=42mm, minimum height=14mm]{ui}{4.8, -12.6}{reqman-ui}{the page of the editor, in\\the browser}
     \umlpackage[minimum width=46mm, minimum height=14mm]{api}{11.6, -12.6}{reqman-api}{what the page and the program\\say to each other}
+    \umlpackage[minimum width=40mm, minimum height=14mm]{desktop}{9.6, -15.2}{reqman-desktop}{the program \texttt{reqman-desktop}:\\the editor in a window}
     \umluses{cli}{down=20mm}{mcp}{}
     \umluses{cli}{down=39mm}{ops}{}
     \umluses{cli}{down=70mm}{import}{}
@@ -108,6 +111,7 @@ of each, with the designs that it serves most.
     \umluses{ui}{left=7mm}{layout}{}
     \umluses{ui}{right=7mm}{api}{}
     \umluses{editor}{down=69mm}{ui}{is built with}
+    \umluses{desktop}{up=8mm}{editor}{}
   \end{tikzpicture}
   \end{adjustbox}
   \caption{Packages: the crates of the workspace.}
@@ -122,11 +126,12 @@ Crate & Modules & What it holds \\
 \endhead
 \texttt{reqman-core} & \texttt{model}, \texttt{ident}, \texttt{state}, \texttt{format}, \texttt{rules}, \texttt{check}, \texttt{marks}, \texttt{impact}, \texttt{edits}, \texttt{cite}, \texttt{records}, \texttt{diff}, \texttt{render}, \texttt{math} & The model, its files and its rules, and every computation over them, down to the HTML of a text and its formulas (\reqref{SDS-MODEL.CORE-02}, \reqref{SDS-CHECK.REGISTRY-02}, \reqref{SDS-CHECK.DIAGNOSTIC-01}, \reqref{FDS-IMPACT.MARKS-01}, \reqref{FDS-IMPACT.TRAVERSE-01}, \reqref{FDS-VIEW.FORMULA-01}). \\
 \texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source}, \texttt{arrange} & The LaTeX sources, read as data and edited in place (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-03}, \reqref{FDS-EDIT.ARRANGE-01}). \\
-\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{pdf} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, and the PDF that it left (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}). \\
-\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-04}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}). \\
+\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{pdf} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, and the PDF that it left (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-ARCH.PROGRAMS-01}). \\
+\texttt{reqman-desktop} & & The desktop client: the editor's server and page in one process, and the page in a window of its own (\reqref{FDS-ARCH.WINDOW-01}). \\
+\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-04}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-01}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-01}). \\
 \texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
 \texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
-\texttt{reqman-git} & & The history of a repository, read with the program \texttt{git} (\reqref{FDS-INTEROP.MAINLINE-02}). \\
+\texttt{reqman-git} & \texttt{programs} & The history of a repository, read with the program \texttt{git}, and where each program that reqman runs is found (\reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-ARCH.PROGRAMS-01}). \\
 \texttt{reqman-code} & & The scan of the code for citations (\reqref{FDS-CODE.SCAN-03}). \\
 \texttt{reqman-ops} & \texttt{text} & What the commands and the agents' tools do with a working copy (\reqref{FDS-CHECK.CICHECK-02}). \\
 \texttt{reqman-publish} & & The specification as one HTML page, and its print as a PDF (\reqref{SDS-VIEW.DOCUMENT-03}). \\
@@ -147,12 +152,25 @@ user of the machine, reaches the specification through it. Started with
 \texttt{-{}-share}, it knows people by a session instead, and a proxy of the
 user's answers for it on the internet (\reqref{FDS-TENANT.ENTRY-02}).
 
+The desktop client, \texttt{reqman-desktop}, is such a process with a window
+of its own. It serves the page in the same way, on a port that follows from
+the path of the main file, and its web view, WebKitGTK on Linux and WebView2
+on Windows, shows the page in the place of the browser
+(\reqref{FDS-ARCH.WINDOW-01}). A link to the web opens in the system's
+browser, and what the page saves goes among the user's downloads. Where the
+specification lies in no Git repository, the editor and the client show it for
+reading alone (\reqref{FDS-ARCH.NOREPO-01}).
+
 LaTeX draws in a temporary directory. On Linux, the kernel holds it to the
 files of the one specification (\reqref{REQ-INTEROP.SANDBOX-01}).
 \texttt{python3} runs the toolchain's own post-processor, which lays out the
 overview of the domains and the diagram of a domain. Where one of these
 programs is missing, the editor
-shows the source of a diagram instead. The PDF of the specification is not the
+shows the source of a diagram instead. reqman looks for each of these programs
+first in the directories of its own installation, which the installer of
+Windows fills, and then on the \texttt{PATH}, where Debian's archive puts them
+(\reqref{FDS-ARCH.PROGRAMS-01}). A specification that holds no
+\texttt{reqman.sty} is drawn with the copy that reqman was built with. The PDF of the specification is not the
 editor's work: the user's own build leaves it beside the main file, and the
 editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-01}).
 
@@ -200,7 +218,8 @@ editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-01}).
 What reqman keeps lies in the repository, apart from two things:
 \texttt{users.toml}, the list of the people who may open a shared editor, in
 the user's data directory; and the edits that are not saved yet, in the
-storage of the browser.
+storage of the browser, or in that of the desktop client's web view, under the
+user's data directory.
 
 \section{The Core Library}
 \label{sec:built-core}
@@ -1512,7 +1531,9 @@ once the revision in it has changed. Both name the \texttt{Pdf}, since that
 comes, grows old and goes without a new revision. The \texttt{Base} of the
 specification names the two sides of the changes: the main line at the commit
 where the work left it, and the branch or the commit checked out, with the
-commits of each since then.
+commits of each since then. Where the specification lies in no Git
+repository, \texttt{read\_only} says so, and the page offers no edit
+(\reqref{FDS-ARCH.NOREPO-01}).
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1524,6 +1545,7 @@ commits of each since then.
       \+ root: String \\
       \+ base: Option<Base> \\
       \+ trouble: Option<String> \\
+      \+ read\_only: Option<String> \\
       \+ statuses: Vec<String> \\
       \+ stereotypes: Vec<String> \\
       \+ title\_limit: usize \\
@@ -2486,7 +2508,8 @@ reconsider.
 Design & What it says & What the program does \\
 \hline
 \endhead
-\reqref{ADR-ARCH.CLIENTS-01}, \reqref{SDS-ARCH.CLIENT-01} & The desktop client is a window of its own, in a Tauri shell. & The editor opens in the user's browser. \\
+\reqref{ADR-ARCH.CLIENTS-01}, \reqref{SDS-ARCH.CLIENT-01} & The desktop client is a window of its own, in a Tauri shell, which reaches the service through the shell. & \texttt{reqman-desktop} opens the window with wry and tao, the crates of Tauri's window and web view, without the rest of Tauri. It serves the editor's page from its own process, over HTTP on the loopback interface, as \texttt{reqman-editor} does (\reqref{FDS-ARCH.WINDOW-01}). \\
+\reqref{SDS-ARCH.PLATFORMS-04} & Packages for Debian 13, Ubuntu from 24.04, Windows 11 and macOS 14. & The package of Debian and Ubuntu is built and resolves its dependencies on Debian 13. The installer of Windows is scripted, and has not run on Windows yet. No disk image is made for macOS. \\
 \reqref{ADR-ARCH.TIERS-01}, \reqref{SDS-ARCH.WORKSTATION-03} & A service keeps its work in a store, tells its clients of events, and runs jobs. & The editor is a program of its own for one specification, which it holds in memory. It has no store and no jobs, and its page asks every two seconds whether anything is new. \\
 \reqref{SDS-ARCH.CRATES-02} & Crates for the store, the service, the shell, the model of code and the build. The client of the API is generated from its description. & None of these crates exists. \texttt{reqman-import}, \texttt{reqman-ops} and \texttt{reqman-editor} do, and \texttt{reqman-api} is written by hand. \\
 \reqref{ADR-INTEROP.FORMAT-03} & Everything reads the LaTeX sources. & The editor does. The commands and the agents' server read \texttt{spec/}, a copy in Markdown that \texttt{reqman import} writes; with \texttt{-{}-force}, it takes away what the sources no longer hold. \\

@@ -18,4 +18,6 @@ These decisions shape the rest: the tiers of the service, where a specification 
 
 [ADR-ARCH.CLIENTS-01](../artifacts/ADR/ARCH.CLIENTS.md)
 
+[ADR-ARCH.INSTALL-01](../artifacts/ADR/ARCH.INSTALL.md)
+
 [ADR-AGENT.PROTOCOL-01](../artifacts/ADR/AGENT.PROTOCOL.md)

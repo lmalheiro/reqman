@@ -120,6 +120,9 @@ pub struct Session {
     /// Why the files as they are now cannot be read. The last ones that
     /// could stay in view.
     trouble: Option<String>,
+    /// The directory of Git's around a specification outside a repository
+    /// that Git refused, as it stood then.
+    refused: Option<(PathBuf, Option<SystemTime>)>,
     /// Whom it works for at the moment, where several people share it.
     user: Option<api::User>,
     undo: Vec<Step>,
@@ -151,6 +154,10 @@ impl Applied {
 }
 
 pub type Answer<T> = Result<T, api::Refusal>;
+
+/// Why a specification outside a Git repository is for reading alone
+/// (REQ-ARCH.GITREPO-01).
+pub const NO_REPOSITORY: &str = "Edits need a Git repository, and this specification lies in none.";
 
 fn refuse(message: impl Into<String>) -> api::Refusal {
     api::Refusal { message: message.into(), ..Default::default() }
@@ -417,6 +424,7 @@ impl Session {
             seen: Seen::new(),
             revision: 1,
             trouble: None,
+            refused: None,
             user: None,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -451,6 +459,44 @@ impl Session {
     /// The main files of the other specifications found with this one.
     pub fn others(&self) -> &[PathBuf] {
         &self.others
+    }
+
+    // IMP-EDITOR.NOREPO-01: satisfy FDS-ARCH.NOREPO-01 partial: steps 1, 3 and 4, and what the page is told in step 2
+    /// Why nobody may edit the specification, if nobody may.
+    pub fn read_only(&self) -> Option<String> {
+        self.repo.is_none().then(|| NO_REPOSITORY.to_string())
+    }
+
+    /// Refuses an edit of a specification that nobody may edit, before
+    /// anything of it is read or written.
+    fn writable(&self) -> Answer<()> {
+        self.read_only().map_or(Ok(()), |why| Err(refuse(why)))
+    }
+
+    /// The repository that holds the main file now, where there was none:
+    /// somebody made one, as with `git init`. With the root and the main file
+    /// that it gives the specification, as opening it again would.
+    fn repository_since(&mut self) -> Option<(PathBuf, Repo, String)> {
+        if self.repo.is_some() {
+            return None;
+        }
+        let main = self.root.join(&self.main);
+        let dir = main.parent()?;
+        // Git runs only for a directory of Git's that it has not refused yet.
+        let git = dir.ancestors().map(|d| d.join(".git")).find(|g| g.exists())?;
+        let mark = (git.clone(), std::fs::metadata(&git).and_then(|m| m.modified()).ok());
+        if self.refused.as_ref() == Some(&mark) {
+            return None;
+        }
+        let found = Repo::discover(dir).ok().and_then(|repo| {
+            let root = std::fs::canonicalize(&repo.root).ok()?;
+            let main = main.strip_prefix(&root).ok()?.to_string_lossy().replace('\\', "/");
+            Some((root, repo, main))
+        });
+        if found.is_none() {
+            self.refused = Some(mark);
+        }
+        found
     }
 
     /// Finds the base again, checks against it, and notes where the files
@@ -546,6 +592,18 @@ impl Session {
     /// Reads the files again if another program changed them. Says whether
     /// what they say is new.
     pub fn refresh(&mut self) -> bool {
+        if let Some((root, repo, main)) = self.repository_since() {
+            if root != self.root {
+                // The steps name the files from the root.
+                self.undo.clear();
+                self.redo.clear();
+            }
+            (self.root, self.repo, self.main) = (root, Some(repo), main);
+            self.reload();
+            // Edits are offered now, whatever the files say.
+            self.revision += 1;
+            return true;
+        }
         let now = seen(self.seen.keys().cloned());
         if now == self.seen {
             return false;
@@ -732,6 +790,7 @@ impl Session {
             user: self.user.clone(),
             base: self.base.as_ref().map(|b| b.shown.clone()),
             trouble: self.trouble.clone(),
+            read_only: self.read_only(),
             types: st
                 .project
                 .types
@@ -896,6 +955,7 @@ impl Session {
 
     /// What a draft would do, were it saved now.
     pub fn check(&self, draft: &api::Draft) -> Answer<api::Checked> {
+        self.writable()?;
         let key = draft.key.as_deref().map(parse_key).transpose()?;
         let old = match &key {
             Some(k) => {
@@ -1318,6 +1378,7 @@ impl Session {
     /// the artifact is no longer what the edit started from.
     fn ready(&mut self, key: Option<&Key>, from: &str) -> Answer<()> {
         self.refresh();
+        self.writable()?;
         if let Some(t) = &self.trouble {
             return Err(refuse(format!("the files cannot be read as they are now: {t}")));
         }
@@ -1488,6 +1549,7 @@ impl Session {
     /// Undoes the user's last edit, or redoes the last one undone.
     pub fn step_back(&mut self, redo: bool) -> Answer<api::Saved> {
         self.refresh();
+        self.writable()?;
         let Some(last) = self.last(if redo { &self.redo } else { &self.undo }) else {
             return Err(refuse(if redo { "nothing to redo" } else { "nothing to undo" }));
         };

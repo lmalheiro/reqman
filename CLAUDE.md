@@ -33,7 +33,9 @@ only master: reqman reads them as data, without running TeX, and edits them in p
 - `crates/`: the initial implementation of reqman itself, a Rust workspace (see "The Rust
   implementation" below). `docs/bootstrap-implementation-2026-12-06.md` evaluates it against the
   bootstrap release. It includes `reqman-editor`, which edits the LaTeX sources of the
-  specification beside a graph of its artifacts (see "The editor" below).
+  specification beside a graph of its artifacts (see "The editor" below), and `reqman-desktop`,
+  which shows that editor in a window of its own. `packaging/` and `.github/workflows/release.yml`
+  make the packages for Debian, Ubuntu and Windows (see "The packages" below).
 - `spec/`: this specification converted to Markdown by `reqman import`, for the `reqman` commands and
   the MCP server, which do not read the LaTeX sources yet. Regenerate it after a change to them
   (command below), and never edit it. With `--force` the import also takes away the files of
@@ -51,7 +53,8 @@ copyright headers of the Python scripts, and examples in the skills' worked exam
 
 Dependencies are `latexmk` and `pdflatex` (TeX Live, plus `pgf-umlsd` from texlive-pictures),
 Graphviz `dot`, and `python3` with `jinja2`; for the Rust implementation, the toolchain that
-`rust-toolchain.toml` pins, and `git`; `npm` only to bundle CodeMirror again. The LaTeX toolchain has
+`rust-toolchain.toml` pins, and `git`; for `reqman-desktop` on Linux, `libwebkit2gtk-4.1-dev`;
+`npm` only to bundle CodeMirror again. The LaTeX toolchain has
 no tests; the Rust workspace has `cargo test`.
 
 ```bash
@@ -81,6 +84,11 @@ cargo test -p reqman-cli --test workflow suspects   # one test, by a part of its
 cargo test -p reqman-code --test as_built   # the chapter "As Built" against the code
 cargo build -p reqman-core --target wasm32-unknown-unknown   # the core must stay WebAssembly-clean
 
+# The desktop client, which default-members leaves out: it needs WebKitGTK's development files.
+cargo run -p reqman-desktop -- docs/requirements-manager-tool.tex   # or no path: a dialog asks
+cargo check -p reqman-desktop --target x86_64-pc-windows-gnu      # its code for Windows, from Linux
+packaging/debian/build.sh            # target/debian/reqman_VERSION_ARCH.deb; CARGO_TARGET_DIR is honoured
+
 # Regenerate spec/ from the LaTeX sources, and compare its checks with the LaTeX export.
 # Rebuild the PDF first, so that the export sees the code's current markers.
 ./target/release/reqman import docs/requirements-manager-tool.tex --out spec --force \
@@ -99,7 +107,7 @@ cargo run --release -p reqman-editor               # or [PATH] [--port N] [--no-
 cargo run --release -p reqman-editor -- users --help    # who may sign in to a shared one (--share)
 cargo test -p reqman-editor -p reqman-import -p reqman-ui -p reqman-layout
 cargo clippy -p reqman-ui --target wasm32-unknown-unknown   # src/page/ compiles for this target only
-cargo fmt -p reqman-api -p reqman-editor -p reqman-layout -p reqman-ui   # only these crates
+cargo fmt -p reqman-api -p reqman-desktop -p reqman-editor -p reqman-layout -p reqman-ui   # only these crates
 cd crates/reqman-ui && leptosfmt src               # then the view! macros (cargo install leptosfmt)
 cd crates/reqman-ui/codemirror && npm ci --ignore-scripts && npm run build   # after editing index.js
 ```
@@ -112,14 +120,18 @@ stays. To check layout, render pages with `pdftoppm -f N -l N -png`.
 
 ## The Rust implementation
 
-The workspace follows SDS-ARCH.CRATES-02 where it can. `reqman-core` holds the model and every
+The workspace follows SDS-ARCH.CRATES-02 where it can. Its `default-members` leave out
+`reqman-desktop`, so a plain `cargo build` or `cargo test` needs no WebKitGTK; `--workspace`, as
+CI runs it, takes it in. `reqman-core` holds the model and every
 rule, and reads no files, opens no connections and reads no clock: callers pass file contents,
 times and record identifiers in. It must keep building for `wasm32-unknown-unknown`. The other
 crates are `reqman-import` (LaTeX to Markdown), `reqman-git` (runs the `git` program),
 `reqman-code` (the citation scan), `reqman-publish` (HTML, and PDF through a Chromium if one is
 installed), `reqman-ops` (the operations that both the commands and the MCP server call),
 `reqman-mcp` and `reqman-cli` (the `reqman` binary). There is no service or store yet, and the editor
-is the first client.
+is the first client. `reqman-desktop` (FDS-ARCH.WINDOW-01) runs the editor's `Server` in its own
+process and shows the page in a wry web view in a tao window: Tauri's crates, without the rest of
+Tauri.
 
 These rules are easy to break:
 
@@ -142,6 +154,10 @@ These rules are easy to break:
   of the chapter gives the notation, and `docs/tools/reqman-uml.sty` the macros. Where a class has
   grown, look at its picture too: LaTeX refuses an arrow that passes beside its class, but not boxes
   that overlap.
+- Start every other program through `reqman_git::programs::command` (or `find`), never
+  `Command::new("name")`: an installation's own copies (`programs::CARRIED`, beside the
+  executable) come first, and the program finds the others the same way (FDS-ARCH.PROGRAMS-01).
+  The exceptions are the system's openers (`xdg-open`, `rundll32`).
 - Which roles a relationship kind may connect is `RelKind::targets` in `model.rs`, and a project sets
   others in `reqman.toml`, under `[rules.roles.KIND]`. Ask `RulesConfig::allows`, which knows both.
   README.md and the two requirement skills repeat the default table.
@@ -169,6 +185,10 @@ The user of the machine can share the editor (`--share`, FDS-TENANT.ENTRY-02): `
 users, their roles and the sessions, `http.rs` limits what a request may take, and a proxy of the
 user's brings the TLS. The server listens on the loopback interface in any case.
 
+- A specification in no Git repository is for reading alone (FDS-ARCH.NOREPO-01):
+  `Session::read_only` says why, every edit passes `writable` (in `ready`, after `refresh`, which
+  finds a repository made since, as with `git init`), and `Index::writes` offers no edit while
+  `Spec::read_only` is set. A new kind of edit must pass `ready` or `writable` too.
 - Every request passes `Server::admit` (`server.rs`), which settles from its head alone who sends it
   and whether they may. A new request of the page goes into `Call::parse`, with its permission in
   `Call::takes`. The page offers an edit only where `Index::writes` allows it, and every other second
@@ -258,7 +278,9 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   REQ-INTEROP.SANDBOX-01). pdfTeX's `\pdfobj file` ignores that setting, so on Linux Landlock holds
   LaTeX to what `Drawings::reach` lists (`confine.rs`). A shared editor draws only where this works.
   It finds the project's files before the editor's own, whose names
-  therefore start with `./`. A machine without LaTeX keeps everything else of the editor
+  therefore start with `./`. A specification that holds no `reqman.sty` or `reqman-uml.sty` draws
+  with the copies that `drawing.rs` takes in with `include_str!` from `docs/tools/`, after the
+  project's own packages on `TEXINPUTS`. A machine without LaTeX keeps everything else of the editor
   (`Drawing::Unable`), and one without Python, `jinja2` or `dot` every drawing but the overview. The
   tests that run these programs check nothing where one is missing, as on CI.
 - The page goes back and forth along the browser's own history (`places.rs`, FDS-VIEW.RETURN-01). Every
@@ -278,6 +300,17 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   times, goes out with every `Now` and `Spec`, and raises no revision. The page fetches it with
   `net::file`: a link carries no header, and a key in an address would stay in the browser's history.
 - `assets/codemirror.js` is generated from `codemirror/`. Do not edit it.
+
+### The packages
+
+`packaging/debian/build.sh` builds the `.deb` on the system that it is for: Debian's archive brings
+Git, TeX Live, Poppler, Python with Jinja2 and Graphviz as dependencies, and `dpkg-shlibdeps`
+gives the libraries. `packaging/windows/fetch.ps1` lays out what the Windows installer carries,
+in the directories of `programs::CARRIED`, each download checked against a SHA-256 in the script:
+a new version of one needs its new digest. `reqman.nsi` builds the installer, for the user alone;
+its uninstaller removes only what it installed. `release.yml` runs all of them, by hand or for a
+tag `v*`; nothing of the Windows side has run on Windows yet. Building the `.deb` here, give it a
+`CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in release.
 
 ## Build pipeline (spans reqman.sty, latexmkrc and reqman-report.py)
 

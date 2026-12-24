@@ -4,6 +4,23 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# The desktop client needs the development files of WebKitGTK on Linux
+# (libwebkit2gtk-4.1-dev): `cargo build -p reqman-desktop` builds it, and a
+# plain `cargo build` or `cargo test` passes over it.
+default-members = [
+  "crates/reqman-api",
+  "crates/reqman-cli",
+  "crates/reqman-code",
+  "crates/reqman-core",
+  "crates/reqman-editor",
+  "crates/reqman-git",
+  "crates/reqman-import",
+  "crates/reqman-layout",
+  "crates/reqman-mcp",
+  "crates/reqman-ops",
+  "crates/reqman-publish",
+  "crates/reqman-ui",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -22,6 +39,7 @@ reqman-code = { path = "crates/reqman-code" }
 reqman-publish = { path = "crates/reqman-publish" }
 reqman-ops = { path = "crates/reqman-ops" }
 reqman-mcp = { path = "crates/reqman-mcp" }
+reqman-editor = { path = "crates/reqman-editor" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"

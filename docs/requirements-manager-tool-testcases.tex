@@ -3493,6 +3493,25 @@ fixtures.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-AGENT.ANYAGENT-01}[draft][verify]{Findings from any coding agent}
+\textbf{Method:} surfaces, with two coding agents of different makers, one of
+which runs an open-weight model, such as Claude Code with Claude, and an
+equivalent tool with Qwen.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Have each agent take the writing rules from reqman, check an
+    artifact's statement against them, and record a finding of a breach that
+    needs judgement. Expect each finding kept with its artifact, naming its
+    rule, whichever agent recorded it (\reqref{REQ-AGENT.ANYAGENT-01}).
+  \item Search reqman's packages and code for a dependency on a coding agent,
+    on a model or on its maker. Expect none.
+\end{enumerate}
+
+\verify{REQ-AGENT.ANYAGENT-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 \begin{requirement}{TC-AGENT.IDENTITY-01}[draft][verify]{Identity and provenance of agents}
 \textbf{Method:} API; surfaces, with a repository in the fixtures.
 
@@ -4469,12 +4488,12 @@ release; client.
 \begin{enumerate}
   \item Build every package of the release. Expect all of them built from
     one revision, with the stable compiler that the workspace names
-    (\reqref{SDS-ARCH.PLATFORMS-03}).
+    (\reqref{SDS-ARCH.PLATFORMS-04}).
   \item Install the Debian 13 package on a fresh Debian 13 system whose
     only package source is the Debian 13 archive. Expect it installed, the
     client started and a document published there in PDF; and its
     dependencies to name packages of that archive alone
-    (\reqref{REQ-ARCH.DEBPKG-01}, \reqref{SDS-ARCH.PLATFORMS-03}).
+    (\reqref{REQ-ARCH.DEBPKG-01}, \reqref{SDS-ARCH.PLATFORMS-04}).
   \item Install and start the client on each system of
     \reqref{REQ-ARCH.OSLIST-01}, on each processor named. Expect the client
     tests passed on each (\reqref{REQ-ARCH.OSLIST-01}).
@@ -4482,13 +4501,118 @@ release; client.
     Chrome, Edge and Safari. Expect the client tests passed in each
     (\reqref{REQ-ARCH.BROWSERS-01}).
   \item Load it in a browser with WebGL2 turned off. Expect it to name
-    what the browser lacks (\reqref{SDS-ARCH.PLATFORMS-03}).
+    what the browser lacks (\reqref{SDS-ARCH.PLATFORMS-04}).
 \end{enumerate}
 
 \verify{REQ-ARCH.DEBPKG-01}
 \verify{REQ-ARCH.OSLIST-01}
 \verify{REQ-ARCH.BROWSERS-01}
-\verify{SDS-ARCH.PLATFORMS-03}
+\verify{SDS-ARCH.PLATFORMS-04}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-ARCH.STANDALONE-01}[draft][verify]{reqman alone on a bare machine}
+\textbf{Method:} client, on fresh systems of Debian 13, Ubuntu 24.04 and
+Windows 11, each with nothing installed beyond the operating system, and with
+a copy of a clone of this specification's repository.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Install reqman's package for the system in one step: with the
+    system's package manager, from the system's archive alone, on Debian and
+    Ubuntu; with its installer, as a user who is no administrator, on
+    Windows. Expect it installed, with no other installation asked for
+    (\reqref{REQ-ARCH.ONEINSTALL-01}).
+  \item Start reqman from the system's menu, and choose the main file of the
+    clone. Expect the specification in a window of reqman's own, and no web
+    browser started (\reqref{REQ-ARCH.OWNWINDOW-01}).
+  \item Open the domain overview, an artifact with a sequence diagram, and a
+    figure of a domain. Expect each drawn (\reqref{REQ-ARCH.NOTHINGELSE-01}).
+  \item Carry out the main flow of \reqref{UC-ARCH.SETUP-01}. Expect its
+    outcome.
+  \item Copy the specification's directory out of the repository, and open
+    the copy. Expect it displayed, no edit offered, and a notice that edits
+    need a Git repository (\reqref{REQ-ARCH.GITREPO-01}).
+\end{enumerate}
+
+\verify{UC-ARCH.SETUP-01}
+\verify{REQ-ARCH.ONEINSTALL-01}
+\verify{REQ-ARCH.NOTHINGELSE-01}
+\verify{REQ-ARCH.OWNWINDOW-01}
+\verify{REQ-ARCH.GITREPO-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-ARCH.PROGRAMS-01}[draft][verify]{Programs from the installation}
+\textbf{Method:} automated tests of reqman's crates.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Lay out an installation with a program in one of its directories,
+    and a program of the same name in another directory of the
+    \texttt{PATH}. Expect the installation's program found
+    (\reqref{FDS-ARCH.PROGRAMS-01}).
+  \item Leave the installation out. Expect the program on the \texttt{PATH}
+    found, and a name that neither holds reported as missing.
+  \item Start a program found so. Expect the installation's directories
+    first on its \texttt{PATH}.
+  \item On a machine with LaTeX, draw a diagram of a specification that
+    holds no \texttt{reqman.sty}. Expect it drawn with reqman's copy; and,
+    with a \texttt{reqman.sty} of the specification's own, drawn with that
+    one.
+\end{enumerate}
+
+\verify{FDS-ARCH.PROGRAMS-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-ARCH.WINDOW-01}[draft][verify]{The desktop client's window}
+\textbf{Method:} client, on Debian 13 and on Windows 11.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Start the desktop client without a path. Expect a dialog that asks
+    for a main file. Choose one. Expect a window named after the
+    specification, which displays it (\reqref{FDS-ARCH.WINDOW-01}).
+  \item List the programs that run. Expect no web browser among them, and
+    the page served on the loopback interface alone
+    (\reqref{REQ-ARCH.OWNWINDOW-01}).
+  \item Request the page's data from that port without the key. Expect it
+    refused.
+  \item Leave an edit unsaved, close the window, and start the client again
+    on the same specification. Expect the edit offered back.
+  \item Follow a link to a web page in an artifact's text. Expect it in the
+    system's web browser, and the window unchanged.
+  \item Download the PDF. Expect it in the directory of downloads, and open
+    in the system's viewer.
+  \item Close the window. Expect the client ended, and nothing answering on
+    the port.
+  \item Start the client with a LaTeX file that is no specification. Expect a
+    dialog that says why.
+\end{enumerate}
+
+\verify{FDS-ARCH.WINDOW-01}
+\verify{REQ-ARCH.OWNWINDOW-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-ARCH.NOREPO-01}[draft][verify]{A specification outside Git}
+\textbf{Method:} automated tests of the editor's session and of its page.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Open a specification whose directory lies in no Git repository.
+    Expect it displayed, its checks reported, and the page told that edits
+    need a Git repository (\reqref{FDS-ARCH.NOREPO-01}).
+  \item Request the check of a draft, a save, a move and an undo. Expect each
+    refused with that reason, and no file changed
+    (\reqref{REQ-ARCH.GITREPO-01}).
+  \item Run \texttt{git init} in the specification's directory, and let the
+    editor look for changed files. Expect edits offered, and a save written.
+\end{enumerate}
+
+\verify{FDS-ARCH.NOREPO-01}
+\verify{REQ-ARCH.GITREPO-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 

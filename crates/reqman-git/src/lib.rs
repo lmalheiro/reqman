@@ -1,6 +1,7 @@
 //! Reading a repository: revisions, trees, files, and the first parents of
 //! the main line (SDS-ARCH.CRATES-02). This release runs the `git` program
-//! rather than linking a library of its own.
+//! rather than linking a library of its own, and finds it, as the other
+//! programs that reqman runs, with `programs`.
 
 // IMP-GIT.MAINLINE-01: satisfy FDS-INTEROP.MAINLINE-02 partial: steps 3 and 4 on the first parents of the main line, read through the git program; the service, its index and step 1's submission are left for later
 
@@ -8,6 +9,8 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+
+pub mod programs;
 
 #[derive(Clone, Debug)]
 pub struct Repo {
@@ -63,7 +66,7 @@ pub fn coauthors(message: &str) -> Vec<(String, String)> {
 impl Repo {
     /// The repository that holds `start`.
     pub fn discover(start: &Path) -> Result<Repo, String> {
-        let out = Command::new("git")
+        let out = programs::command("git")
             .arg("-C")
             .arg(start)
             .args(["rev-parse", "--show-toplevel"])
@@ -79,7 +82,7 @@ impl Repo {
     }
 
     fn command(&self) -> Command {
-        let mut c = Command::new("git");
+        let mut c = programs::command("git");
         c.arg("-C").arg(&self.root);
         c
     }

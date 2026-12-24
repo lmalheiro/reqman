@@ -508,8 +508,91 @@ between web views.
 \satisfy{HLR-ARCH.PLATFORMS-01}
 \satisfy{HLR-ARCH.ONECODE-01}
 \satisfy{HLR-TEST.GUI-01}
+\satisfy{HLR-ARCH.STANDALONE-01}
 \trace{ADR-ARCH.TIERS-01}
 \reqcover{satisfy}{SDS}
+\end{requirement}
+
+\begin{requirement}{ADR-ARCH.INSTALL-01}[draft][designConstraint]{Programs brought by the package}
+\textbf{Decision:} each version of reqman is one package, which brings every
+program that reqman runs; and reqman runs each from its own installation
+before it looks on the system.
+\begin{itemize}
+  \item The programs that reqman runs are Git; pdfTeX, with the
+    \texttt{kpsewhich} of its library, for the diagrams; Poppler's
+    \texttt{pdftocairo}, which makes LaTeX's pages SVG; and Python 3 with
+    Jinja2, and Graphviz's \texttt{dot}, with which reqman's copy of the
+    predecessor's post-processor lays out the domain overview
+    (\reqref{FDS-VIEW.DOCDOMAIN-01}).
+  \item LaTeX comes with these packages of TeX Live: the LaTeX base, the
+    recommended and the extra LaTeX packages, the graphics and pictures (PGF,
+    TikZ and the packages built on them, such as \texttt{pgf-umlsd}), and the
+    Latin Modern fonts. reqman holds its own copies of \texttt{reqman.sty}
+    and \texttt{reqman-uml.sty}, in whose place a specification's own copies
+    stand.
+  \item The Debian packages, for Debian and for Ubuntu, name those programs as
+    dependencies, by the names of the packages of the system's archive, which
+    its package manager installs with reqman's (\reqref{REQ-ARCH.DEBPKG-01}).
+  \item The installer for Windows holds the programs itself, under its own
+    directory: a TeX Live tree of the same packages, Poppler, an embeddable
+    Python with Jinja2, Graphviz, and MinGit, the smallest distribution of
+    Git for Windows. Windows 11 has the web view, WebView2.
+  \item reqman looks for each program in its installation's own directories
+    first, then in those that the system's \texttt{PATH} lists, and runs it
+    with its installation's directories first on that program's own
+    \texttt{PATH} (\reqref{FDS-ARCH.PROGRAMS-01}).
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-ARCH.STANDALONE-01} asks for a single install,
+with nothing else to install for the LaTeX of a specification, and takes an
+edited specification to be in a Git repository. reqman reads the sources
+without TeX, but LaTeX draws what reqman does not render
+(\reqref{ADR-INTEROP.FORMAT-03}), and a client counts the changes with Git
+(\reqref{ADR-ARCH.STORAGE-03}). Debian and Ubuntu package all these programs;
+Windows has none of them.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item The programs inside the package on every system: the same versions
+    everywhere, but a Debian package of hundreds of megabytes that repeats
+    the archive and misses its security updates, against the custom of the
+    distribution.
+  \item LaTeX packages fetched when a document asks for them, as MiKTeX and
+    Tectonic do: any package of CTAN, but the network at the first drawing,
+    and drawings that depend on a server of others.
+  \item Tectonic, a TeX engine that a Rust program links: one program fewer,
+    but it is XeTeX, which sets fonts otherwise than pdfTeX, with which
+    specifications are built, and it keeps no format of a document's
+    preamble, from which each drawing starts (\reqref{FDS-VIEW.PICTURE-02}).
+  \item Git as a library, such as \texttt{gix}: no program to bring, but
+    reqman would depend on how much of Git the library covers, where the
+    program is Git itself.
+  \item The domain overview laid out by reqman, in Rust: neither Python nor
+    Graphviz, but a picture that differs from the PDF's, which the
+    predecessor's toolchain lays out with Graphviz.
+\end{itemize}
+
+\textbf{Consequences:}
+\begin{itemize}
+  \item A LaTeX package outside those of TeX Live above is missing. A
+    specification that uses one holds its files, as this specification holds
+    \texttt{reqman.sty} (\reqref{REQ-ARCH.NOTHINGELSE-01}).
+  \item On a system that has none of them, the Debian package installs about
+    400 megabytes with its dependencies, and the installer for Windows is of
+    the same order.
+  \item reqman's copies of the programs on Windows are updated with reqman's
+    releases, not with the system's.
+  \item A build of reqman from its sources finds the programs on the system,
+    and names those that are missing.
+  \item The checks that need judgement rely on a coding agent that the user
+    installs apart (\reqref{HLR-ARCH.STANDALONE-01}). No package brings one.
+\end{itemize}
+
+\satisfy{HLR-ARCH.STANDALONE-01}
+\trace{ADR-ARCH.CLIENTS-01}
+\trace{ADR-INTEROP.FORMAT-03}
+\reqcover{satisfy}{SDS}
+\reqcover{satisfy}{FDS}
 \end{requirement}
 
 \begin{requirement}{ADR-AGENT.PROTOCOL-01}[draft][designConstraint]{HTTP API, MCP server and CLI}
@@ -3323,6 +3406,25 @@ the service fetches bounds the delay.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{REQ-AGENT.ANYAGENT-01}[draft][requirement]{Judgement from any coding agent}
+reqman shall take the findings of the checks that need judgement from any
+coding agent that reaches its interfaces for agents, whichever model the
+agent runs.
+
+\emph{Rationale:} \reqref{HLR-ARCH.STANDALONE-01} lets these checks rely on a
+coding agent that the user installs apart: Claude Code, Codex, or an
+equivalent tool, also with an open-weight model such as DeepSeek, Kimi or
+Qwen. reqman then depends on none of them. Each reaches it as any agent does,
+through the interfaces of \reqref{ADR-AGENT.PROTOCOL-01}, from which it also
+takes the writing rules (\reqref{HLR-AGENT.GUIDANCE-01}), and its findings
+stay with their artifacts (\reqref{HLR-CHECK.FINDINGS-01}).
+
+\deriveReqt{HLR-ARCH.STANDALONE-01}
+\deriveReqt{ADR-AGENT.PROTOCOL-01}
+\reqcover{satisfy}{SDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{REQ-ARCH.API-01}[draft][requirement]{One described HTTP API}
 The reqman service shall offer every operation of reqman through one HTTP
 API, which an OpenAPI document published with each release describes.
@@ -3582,6 +3684,7 @@ the web views that Tauri uses run (\reqref{ADR-ARCH.CLIENTS-01}).
 
 \deriveReqt{HLR-ARCH.PLATFORMS-01}
 \deriveReqt{ADR-ARCH.CLIENTS-01}
+\deriveReqt{HLR-ARCH.STANDALONE-01}
 \reqcover{satisfy}{SDS}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -3631,6 +3734,84 @@ that package it (\reqref{REQ-ARCH.DEBPKG-01}).
 
 \deriveReqt{HLR-ARCH.RUST-01}
 \reqcover{satisfy}{SDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-ARCH.ONEINSTALL-01}[draft][requirement]{One package per system}
+The reqman development project shall publish, with each release of reqman,
+for each operating system of \reqref{REQ-ARCH.OSLIST-01}, one package that
+installs in a single step reqman's programs and every program that they run.
+
+Where the system's archive completes a package, as Debian's and Ubuntu's do
+(\reqref{REQ-ARCH.DEBPKG-01}), the programs that the system's package manager
+installs with it, in the same step, are among those that it installs.
+
+\emph{Rationale:} \reqref{HLR-ARCH.STANDALONE-01} asks for a single install.
+reqman runs other programs: Git, LaTeX, and those that make LaTeX's pages
+pictures and lay out the domain overview (\reqref{ADR-ARCH.INSTALL-01}). A
+package that left one of them to its user would ask for a second install.
+
+\deriveReqt{HLR-ARCH.STANDALONE-01}
+\deriveReqt{ADR-ARCH.INSTALL-01}
+\reqcover{satisfy}{SDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-ARCH.NOTHINGELSE-01}[draft][requirement]{LaTeX with nothing else installed}
+reqman shall read, display and draw the LaTeX of a specification with no
+file other than those of its installation and those of the specification.
+
+reqman's installation is what its package installed, with what the system's
+package manager installed for it, and the operating system's own files. The
+files of the specification are those of \reqref{REQ-TENANT.REACH-01}: what
+lies in the directory of the main file or below it, and the LaTeX packages
+of its repository. A LaTeX package that a specification uses, and that
+reqman's installation does not hold, is therefore among its files.
+
+\emph{Rationale:} in \reqref{HLR-ARCH.STANDALONE-01}, a specification's
+LaTeX files are all that reqman needs. reqman reads the sources without TeX
+(\reqref{ADR-INTEROP.FORMAT-03}), but LaTeX draws the diagrams, with its
+packages, of which \reqref{ADR-ARCH.INSTALL-01} chooses those that the
+installation holds.
+
+\deriveReqt{HLR-ARCH.STANDALONE-01}
+\deriveReqt{ADR-ARCH.INSTALL-01}
+\reqcover{satisfy}{FDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-ARCH.GITREPO-01}[draft][requirement]{Edits only in a Git repository}
+IF the main file of the specification that a client displays lies outside a
+Git repository, THEN reqman shall offer the specification for reading alone,
+with a notice that edits need a Git repository.
+
+\emph{Rationale:} \reqref{HLR-ARCH.STANDALONE-01} takes the specification
+that a user edits to be in a Git repository. reqman counts versions and
+changes from the repository's main line (\reqref{ADR-ARCH.STORAGE-03}), and
+the repository keeps what an edit replaces: outside one, an edit would take
+no version, and could not be reviewed or undone outside reqman. Reading needs
+no repository.
+
+\deriveReqt{HLR-ARCH.STANDALONE-01}
+\deriveReqt{ADR-ARCH.STORAGE-03}
+\reqcover{satisfy}{FDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-ARCH.OWNWINDOW-01}[draft][requirement]{A window of reqman's own}
+The desktop client shall display its views in a window that it opens itself,
+without starting a web browser.
+
+\emph{Rationale:} \reqref{HLR-ARCH.STANDALONE-01} needs no web browser to
+use reqman. \reqref{ADR-ARCH.CLIENTS-01} hosts the front end in the
+operating system's web view, a library of the system, WebKitGTK or WebView2,
+in a window of the client's: no browser that the user runs. A link to a page
+elsewhere may still open in the system's browser, where there is one:
+following it is reading the web, not using reqman.
+
+\deriveReqt{HLR-ARCH.STANDALONE-01}
+\deriveReqt{ADR-ARCH.CLIENTS-01}
+\reqcover{satisfy}{FDS}
 \reqcover{verify}{TC}
 \end{requirement}
 

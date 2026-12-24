@@ -1,5 +1,5 @@
 ---
-version: 3
+version: 4
 status: draft
 title: Builds for each platform
 relationships:
@@ -8,6 +8,8 @@ relationships:
   - REQ-ARCH.DEBPKG-01
   - REQ-ARCH.BROWSERS-01
   - REQ-ARCH.STABLE-01
+  - REQ-ARCH.ONEINSTALL-01
+  - ADR-ARCH.INSTALL-01
   trace:
   - SDS-ARCH.CLIENT-01
 coverage:
@@ -17,15 +19,15 @@ coverage:
   - TC
 ---
 
-Continuous integration builds each release of reqman into the packages below, from one revision, with the stable compiler that the workspace names ([REQ-ARCH.STABLE-01](../REQ/ARCH.STABLE.md)).
+Continuous integration builds each release of reqman into the packages below, from one revision, with the stable compiler that the workspace names ([REQ-ARCH.STABLE-01](../REQ/ARCH.STABLE.md)). Each package of the desktop client installs it in a single step, with the reqman program and the programs that they run ([REQ-ARCH.ONEINSTALL-01](../REQ/ARCH.ONEINSTALL.md), [ADR-ARCH.INSTALL-01](../ADR/ARCH.INSTALL.md)).
 
 **Elements:**
 
 - Debian packages of the desktop client, holding the reqman program beside the shell, for x86-64 and 64-bit ARM processors: one built on Debian 13, for Debian 13 and later releases, and one built on Ubuntu 24.04, for that release and later ones ([REQ-ARCH.OSLIST-01](../REQ/ARCH.OSLIST.md)). Each is built on the oldest release it serves, since a program linked with a newer C library does not run with an older one.
-- The Debian 13 package declares its dependencies by the names of packages of the Debian 13 archive: the WebKitGTK web view, GTK and the libraries they need, the TeX Live and Poppler packages with which reqman publishes and draws ([ADR-VIEW.PUBLISH-03](../ADR/VIEW.PUBLISH.md)), and nothing else ([REQ-ARCH.DEBPKG-01](../REQ/ARCH.DEBPKG.md)).
-- The packages for macOS and Windows hold no TeX installation, and the client uses the one that it finds on the machine ([FDS-VIEW.PICTURE-02](../FDS/VIEW.PICTURE.md)).
-- A disk image of the application for macOS 14 and later on Apple silicon, and an installer for Windows 11 on x86-64, which uses the WebView2 that Windows 11 includes.
+- Each Debian package declares its dependencies by the names of packages of its system's archive: the WebKitGTK web view, GTK and the libraries they need, Git, the TeX Live packages of [ADR-ARCH.INSTALL-01](../ADR/ARCH.INSTALL.md), Poppler's utilities, Python 3 with Jinja2, Graphviz, and the system's utilities that open a file or an address in the application set for it, and nothing else ([REQ-ARCH.DEBPKG-01](../REQ/ARCH.DEBPKG.md)). It adds the client to the system's menu of applications, as one that opens LaTeX files.
+- An installer for Windows 11 on x86-64, which installs for the user who runs it, without an administrator's rights. It holds, beside reqman's programs, the TeX Live tree, Poppler, Python, Graphviz and MinGit of [ADR-ARCH.INSTALL-01](../ADR/ARCH.INSTALL.md), uses the WebView2 that Windows 11 includes, and adds the client to the Start menu.
+- A disk image of the application for macOS 14 and later on Apple silicon, which holds the same programs as the installer for Windows.
 - The web client: the front end's WebAssembly, scripts and styles, which the service serves. When it starts, it checks for WebAssembly and WebGL2, and names what the browser lacks instead of failing without a word ([REQ-ARCH.BROWSERS-01](../REQ/ARCH.BROWSERS.md)).
 - The container image and manifests of [SDS-ARCH.DEPLOY-02](ARCH.DEPLOY.md), and the reqman program alone, for workstations and continuous integration, for each system of the desktop client.
 
-**Invariants:** continuous integration installs the Debian 13 package on a fresh Debian 13 system whose only package source is the Debian 13 archive, and starts the client there. It installs and starts the packages for the other systems on those systems, and loads the web client in the two latest major releases of Firefox, Chrome, Edge and Safari, as the client tests do ([SDS-TEST.SUITES-02](TEST.SUITES.md)).
+**Invariants:** continuous integration installs the Debian 13 package on a fresh Debian 13 system whose only package source is the Debian 13 archive, and starts the client there; and the Ubuntu package likewise on Ubuntu 24.04. It installs and starts the packages for the other systems on those systems, with nothing installed beforehand, and loads the web client in the two latest major releases of Firefox, Chrome, Edge and Safari, as the client tests do ([SDS-TEST.SUITES-02](TEST.SUITES.md)).

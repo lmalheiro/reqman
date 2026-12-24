@@ -2,7 +2,7 @@
 title: Packages
 ---
 
-Two programs come out of the workspace. `reqman-editor` is the editor with its graph: a program with a small HTTP server, and a page that the browser shows. `reqman` holds the commands, and the server for agents. Both stand on one core library, which holds the model and every rule, and which reads no file, opens no connection and asks for no time ([SDS-ARCH.CRATES-02](../artifacts/SDS/ARCH.CRATES.md)). [The diagram of the packages](as-built.packages.md) has an arrow for each dependency between two crates, and the table below it lists the modules of each, with the designs that it serves most.
+Three programs come out of the workspace. `reqman-editor` is the editor with its graph: a program with a small HTTP server, and a page that the browser shows. `reqman-desktop` is the desktop client: the same server and page in one process, with the page in a window of its own ([FDS-ARCH.WINDOW-01](../artifacts/FDS/ARCH.WINDOW.md)). `reqman` holds the commands, and the server for agents. All stand on one core library, which holds the model and every rule, and which reads no file, opens no connection and asks for no time ([SDS-ARCH.CRATES-02](../artifacts/SDS/ARCH.CRATES.md)). [The diagram of the packages](as-built.packages.md) has an arrow for each dependency between two crates, and the table below it lists the modules of each, with the designs that it serves most.
 
 ```latex
 \begin{figure}[H]
@@ -20,6 +20,7 @@ Two programs come out of the workspace. `reqman-editor` is the editor with its g
     \umlpackage[minimum width=28mm, minimum height=14mm]{layout}{0, -12.6}{reqman-layout}{the positions\\of a graph}
     \umlpackage[minimum width=42mm, minimum height=14mm]{ui}{4.8, -12.6}{reqman-ui}{the page of the editor, in\\the browser}
     \umlpackage[minimum width=46mm, minimum height=14mm]{api}{11.6, -12.6}{reqman-api}{what the page and the program\\say to each other}
+    \umlpackage[minimum width=40mm, minimum height=14mm]{desktop}{9.6, -15.2}{reqman-desktop}{the program \texttt{reqman-desktop}:\\the editor in a window}
     \umluses{cli}{down=20mm}{mcp}{}
     \umluses{cli}{down=39mm}{ops}{}
     \umluses{cli}{down=70mm}{import}{}
@@ -40,6 +41,7 @@ Two programs come out of the workspace. `reqman-editor` is the editor with its g
     \umluses{ui}{left=7mm}{layout}{}
     \umluses{ui}{right=7mm}{api}{}
     \umluses{editor}{down=69mm}{ui}{is built with}
+    \umluses{desktop}{up=8mm}{editor}{}
   \end{tikzpicture}
   \end{adjustbox}
   \caption{Packages: the crates of the workspace.}
@@ -53,11 +55,12 @@ Two programs come out of the workspace. `reqman-editor` is the editor with its g
 | --- | --- | --- |
 | `reqman-core` | `model`, `ident`, `state`, `format`, `rules`, `check`, `marks`, `impact`, `edits`, `cite`, `records`, `diff`, `render`, `math` | The model, its files and its rules, and every computation over them, down to the HTML of a text and its formulas ([SDS-MODEL.CORE-02](../artifacts/SDS/MODEL.CORE.md), [SDS-CHECK.REGISTRY-02](../artifacts/SDS/CHECK.REGISTRY.md), [SDS-CHECK.DIAGNOSTIC-01](../artifacts/SDS/CHECK.DIAGNOSTIC.md), [FDS-IMPACT.MARKS-01](../artifacts/FDS/IMPACT.MARKS.md), [FDS-IMPACT.TRAVERSE-01](../artifacts/FDS/IMPACT.TRAVERSE.md), [FDS-VIEW.FORMULA-01](../artifacts/FDS/VIEW.FORMULA.md)). |
 | `reqman-import` | `latex`, `convert`, `label`, `source`, `arrange` | The LaTeX sources, read as data and edited in place ([FDS-INTEROP.READ-01](../artifacts/FDS/INTEROP.READ.md), [FDS-EDIT.INPLACE-03](../artifacts/FDS/EDIT.INPLACE.md), [FDS-EDIT.ARRANGE-01](../artifacts/FDS/EDIT.ARRANGE.md)). |
-| `reqman-editor` | `server`, `http`, `access`, `session`, `problems`, `text`, `drawing`, `overview`, `confine`, `pdf` | The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, and the PDF that it left ([FDS-EDIT.KEEP-01](../artifacts/FDS/EDIT.KEEP.md), [FDS-INTEROP.NOTICE-01](../artifacts/FDS/INTEROP.NOTICE.md), [FDS-VIEW.PICTURE-02](../artifacts/FDS/VIEW.PICTURE.md), [FDS-VIEW.DOWNLOAD-01](../artifacts/FDS/VIEW.DOWNLOAD.md), [FDS-VIEW.CHANGEBASE-01](../artifacts/FDS/VIEW.CHANGEBASE.md), [FDS-TENANT.ENTRY-02](../artifacts/FDS/TENANT.ENTRY.md)). |
-| `reqman-ui` | `index`, `route`, `places`, `marks`, `view`, `scene`, `starts`, `drawing`, `page` | The editor's page, compiled to WebAssembly ([SDS-VIEW.WORKSPACE-04](../artifacts/SDS/VIEW.WORKSPACE.md), [SDS-VIEW.SCENE-01](../artifacts/SDS/VIEW.SCENE.md), [FDS-VIEW.NAVIGATE-01](../artifacts/FDS/VIEW.NAVIGATE.md), [FDS-VIEW.RETURN-01](../artifacts/FDS/VIEW.RETURN.md), [FDS-VIEW.DOWNLOAD-01](../artifacts/FDS/VIEW.DOWNLOAD.md), [FDS-VIEW.CHANGEBASE-01](../artifacts/FDS/VIEW.CHANGEBASE.md), [FDS-EDIT.PREVIEW-01](../artifacts/FDS/EDIT.PREVIEW.md), [FDS-EDIT.PROPOSE-02](../artifacts/FDS/EDIT.PROPOSE.md), [FDS-EDIT.ARRANGE-01](../artifacts/FDS/EDIT.ARRANGE.md)). |
+| `reqman-editor` | `server`, `http`, `access`, `session`, `problems`, `text`, `drawing`, `overview`, `confine`, `pdf` | The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, and the PDF that it left ([FDS-EDIT.KEEP-01](../artifacts/FDS/EDIT.KEEP.md), [FDS-INTEROP.NOTICE-01](../artifacts/FDS/INTEROP.NOTICE.md), [FDS-VIEW.PICTURE-02](../artifacts/FDS/VIEW.PICTURE.md), [FDS-VIEW.DOWNLOAD-01](../artifacts/FDS/VIEW.DOWNLOAD.md), [FDS-VIEW.CHANGEBASE-01](../artifacts/FDS/VIEW.CHANGEBASE.md), [FDS-TENANT.ENTRY-02](../artifacts/FDS/TENANT.ENTRY.md), [FDS-ARCH.NOREPO-01](../artifacts/FDS/ARCH.NOREPO.md), [FDS-ARCH.PROGRAMS-01](../artifacts/FDS/ARCH.PROGRAMS.md)). |
+| `reqman-desktop` |  | The desktop client: the editor's server and page in one process, and the page in a window of its own ([FDS-ARCH.WINDOW-01](../artifacts/FDS/ARCH.WINDOW.md)). |
+| `reqman-ui` | `index`, `route`, `places`, `marks`, `view`, `scene`, `starts`, `drawing`, `page` | The editor's page, compiled to WebAssembly ([SDS-VIEW.WORKSPACE-04](../artifacts/SDS/VIEW.WORKSPACE.md), [SDS-VIEW.SCENE-01](../artifacts/SDS/VIEW.SCENE.md), [FDS-VIEW.NAVIGATE-01](../artifacts/FDS/VIEW.NAVIGATE.md), [FDS-VIEW.RETURN-01](../artifacts/FDS/VIEW.RETURN.md), [FDS-VIEW.DOWNLOAD-01](../artifacts/FDS/VIEW.DOWNLOAD.md), [FDS-VIEW.CHANGEBASE-01](../artifacts/FDS/VIEW.CHANGEBASE.md), [FDS-EDIT.PREVIEW-01](../artifacts/FDS/EDIT.PREVIEW.md), [FDS-EDIT.PROPOSE-02](../artifacts/FDS/EDIT.PROPOSE.md), [FDS-EDIT.ARRANGE-01](../artifacts/FDS/EDIT.ARRANGE.md), [FDS-ARCH.NOREPO-01](../artifacts/FDS/ARCH.NOREPO.md)). |
 | `reqman-api` |  | What the page and the program say to each other, as JSON. |
 | `reqman-layout` | `layered`, `pack`, `ring` | The positions of a graph's nodes and edges ([FDS-VIEW.DRAW-01](../artifacts/FDS/VIEW.DRAW.md)). |
-| `reqman-git` |  | The history of a repository, read with the program `git` ([FDS-INTEROP.MAINLINE-02](../artifacts/FDS/INTEROP.MAINLINE.md)). |
+| `reqman-git` | `programs` | The history of a repository, read with the program `git`, and where each program that reqman runs is found ([FDS-INTEROP.MAINLINE-02](../artifacts/FDS/INTEROP.MAINLINE.md), [FDS-ARCH.PROGRAMS-01](../artifacts/FDS/ARCH.PROGRAMS.md)). |
 | `reqman-code` |  | The scan of the code for citations ([FDS-CODE.SCAN-03](../artifacts/FDS/CODE.SCAN.md)). |
 | `reqman-ops` | `text` | What the commands and the agents' tools do with a working copy ([FDS-CHECK.CICHECK-02](../artifacts/FDS/CHECK.CICHECK.md)). |
 | `reqman-publish` |  | The specification as one HTML page, and its print as a PDF ([SDS-VIEW.DOCUMENT-03](../artifacts/SDS/VIEW.DOCUMENT.md)). |

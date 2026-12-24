@@ -273,6 +273,8 @@ svg.kind-line.serious path { stroke: var(--serious); }
 .pin[aria-current="true"] { border-color: var(--ink-3); background: var(--chosen); }
 .pin.gone .go .cut { text-decoration: line-through; color: var(--ink-3); }
 .alert { display: flex; align-items: baseline; gap: 8px; padding: 8px 14px; background: color-mix(in srgb, var(--critical) 12%, var(--surface)); border-bottom: 1px solid var(--line); }
+/* What the reader should know, and nothing has gone wrong. */
+.alert.note { align-items: center; background: color-mix(in srgb, var(--warning) 14%, var(--surface)); }
 #stopped { position: fixed; inset: 0 0 auto 0; z-index: 100; }
 
 .panes { flex: 1; min-height: 0; display: flex; }

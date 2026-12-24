@@ -31,6 +31,9 @@ specification of the tool that is to succeed it.
 - **The editor.** `reqman-editor`, also in `crates/`, edits the LaTeX
   sources of the specification in forms, beside a graph of its artifacts:
   see [Editing the specification](#editing-the-specification).
+  `reqman-desktop` shows the same editor in a window of its own, and the
+  packages in [`packaging/`](packaging/) install it with everything that it
+  runs: see [The desktop client](#the-desktop-client).
 
 ## Repository layout
 
@@ -46,9 +49,11 @@ specification of the tool that is to succeed it.
 | `docs/hlr-audit-2026-12-01.md` | An audit of the first draft's high-level requirements, since applied. |
 | `docs/bootstrap-audit-2026-12-04.md` | An audit of the bootstrap release's artifacts below its high-level requirements, since applied. |
 | `docs/bootstrap-implementation-2026-12-06.md` | An evaluation of the initial implementation against the bootstrap release. |
-| `crates/` | The Rust workspace of reqman: `reqman-core` (the model and its rules, without input or output), `reqman-import`, `reqman-git`, `reqman-code`, `reqman-publish`, `reqman-ops`, `reqman-mcp` and `reqman-cli` (the `reqman` program). The editor is `reqman-editor` (the program and its local server), `reqman-ui` (its page, in WebAssembly), `reqman-layout` (the layout of the graph) and `reqman-api` (what the page and the server exchange). |
+| `crates/` | The Rust workspace of reqman: `reqman-core` (the model and its rules, without input or output), `reqman-import`, `reqman-git`, `reqman-code`, `reqman-publish`, `reqman-ops`, `reqman-mcp` and `reqman-cli` (the `reqman` program). The editor is `reqman-editor` (the program and its local server), `reqman-ui` (its page, in WebAssembly), `reqman-layout` (the layout of the graph) and `reqman-api` (what the page and the server exchange). `reqman-desktop` is the desktop client, the editor in a window of its own. |
+| `packaging/` | The packages: `debian/build.sh` for Debian and Ubuntu, `windows/` for the installer of Windows, and `linux/reqman.desktop`, the menu entry. |
 | `spec/` | This specification converted to Markdown by `reqman import`, for the commands of `reqman`, which do not read LaTeX yet. |
 | `.github/workflows/reqman.yml` | Continuous integration: the tests, the core built for WebAssembly, and `reqman check`. |
+| `.github/workflows/release.yml` | The packages for Debian 13, Ubuntu 24.04 and Windows 11, built by hand or for a tag. |
 | `skills/` | Three agent skills for requirements: `req-writing`, `req-checking` and `reqman-context`. |
 | `CLAUDE.md` | Guidance for coding agents: the build pipeline and the rules that the tooling enforces. |
 
@@ -57,6 +62,8 @@ specification of the tool that is to succeed it.
 - TeX Live, with `latexmk`, `pdflatex` and `pgf-umlsd` (in `texlive-pictures`)
 - Graphviz (`dot`)
 - Python 3, with `jinja2`
+- For the desktop client on Linux, WebKitGTK's development files
+  (`libwebkit2gtk-4.1-dev`)
 
 ## Editing the specification
 
@@ -176,6 +183,48 @@ The server behind the page answers only this machine, and only a page that
 holds the key in the address that the program prints, unless you
 [share the editor](#sharing-the-editor).
 
+A specification outside a Git repository opens for reading alone: a notice
+above the list names the folder to run `git init` in, and the editor offers
+edits as soon as a repository holds the specification, without a restart.
+
+### The desktop client
+
+`reqman-desktop` is the same editor in a window of its own, and no browser
+runs for it. Name a specification's main file or a folder of its project, or
+start it without either and choose the main file in a dialog:
+
+```bash
+cargo run --release -p reqman-desktop -- docs/requirements-manager-tool.tex
+```
+
+On Linux, it builds with the development files of WebKitGTK
+(`sudo apt install libwebkit2gtk-4.1-dev` on Debian and Ubuntu), so that a
+plain `cargo build` leaves it out. A link to the web opens in your browser,
+and the PDF goes to your Downloads folder and opens there. What you have not
+saved stays in the window's own storage, from one start to the next.
+
+The packages install it with everything that it runs, and nothing else to
+install:
+
+- **Debian 13, and Ubuntu from 24.04**: `packaging/debian/build.sh` builds
+  `target/debian/reqman_VERSION_ARCH.deb`, with `reqman-desktop`, `reqman`,
+  `reqman-editor` and a menu entry. Git, TeX Live, Poppler, Python with
+  Jinja2 and Graphviz come from the system's archive as its dependencies:
+  `sudo apt install ./reqman_0.1.0_amd64.deb`.
+- **Windows 11**: an installer for the user alone, which carries Git, TeX
+  Live, Poppler, Python and Graphviz beside reqman's programs. It has not run
+  on Windows yet.
+
+The workflow [`release.yml`](.github/workflows/release.yml) builds the three
+when it is run by hand, or for a tag that starts with `v`.
+
+The checks of the model's rules need nothing more. The checks that need
+judgement, such as whether a requirement keeps to EARS in its sense as well as
+in its form, come from a coding agent that you run yourself: Claude Code,
+Codex, or a tool of their kind with an open-weight model such as DeepSeek,
+Kimi or Qwen. Any of them reaches the specification through `reqman mcp` or
+the commands.
+
 ### Opening another project's specification
 
 The editor opens any specification written with `reqman.sty`. Name a folder of
@@ -191,7 +240,7 @@ folder. If a project holds several specifications, it opens one and prints the
 main files of the others. To have two open at once, start it twice.
 
 - **Versions** are counted from the project's main branch in Git. In a folder
-  without Git, the editor works, but an edit makes no new version.
+  without Git, the editor shows the specification for reading alone.
 - **Rules** are reqman's defaults, unless the project sets others, as below.
   What a project breaches already does not keep you from saving.
 - **Layout**: what an edit adds follows the way that project's sources are

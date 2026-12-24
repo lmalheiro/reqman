@@ -10,6 +10,8 @@ title: Architecture and Deployment
 
 [HLR-ARCH.DEBIAN-01](../artifacts/HLR/ARCH.DEBIAN.md)
 
+[HLR-ARCH.STANDALONE-01](../artifacts/HLR/ARCH.STANDALONE.md)
+
 [HLR-ARCH.WEB-01](../artifacts/HLR/ARCH.WEB.md)
 
 [HLR-ARCH.PHONE-01](../artifacts/HLR/ARCH.PHONE.md)

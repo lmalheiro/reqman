@@ -12,12 +12,13 @@
 // IMP-TEST.RENAMEFLOW-01: satisfy TC-EDIT.RENAME-01 partial: steps 1, 2 and 5 to 7, on what the session answers and writes; step 3 is in route.rs of reqman-ui, and step 4 and the page itself have no automatic test yet
 // IMP-TEST.CHANGEBASEEDIT-01: satisfy TC-VIEW.CHANGEBASE-01 partial: steps 1, 2, 4 and 5, on what the session finds; step 3 with a local main line for the origin's, and the page's words are in marks.rs of reqman-ui
 // IMP-TEST.EXTERNALSEDIT-01: satisfy TC-INTEROP.EXTERNALS-01 partial: steps 1 to 4, on what the session answers and writes; the page itself has no automatic test yet
+// IMP-TEST.NOREPO-01: satisfy TC-ARCH.NOREPO-01 partial: steps 1 to 3, on what the session answers and writes; that the page offers no edit is in index.rs of reqman-ui
 
 mod common;
 
 use common::{DESIGNS, Fixture, NEEDS};
 use reqman_api::{self as api, Change, Field, PdfState, Place, Severity};
-use reqman_editor::session::Session;
+use reqman_editor::session::{NO_REPOSITORY, Session};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Edits an artifact and saves it.
@@ -1567,4 +1568,44 @@ fn references_to_figures_follow_them_without_a_new_version() {
     let checked = s.check(&draft).unwrap();
     assert!(checked.html.unwrap().contains(" data-at=\"0\">“Storing”</a>"));
     assert!(!checked.problems.iter().any(|p| p.message.contains("fig:new")), "{:?}", checked.problems);
+}
+
+#[test]
+fn outside_git_a_specification_is_for_reading_alone() {
+    let f = Fixture::bare();
+    // Its main file named, the specification's directory is that file's.
+    let mut s = Session::open(f.path(), Some(std::path::Path::new("doc/main.tex"))).unwrap();
+    let spec = s.spec();
+    assert_eq!((spec.read_only.as_deref(), spec.main.as_str()), (Some(NO_REPOSITORY), "main.tex"));
+    assert_eq!(spec.artifacts.len(), 4);
+    assert!(artifact(&spec, "NEED-STORE.KEEP").problems.iter().any(|p| p.rule == "coverage.unmet"));
+    assert!(spec.base.is_none());
+
+    // Each edit is refused before anything is written.
+    let doc = s.document("NEED-STORE.KEEP").unwrap();
+    let mut draft = doc.draft.clone();
+    draft.status = "accepted".into();
+    fn refused<T>(r: Result<T, api::Refusal>) -> String {
+        r.map(|_| ()).unwrap_err().message
+    }
+    assert_eq!(refused(s.check(&draft)), NO_REPOSITORY);
+    assert_eq!(refused(s.save(&api::Save { draft: draft.clone(), stamp: doc.stamp.clone() })), NO_REPOSITORY);
+    let delete = api::Delete { key: "NEED-STORE.KEEP".into(), stamp: doc.stamp.clone() };
+    assert_eq!(refused(s.delete(&delete)), NO_REPOSITORY);
+    let to = Place::In("needs.search".into());
+    assert_eq!(refused(s.arrange(&api::Move { key: "NEED-STORE.KEEP".into(), to })), NO_REPOSITORY);
+    assert_eq!(refused(s.step_back(false)), NO_REPOSITORY);
+    assert_eq!((f.read("doc/needs.tex"), f.read("doc/designs.tex")), (NEEDS.to_string(), DESIGNS.to_string()));
+
+    // A repository made around it, here above its directory, offers edits
+    // without a restart.
+    let revision = s.revision();
+    f.git(&["init", "-q", "-b", "main"]);
+    assert!(s.refresh());
+    assert!(s.revision() > revision);
+    let spec = s.spec();
+    assert_eq!((spec.read_only, spec.main.as_str()), (None, "doc/main.tex"));
+    let doc = s.document("NEED-STORE.KEEP").unwrap();
+    s.save(&api::Save { draft, stamp: doc.stamp }).unwrap_or_else(|e| panic!("{}", e.message));
+    assert!(f.read("doc/needs.tex").contains("{NEED-STORE.KEEP-01}[accepted]"));
 }

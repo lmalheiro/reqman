@@ -22,6 +22,8 @@ The base requirements below derive from the high-level requirements that expect 
 
 [REQ-INTEROP.SYNCDELAY-01](../artifacts/REQ/INTEROP.SYNCDELAY.md)
 
+[REQ-AGENT.ANYAGENT-01](../artifacts/REQ/AGENT.ANYAGENT.md)
+
 [REQ-ARCH.API-01](../artifacts/REQ/ARCH.API.md)
 
 [REQ-ARCH.STATELESS-01](../artifacts/REQ/ARCH.STATELESS.md)
@@ -57,5 +59,13 @@ The base requirements below derive from the high-level requirements that expect 
 [REQ-ARCH.SHELL-01](../artifacts/REQ/ARCH.SHELL.md)
 
 [REQ-ARCH.STABLE-01](../artifacts/REQ/ARCH.STABLE.md)
+
+[REQ-ARCH.ONEINSTALL-01](../artifacts/REQ/ARCH.ONEINSTALL.md)
+
+[REQ-ARCH.NOTHINGELSE-01](../artifacts/REQ/ARCH.NOTHINGELSE.md)
+
+[REQ-ARCH.GITREPO-01](../artifacts/REQ/ARCH.GITREPO.md)
+
+[REQ-ARCH.OWNWINDOW-01](../artifacts/REQ/ARCH.OWNWINDOW.md)
 
 [REQ-TENANT.REACH-01](../artifacts/REQ/TENANT.REACH.md)

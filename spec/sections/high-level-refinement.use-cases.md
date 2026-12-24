@@ -80,6 +80,8 @@ Each use case names its actors and goal, then gives a main flow, the alternative
 
 [UC-INTEROP.EXCHANGE-01](../artifacts/UC/INTEROP.EXCHANGE.md)
 
+[UC-ARCH.SETUP-01](../artifacts/UC/ARCH.SETUP.md)
+
 [UC-TENANT.ADMIN-01](../artifacts/UC/TENANT.ADMIN.md)
 
 [UC-TENANT.SHARE-01](../artifacts/UC/TENANT.SHARE.md)

@@ -6,6 +6,7 @@ relationships:
   deriveReqt:
   - HLR-ARCH.PLATFORMS-01
   - ADR-ARCH.CLIENTS-01
+  - HLR-ARCH.STANDALONE-01
 coverage:
   satisfy:
   - SDS

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=reqman
+GenericName=Requirements Editor
+Comment=Edit the requirements of a LaTeX specification beside their graph
+Exec=reqman-desktop %f
+Icon=reqman
+Terminal=false
+Categories=Development;Office;
+MimeType=text/x-tex;
+StartupWMClass=reqman-desktop
+Keywords=requirements;specification;LaTeX;SysML;

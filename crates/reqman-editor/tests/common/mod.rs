@@ -78,14 +78,20 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn new() -> Fixture {
+        let f = Fixture::bare();
+        f.git(&["init", "-q", "-b", "main"]);
+        f.git(&["add", "-A"]);
+        f.git(&["commit", "-q", "-m", "Start"]);
+        f
+    }
+
+    /// The same files, in no Git repository.
+    pub fn bare() -> Fixture {
         let f = Fixture { dir: tempfile::tempdir().unwrap() };
         f.write("doc/main.tex", MAIN);
         f.write("doc/needs.tex", NEEDS);
         f.write("doc/designs.tex", DESIGNS);
         f.write("src/lib.rs", "// IMPL-STORE-01: satisfy DES-STORE.FILE-01 the file\npub fn keep() {}\n");
-        f.git(&["init", "-q", "-b", "main"]);
-        f.git(&["add", "-A"]);
-        f.git(&["commit", "-q", "-m", "Start"]);
         f
     }
 

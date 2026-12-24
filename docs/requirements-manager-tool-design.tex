@@ -35,7 +35,9 @@ These designs give the parts of reqman and where they run: the crates of
 its code, the modules of its core library, an instance of the service and
 its interface, the clients, the two deployments and the builds for each
 platform. Two flows follow, which keep clients informed and long work
-running when an instance fails.
+running when an instance fails; then three that make reqman stand alone on a
+workstation: the programs that it runs, the desktop client's window, and a
+specification that lies outside a Git repository.
 
 \begin{requirement}{SDS-ARCH.CRATES-02}[draft][structuralRequirement]{Crates of reqman's workspace}
 reqman's code is one Cargo workspace. Its crates, and the direction of the
@@ -401,10 +403,12 @@ clones and of the specifications they depend on.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-ARCH.PLATFORMS-03}[draft][structuralRequirement]{Builds for each platform}
+\begin{requirement}{SDS-ARCH.PLATFORMS-04}[draft][structuralRequirement]{Builds for each platform}
 Continuous integration builds each release of reqman into the packages
 below, from one revision, with the stable compiler that the workspace names
-(\reqref{REQ-ARCH.STABLE-01}).
+(\reqref{REQ-ARCH.STABLE-01}). Each package of the desktop client installs it
+in a single step, with the reqman program and the programs that they run
+(\reqref{REQ-ARCH.ONEINSTALL-01}, \reqref{ADR-ARCH.INSTALL-01}).
 
 \textbf{Elements:}
 \begin{itemize}
@@ -414,17 +418,21 @@ below, from one revision, with the stable compiler that the workspace names
     24.04, for that release and later ones (\reqref{REQ-ARCH.OSLIST-01}).
     Each is built on the oldest release it serves, since a program linked
     with a newer C library does not run with an older one.
-  \item The Debian 13 package declares its dependencies by the names of
-    packages of the Debian 13 archive: the WebKitGTK web view, GTK and the
-    libraries they need, the TeX Live and Poppler packages with which reqman
-    publishes and draws (\reqref{ADR-VIEW.PUBLISH-03}), and nothing else
-    (\reqref{REQ-ARCH.DEBPKG-01}).
-  \item The packages for macOS and Windows hold no TeX installation, and the
-    client uses the one that it finds on the machine
-    (\reqref{FDS-VIEW.PICTURE-02}).
+  \item Each Debian package declares its dependencies by the names of
+    packages of its system's archive: the WebKitGTK web view, GTK and the
+    libraries they need, Git, the TeX Live packages of
+    \reqref{ADR-ARCH.INSTALL-01}, Poppler's utilities, Python 3 with Jinja2,
+    Graphviz, and the system's utilities that open a file or an address in
+    the application set for it, and nothing else
+    (\reqref{REQ-ARCH.DEBPKG-01}). It adds the client to the system's menu of
+    applications, as one that opens LaTeX files.
+  \item An installer for Windows 11 on x86-64, which installs for the user
+    who runs it, without an administrator's rights. It holds, beside reqman's
+    programs, the TeX Live tree, Poppler, Python, Graphviz and MinGit of
+    \reqref{ADR-ARCH.INSTALL-01}, uses the WebView2 that Windows 11 includes,
+    and adds the client to the Start menu.
   \item A disk image of the application for macOS 14 and later on Apple
-    silicon, and an installer for Windows 11 on x86-64, which uses the
-    WebView2 that Windows 11 includes.
+    silicon, which holds the same programs as the installer for Windows.
   \item The web client: the front end's WebAssembly, scripts and styles,
     which the service serves. When it starts, it checks for WebAssembly and
     WebGL2, and names what the browser lacks instead of failing without a
@@ -436,15 +444,18 @@ below, from one revision, with the stable compiler that the workspace names
 
 \textbf{Invariants:} continuous integration installs the Debian 13 package
 on a fresh Debian 13 system whose only package source is the Debian 13
-archive, and starts the client there. It installs and starts the packages
-for the other systems on those systems, and loads the web client in the two
-latest major releases of Firefox, Chrome, Edge and Safari, as the client
-tests do (\reqref{SDS-TEST.SUITES-02}).
+archive, and starts the client there; and the Ubuntu package likewise on
+Ubuntu 24.04. It installs and starts the packages for the other systems on
+those systems, with nothing installed beforehand, and loads the web client in
+the two latest major releases of Firefox, Chrome, Edge and Safari, as the
+client tests do (\reqref{SDS-TEST.SUITES-02}).
 
 \satisfy{REQ-ARCH.OSLIST-01}
 \satisfy{REQ-ARCH.DEBPKG-01}
 \satisfy{REQ-ARCH.BROWSERS-01}
 \satisfy{REQ-ARCH.STABLE-01}
+\satisfy{REQ-ARCH.ONEINSTALL-01}
+\satisfy{ADR-ARCH.INSTALL-01}
 \trace{SDS-ARCH.CLIENT-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -525,6 +536,125 @@ stopped runs again at its next start.
 \satisfy{REQ-ARCH.JOBS-01}
 \trace{SDS-ARCH.INSTANCE-01}
 \trace{SDS-MODEL.STORE-03}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-ARCH.PROGRAMS-01}[draft][functionalRequirement]{Programs from reqman's installation}
+Each time that reqman runs another program, it finds it, and starts it, so
+that its own installation's copy comes first (\reqref{ADR-ARCH.INSTALL-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Take the directories of programs of reqman's installation, which
+    lie beside reqman's executable: under its directory on Windows,
+    \texttt{tex/bin/windows}, \texttt{poppler/bin}, \texttt{python},
+    \texttt{graphviz/bin} and \texttt{git/cmd}; on Linux, the same under
+    \texttt{lib/reqman} beside the directory of the executable. Those that
+    exist are the installation's. A Debian package has none, since the
+    system's archive brings its programs.
+  \item Look for the program in those directories first, then in those that
+    the \texttt{PATH} of reqman's environment lists by an absolute path: by
+    its name, and on Windows by its name with \texttt{.exe}. Python is
+    \texttt{python} there, rather than \texttt{python3}.
+  \item Start it with the installation's directories before the others on
+    its own \texttt{PATH}, and without those given relative to the working
+    directory, so that what it starts in turn comes from the same
+    installation: \texttt{dot} for Python, and the helpers of TeX's library
+    for \texttt{pdflatex}.
+  \item For LaTeX, follow the specification's own directories with one that
+    holds the copies of \texttt{reqman.sty} and \texttt{reqman-uml.sty} that
+    reqman was built with. A specification that holds none of them still has
+    them, and one that holds its own has those.
+\end{enumerate}
+
+\textbf{Failures:} where neither the installation nor the system holds a
+program, as with a build of reqman's sources on a machine without it, reqman
+names the program and what needs it. Everything that needs no such program
+works.
+
+\textbf{Invariants:} reqman starts no program that a specification's
+repository holds. The macros of a specification run inside LaTeX alone, in
+its sandbox (\reqref{REQ-INTEROP.SANDBOX-01}).
+
+\satisfy{ADR-ARCH.INSTALL-01}
+\satisfy{REQ-ARCH.NOTHINGELSE-01}
+\trace{FDS-VIEW.PICTURE-02}
+\trace{FDS-VIEW.DOCDOMAIN-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-ARCH.WINDOW-01}[draft][functionalRequirement]{The desktop client's window}
+The desktop client opens a specification in a window of its own, whose web
+view shows the editor's page (\reqref{ADR-ARCH.CLIENTS-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item The user starts the desktop client from the system's menu of
+    applications, from a LaTeX file in the system's file manager, or from a
+    terminal with the path of a specification.
+  \item Without a path, a dialog of the system asks for the specification's
+    main file.
+  \item The client opens the specification, and serves the editor's page
+    for it from its own process, as the editor does on a workstation
+    (\reqref{FDS-TENANT.ENTRY-02}): on the loopback interface, with a key
+    drawn at random. The port follows from the main file's path, so that
+    the page's origin, and with it what the page keeps of unsaved edits and
+    pins (\reqref{ADR-EDIT.KEEP-01}), stays the same from one start to the
+    next. Where that port is taken, the system assigns one.
+  \item The client opens a window named after the specification, whose web
+    view, WebKitGTK on Linux and WebView2 on Windows, loads the page with the
+    key. The web view keeps its data in reqman's own directory of the user's
+    data.
+  \item A link to anything but the page opens in the system's application
+    for it, such as its web browser. The window stays as it was.
+  \item A file that the page saves, such as the PDF, goes to the user's
+    directory of downloads, and opens in the system's application for it.
+  \item Closing the window stops serving the page, and ends the client.
+\end{enumerate}
+
+\textbf{Failures:} where the specification cannot be opened, a dialog says
+why, and the client asks for another, or ends if the user chooses none.
+Where the system lacks the web view, the client names it before it ends.
+
+\textbf{Invariants:} the page is served on the loopback interface alone, and
+only with the key. No web browser runs for it
+(\reqref{REQ-ARCH.OWNWINDOW-01}).
+
+\satisfy{ADR-ARCH.CLIENTS-01}
+\satisfy{REQ-ARCH.OWNWINDOW-01}
+\trace{SDS-ARCH.CLIENT-01}
+\trace{FDS-TENANT.ENTRY-02}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-ARCH.NOREPO-01}[draft][functionalRequirement]{A specification outside Git}
+reqman finds the Git repository that holds a specification, and offers edits
+of the specification only where there is one (\reqref{REQ-ARCH.GITREPO-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item When it opens a specification, reqman looks for the Git repository
+    that holds the main file.
+  \item Without one, it tells each client that the specification is for
+    reading alone, and why. The client offers no edit, and shows above its
+    list that edits need a Git repository, with the directory to make one in.
+  \item reqman refuses each request for an edit of that specification, from
+    any client, with the same reason, before it writes anything.
+  \item Each time that it looks for changed files, reqman looks for a
+    repository in the specification's directory again. Once one holds the
+    main file, as after \texttt{git init} there, it offers edits, without a
+    restart.
+\end{enumerate}
+
+\textbf{Invariants:} reading, drawing, downloading and the checks of the
+files as they stand need no repository.
+
+\satisfy{REQ-ARCH.GITREPO-01}
+\satisfy{ADR-ARCH.STORAGE-03}
+\trace{FDS-VIEW.CHANGEBASE-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -3203,6 +3333,7 @@ reaches agents in the same three ways (\reqref{ADR-AGENT.PROTOCOL-01}).
 \end{itemize}
 
 \satisfy{ADR-AGENT.PROTOCOL-01}
+\satisfy{REQ-AGENT.ANYAGENT-01}
 \trace{SDS-ARCH.API-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}

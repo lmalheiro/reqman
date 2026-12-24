@@ -93,9 +93,10 @@ impl Index {
         }
     }
 
-    /// Whether its reader may edit it.
+    /// Whether its reader may edit it: their role lets them, and the
+    /// specification lies in a Git repository (FDS-ARCH.NOREPO-01).
     pub fn writes(&self) -> bool {
-        self.spec.user.as_ref().is_none_or(|u| u.writes)
+        self.spec.read_only.is_none() && self.spec.user.as_ref().is_none_or(|u| u.writes)
     }
 
     pub fn artifact(&self, i: usize) -> &Artifact {
@@ -557,6 +558,16 @@ pub(crate) mod tests {
             ix.spec.user = Some(User { writes, ..Default::default() });
             assert_eq!(ix.writes(), writes);
         }
+    }
+
+    // IMP-TEST.NOREPO-02: satisfy TC-ARCH.NOREPO-01 partial: step 1, the page offers no edit of a specification outside Git
+    #[test]
+    fn nobody_writes_a_specification_outside_git() {
+        let mut ix = sample();
+        ix.spec.read_only = Some("Edits need a Git repository.".into());
+        assert!(!ix.writes());
+        ix.spec.user = Some(User { writes: true, ..Default::default() });
+        assert!(!ix.writes());
     }
 
     #[test]

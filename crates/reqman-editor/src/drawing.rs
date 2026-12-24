@@ -8,11 +8,13 @@
 //! says which line of the source each text of the picture comes from.
 
 // IMP-EDITOR.DRAWING-01: satisfy FDS-VIEW.PICTURE-02 partial: the diagrams, for the editor's preview; formulas stand as their LaTeX
+// IMP-EDITOR.OWNSTY-01: satisfy FDS-ARCH.PROGRAMS-01 partial: step 4, the copies of reqman's LaTeX packages, after the specification's own
 
 use crate::confine::{self, Reach};
 use crate::overview::{self, Overview};
 use crate::problems::sentence;
 use reqman_api::{self as api, Drawing};
+use reqman_git::programs;
 use reqman_import::convert::{FLOATS, LOSS_ENVS, OVERVIEW, after_arguments, arguments_at};
 use reqman_import::latex;
 use sha2::{Digest, Sha256};
@@ -21,7 +23,7 @@ use std::ffi::OsString;
 use std::io::ErrorKind;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
@@ -57,6 +59,17 @@ const SOURCE: &str = "./source.tex";
 
 /// What LaTeX says when the preamble is behind it.
 const REACHED: &str = "reqman: the drawing begins";
+
+/// reqman's own LaTeX packages, as it was built with them, for a
+/// specification that holds none: under their names, and under `tools/`,
+/// where the predecessor's projects keep them.
+const PACKAGES: &[(&str, &str)] = &[
+    ("reqman.sty", include_str!("../../../docs/tools/reqman.sty")),
+    ("reqman-uml.sty", include_str!("../../../docs/tools/reqman-uml.sty")),
+];
+
+/// Where they are, in the directory where LaTeX works.
+const OWN: &str = "packages";
 
 /// What LaTeX needs of the document that a drawing belongs to.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -149,6 +162,13 @@ impl Default for Drawings {
 impl Drawings {
     pub fn new() -> Drawings {
         let bench = tempfile::Builder::new().prefix("reqman-editor-").tempdir();
+        let bench = bench.and_then(|b| {
+            for dir in [b.path().join(OWN), b.path().join(OWN).join("tools")] {
+                std::fs::create_dir_all(&dir)?;
+                PACKAGES.iter().try_for_each(|(name, text)| std::fs::write(dir.join(name), text))?;
+            }
+            Ok(b)
+        });
         let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
         Drawings {
             bench: bench.map_err(|e| format!("No directory for LaTeX to work in: {e}.")),
@@ -405,17 +425,22 @@ impl Drawings {
         let more = std::env::var_os("TEXINPUTS").unwrap_or_default();
         read.extend(std::env::split_paths(&more).filter(|p| p.is_absolute()));
         Reach {
-            programs: SYSTEM.iter().map(PathBuf::from).chain(installation()).collect(),
+            programs: SYSTEM
+                .iter()
+                .map(PathBuf::from)
+                .chain(installation())
+                .chain(programs::installed().to_vec())
+                .collect(),
             read,
             write: vec![dir.to_path_buf(), fonts, PathBuf::from("/dev/null")],
         }
     }
 
     fn work(&self, program: &str, args: &[&str], dir: &Path, document: &Document) -> Result<bool, Failure> {
-        let mut child = Command::new(program)
+        let mut child = programs::command(program)
             .args(args)
             .current_dir(dir)
-            .env("TEXINPUTS", inputs(document))
+            .env("TEXINPUTS", inputs(document, self.bench.as_ref().ok().map(|b| b.path().join(OWN))))
             .envs([("VARTEXFONTS", self.fonts().as_path()), ("TMPDIR", dir)])
             .env("MT_FEATURES", "varfonts")
             // Whole messages, which are cut at 79 characters otherwise.
@@ -510,7 +535,7 @@ fn installation() -> Vec<PathBuf> {
         return found.clone();
     }
     let ask = |args: &[&str]| {
-        let out = Command::new("kpsewhich").args(args).stdin(Stdio::null()).stderr(Stdio::null()).output();
+        let out = programs::command("kpsewhich").args(args).stdin(Stdio::null()).stderr(Stdio::null()).output();
         out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
     };
     // A machine without LaTeX may have it later.
@@ -518,8 +543,7 @@ fn installation() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> =
         std::env::split_paths(trees.trim()).map(|p| p.to_string_lossy().trim_start_matches('!').into()).collect();
     out.extend(ask(&["-all", "texmf.cnf"]).unwrap_or_default().lines().map(PathBuf::from));
-    let paths = std::env::var_os("PATH").unwrap_or_default();
-    let program = std::env::split_paths(&paths).find_map(|p| std::fs::canonicalize(p.join("pdflatex")).ok());
+    let program = programs::find("pdflatex").and_then(|p| std::fs::canonicalize(p).ok());
     out.extend(program.and_then(|p| Some(p.parent()?.to_path_buf())));
     // A tree around the user's whole home is none of LaTeX's.
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
@@ -552,13 +576,14 @@ fn visible(dir: &Path) -> Vec<PathBuf> {
 
 /// Where LaTeX looks for its files: beside the main file first, as it does
 /// when it builds the document, then in its own installation, and for what
-/// neither holds in the project's directories of packages.
-fn inputs(document: &Document) -> OsString {
+/// neither holds in the project's directories of packages, and last in
+/// reqman's own (`own`).
+fn inputs(document: &Document, own: Option<PathBuf>) -> OsString {
     let between = if cfg!(windows) { ";" } else { ":" };
     let mut out = document.directory.clone().into_os_string();
     out.push(between);
     out.push(std::env::var_os("TEXINPUTS").unwrap_or_default());
-    for dir in &document.packages {
+    for dir in document.packages.iter().chain(&own) {
         out.push(between);
         out.push(dir);
     }
@@ -590,7 +615,7 @@ fn fonts() -> &'static Fonts {
     static FONTS: OnceLock<Fonts> = OnceLock::new();
     static NONE: Fonts = Fonts { switch: String::new(), bare: false };
     let find = |file: &str| {
-        Command::new("kpsewhich").arg(file).stdin(Stdio::null()).stderr(Stdio::null()).output().map(|o| o.status)
+        programs::command("kpsewhich").arg(file).stdin(Stdio::null()).stderr(Stdio::null()).output().map(|o| o.status)
     };
     // A machine without LaTeX may have it later.
     if FONTS.get().is_none() && find("article.cls").is_err() {

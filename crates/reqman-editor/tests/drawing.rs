@@ -3,6 +3,7 @@
 
 // IMP-TEST.PICTURE-01: satisfy TC-VIEW.PICTURE-02 partial: steps 4 and 5 and the lines of step 3, on small documents; the limit of time and a service's accounts are left for later
 // IMP-TEST.PREVIEW-01: satisfy TC-EDIT.PREVIEW-01 partial: step 3 with a macro that nothing defines, and the lines of step 4; step 2 is in drawing.rs of reqman-ui, and step 6 in session.rs beside this file
+// IMP-TEST.OWNSTY-01: satisfy TC-ARCH.PROGRAMS-01 partial: step 4, on a small document
 
 mod common;
 
@@ -225,6 +226,19 @@ fn the_project_may_have_files_of_the_same_names() {
     document.preamble = format!("{PLAIN}\\newcommand{{\\word}}{{Alpha}}\n");
     document.directory = dir.path().join("elsewhere");
     assert_eq!(p, picture(Drawings::new().draw(&document, source)));
+}
+
+#[test]
+fn reqman_brings_its_packages_and_a_specification_may_hold_its_own() {
+    let Some((dir, document)) = document(&format!("{PLAIN}\\usepackage{{reqman}}\n")) else { return };
+    let plain = "\\begin{picture}(90,20)\\put(0,5){\\mbox{Alpha}}\\end{picture}";
+    // The specification holds no reqman.sty: reqman's copy serves.
+    let p = picture(Drawings::new().draw(&document, plain));
+    assert!(p.svg.contains("<svg"));
+    // Its own serves before reqman's.
+    std::fs::write(dir.path().join("reqman.sty"), "\\ProvidesPackage{reqman}\n\\newcommand{\\whose}{Ours}\n").unwrap();
+    let ours = "\\begin{picture}(90,20)\\put(0,5){\\mbox{\\whose}}\\end{picture}";
+    picture(Drawings::new().draw(&document, ours));
 }
 
 #[test]

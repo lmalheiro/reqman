@@ -755,6 +755,36 @@ pub fn TopBar() -> impl IntoView {
                     }
                 })
         }}
+        // IMP-UI.NOREPO-01: satisfy FDS-ARCH.NOREPO-01 partial: step 2, the notice above the list
+        {move || {
+            store
+                .index
+                .with(|ix| ix.spec.read_only.clone().map(|why| (why, ix.spec.root.clone())))
+                .map(|(why, root)| {
+                    let place = match root.as_str() {
+                        "" => {
+                            // A shared page is not told where the files lie.
+                            view! { "the directory of the main file" }
+                                .into_any()
+                        }
+                        root => view! { <code>{root}</code> }.into_any(),
+                    };
+                    view! {
+                        <div class="alert note" role="status">
+                            <Icon name="branch" />
+                            <span>
+                                <b>"For reading alone. "</b>
+                                {why}
+                                " To edit it, open it from a clone of its repository, or run "
+                                <code>"git init"</code>
+                                " in "
+                                {place}
+                                "."
+                            </span>
+                        </div>
+                    }
+                })
+        }}
     }
 }
 

@@ -18,4 +18,6 @@ These test cases verify what agents reach of reqman: its operations as tools and
 
 [TC-AGENT.RULES-01](../artifacts/TC/AGENT.RULES.md)
 
+[TC-AGENT.ANYAGENT-01](../artifacts/TC/AGENT.ANYAGENT.md)
+
 [TC-AGENT.IDENTITY-01](../artifacts/TC/AGENT.IDENTITY.md)

@@ -11,10 +11,10 @@ reviewer can check that none was dropped.
 
 \section{Items of the Brief}
 
-The sixteen rows before the last were added to the brief later: the goal on
-1 December 2026; on 4 December 2026, the specification as a module of its
+The seventeen rows before the last were added to the brief later: the goal
+on 1 December 2026; on 4 December 2026, the specification as a module of its
 source project, automated tests of reqman from its bootstrap release on, and
-test results for every project; and, as the stakeholder worked with reqman's
+test results for every project; as the stakeholder worked with reqman's
 editor, from 18 to 22 December 2026, what it must let its users do: edit and
 navigate with a graph, preview a diagram, see the parts of a breach, open the
 specification of another project, work from a phone over the internet,
@@ -22,8 +22,9 @@ return to what they read, put each artifact in its place, download the PDF,
 write a number such as $1.7 \times 10^{38}$ so that it reads as one, read
 each artifact's status and coverage on the graph, find no problem of
 citations in the files of a coding agent, and rename an artifact without the
-rename counting as a change. The last row lists the requirements this
-document adds beyond the brief.
+rename counting as a change; and on 24 December 2026, reqman as a stand-alone
+product. The last row lists the requirements this document adds beyond the
+brief.
 
 \begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}X}
 \hline
@@ -61,6 +62,7 @@ A way to write a number such as $1.7 \times 10^{38}$ in a requirement, so that i
 Cards on the graph whose indicators cover nothing else, the status before the indicators, and one indicator of whether all coverage is met or at least one obligation is not & \reqref{HLR-VIEW.STATUS-02} \\
 Problems of citations that leave out the files under \texttt{.claude} and its subdirectories & \reqref{HLR-CODE.CITATIONS-01}, \reqref{FRE-CODE.CITEFILES-03} \\
 A way to rename the identifiers of requirements, and renames that do not count as changes of the requirements & \reqref{HLR-EDIT.RENAME-01}, \reqref{FRE-MODEL.RENAMED-01} \\
+reqman as a stand-alone product: a single install; all the LaTeX of a specification processed and displayed with no other package to install, its LaTeX files being all it needs; editing in a Git repository; no web browser needed; versions for Debian 13, Ubuntu and Microsoft Windows. The checks of what is edited and of its adherence to EARS may rely on Claude Code, Codex or an equivalent tool, also with an open-weight model such as DeepSeek, Kimi or Qwen & \reqref{HLR-ARCH.STANDALONE-01}, \reqref{REQ-ARCH.ONEINSTALL-01}, \reqref{REQ-ARCH.NOTHINGELSE-01}, \reqref{REQ-ARCH.GITREPO-01}, \reqref{REQ-ARCH.OWNWINDOW-01}, \reqref{REQ-ARCH.OSLIST-01}, \reqref{REQ-AGENT.ANYAGENT-01} \\
 Added beyond the brief & \reqref{HLR-MODEL.VERSION-01}, \reqref{HLR-MODEL.HISTORY-01}, \reqref{HLR-MODEL.NARRATIVE-01}, \reqref{HLR-COLLAB.CHANGESET-01}, \reqref{HLR-COLLAB.REVIEW-01}, \reqref{HLR-INTEROP.VCS-01}, \reqref{HLR-VIEW.DOCUMENT-01} \\
 \hline
 \end{xltabular}

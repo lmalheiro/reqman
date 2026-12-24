@@ -93,7 +93,7 @@ impl Overview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
 
     #[test]
     fn arrows_keep_their_labels_beside_a_domain_that_stands_alone() {
@@ -108,7 +108,11 @@ mod tests {
         });
         let dir = tempfile::tempdir().unwrap();
         let program = Overview(given.to_string()).lay_out(dir.path()).unwrap();
-        let ran = Command::new("python3").args(["-B", program]).current_dir(dir.path()).stdout(Stdio::null()).status();
+        let ran = reqman_git::programs::command("python3")
+            .args(["-B", program])
+            .current_dir(dir.path())
+            .stdout(Stdio::null())
+            .status();
         let why = std::fs::read_to_string(dir.path().join(WHY)).unwrap_or_default();
         if ran.is_err() || why.ends_with("which is not on this machine.") {
             return eprintln!("Not checked: {why}");
@@ -161,7 +165,11 @@ mod tests {
         });
         let dir = tempfile::tempdir().unwrap();
         let program = Overview(given.to_string()).lay_out(dir.path()).unwrap();
-        let ran = Command::new("python3").args(["-B", program]).current_dir(dir.path()).stdout(Stdio::null()).status();
+        let ran = reqman_git::programs::command("python3")
+            .args(["-B", program])
+            .current_dir(dir.path())
+            .stdout(Stdio::null())
+            .status();
         let why = std::fs::read_to_string(dir.path().join(WHY)).unwrap_or_default();
         if ran.is_err() || why.ends_with("which is not on this machine.") {
             return eprintln!("Not checked: {why}");

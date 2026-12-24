@@ -1,0 +1,23 @@
+[package]
+name = "reqman-desktop"
+description = "reqman's desktop client: the editor of a specification in a window of its own."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+# What wry and tao ask for.
+rust-version = "1.92"
+
+[dependencies]
+clap = { workspace = true }
+dirs = "7"
+reqman-editor = { workspace = true }
+tao = "0.38"
+wry = "0.58"
+
+# The system's dialogs. On Linux they are GTK's, on the thread of the
+# window's own GTK: rfd would start GTK on a thread of its own.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+rfd = { version = "0.18", default-features = false }

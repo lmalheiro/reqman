@@ -135,6 +135,9 @@ fn open(args: &Open) -> Result<(), String> {
     let (start, main) = place(args.path.as_deref());
     let session = Session::open(start, main)?;
     println!("{}\n{}", session.title(), session.root().join(session.main()).display());
+    if let Some(why) = session.read_only() {
+        println!("\n{why} It is for reading alone: run `git init` in {} to edit it.", session.root().display());
+    }
     if !session.others().is_empty() {
         println!("\nThere are more specifications here. To open another, name its main file:");
         session.others().iter().for_each(|o| println!("{}", o.display()));

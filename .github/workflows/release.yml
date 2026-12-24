@@ -1,0 +1,115 @@
+# reqman's packages (SDS-ARCH.PLATFORMS-04, ADR-ARCH.INSTALL-01): one for
+# Debian 13 and one for Ubuntu 24.04, each built on its own system, and the
+# installer for Windows 11. The workflow runs by hand, or for a tag that
+# starts with v, and leaves the packages as the run's artifacts.
+
+# IMP-PACKAGE.RELEASE-01: satisfy SDS-ARCH.PLATFORMS-04 partial: the builds of the packages for Debian, Ubuntu and Windows; the disk image for macOS is not built
+name: release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  debian:
+    name: Debian 13
+    runs-on: ubuntu-24.04
+    container: debian:13
+    steps:
+      - name: Install what the build needs
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl dpkg-dev git libwebkit2gtk-4.1-dev pkg-config
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build the package
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          rustup toolchain install
+          packaging/debian/build.sh "$GITHUB_WORKSPACE/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reqman-debian-13
+          path: out/*.deb
+
+  ubuntu:
+    name: Ubuntu 24.04
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install what the build needs
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
+      - name: Build the package
+        run: packaging/debian/build.sh "$GITHUB_WORKSPACE/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reqman-ubuntu-24.04
+          path: out/*.deb
+
+  # Each package on a system with nothing else installed: one step, from the
+  # system's archive alone, brings every program and LaTeX package that
+  # reqman runs.
+  # IMP-PACKAGE.INSTALLTEST-01: satisfy TC-ARCH.STANDALONE-01 partial: step 1 on Debian 13 and Ubuntu 24.04, in bare containers, and that what reqman runs comes with the package; the steps with a window have no automatic test yet
+  # IMP-PACKAGE.RELEASETEST-01: satisfy TC-ARCH.PLATFORMS-02 partial: step 1, and of step 2 the install on a bare Debian 13 from its archive alone; the client's window, the PDF and the other steps have no automatic test yet
+  installs:
+    name: Installs on bare ${{ matrix.image }}
+    needs: [debian, ubuntu]
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      matrix:
+        include:
+          - image: debian:13
+            artifact: reqman-debian-13
+          - image: ubuntu:24.04
+            artifact: reqman-ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+      - name: Install the package, and nothing else
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y ./reqman_*.deb
+      - name: Find what reqman runs
+        run: |
+          for program in reqman reqman-desktop reqman-editor git pdflatex kpsewhich pdftocairo python3 dot xdg-open; do
+            command -v "$program"
+          done
+          python3 -c 'import jinja2'
+          for package in xltabular adjustbox enumitem tikz pdfpages caption float xcolor lmodern; do
+            kpsewhich "$package.sty"
+          done
+          reqman --version
+          reqman-desktop --help
+
+  windows:
+    name: Windows 11
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build reqman
+        run: cargo build --release --locked -p reqman-desktop -p reqman-cli -p reqman-editor
+      - name: Lay out the programs that reqman runs
+        shell: pwsh
+        run: packaging/windows/fetch.ps1 -Out target/windows/stage
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"$' | Select-Object -First 1).Matches[0].Groups[1].Value
+          Copy-Item target/release/reqman-desktop.exe, target/release/reqman.exe, target/release/reqman-editor.exe target/windows/stage
+          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress }
+          & $nsis "/DVERSION=$version" "/DSTAGE=$PWD\target\windows\stage" "/DOUTFILE=$PWD\target\windows\reqman-$version-windows-x86_64.exe" packaging\windows\reqman.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reqman-windows-11
+          path: target/windows/*.exe
