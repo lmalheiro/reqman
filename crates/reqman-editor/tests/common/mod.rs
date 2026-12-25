@@ -125,6 +125,19 @@ impl Fixture {
     }
 }
 
+/// Copies a directory with all that it holds, hidden files included.
+pub fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().map(Result::unwrap) {
+        let (path, copied) = (entry.path(), to.join(entry.file_name()));
+        if path.is_dir() {
+            copy(&path, &copied);
+        } else {
+            std::fs::copy(&path, copied).unwrap();
+        }
+    }
+}
+
 /// A server at work, which ends with the test.
 pub struct Running {
     pub server: Arc<Server>,

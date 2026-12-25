@@ -41,9 +41,10 @@ const WHOLE: Duration = Duration::from_secs(5 * 60);
 /// How long those at work have to end once the server stops.
 const GRACE: Duration = Duration::from_secs(1);
 
-/// Answers the requests that come to a port, until it is told to stop.
+/// Answers the requests that come to a port, until it is told to stop. The
+/// port is free again then.
 pub fn serve<A>(
-    port: &TcpListener,
+    port: TcpListener,
     stop: &Notify,
     answer: impl Fn(Request) -> A + Clone + Send + Sync + 'static,
 ) -> Result<(), String>
@@ -57,7 +58,11 @@ where
         .build()
         .map_err(wrong)?;
     let served = runtime.block_on(async {
-        let port = port.try_clone().and_then(tokio::net::TcpListener::from_std).map_err(wrong)?;
+        // One thread does all the waiting here, so nothing may hold it. That
+        // takes the listener itself: on Windows, a copy (`try_clone`) of one
+        // that does not block held it, and nobody was ever answered.
+        port.set_nonblocking(true).map_err(wrong)?;
+        let port = tokio::net::TcpListener::from_std(port).map_err(wrong)?;
         let room = Arc::new(Semaphore::new(CONNECTIONS as usize));
         loop {
             let next = async {

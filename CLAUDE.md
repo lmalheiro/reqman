@@ -214,6 +214,10 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   `release.yml`, whose steps also start a specification and build it with the installed programs.
   Its type descriptions keep the words before the colon that `infer_role` reads. A main file that
   declares no `\reqmantype` is refused, whether named or looked for (`declares_types`).
+- One thread does all the waiting of the server (`http::serve`), so nothing there may block. The
+  listener goes into it by value: on Windows a copy of it (`try_clone`) blocked, and the installed
+  editor answered nobody. Linux shows nothing of such a fault, so the job for Windows of
+  `release.yml` runs the tests there.
 - Every request passes `Server::admit` (`server.rs`), which settles from its head alone who sends it
   and whether they may. A new request of the page goes into `Call::parse`, with its permission in
   `Call::takes`. The page offers an edit only where `Index::writes` allows it, and every other second
@@ -380,9 +384,16 @@ tag `v*`, and installs the packages: the `.deb` in bare Debian and Ubuntu contai
 installer on GitHub's Windows Server 2025, where it runs each carried program with only Windows on
 the `PATH`. On each, `packaging/pictures.py` asks the installed editor for every picture of a new
 specification and of the help, as the page does: try a change to the drawings with it, on a running
-editor's address. Nothing has run on Windows 11 yet. Building the `.deb` here, give it a
-`CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in release. Windows builds from files that
-Git ends with `\r\n` there, so a text that a program takes in with `include_str!` may hold them.
+editor's address. The job for Windows runs reqman's tests as soon as it is built, and those that draw
+again with the installed programs. Nothing has run on Windows 11 yet. Building the `.deb` here, give
+it a `CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in release. Windows builds from files
+that Git ends with `\r\n` there, so a text that a program takes in with `include_str!` may hold them.
+
+From Linux, the tests can run as Windows programs: `cargo test --no-run --target
+x86_64-pc-windows-gnu` builds them, and Wine runs them, with the directories of `programs::CARRIED`
+from an unpacked installer (`7z x`) on `WINEPATH`. That shows faults in paths, programs and line ends
+without a run of the workflow, but Wine's sockets are Linux's. So a test names a file for TeX with
+`/`, starts no `cp` or `touch`, and compares no whole answer of the server, which tells the time.
 
 ## Build pipeline (spans reqman.sty, latexmkrc and reqman-report.py)
 

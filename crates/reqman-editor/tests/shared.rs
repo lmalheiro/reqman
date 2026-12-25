@@ -235,9 +235,10 @@ fn each_does_what_their_role_allows() {
     let pages = reader.spec().help.pages;
     for page in &pages {
         let what = format!("GET /api/help/{}", page.name);
-        let read: api::HelpPage = read(&reader.ask(&what, "").1);
-        assert_eq!((read.title.as_str(), read.html.is_empty()), (page.title.as_str(), false));
-        assert_eq!(author.ask(&what, "").1, reader.ask(&what, "").1);
+        let given = |b: &Browser| read::<api::HelpPage>(&b.ask(&what, "").1);
+        let (to_reader, to_author) = (given(&reader), given(&author));
+        assert_eq!((to_reader.title.as_str(), to_reader.html.is_empty()), (page.title.as_str(), false));
+        assert_eq!(to_author.html, to_reader.html);
     }
     assert_eq!(pages.len(), 6);
     assert_eq!(reader.ask("GET /api/help/nothing", "").0, 404);

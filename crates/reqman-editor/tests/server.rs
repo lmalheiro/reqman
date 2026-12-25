@@ -222,3 +222,19 @@ fn nobody_holds_it_up_or_brings_it_down() {
     assert_eq!(s.get("/api/revision").0, 200);
     assert_eq!(f.read("doc/needs.tex"), NEEDS);
 }
+
+// IMP-TEST.SAMEPORT-01: satisfy TC-EDIT.SWITCH-01 partial: of step 3, that a specification opened again has its earlier address, under which the web view keeps its unsaved edits
+#[test]
+fn a_server_that_ended_leaves_its_port() {
+    let f = Fixture::new();
+    let s = Own::new(&f);
+    let (server, host) = (s.running.server.clone(), s.host.clone());
+    assert_eq!(s.get("/api/revision").0, 200);
+    drop(s);
+    // Something holds the first server still, as a drawing at work does. The
+    // next one of the same specification takes its port all the same.
+    let next = Server::new(f.open(), host.rsplit_once(':').unwrap().1.parse().unwrap()).unwrap();
+    assert_eq!(next.local(), format!("http://{host}"));
+    assert_eq!(Running::start(next).ask("GET /", &[("Host", &host)], "").0, 200);
+    assert!(server.run().is_err());
+}

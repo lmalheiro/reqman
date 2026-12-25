@@ -77,7 +77,9 @@ const EASELS: usize = 8;
 const REFUSED: Duration = Duration::from_secs(60);
 
 pub struct Server {
-    port: TcpListener,
+    /// Where it listens, and the listener, until `run` takes that.
+    at: SocketAddr,
+    port: Mutex<Option<TcpListener>>,
     stop: Notify,
     door: Door,
     session: Mutex<Session>,
@@ -226,9 +228,15 @@ impl Server {
         Ok(Server::start(session, port, Door::Shared(access, diary), Drawings::for_others))
     }
 
-    fn start(session: Session, port: TcpListener, door: Door, drawings: fn() -> Drawings) -> Arc<Server> {
+    fn start(
+        session: Session,
+        (port, at): (TcpListener, SocketAddr),
+        door: Door,
+        drawings: fn() -> Drawings,
+    ) -> Arc<Server> {
         Arc::new(Server {
-            port,
+            at,
+            port: Mutex::new(Some(port)),
             stop: Notify::new(),
             door,
             session: Mutex::new(session),
@@ -241,8 +249,7 @@ impl Server {
 
     /// Where it listens.
     pub fn local(&self) -> String {
-        let port = self.port.local_addr().map(|a| a.port()).unwrap_or_default();
-        format!("http://127.0.0.1:{port}")
+        format!("http://{}", self.at)
     }
 
     /// The address to open.
@@ -253,8 +260,10 @@ impl Server {
         }
     }
 
-    /// Answers requests until `stop`.
+    /// Answers requests until `stop`, once.
     pub fn run(self: &Arc<Server>) -> Result<(), String> {
+        let port = self.port.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let port = port.ok_or("this server ran already")?;
         // LaTeX takes longest over its first drawing, so it starts now.
         let server = self.clone();
         let ahead = std::thread::spawn(move || {
@@ -264,7 +273,7 @@ impl Server {
             }
         });
         let server = self.clone();
-        let served = http::serve(&self.port, &self.stop, move |request| server.clone().answer(request));
+        let served = http::serve(port, &self.stop, move |request| server.clone().answer(request));
         let _ = ahead.join();
         self.drawings.clear();
         self.examples.clear();
@@ -474,10 +483,11 @@ impl Server {
     }
 }
 
-fn listen(port: u16) -> std::io::Result<TcpListener> {
+/// Listens on this machine alone, and says where.
+fn listen(port: u16) -> std::io::Result<(TcpListener, SocketAddr)> {
     let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))?;
-    listener.set_nonblocking(true)?;
-    Ok(listener)
+    let at = listener.local_addr()?;
+    Ok((listener, at))
 }
 
 /// What a request says under a name, or nothing.

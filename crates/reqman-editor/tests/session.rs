@@ -340,7 +340,7 @@ fn a_specification_opens_from_wherever_it_is_named() {
     // From a directory that holds its repository, and another specification.
     let above = tempfile::tempdir().unwrap();
     let repository = above.path().join("a");
-    assert!(std::process::Command::new("cp").arg("-r").arg(f.path()).arg(&repository).status().unwrap().success());
+    common::copy(f.path(), &repository);
     let other = above.path().join("b/deeper/main.tex");
     std::fs::create_dir_all(other.parent().unwrap()).unwrap();
     std::fs::write(&other, common::MAIN).unwrap();
@@ -1328,8 +1328,6 @@ fn changes_made_outside_are_noticed() {
     assert!(s.trouble().is_none());
 }
 
-/// Where no file may be added to a directory, none in it can be replaced.
-#[cfg(unix)]
 #[test]
 fn only_what_says_something_else_is_a_new_revision() {
     let f = Fixture::new();
@@ -1402,23 +1400,25 @@ fn a_pdf_tells_whether_it_is_as_new_as_the_files() {
     assert_eq!(s.now().pdf, None);
 }
 
+/// Where no file may be added to a directory, none in it can be replaced. On
+/// Windows, it is the file itself that must not be read-only.
 #[test]
 fn an_edit_of_two_files_is_written_whole_or_not_at_all() {
-    use std::os::unix::fs::PermissionsExt;
     let f = Fixture::new();
-    let allow = |mode: u32| {
-        std::fs::set_permissions(f.path().join("doc/parts"), std::fs::Permissions::from_mode(mode)).unwrap()
-    };
     f.write("doc/main.tex", &common::MAIN.replace("\\input{designs}", "\\input{parts/designs}"));
     f.write("doc/parts/designs.tex", DESIGNS);
-    allow(0o555);
-    let as_root = std::fs::write(f.path().join("doc/parts/any"), "").is_ok();
+    let place = f.path().join(if cfg!(windows) { "doc/parts/designs.tex" } else { "doc/parts" });
+    let open = std::fs::metadata(&place).unwrap().permissions();
+    let mut closed = open.clone();
+    closed.set_readonly(true);
+    std::fs::set_permissions(&place, closed).unwrap();
+    let as_root = cfg!(unix) && std::fs::write(f.path().join("doc/parts/any"), "").is_ok();
     let mut s = f.open();
     let doc = s.document("NEED-STORE.KEEP").unwrap();
     let mut draft = doc.draft;
     draft.title = api::Words::plain("Keep every thing");
     let saved = s.save(&api::Save { draft: draft.clone(), stamp: doc.stamp.clone() });
-    allow(0o755);
+    std::fs::set_permissions(&place, open).unwrap();
     if as_root {
         return eprintln!("Not checked: this user may write everywhere.");
     }

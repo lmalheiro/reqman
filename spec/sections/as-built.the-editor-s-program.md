@@ -2,7 +2,7 @@
 title: The Editor's Program
 ---
 
-**The server.** [`Server`](as-built.the-editor-s-program.md) holds one `Session`, behind a lock, the `Drawings` of its texts, and the `Examples` of the help, which are drawn apart from them. Its `Door` says how it knows who asks: by the key in the address, or, when the editor is shared, by an `Access`, with a `Diary` that tells the user who came in and what was refused. A request becomes an `Errand` only once its sender may have what it asks for.
+**The server.** [`Server`](as-built.the-editor-s-program.md) holds one `Session`, behind a lock, the `Drawings` of its texts, and the `Examples` of the help, which are drawn apart from them. Its `Door` says how it knows who asks: by the key in the address, or, when the editor is shared, by an `Access`, with a `Diary` that tells the user who came in and what was refused. A request becomes an `Errand` only once its sender may have what it asks for. When the server runs, its listener goes to `serve()`, which gives the port back at the end, so that the next server of the same specification finds it free.
 
 ```latex
 \begin{figure}[H]
@@ -14,7 +14,8 @@ title: The Editor's Program
       \+ pass\_over(body, within) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{server}{http.south west}{struct}{editor::server}{Server}
-      \- port: TcpListener \\
+      \- at: SocketAddr \\
+      \- port: Mutex<Option<TcpListener>> \\
       \- stop: Notify \\
       \- examples: Examples \\
       \- easels: Semaphore \\

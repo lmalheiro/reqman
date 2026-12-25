@@ -271,7 +271,7 @@ impl Config {
     fn read(root: &Path, main: &str) -> Result<Config, String> {
         let documents = documents(root, main);
         let (file, converted) = Config::find(root);
-        let wrong = |e: String| format!("{}: {e}", file.strip_prefix(root).unwrap_or(&file).display());
+        let wrong = |e: String| format!("{}: {e}", named(&file, root));
         let text = match std::fs::read_to_string(&file) {
             Ok(text) => Some(text),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
@@ -356,8 +356,8 @@ fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
         }
         if path.is_dir() {
             walk(&path, root, out);
-        } else if let Ok(p) = path.strip_prefix(root) {
-            out.push(p.to_string_lossy().replace('\\', "/"));
+        } else if let Some(name) = under(&path, root) {
+            out.push(name);
         }
     }
 }
@@ -402,6 +402,17 @@ fn real(p: &Path) -> Result<PathBuf, String> {
 /// `D:\spec\docs/main.tex`.
 fn native(path: &str) -> PathBuf {
     Path::new(path).components().collect()
+}
+
+/// The other way round: a path under the root, as Git writes it. So does
+/// every message name a file, on each system.
+fn under(path: &Path, root: &Path) -> Option<String> {
+    Some(path.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/"))
+}
+
+/// A file as a message names it, which may lie elsewhere.
+fn named(file: &Path, root: &Path) -> String {
+    under(file, root).unwrap_or_else(|| file.display().to_string())
 }
 
 /// The repository that holds `dir`, with the real path of its root.
@@ -459,11 +470,7 @@ impl Site {
         // A directory may hold several repositories. Only the specification's
         // own knows its earlier versions.
         let (root, repo) = main.parent().and_then(repo_of).map_or((around, None), |(root, r)| (root, Some(r)));
-        let main = main
-            .strip_prefix(&root)
-            .map_err(|_| format!("{} is not under {}", main.display(), root.display()))?
-            .to_string_lossy()
-            .replace('\\', "/");
+        let main = under(&main, &root).ok_or_else(|| format!("{} is not under {}", main.display(), root.display()))?;
         Ok(Site { root, repo, main, others })
     }
 }
@@ -570,7 +577,7 @@ impl Session {
         }
         let found = Repo::discover(dir).ok().and_then(|repo| {
             let root = dunce::canonicalize(&repo.root).ok()?;
-            let main = main.strip_prefix(&root).ok()?.to_string_lossy().replace('\\', "/");
+            let main = under(&main, &root)?;
             Some((root, repo, main))
         });
         if found.is_none() {
@@ -658,7 +665,7 @@ impl Session {
     /// The types to which the project file gives a role, and which the main
     /// file does not declare.
     fn strangers(&self, state: &State) -> Vec<Diagnostic> {
-        let file = self.config.file.strip_prefix(&self.root).unwrap_or(&self.config.file).display().to_string();
+        let file = named(&self.config.file, &self.root);
         let unknown = self.config.roles.keys().filter(|prefix| !state.project.declares(prefix));
         unknown
             .filter_map(|prefix| {

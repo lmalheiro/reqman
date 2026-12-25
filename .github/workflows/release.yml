@@ -139,6 +139,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build reqman
         run: cargo build --release --locked -p reqman-desktop -p reqman-cli -p reqman-editor
+      # The workflow reqman tests it on Ubuntu alone, and sockets, paths, line
+      # ends and programs are the system's own. A server that answers nobody
+      # keeps its test waiting, so the step has an end.
+      - name: Test it, on Windows
+        timeout-minutes: 15
+        run: cargo test --release --locked --workspace
       - name: Lay out the programs that reqman runs
         shell: pwsh
         run: packaging/windows/fetch.ps1 -Out target/windows/stage
@@ -221,9 +227,20 @@ jobs:
           Invoke-Installed 'poppler\bin\pdftocairo.exe' '-svg', 'check.pdf', 'check.svg'
           Pop-Location
           if ((Get-Item (Join-Path $drawing 'check.svg')).Length -eq 0) { throw 'pdftocairo made an empty drawing' }
+      # Without LaTeX, the tests that draw have checked nothing yet.
+      - name: Test the drawings with the installed programs
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\reqman'
+          foreach ($programs in 'graphviz\bin', 'python', 'poppler\bin', 'tex\bin\windows') {
+            $env:PATH = "$(Join-Path $dir $programs);$env:PATH"
+          }
+          cargo test --release --locked -p reqman-editor
       # IMP-PACKAGE.NEWSPECWIN-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on Windows Server 2025 with the Git and the TeX Live that the installer carries
       # IMP-PACKAGE.SAMPLEWIN-01: satisfy TC-EDIT.SAMPLE-01 partial: of step 4 the build with pdflatex, on Windows Server 2025, with the report made by the installer's own Python and Graphviz; the installer carries no latexmk
       - name: Start a specification, and build it
+        timeout-minutes: 15
         shell: pwsh
         run: |
           $dir = Join-Path $env:LOCALAPPDATA 'Programs\reqman'
