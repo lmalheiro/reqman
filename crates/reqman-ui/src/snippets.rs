@@ -108,10 +108,6 @@ impl Snippet {
     pub fn insert(self, around: Option<&Around>) -> Option<Inserted> {
         let of = around.and_then(|a| parts(&a.id));
         let label = of.as_ref().map_or_else(|| "new".to_string(), |(_, label)| label.clone());
-        let filled = |text: &str, select: &str| Inserted {
-            text: text.trim_end().replace("@LABEL@", &label),
-            select: select.to_string(),
-        };
         Some(match self {
             Snippet::Local => {
                 of?;
@@ -124,11 +120,19 @@ impl Snippet {
                 let caption = format!("The artifacts of {domain}");
                 Inserted { text: format!("\\reqdomaindiagram{{{domain}}}{{{caption}}}"), select: caption }
             }
-            Snippet::Class => filled(CLASS, "Notebook"),
-            Snippet::Package => filled(PACKAGE, "what the writer sees"),
-            Snippet::Sequence => filled(SEQUENCE, "Writer"),
+            Snippet::Class => filled(CLASS, &label, "Notebook"),
+            Snippet::Package => filled(PACKAGE, &label, "what the writer sees"),
+            Snippet::Sequence => filled(SEQUENCE, &label, "Writer"),
         })
     }
+}
+
+/// A template with its label. Built on Windows, the program took it in as Git
+/// wrote it there; its lines end in `\n` alone here, since the place of
+/// `select` counts every character.
+fn filled(template: &str, label: &str, select: &str) -> Inserted {
+    let text = template.trim_end().replace("\r\n", "\n").replace("@LABEL@", label);
+    Inserted { text, select: select.to_string() }
 }
 
 /// The domain of an identifier, and the label that its diagrams start with.
@@ -179,7 +183,7 @@ mod tests {
     fn each_has_what_it_should_and_selects_what_it_holds() {
         for snippet in Snippet::ALL {
             let i = snippet.insert(Some(&own())).unwrap();
-            assert!(i.text.contains(&i.select) && !i.text.contains('@') && !i.text.ends_with('\n'), "{i:?}");
+            assert!(i.text.contains(&i.select) && !i.text.contains(['@', '\r']) && !i.text.ends_with('\n'), "{i:?}");
         }
         let text = |s: Snippet| s.insert(Some(&own())).unwrap().text;
         let count = |s: Snippet, what: &str| text(s).matches(what).count();
@@ -192,6 +196,13 @@ mod tests {
         for call in ["\\begin{call}", "\\begin{callself}", "\\mess"] {
             assert!(text(Snippet::Sequence).contains(call), "{call}");
         }
+    }
+
+    #[test]
+    fn a_template_loses_the_line_ends_of_windows() {
+        let text = |end: &str| filled(&["A", "  @LABEL@", "", "B", ""].join(end), "des-x", "B").text;
+        assert_eq!(text("\n"), "A\n  des-x\n\nB");
+        assert_eq!(text("\r\n"), text("\n"));
     }
 
     #[test]

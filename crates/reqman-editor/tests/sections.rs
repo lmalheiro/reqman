@@ -187,6 +187,8 @@ fn what_would_break_the_document_is_refused_where_it_stands() {
         ("One {brace.", "{"),
         ("\\begin{itemize}\n\\item One", "\\begin"),
         ("The end.\n\\end{document}", "\\end"),
+        // What the check passes over counts too, as the form shows it.
+        ("\n \nOne {brace.", "{"),
     ] {
         let checked = check(&s, &doc, body);
         let error = checked.problems.iter().find(|p| p.severity == Severity::Error).unwrap_or_else(|| panic!("{body}"));

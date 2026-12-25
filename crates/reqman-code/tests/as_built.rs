@@ -135,7 +135,9 @@ fn root() -> PathBuf {
 }
 
 fn read(path: &Path) -> String {
-    std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    // As Git writes them, whatever it did on Windows.
+    text.replace("\r\n", "\n")
 }
 
 /// The names of the crates, without `reqman-`.

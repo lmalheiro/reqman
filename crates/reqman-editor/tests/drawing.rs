@@ -313,7 +313,7 @@ fn a_local_diagram_shows_its_artifacts_or_what_lies_around_them() {
     if document(PLAIN).is_none() {
         return;
     }
-    let now = include_str!("../../../docs/tools/reqman.sty");
+    let now = &include_str!("../../../docs/tools/reqman.sty").replace("\r\n", "\n");
     // Until 0.2.0, the macro set figures alone.
     let from = now.find("  \\ifreqmanfloats\n    \\reqman@partsfigure{max width=#2}").unwrap();
     let to = from + now[from..].find("  \\fi\n").unwrap() + "  \\fi\n".len();

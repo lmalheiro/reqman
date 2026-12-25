@@ -996,9 +996,21 @@ impl Session {
     /// What a draft would do, were it saved now.
     pub fn check(&self, draft: &api::Draft) -> Answer<api::Checked> {
         self.writable()?;
-        if let Some(at) = &draft.within {
-            return self.check_own(draft, at);
+        let mut checked = match &draft.within {
+            Some(at) => self.check_own(draft, at)?,
+            None => self.check_artifact(draft)?,
+        };
+        // The checks read the body without the blanks around it, and the form
+        // shows it with them.
+        let blanks = &draft.body[..draft.body.len() - draft.body.trim_start().len()];
+        let by = blanks.encode_utf16().count();
+        for p in checked.problems.iter_mut().filter(|p| p.field == api::Field::Body) {
+            p.span = p.span.map(|(from, to)| (from + by, to + by));
         }
+        Ok(checked)
+    }
+
+    fn check_artifact(&self, draft: &api::Draft) -> Answer<api::Checked> {
         let key = draft.key.as_deref().map(parse_key).transpose()?;
         let old = match &key {
             Some(k) => {

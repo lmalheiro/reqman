@@ -23,12 +23,14 @@ fn docs() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs")
 }
 
+/// The files as the editor holds them, whatever line ends Git gave them.
 fn sources() -> Vec<(String, String)> {
+    let read = |p: &Path| source::unified(std::fs::read_to_string(p).unwrap());
     let mut out: Vec<(String, String)> = std::fs::read_dir(docs())
         .expect("docs/")
         .map(|e| e.expect("an entry").path())
         .filter(|p| p.extension().is_some_and(|x| x == "tex"))
-        .map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&p).unwrap()))
+        .map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), read(&p)))
         .collect();
     out.sort();
     out

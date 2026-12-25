@@ -633,6 +633,13 @@ fn problems_lie_at_the_field_or_the_passage_they_concern() {
     let new: Vec<&str> = checked.problems.iter().filter(|p| !p.new).map(|p| p.rule.as_str()).collect();
     assert_eq!(new, ["coverage.unmet"], "only the obligation that was there before");
     assert!(checked.saves());
+
+    // The form shows the blanks before the text too, and counts them.
+    let passages = |body: String| -> Vec<String> {
+        let checked = s.check(&api::Draft { body: body.clone(), ..draft.clone() }).unwrap();
+        checked.problems.iter().filter_map(|p| p.span).map(|(a, b)| body[a..b].to_string()).collect()
+    };
+    assert_eq!(passages(format!("\n \n{}", draft.body)), passages(draft.body.clone()));
 }
 
 #[test]
