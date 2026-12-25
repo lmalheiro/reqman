@@ -237,7 +237,9 @@ install:
   Live, Poppler, Python and Graphviz beside reqman's programs. It carries what
   the editor draws diagrams with, but not `latexmk`: to build the PDF there,
   install TeX Live. The workflow installs it on Windows Server 2025; it has not
-  run on Windows 11 yet.
+  run on Windows 11 yet. The macros of a specification run while LaTeX draws its
+  diagrams. Linux holds them to the files of that specification, and Windows
+  does not yet: open there only what comes from people whom you trust.
 
 The workflow [`release.yml`](.github/workflows/release.yml) builds the three
 when it is run by hand, or for a tag that starts with `v`, and installs each

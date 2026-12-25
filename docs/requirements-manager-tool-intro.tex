@@ -362,6 +362,14 @@ earlier questions are recorded in
     the document of a specification with a distribution of their own. The
     packages for Debian and Ubuntu recommend \texttt{latexmk}, which their
     systems then install with them (\reqref{SDS-ARCH.PLATFORMS-05}).
+  \item What must keep the LaTeX of a specification from the files of the user
+    who opens it on Windows (\reqref{REQ-INTEROP.SANDBOX-01})? On Linux, the
+    kernel does. On Windows, a setting of LaTeX's own did so in part until TeX
+    Live 2026 gave it up, and the macros of a specification can now read any
+    file of the user's. reqman could ask before it draws a specification that
+    its user did not start, or hold LaTeX by the means of Windows, which takes
+    more work. For now it draws without asking, and its help advises to open
+    there only what comes from people whom the user trusts.
   \item Do the shortcuts of \reqref{FRE-EDIT.INSERTDIAGRAM-01} insert what
     they should? For now the local diagram is that of the artifact being
     edited, the diagram of a domain that of its domain, and each insertion

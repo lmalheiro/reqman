@@ -9,7 +9,9 @@ mod common;
 
 use common::{Fixture, NEEDS};
 use reqman_api::{Drawing, Link, Picture, Save};
+use reqman_editor::confine::{self, Reach};
 use reqman_editor::drawing::{Document, Drawings};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The document that the drawings belong to, or none if this machine cannot
@@ -33,6 +35,17 @@ fn picture(drawing: Drawing) -> Picture {
         Drawing::Picture(p) => p,
         other => panic!("{other:?}"),
     }
+}
+
+/// Whether this system can hold LaTeX to the files that it is given.
+fn confined() -> Result<(), String> {
+    confine::within(&Reach { programs: vec!["/".into()], ..Default::default() }, || ())
+}
+
+/// A file by its whole path, as TeX reads one: a backslash begins a macro
+/// there, and so does the tilde of a short name on Windows.
+fn whole(dir: &Path, file: &str) -> String {
+    dunce::canonicalize(dir).unwrap().join(file).display().to_string().replace('\\', "/")
 }
 
 const PLAIN: &str = "\\documentclass{article}\n";
@@ -115,10 +128,10 @@ fn text_with_accents_is_drawn_in_outlines() {
 fn nothing_runs_other_programs_or_stays_behind() {
     let Some((dir, document)) = document(PLAIN) else { return };
     let drawings = Drawings::new();
-    let made = dir.path().join("made");
-    let source = format!("\\begin{{picture}}(9,9)\\immediate\\write18{{touch {}}}\\end{{picture}}", made.display());
+    let made = whole(dir.path(), "made");
+    let source = format!("\\begin{{picture}}(9,9)\\immediate\\write18{{echo x>\"{made}\"}}\\end{{picture}}");
     picture(drawings.draw(&document, &source));
-    assert!(!made.exists());
+    assert!(!Path::new(&made).exists());
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     // Without an end LaTeX would go on for ever.
     drawings.stop();
@@ -141,30 +154,35 @@ fn a_drawing_reads_and_writes_only_where_it_may() {
     let alone = picture(drawings.draw(&document, &source("")));
     let both = picture(drawings.draw(&document, &source("\\input{parts/word}")));
     assert!(both.parts[0].width > 1.5 * alone.parts[0].width, "{:?} {:?}", alone.parts, both.parts);
-    // Not above it, by whatever way, and not by an absolute path.
-    let secret = dir.path().join("secret").display().to_string();
-    for file in ["../secret", "parts/../../secret", &secret] {
+    // Not above it, by whatever way, and not by an absolute path. The system
+    // sees to that where it can. LaTeX's own setting did too, until TeX Live
+    // 2026 gave it up: with that one, nothing does on Windows.
+    let own = Command::new("kpsewhich").env("openin_any", "p").arg("-safe-in-name=../secret").status();
+    let held = confined().is_ok() || own.is_ok_and(|s| !s.success());
+    if !held {
+        eprintln!("Not checked: here, a drawing may read any file of its user's.");
+    }
+    let secret = whole(dir.path(), "secret");
+    for file in ["../secret", "parts/../../secret", &secret].into_iter().filter(|_| held) {
         let drawing = drawings.draw(&document, &source(&format!("\\input{{{file}}}")));
         assert!(matches!(&drawing, Drawing::Stopped { message, .. } if message.contains("not found")), "{drawing:?}");
         let asked = format!("\\newread\\r\\openin\\r={file} \\ifeof\\r\\else Beta\\fi");
         assert_eq!(picture(drawings.draw(&document, &source(&asked))).parts, alone.parts, "{file}");
     }
-    let made = dir.path().join("made.txt");
-    for file in ["../made.txt", made.to_str().unwrap()] {
+    let made = whole(dir.path(), "made.txt");
+    for file in ["../made.txt", "parts/../../made.txt", &made] {
         let writes = format!("\\newwrite\\w\\immediate\\openout\\w={file} \\immediate\\write\\w{{x}}");
         let drawing = drawings.draw(&document, &source(&writes));
         assert!(matches!(drawing, Drawing::Stopped { .. }), "{drawing:?}");
-        assert!(!made.exists());
+        assert!(!Path::new(&made).exists());
     }
 }
 
 #[test]
 #[cfg(target_os = "linux")]
 fn the_system_closes_the_ways_that_latex_leaves_open() {
-    use reqman_editor::confine::{self, Reach};
     let Some((dir, mut document)) = document(PLAIN) else { return };
-    let everything = Reach { programs: vec!["/".into()], ..Default::default() };
-    if let Err(why) = confine::within(&everything, || ()) {
+    if let Err(why) = confined() {
         return eprintln!("Not checked: {why}.");
     }
     document.directory = dir.path().join("doc");
@@ -210,7 +228,8 @@ fn a_font_without_outlines_is_made_on_the_way() {
     // At a size that nobody has it in. LaTeX runs other programs to make it,
     // and would keep it in the user's home.
     let source = "\\begin{picture}(90,40)\\font\\x=ecrm1000 at 23.7pt \\put(0,5){\\mbox{\\x Alpha}}\\end{picture}";
-    let p = picture(Drawings::for_others().draw(&document, source));
+    let drawings = if confined().is_ok() { Drawings::for_others() } else { Drawings::new() };
+    let p = picture(drawings.draw(&document, source));
     assert_eq!(p.svg.contains("<image"), !has("sfrm1000.pfb"));
 }
 

@@ -460,9 +460,11 @@ impl Drawings {
             .env("MT_FEATURES", "varfonts")
             // Whole messages, which are cut at 79 characters otherwise.
             .envs([("max_print_line", "10000"), ("error_line", "254"), ("half_error_line", "238")])
-            // Whoever opens a specification has not read its macros. They may
-            // name files under the directories that `inputs` lists, and none
-            // by an absolute path or above those.
+            // Whoever opens a specification has not read its macros. They
+            // write in this directory alone, and read no file by an absolute
+            // path or above the directories that `inputs` lists. TeX Live
+            // 2026 gave up the setting for what they read: with that one,
+            // the system alone holds them to it (`confine`).
             .envs([("openin_any", "p"), ("openout_any", "p")])
             .stdin(Stdio::null())
             .stdout(Stdio::null())

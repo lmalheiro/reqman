@@ -1,13 +1,14 @@
 //! Holds a program to the files that it needs, with the system's help.
 //!
 //! The LaTeX of a specification is a program of whoever wrote it. LaTeX's own
-//! settings keep it from the usual ways to other files, and leave some open:
-//! pdfTeX's `\pdfobj file` puts any file of the machine into the PDF, and so
-//! into the picture made of that. Where the system can, it therefore closes
-//! everything else to the program. On Linux that is Landlock, from version
-//! 5.13 on. It binds one thread, and what that thread starts.
+//! settings keep it from writing elsewhere, and leave ways to read any file of
+//! the machine: pdfTeX's `\pdfobj file` puts one into the PDF, and so into the
+//! picture made of that, and since TeX Live 2026 even `\input` takes one. Where
+//! the system can, it therefore closes everything else to the program. On
+//! Linux that is Landlock, from version 5.13 on. It binds one thread, and what
+//! that thread starts. Windows has nothing of the kind here yet.
 
-// IMP-EDITOR.CONFINE-01: satisfy REQ-INTEROP.SANDBOX-01 partial: on Linux, the files, and the network as far as the kernel holds it; other systems have LaTeX's own settings alone, with which a shared editor draws nothing
+// IMP-EDITOR.CONFINE-01: satisfy REQ-INTEROP.SANDBOX-01 partial: on Linux, the files, and the network as far as the kernel holds it; on other systems LaTeX's own settings alone keep it from writing elsewhere and from running programs, and a shared editor draws nothing
 
 use std::path::PathBuf;
 

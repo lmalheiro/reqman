@@ -47,6 +47,11 @@ main `.tex` file. On the command line, name the file or a folder of its project:
 `reqman-editor FOLDER`. reqman opens any specification that is written with
 `reqman.sty`, whatever its types are called.
 
+LaTeX draws the diagrams of a specification, and runs its macros for that. On
+Linux, they can read the files of that specification and no others of yours. On
+Windows they can read any: open there only a specification from people whom you
+trust.
+
 A specification in no Git repository opens for reading alone. Run `git init` in
 its folder, and the edits come without a restart.
 

@@ -328,9 +328,11 @@ user's brings the TLS. The server listens on the loopback interface in any case.
 - A drawing is cut at the edges of its box. What only places it (`\makebox`, `\hspace`, the `center`
   of an `adjustbox`) is therefore taken off (`one_box` in `drawing.rs`): a wide one would stick out.
 - Nothing of LaTeX's work stays in the project: it runs in a temporary directory, without shell
-  escape, and opens no file by an absolute path or above its directories (`openin_any`,
-  REQ-INTEROP.SANDBOX-01). pdfTeX's `\pdfobj file` ignores that setting, so on Linux Landlock holds
-  LaTeX to what `Drawings::reach` lists (`confine.rs`). A shared editor draws only where this works.
+  escape, and writes nowhere else (`openout_any`, REQ-INTEROP.SANDBOX-01). What it reads, the system
+  alone settles: `openin_any` has no effect since TeX Live 2026, which the Windows installer carries,
+  and pdfTeX's `\pdfobj file` never heeded it. On Linux, Landlock holds LaTeX to what
+  `Drawings::reach` lists (`confine.rs`), and a shared editor draws only where this works. On Windows
+  nothing holds it yet, which the help and the README tell.
   It finds the project's files before the editor's own, whose names
   therefore start with `./`. A specification that holds no `reqman.sty` or `reqman-uml.sty` draws
   with the copies that `drawing.rs` takes in with `include_str!` from `docs/tools/`, after the
