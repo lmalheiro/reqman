@@ -217,7 +217,7 @@ install:
   `target/debian/reqman_VERSION_ARCH.deb`, with `reqman-desktop`, `reqman`,
   `reqman-editor` and a menu entry. Git, TeX Live, Poppler, Python with
   Jinja2 and Graphviz come from the system's archive as its dependencies:
-  `sudo apt install ./reqman_0.1.0_amd64.deb`.
+  `sudo apt install ./reqman_0.2.0_amd64.deb`.
 - **Windows 11**: an installer for the user alone, which carries Git, TeX
   Live, Poppler, Python and Graphviz beside reqman's programs. The workflow
   installs it on Windows Server 2025; it has not run on Windows 11 yet.
