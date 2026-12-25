@@ -1139,7 +1139,7 @@ changed a file, an edit of that file is undone with Git or by hand.
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-EDIT.NEWSPEC-01}[draft][designConstraint]{New specifications from a template}
+\begin{requirement}{ADR-EDIT.NEWSPEC-02}[draft][designConstraint]{New specifications from a template}
 \textbf{Decision:} reqman starts a specification from a template that each of
 its releases holds, as \reqref{SDS-INTEROP.LAYOUT-03} foresees for a new
 project.
@@ -1156,11 +1156,14 @@ project.
   \item The main file declares the nine types of this specification, in the
     order of its refinement, and a chapter for each of its levels, each in a
     file of its own: an introduction, the high-level requirements, the
-    high-level refinement, the detailed refinement, the designs and the test
-    cases.
-  \item Copies of \texttt{reqman.sty} and \texttt{reqman-uml.sty} stand beside
-    the main file. What a build writes goes to a directory \texttt{build},
-    which the repository keeps, empty (\reqref{FRE-EDIT.NEWFILES-01}).
+    high-level refinement, the detailed refinement, the designs, the program as
+    built and the test cases. Each holds its part of the sample
+    (\reqref{ADR-EDIT.SAMPLE-01}).
+  \item Copies of \texttt{reqman.sty}, \texttt{reqman-uml.sty} and the
+    post-processor stand beside the main file, with a \texttt{latexmkrc} that
+    runs the post-processor. What a build writes goes to a directory
+    \texttt{build}, which the repository keeps, empty
+    (\reqref{FRE-EDIT.NEWFILES-02}).
   \item Where the directory lies in no repository, reqman makes one there, and
     commits the files that it wrote, in the name that Git knows for the user,
     or else in its own (\reqref{FRE-EDIT.NEWREPO-01}). In a repository that
@@ -1200,13 +1203,13 @@ keep their main file in a directory \texttt{docs}, with a file per chapter.
 this one, which its author changes in the main file as any other text. Its
 copies of the packages stay those of the release that wrote them, until the
 author replaces them. Where Git knows nobody, the first commit is in reqman's
-name. The template holds neither the predecessor's post-processor nor its
-\texttt{latexmkrc}: a build with LaTeX alone leaves out the tracing report and
-the diagrams that the post-processor makes, which the editor shows all the
-same.
+name. A build with \texttt{latexmk} runs the copy of the post-processor
+(\reqref{ADR-EDIT.SAMPLE-01}). One with \texttt{pdflatex} alone leaves out the
+tracing report and the diagrams that the post-processor makes, which the
+editor shows all the same.
 
 \satisfy{FRE-EDIT.NEWOFFER-01}
-\satisfy{FRE-EDIT.NEWFILES-01}
+\satisfy{FRE-EDIT.NEWFILES-02}
 \satisfy{FRE-EDIT.NEWREPO-01}
 \satisfy{FRE-EDIT.NEWCLASH-01}
 \trace{ADR-INTEROP.FORMAT-03}
@@ -1279,7 +1282,251 @@ answering at that moment fails.
 \satisfy{FRE-EDIT.SWITCHCLOSE-01}
 \trace{ADR-ARCH.CLIENTS-01}
 \trace{ADR-EDIT.KEEP-01}
-\trace{ADR-EDIT.NEWSPEC-01}
+\trace{ADR-EDIT.NEWSPEC-02}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-EDIT.NARRATIVE-01}[draft][designConstraint]{Sections edited by passages}
+\textbf{Decision:} a client edits a section's text one passage at a time, as
+LaTeX in the editor of a body, and its title in a field.
+\begin{itemize}
+  \item The lines that frame a section are its heading with the label that
+    follows it, each artifact, each \texttt{\textbackslash input} and each
+    heading of a subsection. A passage is a run of lines between two of them
+    that holds more than blanks and comments. The reader of a section offers
+    to edit each passage, and the title (\reqref{FRE-EDIT.PASSAGE-01}).
+  \item A passage is written in the text editor of a body, with its bar, the
+    artifacts that it offers for a reference, and the insertions of diagrams
+    (\reqref{ADR-EDIT.INSERT-01}). Its preview is drawn as a body's
+    (\reqref{ADR-EDIT.PREVIEW-01}, \reqref{FRE-EDIT.SECTIONVIEW-01}).
+  \item The title is plain text in a field, which reqman writes in the
+    heading's argument. A short title in brackets, and the label, stay as they
+    are (\reqref{FRE-EDIT.RETITLE-01}).
+  \item The service rewrites the lines of the passage, or the argument of the
+    heading, alone, as it rewrites an artifact
+    (\reqref{ADR-EDIT.INPLACE-01}, \reqref{FRE-EDIT.SECTIONLINES-01}). It refuses
+    what it refuses in a body, and in a passage a line that frames the section
+    (\reqref{FRE-EDIT.SECTIONBROKEN-01}). It checks the result with the core
+    library, and shows the breaches that the edit brings in
+    (\reqref{FRE-EDIT.SECTIONBREACH-01}).
+  \item An unsaved passage is kept, and listed, as an unsaved artifact is, and a
+    saved one is undone as any edit is (\reqref{ADR-EDIT.KEEP-01}). Editing
+    a section takes the role that edits an artifact, and a specification in a
+    Git repository (\reqref{FDS-ARCH.NOREPO-01}).
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-EDIT.NARRATIVE-01}. The LaTeX sources are the
+master (\reqref{ADR-INTEROP.FORMAT-03}), and an edit rewrites them in place.
+The editor already shows a section's text, with its artifacts as links
+between the passages.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item The whole source of the section in one editor, its artifacts
+    included: one edit, but the artifacts would be written outside their
+    forms, and a slip in a paragraph could break an artifact.
+  \item The section's text as rich text: easier for some authors, but the
+    reasons that \reqref{ADR-EDIT.EDITOR-02} gives against it hold here too.
+  \item The section's Markdown edited, and written back as LaTeX: the
+    Markdown loses what it does not know, and the bytes of the passage would
+    change with every edit.
+  \item The text before the first artifact alone: simpler, but the text
+    between the artifacts and after them, such as a figure, would stay out of
+    reach.
+\end{itemize}
+
+\textbf{Consequences:} an environment that an artifact stands in, such as a
+list around artifacts, makes no passage, and its section says so. A section
+has no version, so an edit of its text makes none. A section's name follows
+its title, so a retitled section takes another name, which the page's address,
+its pins and its unsaved edits follow; references to its label do not change.
+
+\satisfy{FRE-EDIT.PASSAGE-01}
+\satisfy{FRE-EDIT.RETITLE-01}
+\satisfy{FRE-EDIT.SECTIONLINES-01}
+\satisfy{FRE-EDIT.SECTIONVIEW-01}
+\satisfy{FRE-EDIT.SECTIONBREACH-01}
+\satisfy{FRE-EDIT.SECTIONBROKEN-01}
+\trace{ADR-EDIT.EDITOR-02}
+\trace{ADR-EDIT.INPLACE-01}
+\trace{ADR-EDIT.KEEP-01}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-EDIT.SAMPLE-01}[draft][designConstraint]{Sample of a small notes program}
+\textbf{Decision:} the template of a new specification
+(\reqref{ADR-EDIT.NEWSPEC-02}) holds the specification of a small program
+that keeps notes, in one domain, \texttt{NOTES}.
+\begin{itemize}
+  \item One artifact of each type that the template declares but the
+    implementation, each in the chapter of its level: a high-level
+    requirement, a use case that refines it, a base and a functional
+    requirement that derive from it, a decision that satisfies them, a
+    structural and a functional design that satisfy the decision, and a test
+    case that verifies them. Each declares the obligations of its type
+    (\reqref{FRE-EDIT.SAMPLETYPES-01}).
+  \item The structural design holds a class diagram, and the functional design
+    a sequence diagram with an asynchronous call. The chapter of high-level
+    requirements holds the diagram of the domain, and that of the high-level
+    refinement the local diagram of the high-level requirement. A seventh
+    chapter, As Built, describes the program in a package diagram and a class
+    diagram (\reqref{FRE-EDIT.SAMPLEDRAW-01}).
+  \item The introduction holds The Refinement Model and Conventions, as this
+    specification's own introduction does (\reqref{FRE-EDIT.SAMPLEMODEL-01}).
+  \item The sample holds no code. Conventions shows a marker as it is written
+    in code, and says that the obligations that markers meet stay open until
+    the code is written.
+  \item The template carries a copy of the post-processor, and a
+    \texttt{latexmkrc} that runs it, so that a build with \texttt{latexmk}
+    draws the diagram of the domain and the local diagram too.
+  \item The template's sources are files of their own in reqman's
+    repository, under \texttt{docs/template}, which reqman's own checks of its
+    code do not read. The program takes them in when it is built. A test starts
+    a specification, checks it, and finds no breach
+    (\reqref{FRE-EDIT.SAMPLECLEAN-01}).
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-EDIT.SAMPLE-01}. A new specification declares the
+nine types of this one (\reqref{ADR-EDIT.NEWSPEC-02}). Its author may know
+neither reqman nor its LaTeX.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item This specification as the sample: real, but long, and about reqman
+    rather than about a program that a reader grasps at once.
+  \item A sample in a specification apart, which the help opens: nothing to
+    delete, but a new specification would start empty, against
+    \reqref{HLR-EDIT.SAMPLE-01}.
+  \item A file of code beside the documents, with a marker: the
+    implementation shown too, but a file written among the project's own
+    code.
+  \item No post-processor, as before: a build with LaTeX alone, but a PDF
+    without the diagram of the domain and the local diagram that the sample
+    is there to show.
+\end{itemize}
+
+\textbf{Consequences:} the author deletes the sample artifact by artifact,
+from the test case up, since reqman deletes an artifact only where nothing
+refers to it. The check of a new specification reports the obligations to
+code as unmet. A build with \texttt{latexmk} runs the copy of the
+post-processor, which takes Python with Jinja2, and Graphviz; the packages of
+reqman bring them, and a build with \texttt{pdflatex} alone leaves out what
+the post-processor makes. The copies stay those of the release that wrote
+them.
+
+\satisfy{FRE-EDIT.SAMPLETYPES-01}
+\satisfy{FRE-EDIT.SAMPLEDRAW-01}
+\satisfy{FRE-EDIT.SAMPLEMODEL-01}
+\satisfy{FRE-EDIT.SAMPLECLEAN-01}
+\trace{ADR-EDIT.NEWSPEC-02}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-EDIT.HELP-01}[draft][designConstraint]{Help carried in each release}
+\textbf{Decision:} the help is a set of pages that each release of reqman
+carries, which every client shows from a menu of help.
+\begin{itemize}
+  \item The pages are written in Markdown, in reqman's repository, under
+    \texttt{docs/help}, and the editor's program takes them in when it is
+    built (\reqref{FRE-EDIT.HELPHERE-01}).
+  \item A menu of help stands in the bar at the top of the page, after the menu
+    of the project, in every client and for every user, and a key opens it
+    too. A page of help opens in the middle of the page, in place of the
+    graph, as a diagram shown large does, so that an edit in the panel stays
+    as it was (\reqref{FRE-EDIT.HELPREACH-01}).
+  \item One page tells how to use the clients, operation by operation, with
+    their controls and keys (\reqref{FRE-EDIT.HELPUSE-01}). The others tell
+    the model, and the LaTeX of each construct: artifacts, relationships and
+    obligations, text, formulas, references, and each kind of diagram
+    (\reqref{FRE-EDIT.HELPLATEX-01}).
+  \item Each example of LaTeX shows, beside its source, what it gives. The
+    service draws it as it draws the diagrams of a body
+    (\reqref{ADR-EDIT.PREVIEW-01}), with the preamble of a new specification,
+    so that it draws alike whatever specification is open.
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-EDIT.HELP-01}. reqman works without a network
+(\reqref{HLR-ARCH.STANDALONE-01}). The page of a client has a bar at the top
+and a middle part that shows the graph or a diagram
+(\reqref{ADR-VIEW.WORKSPACE-01}).
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item The README and pages on the web: written once, but read through a
+    network, and about the latest release.
+  \item A manual in PDF: well printed, but read in another program, away from
+    the edit.
+  \item Manual pages: the habit on Linux, but none on Windows, and no
+    pictures.
+  \item The pages compiled into the page's WebAssembly: no request, but every
+    load of the page would carry them, and their examples could not be drawn
+    without the service.
+\end{itemize}
+
+\textbf{Consequences:} the program grows by the size of the pages. A change
+of the LaTeX or of a client changes its page of help in the same change, and a
+test draws every example. Without LaTeX on the machine, an example shows its
+source alone. The examples use identifiers under \texttt{docs}, which
+reqman's checks of its own code do not read.
+
+\satisfy{FRE-EDIT.HELPREACH-01}
+\satisfy{FRE-EDIT.HELPLATEX-01}
+\satisfy{FRE-EDIT.HELPUSE-01}
+\satisfy{FRE-EDIT.HELPHERE-01}
+\trace{ADR-VIEW.WORKSPACE-01}
+\trace{ADR-EDIT.PREVIEW-01}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-EDIT.INSERT-01}[draft][designConstraint]{Diagrams inserted from the form}
+\textbf{Decision:} the bar of the text editor of a body holds a menu of
+diagrams, whose entries insert at the cursor the LaTeX of a diagram of each
+kind, each entry with a key of its own (\reqref{FRE-EDIT.INSERTDIAGRAM-01}).
+\begin{itemize}
+  \item The page holds the five texts, in the LaTeX of the packages that reqman
+    carries: \texttt{reqman.sty} for the local diagram and the diagram of a
+    domain, \texttt{reqman-uml.sty} for the class and the package diagram,
+    \texttt{pgf-umlsd} for the sequence diagram. It fills the local diagram
+    with the artifact being edited, and the diagram of a domain with its
+    domain.
+  \item An insertion is one change of the text, which one undo of the text
+    editor takes back. It stands on lines of its own, indented as the line of
+    the cursor.
+  \item An entry whose package the main file does not load is offered
+    disabled, and names the package.
+  \item The editor draws the local diagram as it draws the diagram of a domain:
+    its copy of the post-processor lays it out from what the editor holds
+    (\reqref{FDS-VIEW.DOCDOMAIN-01}), so that each insertion draws as it is.
+  \item The text editor of a passage of a section has the same bar
+    (\reqref{ADR-EDIT.NARRATIVE-01}).
+\end{itemize}
+
+\textbf{Context:} \reqref{FRE-EDIT.INSERTDIAGRAM-01}. A body is written in
+CodeMirror, beside a preview that draws its diagrams
+(\reqref{ADR-EDIT.EDITOR-02}, \reqref{ADR-EDIT.PREVIEW-01}). The editor shows a
+local diagram as code today.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item Texts kept in the specification, which its author edits: a project's
+    own, but a specification would need them before its first diagram.
+  \item Texts offered by completion, as references are: no new control, but a
+    word that the author must know to type.
+  \item A dialog that asks for the names first: fewer changes after, but more
+    than a single action.
+  \item A palette of shapes, placed with the pointer: closer to a drawing
+    program, but a second way to write diagrams, to keep in step with their
+    LaTeX.
+\end{itemize}
+
+\textbf{Consequences:} the texts follow the packages of the release. A
+specification with macros of its own writes them in its own way. A local
+diagram in a body takes Python, Jinja2 and Graphviz to draw, as the diagram of
+a domain does; without them it stays as code.
+
+\satisfy{FRE-EDIT.INSERTDIAGRAM-01}
+\trace{ADR-EDIT.EDITOR-02}
+\trace{ADR-EDIT.PREVIEW-01}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 

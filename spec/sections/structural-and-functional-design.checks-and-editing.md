@@ -30,6 +30,14 @@ These designs give the registry of rules, the diagnostics that the rules yield, 
 
 [FDS-EDIT.KEEP-01](../artifacts/FDS/EDIT.KEEP.md)
 
-[FDS-EDIT.NEWSPEC-01](../artifacts/FDS/EDIT.NEWSPEC.md)
+[FDS-EDIT.NEWSPEC-02](../artifacts/FDS/EDIT.NEWSPEC.md)
 
 [FDS-EDIT.SWITCH-01](../artifacts/FDS/EDIT.SWITCH.md)
+
+[FDS-EDIT.NARRATIVE-01](../artifacts/FDS/EDIT.NARRATIVE.md)
+
+[FDS-EDIT.SAMPLE-01](../artifacts/FDS/EDIT.SAMPLE.md)
+
+[FDS-EDIT.HELP-01](../artifacts/FDS/EDIT.HELP.md)
+
+[FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)

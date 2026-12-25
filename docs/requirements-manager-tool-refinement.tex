@@ -422,7 +422,7 @@ they regret is left.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{UC-EDIT.NEWSPEC-01}[draft][useCase]{Start a specification}
+\begin{requirement}{UC-EDIT.NEWSPEC-02}[draft][useCase]{Start a specification}
 A developer starts a specification in an empty directory, and writes its first
 artifact.
 
@@ -439,12 +439,14 @@ repository.
     specification.
   \item The developer accepts, and chooses the empty directory.
   \item reqman writes there the files of a specification named after the
-    directory, which declares its types of artifact and holds no artifact. It
-    makes the directory a Git repository whose first commit holds those files,
-    and opens the specification in a window of its own.
+    directory, which declares its types of artifact and holds a sample of
+    each (\reqref{UC-EDIT.SAMPLE-01}). It makes the directory a Git repository
+    whose first commit holds those files, and opens the specification in a
+    window of its own.
   \item The developer adds a high-level requirement at the end of the chapter
-    of high-level requirements, and saves it. The chapter's file holds it, and
-    reqman marks it as a change since the first commit.
+    of high-level requirements, beside the sample's, and saves it. The
+    chapter's file holds it, and reqman marks it as a change since the first
+    commit.
 \end{enumerate}
 
 \textbf{Alternative flows:}
@@ -459,7 +461,7 @@ repository.
     writes nothing, names the file, and asks for another directory.
   \item After step 4, the developer builds the document with a LaTeX
     distribution installed apart from reqman. LaTeX builds it with the files
-    that reqman wrote, and the PDF holds the requirement.
+    that reqman wrote, and the PDF holds the requirement after the sample's.
 \end{itemize}
 
 \textbf{Outcome:} the developer has a specification of their own in a
@@ -502,7 +504,7 @@ another specification in the client before.
     does not hold. A dialog of the system asks for its main file, and the flow
     goes on at step 2 with that specification.
   \item At step 1, the author chooses to start a specification. A dialog asks
-    for the directory, and \reqref{UC-EDIT.NEWSPEC-01} goes on from its step 3,
+    for the directory, and \reqref{UC-EDIT.NEWSPEC-02} goes on from its step 3,
     in the same window.
   \item After step 4, the author closes the specification. The client asks, as
     at its start, for a main file, or else for a directory to start one in. The
@@ -515,6 +517,143 @@ another specification in the client before.
 window, and loses no edit on the way.
 
 \refine{HLR-EDIT.SWITCH-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{UC-EDIT.NARRATIVE-01}[draft][useCase]{Write the text of a section}
+An author writes the text of a narrative section in a client, beside the
+artifacts that the section holds, and saves it.
+
+\textbf{Actor:} an author, a human user who may edit the specification.
+
+\textbf{Preconditions:} a client displays a specification that lies in a Git
+repository. One of its sections holds a paragraph, then an artifact, then a
+figure.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The author opens the section in the outline. The panel shows its title,
+    and its text as the document reads, with the artifact as a link between
+    the paragraph and the figure.
+  \item The author chooses to edit the paragraph. The panel shows its LaTeX in
+    the text editor, and beside it the paragraph as the document reads.
+  \item The author rewrites a sentence, and adds a reference to an artifact,
+    which the editor offers as it does in a body. The preview follows.
+  \item The author saves. The file holds the new paragraph, and the lines of
+    the artifact and of the figure as they were.
+  \item The author changes the section's title in the same way, and saves. The
+    heading holds the new title, and the outline shows it.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 3, the author refers to an artifact that the specification
+    does not hold. reqman shows the breach at its line, naming the rule.
+  \item At step 3, the author leaves a brace open, or writes a heading or an
+    artifact. reqman names the construct and its line, and saves nothing until
+    it is taken out: a section is added, and an artifact started, by other
+    means.
+  \item At step 3, the author opens another section without saving. The edit
+    is kept, and listed with the unsaved edits.
+  \item After step 4, the author undoes the edit. The file holds its earlier
+    bytes again.
+  \item At step 2, the author edits the figure instead, a passage of its own
+    after the artifact. Its picture is drawn beside its source as it is
+    written.
+\end{itemize}
+
+\textbf{Outcome:} the author writes the text around the artifacts where they
+write the artifacts, and the rest of the files stays as it was.
+
+\refine{HLR-EDIT.NARRATIVE-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{UC-EDIT.SAMPLE-01}[draft][useCase]{Learn from the sample}
+A developer learns from the sample of a specification that reqman has just
+started how to write their own, and then replaces the sample with it.
+
+\textbf{Actor:} a developer, a human user new to reqman.
+
+\textbf{Preconditions:} reqman has started a specification in an empty
+directory (\reqref{UC-EDIT.NEWSPEC-02}), and the desktop client displays it.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The developer reads the introduction: The Refinement Model, with the
+    types that the specification declares and the relationships that lead
+    from one to another; and Conventions, with the patterns of EARS.
+  \item The developer opens the sample's high-level requirement, and follows
+    its relationships down: to a use case, to the requirements derived from
+    it, to a decision, to the designs that satisfy the decision, and to the
+    test case that verifies them. The graph shows each relationship, and the
+    coverage of each artifact.
+  \item The developer edits the sample's structural design, and renames a
+    class of its diagram; then its functional design, and a message of its
+    sequence diagram. Each picture follows the source.
+  \item The developer reads the diagram of the sample's domain, the local
+    diagram of its high-level requirement and the chapter As Built, and copies
+    the LaTeX of one of them into an artifact of their own.
+  \item The developer writes their own artifacts beside the sample, then
+    deletes the sample's, from its test case up, as nothing then refers to
+    each, and the text of the sections that they no longer need.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 1, the developer opens the list of breaches. It holds none;
+    the obligations that only code meets stay open.
+  \item At step 1, the developer builds the document with \texttt{latexmk}.
+    The PDF holds the sample, every diagram included.
+  \item At step 5, the developer keeps the introduction's two sections, and
+    rewrites them for the refinement model and the conventions of their own
+    project.
+\end{itemize}
+
+\textbf{Outcome:} the developer writes their first artifacts as the sample
+writes its own, without another specification to learn from.
+
+\refine{HLR-EDIT.SAMPLE-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{UC-EDIT.HELP-01}[draft][useCase]{Look up the LaTeX of a diagram}
+An author who edits an artifact looks up, in the client, how a sequence
+diagram is written, and goes back to the edit.
+
+\textbf{Actor:} an author, a human user.
+
+\textbf{Preconditions:} a client displays a specification. The author edits
+the body of an artifact, and has not saved.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The author opens the menu of help, in the bar at the top of the page,
+    and chooses the page on diagrams.
+  \item The page of help takes the place of the graph. The form stays in the
+    panel as the author left it.
+  \item The author finds the sequence diagram: its LaTeX, and beside it the
+    picture that the LaTeX draws. The author copies a message from it into the
+    body.
+  \item The author closes the help. The graph comes back, and the author saves
+    the edit.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 1, the author opens the page on relationships instead, and
+    reads how an obligation is declared.
+  \item At step 1, the author opens the list of keys from the menu of help.
+  \item The author reads the help in the desktop client, on a machine without
+    a network. It shows all the same, its pictures included.
+  \item The author is signed in to a shared editor, as a reader. The help shows
+    as it does to the machine's own user.
+\end{itemize}
+
+\textbf{Outcome:} the author writes the diagram without leaving the client, or
+losing the edit.
+
+\refine{HLR-EDIT.HELP-01}
 \reqcover{verify}{TC}
 \end{requirement}
 
@@ -1683,7 +1822,7 @@ for reqman: no LaTeX, no Git and no Python.
     need a Git repository.
   \item At step 2, the developer has no specification yet. reqman offers to
     start one, in a directory that the developer chooses, and opens it
-    (\reqref{UC-EDIT.NEWSPEC-01}).
+    (\reqref{UC-EDIT.NEWSPEC-02}).
   \item At step 3, a diagram uses a LaTeX package that neither reqman's
     installation nor the specification holds. In the diagram's place, reqman
     shows its source and names the file that LaTeX did not find. Once the
@@ -2654,12 +2793,13 @@ at the moment they look for one.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-EDIT.NEWFILES-01}[draft][functionalRequirement]{Files of a new specification}
+\begin{requirement}{FRE-EDIT.NEWFILES-02}[draft][functionalRequirement]{Files of a new specification}
 WHEN a human user starts a specification in a directory, reqman shall write in
 that directory the files of a specification that LaTeX builds without any file
 of reqman's installation.
 
-The specification declares its types of artifact, and holds no artifact yet.
+The specification declares its types of artifact, and holds the sample of
+\reqref{HLR-EDIT.SAMPLE-01}.
 
 \emph{Rationale:} a specification goes on being built where reqman is not
 installed, such as on a colleague's machine or a server of continuous
@@ -2765,6 +2905,264 @@ Where the user chooses neither, the client ends.
 that the list does not hold, or has nothing more to do in the client.
 
 \deriveReqt{HLR-EDIT.SWITCH-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.PASSAGE-01}[draft][functionalRequirement]{Passages of a section edited}
+WHILE a client displays a narrative section, reqman shall let a human user who
+may edit the specification edit each passage of the section's text on its
+own.
+
+A passage is what stands between two of the lines that frame the section: its
+heading, the artifacts and the subsections that it holds, and the inputs of
+other files. The text before the first artifact is a passage, and so is each
+run of paragraphs, lists, tables and figures between two artifacts, or after
+the last. The artifacts are edited in their own forms
+(\reqref{FRE-EDIT.ATTRIBUTES-01}), and the subsections as sections of their
+own.
+
+\emph{Rationale:} an author changes a paragraph more often than a whole
+section. Edited one at a time, a passage keeps the artifacts beside it out of
+the edit, and the edit as small as what it changes.
+
+\deriveReqt{HLR-EDIT.NARRATIVE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.RETITLE-01}[draft][functionalRequirement]{Section retitled}
+WHEN a human user saves a narrative section's title that they changed, reqman
+shall write the new title in the section's heading.
+
+The section keeps its place in the document and its label, so that each
+reference to it still leads to it. The outline and the reader show the new
+title.
+
+\emph{Rationale:} the title is what a reader sees first of a section, in the
+document's contents and in the outline. It changes with the text that it
+names.
+
+\deriveReqt{HLR-EDIT.NARRATIVE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SECTIONLINES-01}[draft][functionalRequirement]{Section edit keeps the rest}
+WHEN reqman writes an edit of a section's title or of one of its passages to
+the specification's files, reqman shall change in those files only the lines
+of that title or passage.
+
+As for an artifact (\reqref{FRE-EDIT.INPLACE-01}), an edit that changes
+nothing writes nothing, and the lines of the section's artifacts, of its
+comments and of its other passages keep their bytes.
+
+\emph{Rationale:} the author reviews the change in Git. A change beyond the
+lines that they edited would mix their edit with something that they did not
+ask for.
+
+\deriveReqt{HLR-EDIT.NARRATIVE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SECTIONVIEW-01}[draft][functionalRequirement]{Section text previewed}
+WHILE a human user edits a passage of a section, reqman shall show beside the
+passage's source the passage as the document reads, its diagrams drawn.
+
+\emph{Rationale:} as for a body (\reqref{HLR-EDIT.PREVIEW-01}), the author
+sees what the reader will, and a diagram takes its shape as it is written.
+
+\deriveReqt{HLR-EDIT.NARRATIVE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SECTIONBREACH-01}[draft][functionalRequirement]{Breaches of a section edit}
+WHILE a human user edits a passage of a section, reqman shall display each
+breach of a model rule that the edit brings in, at the line that holds it,
+naming the rule.
+
+A reference to an artifact that the specification does not hold is one, and a
+reference to an earlier version of one is another.
+
+\emph{Rationale:} a section's text refers to artifacts as their bodies do, and
+the author mends a reference best while they write it.
+
+\deriveReqt{HLR-EDIT.NARRATIVE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SECTIONBROKEN-01}[draft][functionalRequirement]{No section edit that breaks}
+IF an edit of a section's title or passage brings in a construct that would
+keep the specification from being read or published, or a line that frames
+the section, THEN reqman shall refuse to write the edit, naming the construct
+and its place.
+
+A line that frames a section is a heading, an artifact or an input of another
+file (\reqref{FRE-EDIT.PASSAGE-01}). A section is added, and an artifact
+started, by other means.
+
+\emph{Rationale:} as for an artifact (\reqref{FRE-EDIT.BROKEN-01}), an edit
+that breaks the document would stop every reader. One that frames the section
+anew would move artifacts and sections without the checks of a move.
+
+\deriveReqt{HLR-EDIT.NARRATIVE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SAMPLETYPES-01}[draft][functionalRequirement]{An artifact of each type}
+WHEN reqman starts a specification, reqman shall write in it an artifact of
+each type that the specification declares, other than those of the
+implementation, related to one another as the specification's refinement model
+relates their types.
+
+Together they make the sample of a small program, in one domain. Each is
+written as the model wants its type written: a use case with its flows, a
+decision with its context, its alternatives and its consequences, a design with
+its steps. Each declares the obligations of its type. An implementation is a
+marker in code, and a new specification holds no code: its introduction shows
+how a marker is written (\reqref{FRE-EDIT.SAMPLEMODEL-01}), and the obligations
+that markers meet stay open.
+
+\emph{Rationale:} an author learns a type from an artifact of it, and a
+relationship from two artifacts that it joins.
+
+\deriveReqt{HLR-EDIT.SAMPLE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SAMPLEDRAW-01}[draft][functionalRequirement]{Diagrams in the sample}
+WHEN reqman starts a specification, reqman shall write in its sample a diagram
+of each of these kinds: a class diagram in a structural design, a sequence
+diagram in a functional design, the diagram of the sample's domain, a local
+diagram of one of its artifacts, and a description of the program as built,
+in UML.
+
+Each draws in the clients, and in the document that the specification's files
+build (\reqref{FRE-EDIT.NEWFILES-02}). The sequence diagram holds an
+asynchronous call among its interactions.
+
+\emph{Rationale:} a diagram takes the macros of several packages
+(\reqref{FRE-EDIT.DIAGRAM-01}). One that draws from the start shows its author
+the way to their own.
+
+\deriveReqt{HLR-EDIT.SAMPLE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SAMPLEMODEL-01}[draft][functionalRequirement]{Refinement model and conventions}
+WHEN reqman starts a specification, reqman shall write in its introduction a
+section The Refinement Model and a section Conventions.
+
+The Refinement Model describes each type that the specification declares, what
+its artifacts stand for, and which relationships lead from one type to
+another, with the roles that each kind of relationship joins. Conventions sets
+out how the requirements are worded, in the patterns of EARS, each with an
+example from the sample; how an identifier is formed, and when its version
+goes up; and how a marker in code is written. The author changes both where
+the project's own model and conventions differ.
+
+\emph{Rationale:} the artifacts rely on the two. What a type stands for, and
+the form of a requirement, are what an author needs before their first
+artifact.
+
+\deriveReqt{HLR-EDIT.SAMPLE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.SAMPLECLEAN-01}[draft][functionalRequirement]{Sample without breaches}
+WHEN reqman starts a specification, reqman shall write a sample that breaches
+no model rule.
+
+reqman's check finds no breach in the new specification. It reports as unmet
+the obligations that code meets, which fail no check. LaTeX builds the
+document without an error.
+
+\emph{Rationale:} a sample that breaches a rule teaches the breach. Started
+from one that breaches none, the author's first breach is their own, and they
+find it.
+
+\deriveReqt{HLR-EDIT.SAMPLE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.HELPREACH-01}[draft][functionalRequirement]{Help within reach}
+WHILE a client displays a specification, reqman shall let a human user open
+the client's help with a single action, without closing what that user has
+open.
+
+Every client offers the help, to every user, a reader signed in to a shared
+editor included. An unsaved edit stays in its form as the user left it, and
+the user goes back to it when the help closes.
+
+\emph{Rationale:} an author looks something up in the middle of an edit. A
+help that closes the edit, or that lies in another program, costs them the
+edit or their place.
+
+\deriveReqt{HLR-EDIT.HELP-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.HELPLATEX-01}[draft][functionalRequirement]{LaTeX of each construct shown}
+reqman's help shall document the LaTeX of each construct with which an author
+writes a specification, each with an example and with what that example
+gives.
+
+The constructs are: the declaration of a type; an artifact, with its
+identifier, status, stereotype and title; each kind of relationship;
+obligations, and the terminal marker; references to an artifact, and to a
+figure or a table; emphasis, lists, tables and source code; formulas; and each
+kind of diagram that a body holds (\reqref{FRE-EDIT.DIAGRAM-01}), those that
+the shortcuts insert among them (\reqref{FRE-EDIT.INSERTDIAGRAM-01}). What an
+example gives is its text as the document reads it, or the picture that it
+draws.
+
+\emph{Rationale:} an author who knows what they want to say looks up how to
+write it. An example that draws is one that they can copy.
+
+\deriveReqt{HLR-EDIT.HELP-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.HELPUSE-01}[draft][functionalRequirement]{Use of the clients documented}
+reqman's help shall document each operation that a client offers, with the
+controls and the keys that start it.
+
+The operations include opening, starting and switching specifications;
+reading, searching and following the graph; editing, moving, renaming and
+deleting an artifact; editing a section; saving, undoing, and the unsaved
+edits kept; the changes and the breaches; the PDF; and signing in to a shared
+editor. Where an operation differs from one client to another, the help says
+how.
+
+\emph{Rationale:} the clients offer more than their controls show. An
+operation that a user does not know of is one that they do not have.
+
+\deriveReqt{HLR-EDIT.HELP-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-EDIT.HELPHERE-01}[draft][functionalRequirement]{Help of the running release}
+reqman shall take the help that a client shows from the release that runs the
+client.
+
+The help describes what that release does, names it, and reads without a
+connection to any network (\reqref{HLR-ARCH.STANDALONE-01}).
+
+\emph{Rationale:} a help that a network brings describes the latest release,
+not the one installed, and fails where the network does.
+
+\deriveReqt{HLR-EDIT.HELP-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}

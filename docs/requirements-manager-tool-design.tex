@@ -604,7 +604,7 @@ view shows the editor's page (\reqref{ADR-ARCH.CLIENTS-01}).
     specification, in a directory that the user then chooses, and ends if the
     user declines. Where the path names a directory that holds no
     specification, the client offers to start one there
-    (\reqref{FDS-EDIT.NEWSPEC-01}).
+    (\reqref{FDS-EDIT.NEWSPEC-02}).
   \item The client opens the specification, and serves the editor's page
     for it from its own process, as the editor does on a workstation
     (\reqref{FDS-TENANT.ENTRY-02}): on the loopback interface, with a key
@@ -1997,7 +1997,7 @@ files their earlier bytes.
 \trace{FDS-EDIT.INPLACE-03}
 \trace{FDS-EDIT.PROPOSE-02}
 \trace{FDS-EDIT.KEEP-01}
-\trace{SDS-VIEW.WORKSPACE-05}
+\trace{SDS-VIEW.WORKSPACE-06}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2106,9 +2106,9 @@ it held before. A user undoes their own edits alone.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-EDIT.NEWSPEC-01}[draft][functionalRequirement]{Starting a specification}
+\begin{requirement}{FDS-EDIT.NEWSPEC-02}[draft][functionalRequirement]{Starting a specification}
 reqman starts a specification in a directory from the template of its release
-(\reqref{ADR-EDIT.NEWSPEC-01}).
+(\reqref{ADR-EDIT.NEWSPEC-02}).
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -2126,9 +2126,10 @@ reqman starts a specification in a directory from the template of its release
   \item reqman checks that none of the files to write exists. They are, in the
     directory \texttt{docs}: the main file \texttt{NAME.tex}; a file
     \texttt{NAME-PART.tex} for each chapter, whose PART is \texttt{intro},
-    \texttt{hlr}, \texttt{refinement}, \texttt{detailed}, \texttt{design} or
-    \texttt{testcases}; \texttt{reqman.sty} and \texttt{reqman-uml.sty},
-    copies of those of the release; \texttt{.gitignore}; and
+    \texttt{hlr}, \texttt{refinement}, \texttt{detailed}, \texttt{design},
+    \texttt{built} or \texttt{testcases}; \texttt{reqman.sty},
+    \texttt{reqman-uml.sty} and \texttt{reqman-report.py}, copies of those of
+    the release; \texttt{latexmkrc}; \texttt{.gitignore}; and
     \texttt{build/.gitignore}.
   \item reqman writes them, and makes the directories that are missing. The
     main file loads \texttt{reqman.sty}, \texttt{reqman-uml.sty},
@@ -2137,9 +2138,12 @@ reqman starts a specification in a directory from the template of its release
     writes, and takes the directory's name as the document's title. It
     declares the nine types, and takes in each chapter's file right after the
     line that opens the chapter. Each chapter's file holds a sentence on what
-    the chapter holds, and no artifact. \texttt{.gitignore} leaves out what
-    LaTeX writes beside the main file, and the document that it makes;
-    \texttt{build/.gitignore} leaves out all but itself.
+    the chapter holds, and its part of the sample
+    (\reqref{FDS-EDIT.SAMPLE-01}). \texttt{latexmkrc} runs the
+    post-processor after each pass of LaTeX. \texttt{.gitignore} leaves out
+    what LaTeX and the post-processor write beside the main file, and the
+    document that they make; \texttt{build/.gitignore} leaves out all but
+    itself.
   \item Where the directory lies in no Git repository, reqman runs
     \texttt{git init} there, adds the files that it wrote, and commits them
     with the message ``Start the specification NAME''. Where Git cannot name
@@ -2158,7 +2162,7 @@ repository (\reqref{FDS-ARCH.NOREPO-01}).
 repository that it made, and only the files that it wrote. Git runs as
 reqman's other programs do (\reqref{FDS-ARCH.PROGRAMS-01}).
 
-\satisfy{ADR-EDIT.NEWSPEC-01}
+\satisfy{ADR-EDIT.NEWSPEC-02}
 \trace{SDS-INTEROP.LAYOUT-03}
 \trace{FDS-ARCH.WINDOW-01}
 \reqcover{satisfy}{IMP}
@@ -2190,7 +2194,7 @@ asks (\reqref{ADR-EDIT.SWITCH-01}).
     takes a message only from the address of the page that it serves.
   \item For New and Open, the client shows the dialog of the system that asks
     for a directory or a main file, and goes on as at its start
-    (\reqref{FDS-ARCH.WINDOW-01}, \reqref{FDS-EDIT.NEWSPEC-01}). For one opened
+    (\reqref{FDS-ARCH.WINDOW-01}, \reqref{FDS-EDIT.NEWSPEC-02}). For one opened
     lately, it opens the main file that the path names.
   \item Once the other specification is open, the client stops serving the one
     on display, serves the other on the port that follows from its main file's
@@ -2219,8 +2223,237 @@ a window, as in a web browser, it says that the request was not taken.
 
 \satisfy{ADR-EDIT.SWITCH-01}
 \trace{FDS-ARCH.WINDOW-01}
-\trace{FDS-EDIT.NEWSPEC-01}
+\trace{FDS-EDIT.NEWSPEC-02}
 \trace{FDS-EDIT.KEEP-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-EDIT.NARRATIVE-01}[draft][functionalRequirement]{Editing a section's text}
+reqman edits a section's text passage by passage, and its title in its heading
+(\reqref{ADR-EDIT.NARRATIVE-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Find the frame. In the lines of the section, read from input to input
+    as the places of artifacts are (\reqref{FDS-EDIT.ARRANGE-01}), with the
+    comments blanked at equal length, note the heading, with its command, its
+    short title if it has one, its title and the label right after it; and the
+    lines of each artifact, of each \texttt{\textbackslash input} and of each
+    heading of a subsection. A passage is a run of lines between two of these
+    that holds more than blanks and comments. The text of a chapter whose
+    sections are in a file of its own starts in that file.
+  \item With a section's text, the service gives its title and its passages:
+    for each, its file, its first and last lines, its LaTeX, its HTML and a
+    stamp of its text. The reader shows each passage as it reads. Where the
+    index allows edits (\reqref{FDS-ARCH.NOREPO-01}), it shows a control that
+    edits the passage, and one beside the title.
+  \item A passage is edited in the text editor of a body, with its bar
+    (\reqref{FDS-EDIT.INSERT-01}), beside its preview, whose diagrams are drawn
+    as a body's are (\reqref{FDS-EDIT.PREVIEW-01}). The title is edited in a
+    field. The page keeps the draft as it keeps an artifact's
+    (\reqref{FDS-EDIT.KEEP-01}), under the section's name and the passage's
+    first line, and lists it among the unsaved edits.
+  \item As the author types, the page sends the draft to be checked. The
+    service puts it in place of the passage, in memory, imports the result,
+    and runs the checks of the core library on it
+    (\reqref{FDS-EDIT.VALIDATE-03}). It answers with the HTML, the drawings,
+    the errors in the LaTeX, and the breaches that the edit brings in, each at
+    its line.
+  \item Saving, the service compares the passage with the text from which the
+    draft started, and writes the new lines in its place, and nothing else, as
+    it writes an artifact (\reqref{FDS-EDIT.INPLACE-03}, step 8). The edit
+    joins those that can be undone.
+  \item Saving a title, the service writes it in the heading's argument alone.
+    The section's name follows its title: the answer gives the new name, and
+    the page replaces its address with it, and moves the section's pins and
+    unsaved edits to it.
+\end{enumerate}
+The page checks and saves the edit of a section through two requests of its
+own, which take the role that saves an artifact.
+
+\textbf{Refusals:} those of a body (\reqref{FDS-EDIT.INPLACE-03}); in a
+passage, a heading of any level, an input, a requirement, or the start or the
+end of the document; in a title, what the title of an artifact refuses.
+
+\textbf{Failures:} where the passage is no longer the text from which the draft
+started, the service refuses the edit, and the page shows the current text
+beside the author's. Text in an environment that an artifact stands in makes
+no passage: the reader shows it without a control, and says why.
+
+\textbf{Invariants:} an unchanged draft writes nothing. An edit changes the
+lines of its passage, or the title in the heading, and nothing else. Undoing
+gives the bytes back. No edit of a section changes an artifact.
+
+\satisfy{ADR-EDIT.NARRATIVE-01}
+\trace{FDS-EDIT.INPLACE-03}
+\trace{FDS-EDIT.ARRANGE-01}
+\trace{FDS-EDIT.KEEP-01}
+\trace{FDS-EDIT.VALIDATE-03}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-EDIT.SAMPLE-01}[draft][functionalRequirement]{Writing the sample}
+reqman writes the sample of a new specification from the template of its
+release (\reqref{ADR-EDIT.SAMPLE-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item The template lies in reqman's repository, under
+    \texttt{docs/template}: the main file, a file for each of the seven
+    chapters, and \texttt{latexmkrc}. The editor's program takes them in when
+    it is built, with \texttt{reqman.sty}, \texttt{reqman-uml.sty} and
+    \texttt{reqman-report.py} from \texttt{docs/tools}. Where a file of the
+    template names the specification, reqman writes the name of
+    \reqref{FDS-EDIT.NEWSPEC-02}, step 2.
+  \item The introduction holds The Refinement Model: the nine types, each with
+    what it stands for, the table of their stereotypes, and a table of the
+    kinds of relationship with the roles that each joins. It holds
+    Conventions: the patterns of EARS, each with an example from the sample;
+    the form of an identifier, and when its version goes up; and a marker in a
+    listing, as code writes it.
+  \item The sample's artifacts are in the domain \texttt{NOTES}:
+    \begin{itemize}
+      \item \texttt{HLR-NOTES.KEEP-01}: notes kept from one session to the
+        next;
+      \item \texttt{UC-NOTES.WRITE-01}, which refines it: a writer writes a
+        note, and finds it again;
+      \item \texttt{REQ-NOTES.SIZE-01} and \texttt{FRE-NOTES.SAVE-01}, which
+        derive from it: the size of a note, and a note saved when its writer
+        asks;
+      \item \texttt{ADR-NOTES.STORE-01}, notes kept in files of text, which
+        satisfies the two;
+      \item \texttt{SDS-NOTES.MODEL-01}, with a class diagram of a notebook
+        and its notes, and \texttt{FDS-NOTES.SAVE-01}, with a sequence diagram
+        of a writer, the editor and the store, in which the store writes
+        asynchronously; both satisfy the decision;
+      \item \texttt{TC-NOTES.SAVE-01}, which verifies the use case, the
+        functional requirement and the two designs.
+    \end{itemize}
+    Each declares the obligations of its type, as The Refinement Model says.
+  \item The chapter of high-level requirements holds the diagram of the domain
+    \texttt{NOTES}, and the high-level refinement the local diagram of
+    \texttt{HLR-NOTES.KEEP-01}. As Built holds a package diagram and a class
+    diagram of the program.
+  \item \texttt{latexmkrc} has \texttt{latexmk} write in \texttt{build}, and
+    run the post-processor beside the main file after each pass of LaTeX, as
+    this specification's own does.
+\end{enumerate}
+
+\textbf{Failures:} where Python, Jinja2 or Graphviz is missing, a build with
+\texttt{latexmk} goes on without the diagrams that the post-processor lays
+out, and its log says why.
+
+\textbf{Invariants:} the template names no artifact of this specification. A
+test of the program starts a specification, imports it, checks it with the
+core library, and finds no breach; and, where LaTeX is installed, builds it
+with \texttt{latexmk} without an error.
+
+\satisfy{ADR-EDIT.SAMPLE-01}
+\trace{FDS-EDIT.NEWSPEC-02}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-EDIT.HELP-01}[draft][functionalRequirement]{Showing the help}
+reqman shows its help from the pages that its release carries
+(\reqref{ADR-EDIT.HELP-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item The pages are Markdown files under \texttt{docs/help}, one for each
+    subject, whose first line is the title: getting started, the clients, the
+    model, artifacts and relationships, text, formulas and references, and
+    diagrams. A block of code marked \texttt{latex} is an example. The
+    editor's program takes them in when it is built, in their order, with
+    the version of its release.
+  \item The menu of help stands in the bar at the top, after the menu of the
+    project, in every client and for every role. It lists the pages, then the
+    keys, which opens the list of keys, and the name and version of the
+    release. The key F1 opens it.
+  \item Choosing a page, the page asks the service for it. The service renders
+    its Markdown as it renders a section's text, and gives each example with
+    its source. It answers any user that it admits, a reader included.
+  \item The middle of the page shows the page of help in place of the graph,
+    with the list of pages beside it. A link to another page opens that one
+    there; Close, or Esc, brings back the graph. A narrow window brings the
+    middle to the front. The panel, and an edit in it, stay as they were.
+  \item The page asks for the drawing of each example as it asks for a body's
+    (\reqref{FDS-VIEW.PICTURE-02}). The service draws an example with the
+    preamble of the template's main file (\reqref{FDS-EDIT.SAMPLE-01}),
+    whatever specification is open, and the page shows the picture beside the
+    source.
+  \item The page's address names the page of help, so that the browser's back
+    and forward go through it (\reqref{FDS-VIEW.RETURN-01}).
+\end{enumerate}
+
+\textbf{Failures:} without LaTeX, an example shows its source alone, and says
+why. A page that the release does not hold is not found, and the page says
+so.
+
+\textbf{Invariants:} no request leaves the machine. The help is the same for
+every specification and every user. A test draws every example where LaTeX is
+installed, and finds in the page on the clients each entry of the list of
+keys.
+
+\satisfy{ADR-EDIT.HELP-01}
+\trace{FDS-VIEW.PICTURE-02}
+\trace{FDS-VIEW.RETURN-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-EDIT.INSERT-01}[draft][functionalRequirement]{Inserting a diagram}
+The text editor of a body inserts the LaTeX of a diagram at the cursor
+(\reqref{ADR-EDIT.INSERT-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item The bar of the text editor holds a menu of diagrams with five entries:
+    local diagram, diagram of the domain, class diagram, package diagram and
+    sequence diagram. Each has a key, which the text editor takes while it has
+    the focus: Alt Shift with L, D, C, P or S. The list of keys names them.
+  \item The page holds the five texts. Below, ID stands for the identifier of
+    the artifact being edited, DOMAIN for its domain, and LABEL for its type
+    and SUBID in lower case, with a hyphen for each dot.
+    \begin{itemize}
+      \item The local diagram:
+        \texttt{\textbackslash localreqdiagram*\{fig:LABEL-around\}\{ID\}\{The
+        artifacts around ID\}}.
+      \item The diagram of the domain:
+        \texttt{\textbackslash reqdomaindiagram\{DOMAIN\}\{The artifacts of
+        DOMAIN\}}.
+      \item The class diagram: a picture of two classes, each with a public
+        field, a private field and an operation; one holds the other, with
+        their multiplicities, and uses it.
+      \item The package diagram: a picture of two packages, one of which uses
+        the other.
+      \item The sequence diagram: an actor and two objects; a call with its
+        answer, a call of an object to itself, and an asynchronous message.
+    \end{itemize}
+    In a passage of a section, ID is the section's first artifact. Where the
+    section holds none, the first two entries are disabled.
+  \item An entry inserts its text as one transaction of the text editor, so
+    that one undo takes it out: on lines of its own, indented as the line of
+    the cursor. It then selects the first name to change.
+  \item The index names the packages that the main file loads. Where that file
+    does not load the package that a text takes, the entry is disabled, and
+    names the package.
+  \item The editor draws \texttt{\textbackslash localreqdiagram}, starred or
+    not, as it draws \texttt{\textbackslash reqdomaindiagram}: the copy of the
+    post-processor lays out its parts from what the session holds
+    (\reqref{FDS-VIEW.DOCDOMAIN-01}), and the drawing's prologue sets
+    \texttt{\textbackslash reqmanfloatsfalse}. The import no longer keeps it as
+    code.
+\end{enumerate}
+
+\textbf{Invariants:} an insertion changes the draft alone. A test draws each of
+the five texts with the packages of the template, where LaTeX is installed.
+
+\satisfy{ADR-EDIT.INSERT-01}
+\trace{FDS-EDIT.PREVIEW-01}
+\trace{FDS-VIEW.DOCDOMAIN-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2276,7 +2509,7 @@ with the shapes of UML (\reqref{SDS-CODE.VIEWKINDS-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{SDS-VIEW.WORKSPACE-05}[draft][structuralRequirement]{Parts of a client's page}
+\begin{requirement}{SDS-VIEW.WORKSPACE-06}[draft][structuralRequirement]{Parts of a client's page}
 A client's page is made of parts that read one store
 (\reqref{ADR-VIEW.WORKSPACE-01}). Each change of the specification or of the
 address goes through an action of the store. What only concerns the look of the
@@ -2286,8 +2519,9 @@ page, such as the artifact under the pointer, a part sets in the store itself.
 \begin{itemize}
   \item The address: what the graph covers, which is the domains, one domain,
     the whole project, or what lies around an artifact with a depth and a
-    direction; and what is open, which is nothing, an artifact, a new
-    artifact, a section, or the relationships between two domains. It is
+    direction; what is open, which is nothing, an artifact, a new artifact, a
+    section, or the relationships between two domains; and the page of help
+    that the middle shows, if any. It is
     written after the sign \texttt{\#} of the page's address, with artifacts
     named by type and SUBID.
   \item The store: the index (\reqref{SDS-EDIT.CLIENTINDEX-03}), the address,
@@ -2297,7 +2531,8 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     for, the artifact that a pointer carries, the state of the PDF, and what the
     page tells its user.
   \item The bar at the top: the menu of the project
-    (\reqref{FDS-EDIT.SWITCH-01}), the name of the specification and of its
+    (\reqref{FDS-EDIT.SWITCH-01}) and the menu of help
+    (\reqref{FDS-EDIT.HELP-01}), the name of the specification and of its
     main file, the buttons that go back and forth, and the pins
     (\reqref{FDS-VIEW.RETURN-01}); then the buttons that undo and redo a saved
     edit, start an artifact, read the files again, list the keys and turn the
@@ -2311,18 +2546,21 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     whatever is above, stands the state of the PDF
     (\reqref{FDS-VIEW.DOWNLOAD-02}).
   \item The middle: the graph (\reqref{SDS-VIEW.SCENE-01}), the same as a
-    table, or a diagram shown large.
+    table, a diagram shown large, or a page of help.
   \item The panel, on the right: the reader of an artifact or a section, the
-    list of relationships between two domains, or the form of an edit.
+    list of relationships between two domains, or the form of an edit: of an
+    artifact, of a section's title, or of one of its passages
+    (\reqref{FDS-EDIT.NARRATIVE-01}). The text editor of a body or a passage
+    has a bar, with the menu of diagrams (\reqref{FDS-EDIT.INSERT-01}).
   \item The bar of a narrow window, with the names of the three parts.
   \item The menu of an artifact, which the second button of a pointer opens
     wherever the artifact is named, with what can be done with it. Each of
     these operations also has a control of its own: in the panel, in the form,
     or on the artifact's card.
   \item The keys: those that search, edit, save, start an artifact, move the
-    one that is open in the document, centre the graph, pin what is open, and go
-    to the artifact before or after; the arrow keys on the graph; and a list of
-    them all.
+    one that is open in the document, centre the graph, pin what is open, go
+    to the artifact before or after, insert a diagram, and open the help; the
+    arrow keys on the graph; and a list of them all.
 \end{itemize}
 
 \textbf{Invariants:}
@@ -2343,6 +2581,9 @@ page, such as the artifact under the pointer, a part sets in the store itself.
 \satisfy{ADR-VIEW.RETURN-01}
 \satisfy{ADR-VIEW.DOWNLOAD-02}
 \satisfy{ADR-EDIT.SWITCH-01}
+\satisfy{ADR-EDIT.NARRATIVE-01}
+\satisfy{ADR-EDIT.HELP-01}
+\satisfy{ADR-EDIT.INSERT-01}
 \satisfy{REQ-ARCH.NARROW-01}
 \satisfy{REQ-ARCH.TOUCH-01}
 \trace{SDS-ARCH.CLIENT-01}
@@ -2466,7 +2707,7 @@ way from everywhere (\reqref{ADR-VIEW.WORKSPACE-01}).
 does not hold, the panel says so, and the rest of the page works.
 
 \satisfy{ADR-VIEW.WORKSPACE-01}
-\trace{SDS-VIEW.WORKSPACE-05}
+\trace{SDS-VIEW.WORKSPACE-06}
 \trace{FDS-VIEW.DRAW-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -2536,7 +2777,7 @@ and the notes of the history as long as its loading.
 forward buttons lead too, a view at a time: the page has one history.
 
 \satisfy{ADR-VIEW.RETURN-01}
-\trace{SDS-VIEW.WORKSPACE-05}
+\trace{SDS-VIEW.WORKSPACE-06}
 \trace{FDS-VIEW.NAVIGATE-01}
 \trace{FDS-EDIT.KEEP-01}
 \reqcover{satisfy}{IMP}
@@ -2679,7 +2920,7 @@ service refuses it with the same reason, which the page shows.
 \end{itemize}
 
 \satisfy{ADR-VIEW.DOWNLOAD-02}
-\trace{SDS-VIEW.WORKSPACE-05}
+\trace{SDS-VIEW.WORKSPACE-06}
 \trace{FDS-INTEROP.NOTICE-01}
 \trace{FDS-TENANT.ENTRY-02}
 \reqcover{satisfy}{IMP}

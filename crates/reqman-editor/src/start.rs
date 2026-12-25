@@ -1,9 +1,9 @@
 //! A new specification, from the template of this release
-//! (ADR-EDIT.NEWSPEC-01): its LaTeX files in a directory `docs` of the one
+//! (ADR-EDIT.NEWSPEC-02): its LaTeX files in a directory `docs` of the one
 //! that the user chooses, and, where that one lies in no Git repository, a
 //! repository whose first commit holds them.
 
-// IMP-EDITOR.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-01 partial: steps 2 to 5, the failures and the invariants
+// IMP-EDITOR.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-02 partial: steps 2 to 5 without the sample, the post-processor and latexmkrc, the failures and the invariants
 
 use crate::drawing::PACKAGES;
 use reqman_git::{Repo, programs};
@@ -360,7 +360,7 @@ mod tests {
         list
     }
 
-    // IMP-TEST.NEWSPEC-01: satisfy TC-EDIT.NEWSPEC-01 partial: steps 1 to 5; step 6 needs a person at the desktop client, and tests/start.rs holds step 7
+    // IMP-TEST.NEWSPEC-01: satisfy TC-EDIT.NEWSPEC-02 partial: steps 1 to 5, without the sample and the post-processor of step 1; step 6 needs a person at the desktop client, and tests/start.rs holds step 7
     #[test]
     fn a_specification_starts_in_an_empty_directory() {
         let git = Git::nobody();

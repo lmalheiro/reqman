@@ -2,6 +2,9 @@
 version: 1
 status: draft
 title: Sample in a new specification
+relationships:
+  trace:
+  - HLR-EDIT.NEWSPEC-02
 coverage:
   refine:
   - UC

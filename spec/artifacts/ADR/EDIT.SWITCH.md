@@ -11,7 +11,7 @@ relationships:
   trace:
   - ADR-ARCH.CLIENTS-01
   - ADR-EDIT.KEEP-01
-  - ADR-EDIT.NEWSPEC-01
+  - ADR-EDIT.NEWSPEC-02
 coverage:
   satisfy:
   - FDS

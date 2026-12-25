@@ -4,10 +4,10 @@ status: draft
 title: New specification started
 coverage:
   refine:
-  - UC-EDIT.NEWSPEC-01: Show a developer starting a specification in an empty directory, then writing its first artifact.
+  - UC-EDIT.NEWSPEC-02: Show a developer starting a specification in an empty directory, then writing its first artifact.
   deriveReqt:
   - FRE-EDIT.NEWOFFER-01: Offer to start a specification where a user opens a directory that holds none.
-  - FRE-EDIT.NEWFILES-01: "Settle what a new specification's files are: LaTeX builds them without reqman."
+  - FRE-EDIT.NEWFILES-02: "Settle what a new specification's files are: LaTeX builds them without reqman."
   - FRE-EDIT.NEWREPO-01: Give a new specification the Git repository that editing takes for granted, where it lies in none.
   - FRE-EDIT.NEWCLASH-01: "Settle what happens where a file to write exists already: reqman starts nothing, and overwrites nothing."
 ---

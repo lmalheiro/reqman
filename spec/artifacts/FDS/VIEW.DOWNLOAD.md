@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-VIEW.DOWNLOAD-02
   trace:
-  - SDS-VIEW.WORKSPACE-05
+  - SDS-VIEW.WORKSPACE-06
   - FDS-INTEROP.NOTICE-01
   - FDS-TENANT.ENTRY-02
 coverage:

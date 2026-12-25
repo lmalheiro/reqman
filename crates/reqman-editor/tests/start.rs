@@ -14,7 +14,7 @@ fn ends_saying(path: &Path) -> String {
     String::from_utf8(out.stderr).unwrap()
 }
 
-// IMP-TEST.NEWCMD-01: satisfy TC-EDIT.NEWSPEC-01 partial: step 7
+// IMP-TEST.NEWCMD-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 7
 #[test]
 fn a_directory_without_a_specification_is_told_how_to_start_one() {
     let place = tempfile::tempdir().unwrap();

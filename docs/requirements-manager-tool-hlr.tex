@@ -416,9 +416,9 @@ specification has none to open. Without this requirement, they would copy
 another project's files and empty them, or write the declarations of the
 types by hand.
 
-\reqexpect{refine}{UC-EDIT.NEWSPEC-01}{Show a developer starting a specification in an empty directory, then writing its first artifact.}
+\reqexpect{refine}{UC-EDIT.NEWSPEC-02}{Show a developer starting a specification in an empty directory, then writing its first artifact.}
 \reqexpect{deriveReqt}{FRE-EDIT.NEWOFFER-01}{Offer to start a specification where a user opens a directory that holds none.}
-\reqexpect{deriveReqt}{FRE-EDIT.NEWFILES-01}{Settle what a new specification's files are: LaTeX builds them without reqman.}
+\reqexpect{deriveReqt}{FRE-EDIT.NEWFILES-02}{Settle what a new specification's files are: LaTeX builds them without reqman.}
 \reqexpect{deriveReqt}{FRE-EDIT.NEWREPO-01}{Give a new specification the Git repository that editing takes for granted, where it lies in none.}
 \reqexpect{deriveReqt}{FRE-EDIT.NEWCLASH-01}{Settle what happens where a file to write exists already: reqman starts nothing, and overwrites nothing.}
 \end{requirement}
@@ -495,6 +495,7 @@ empty, a specification shows its author the frame alone: how to write a use
 case, a decision or a design, which relationship leads where, and how to
 draw, they learn from another specification, or not at all.
 
+\trace{HLR-EDIT.NEWSPEC-02}
 \reqcover{refine}{UC}
 \reqcover{deriveReqt}{FRE}
 \end{requirement}

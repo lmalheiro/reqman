@@ -6,7 +6,7 @@ These designs give the scene that a graph view draws, the parts of a client's pa
 
 [SDS-VIEW.SCENE-01](../artifacts/SDS/VIEW.SCENE.md)
 
-[SDS-VIEW.WORKSPACE-05](../artifacts/SDS/VIEW.WORKSPACE.md)
+[SDS-VIEW.WORKSPACE-06](../artifacts/SDS/VIEW.WORKSPACE.md)
 
 [SDS-VIEW.DOCUMENT-03](../artifacts/SDS/VIEW.DOCUMENT.md)
 

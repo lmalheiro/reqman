@@ -1167,7 +1167,7 @@ that \reqref{REQ-EDIT.DELAY-01} names.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-EDIT.NEWSPEC-01}[draft][verify]{Starting a specification}
+\begin{requirement}{TC-EDIT.NEWSPEC-02}[draft][verify]{Starting a specification}
 \textbf{Method:} automated tests of the editor; client, on Debian 13 and on
 Windows 11.
 
@@ -1175,17 +1175,19 @@ Windows 11.
 \begin{enumerate}
   \item Start a specification in an empty directory that lies in no Git
     repository. Expect in its directory \texttt{docs} the main file, named
-    after the directory, a file for each chapter, the two packages and the two
-    files of ignored paths; a repository whose one commit holds those files
-    and no other; and the specification open, with the nine types and no
-    artifact (\reqref{FDS-EDIT.NEWSPEC-01}, \reqref{FRE-EDIT.NEWREPO-01}).
+    after the directory, a file for each chapter, the two packages, the
+    post-processor and its \texttt{latexmkrc}, and the two files of ignored
+    paths; a repository whose one commit holds those files and no other; and
+    the specification open, with the nine types and the sample
+    (\reqref{FDS-EDIT.NEWSPEC-02}, \reqref{FRE-EDIT.NEWREPO-01},
+    \reqref{TC-EDIT.SAMPLE-01}).
   \item Add a high-level requirement at the end of the chapter of high-level
     requirements, and save it. Expect it in that chapter's file, as a change
     since the first commit.
   \item Build the document with \texttt{pdflatex} in the directory
     \texttt{docs}, with nothing of reqman's installation on LaTeX's search
     path. Expect the PDF, and the requirement among the artifacts that the
-    build lists (\reqref{FRE-EDIT.NEWFILES-01}).
+    build lists (\reqref{FRE-EDIT.NEWFILES-02}).
   \item Start a specification in a directory of a repository that has a
     commit. Expect the files written, the repository's commits unchanged, and
     the specification open for edits.
@@ -1202,12 +1204,12 @@ Windows 11.
     \texttt{new}.
 \end{enumerate}
 
-\verify{UC-EDIT.NEWSPEC-01}
+\verify{UC-EDIT.NEWSPEC-02}
 \verify{FRE-EDIT.NEWOFFER-01}
-\verify{FRE-EDIT.NEWFILES-01}
+\verify{FRE-EDIT.NEWFILES-02}
 \verify{FRE-EDIT.NEWREPO-01}
 \verify{FRE-EDIT.NEWCLASH-01}
-\verify{FDS-EDIT.NEWSPEC-01}
+\verify{FDS-EDIT.NEWSPEC-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -1250,6 +1252,161 @@ of its own.
 \verify{FRE-EDIT.SWITCHGONE-01}
 \verify{FRE-EDIT.SWITCHCLOSE-01}
 \verify{FDS-EDIT.SWITCH-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.NARRATIVE-01}[draft][verify]{Editing a section's text}
+\textbf{Method:} automated tests of the editor's session over the whole of
+this specification, and of the page; client, in the desktop client.
+
+\textbf{Setup:} a copy of this specification in a repository of its own, with
+a section that holds a paragraph, an artifact, a figure and a subsection; a
+shared editor with a reader and an author signed in.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Open the section. Expect a control that edits the title, one at the
+    paragraph and one at the figure, and none at the artifact or the
+    subsection. Expect none for the reader, and none in a copy that lies in no
+    repository (\reqref{FRE-EDIT.PASSAGE-01}).
+  \item Edit the paragraph. Expect its LaTeX in the text editor, and the
+    paragraph beside it as the document reads. Edit the figure. Expect its
+    picture to follow the source (\reqref{FRE-EDIT.SECTIONVIEW-01}).
+  \item Add a reference to an artifact that the specification does not hold.
+    Expect the breach at its line, naming the rule
+    (\reqref{FRE-EDIT.SECTIONBREACH-01}). Write a heading, an input, the
+    start of a requirement, and a brace left open, one after the other. Expect
+    each refused, with its place (\reqref{FRE-EDIT.SECTIONBROKEN-01}).
+  \item Mend the passage, and save. Expect the file to differ from its
+    earlier text in the lines of the paragraph alone. For every passage of
+    every section of the specification, expect a draft that changes nothing to
+    write nothing, and a changed one to change its own lines alone
+    (\reqref{FRE-EDIT.SECTIONLINES-01}).
+  \item Change the section's title, and save. Expect the heading to hold the
+    new title, with its label and every reference to the label as they were,
+    and the outline, the reader and the pin of the section to show it
+    (\reqref{FRE-EDIT.RETITLE-01}).
+  \item Undo both edits. Expect the files' earlier bytes. Leave an edit of a
+    passage unsaved, and open another section. Expect the edit listed, and as
+    it was left when opened again. Change the passage in the file, and save
+    the edit. Expect it refused, with the current text beside the edit
+    (\reqref{FDS-EDIT.NARRATIVE-01}).
+\end{enumerate}
+
+\verify{UC-EDIT.NARRATIVE-01}
+\verify{FRE-EDIT.PASSAGE-01}
+\verify{FRE-EDIT.RETITLE-01}
+\verify{FRE-EDIT.SECTIONLINES-01}
+\verify{FRE-EDIT.SECTIONVIEW-01}
+\verify{FRE-EDIT.SECTIONBREACH-01}
+\verify{FRE-EDIT.SECTIONBROKEN-01}
+\verify{FDS-EDIT.NARRATIVE-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.SAMPLE-01}[draft][verify]{The sample of a new specification}
+\textbf{Method:} automated tests of the editor's program; build with
+\texttt{latexmk}; client, on Debian 13 and on Windows 11.
+
+\textbf{Setup:} an empty directory, on a machine with LaTeX, Python with
+Jinja2, and Graphviz.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Start a specification in the directory. Expect a file for each of the
+    seven chapters, \texttt{latexmkrc} and the post-processor beside the main
+    file; and an artifact of each type that the main file declares but the
+    implementation, each related to the others as the introduction's table of
+    relationships says (\reqref{FRE-EDIT.SAMPLETYPES-01}).
+  \item Import the specification, and check it. Expect no breach, and no
+    unmet obligation but those to code (\reqref{FRE-EDIT.SAMPLECLEAN-01}).
+  \item Open it in the client. Expect in the introduction the sections The
+    Refinement Model and Conventions (\reqref{FRE-EDIT.SAMPLEMODEL-01}).
+    Expect drawn the class diagram, the sequence diagram with its asynchronous
+    call, the diagram of the domain, the local diagram and the diagrams of the
+    chapter As Built (\reqref{FRE-EDIT.SAMPLEDRAW-01}).
+  \item Build the document with \texttt{latexmk} in the directory
+    \texttt{docs}. Expect no error, and the PDF to hold each of those
+    diagrams. Build it with \texttt{pdflatex} alone. Expect no error
+    (\reqref{FDS-EDIT.SAMPLE-01}).
+  \item Search reqman's code, outside \texttt{docs}, for the identifiers of
+    the sample. Expect none (\reqref{FDS-EDIT.SAMPLE-01}).
+\end{enumerate}
+
+\verify{UC-EDIT.SAMPLE-01}
+\verify{FRE-EDIT.SAMPLETYPES-01}
+\verify{FRE-EDIT.SAMPLEDRAW-01}
+\verify{FRE-EDIT.SAMPLEMODEL-01}
+\verify{FRE-EDIT.SAMPLECLEAN-01}
+\verify{FDS-EDIT.SAMPLE-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.HELP-01}[draft][verify]{Reading the help}
+\textbf{Method:} automated tests of the service and of the page; client, on
+Debian 13 and on Windows 11, without a network.
+
+\textbf{Setup:} a small specification; a shared editor with a reader signed
+in.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item In the desktop client, in a web browser and as the reader, with an
+    unsaved edit in the form where one may edit, open the menu of help, and
+    choose a page; then press F1. Expect the page in place of the graph, and
+    the form as it was left. Close the help. Expect the graph back
+    (\reqref{FRE-EDIT.HELPREACH-01}).
+  \item For each construct that \reqref{FRE-EDIT.HELPLATEX-01} lists, expect
+    a page that shows its LaTeX and what that gives. Expect every example
+    drawn without an error.
+  \item For each entry of the list of keys and of the menus, expect the page on
+    the clients to name it, with its control or its key
+    (\reqref{FRE-EDIT.HELPUSE-01}).
+  \item Without a network, open each page. Expect it whole, its pictures
+    included, and the menu to name the release that
+    \texttt{reqman --version} names (\reqref{FRE-EDIT.HELPHERE-01}).
+  \item Go from one page of help to another, then back and forward with the
+    browser's arrows. Expect each page in turn (\reqref{FDS-EDIT.HELP-01}).
+\end{enumerate}
+
+\verify{UC-EDIT.HELP-01}
+\verify{FRE-EDIT.HELPREACH-01}
+\verify{FRE-EDIT.HELPLATEX-01}
+\verify{FRE-EDIT.HELPUSE-01}
+\verify{FRE-EDIT.HELPHERE-01}
+\verify{FDS-EDIT.HELP-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.INSERT-01}[draft][verify]{Inserting a diagram}
+\textbf{Method:} automated tests of the page's texts and of the drawing;
+client.
+
+\textbf{Setup:} a specification whose main file loads \texttt{reqman.sty},
+\texttt{reqman-uml.sty} and \texttt{pgf-umlsd}, and another that does not load
+\texttt{pgf-umlsd}.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Edit the body of an artifact. Insert each kind of diagram, once from
+    the menu of diagrams and once by its key. Expect each at the cursor, on
+    lines of its own, indented as the cursor's line, with its first name
+    selected (\reqref{FRE-EDIT.INSERTDIAGRAM-01}).
+  \item Expect each preview drawn without an error: the local diagram with the
+    artifacts around the one edited, the diagram of the domain with that
+    artifact's domain, two classes with their fields and relationships, two
+    packages, and three objects with an asynchronous message among their
+    interactions (\reqref{FRE-EDIT.INSERTDIAGRAM-01}).
+  \item Undo once after an insertion. Expect the text as before it.
+  \item In the other specification, expect the sequence diagram disabled,
+    naming \texttt{pgf-umlsd} (\reqref{FDS-EDIT.INSERT-01}).
+  \item Edit a passage of a section that holds an artifact. Expect the same
+    menu, with the local diagram of the section's first artifact
+    (\reqref{FDS-EDIT.INSERT-01}).
+\end{enumerate}
+
+\verify{FRE-EDIT.INSERTDIAGRAM-01}
+\verify{FDS-EDIT.INSERT-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -2218,7 +2375,7 @@ the front end, for the addresses.
 \verify{FRE-VIEW.KEYS-01}
 \verify{FRE-VIEW.LARGE-01}
 \verify{FRE-CHECK.GOTO-01}
-\verify{SDS-VIEW.WORKSPACE-05}
+\verify{SDS-VIEW.WORKSPACE-06}
 \verify{FDS-VIEW.NAVIGATE-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
@@ -2430,7 +2587,7 @@ last step.
     (\reqref{FDS-VIEW.DOWNLOAD-02}).
   \item In a client, turn to each tab of the list, and search. Expect the
     state of the PDF in view each time, with its day and time, and no part of
-    the page wider than the window (\reqref{SDS-VIEW.WORKSPACE-05}). Download
+    the page wider than the window (\reqref{SDS-VIEW.WORKSPACE-06}). Download
     the PDF from the menu of the project. Expect no key in the addresses that
     the browser keeps (\reqref{FDS-VIEW.DOWNLOAD-02}).
 \end{enumerate}

@@ -320,7 +320,7 @@ earlier questions are recorded in
     a user edits, and if so, which agents? For now, the user runs the agent of
     their choice, which reaches reqman as any agent does, and reqman keeps its
     findings (\reqref{REQ-AGENT.ANYAGENT-01}).
-  \item Does a new specification start as \reqref{ADR-EDIT.NEWSPEC-01} has it?
+  \item Does a new specification start as \reqref{ADR-EDIT.NEWSPEC-02} has it?
     It goes into a directory \texttt{docs} of the chosen directory, named after
     that directory. It has the nine types and the levels of this
     specification's refinement, a chapter file for each level, and no project
@@ -339,18 +339,24 @@ earlier questions are recorded in
   \item Does the editing of narrative sections
     (\reqref{HLR-EDIT.NARRATIVE-01}) take in the sections themselves, added,
     removed or moved? For now it covers the title and the text of each
-    section that exists, its figures and tables included. The main file's
-    preamble and its declarations of types stay edited in the files.
+    section that exists, its figures and tables included, a passage at a time
+    between its artifacts (\reqref{ADR-EDIT.NARRATIVE-01}). The main file's
+    preamble and its declarations of types stay edited in the files. A
+    section's name follows its title, so a retitled section takes a new
+    name, which the page follows.
   \item Does every new specification start as the sample of
     \reqref{HLR-EDIT.SAMPLE-01}, or may its author choose an empty one? For
     now every new one starts as the sample, as the stakeholder asked for it
-    in the template, and its author removes what they do not keep. Left to
-    its design: whether the sample holds code, for its implementation and its
-    description as built to point at; and whether a new specification carries
-    the post-processor that lays out the diagram of a domain and a local one,
-    which a build with LaTeX alone leaves out. Until then, the use case, the
-    requirements and the design of a new specification describe it as empty
-    (\reqref{UC-EDIT.NEWSPEC-01}, \reqref{FRE-EDIT.NEWFILES-01}).
+    in the template, and its author removes what they do not keep. The
+    sample's requirement traces to \reqref{HLR-EDIT.NEWSPEC-02}, whose event
+    it waits for, rather than derive from it: the two stand at the same
+    level, and the sample was asked for, not derived. Its design
+    (\reqref{ADR-EDIT.SAMPLE-01}) writes no code: the sample holds no
+    implementation, its Conventions show a marker instead, and the
+    obligations to code stay open. A new specification carries the
+    post-processor, so that \texttt{latexmk} draws the diagram of a domain
+    and the local one. The author deletes the sample an artifact at a time,
+    from its test case up; a way to take it out at once could come later.
   \item Do the shortcuts of \reqref{FRE-EDIT.INSERTDIAGRAM-01} insert what
     they should? For now the local diagram is that of the artifact being
     edited, the diagram of a domain that of its domain, and each insertion
@@ -359,7 +365,9 @@ earlier questions are recorded in
   \item Is the help of \reqref{HLR-EDIT.HELP-01} what the stakeholder means?
     For now it is written for authors, not for whoever works on reqman's code;
     it comes with each release and describes that one, so that it reads
-    without a network; and every client shows it, a shared editor included.
+    without a network; and every client shows it, a shared editor included,
+    from a menu of help in the bar at the top, or the key F1
+    (\reqref{ADR-EDIT.HELP-01}).
   \item Do the sections The Refinement Model and Conventions of a new
     specification (\reqref{HLR-EDIT.SAMPLE-01}) say what this specification's
     do? For now the first describes the nine types that the template declares

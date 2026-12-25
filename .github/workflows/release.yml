@@ -89,7 +89,7 @@ jobs:
           done
           reqman --version
           reqman-desktop --help
-      # IMP-PACKAGE.NEWSPECTEST-01: satisfy TC-EDIT.NEWSPEC-01 partial: step 1, and step 3 without a requirement, on a bare Debian 13 and Ubuntu 24.04 with the LaTeX that the package brings, where Git knows nobody
+      # IMP-PACKAGE.NEWSPECTEST-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the sample, and step 3 without a requirement, on a bare Debian 13 and Ubuntu 24.04 with the LaTeX that the package brings, where Git knows nobody
       - name: Start a specification, and build it
         run: |
           reqman-editor new /tmp/started --no-browser --port 0 > /tmp/started.log 2>&1 &
@@ -200,7 +200,7 @@ jobs:
           Invoke-Installed 'poppler\bin\pdftocairo.exe' '-svg', 'check.pdf', 'check.svg'
           Pop-Location
           if ((Get-Item (Join-Path $drawing 'check.svg')).Length -eq 0) { throw 'pdftocairo made an empty drawing' }
-      # IMP-PACKAGE.NEWSPECWIN-01: satisfy TC-EDIT.NEWSPEC-01 partial: step 1, and step 3 without a requirement, on Windows Server 2025 with the Git and the TeX Live that the installer carries
+      # IMP-PACKAGE.NEWSPECWIN-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the sample, and step 3 without a requirement, on Windows Server 2025 with the Git and the TeX Live that the installer carries
       - name: Start a specification, and build it
         shell: pwsh
         run: |

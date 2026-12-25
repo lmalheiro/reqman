@@ -196,7 +196,7 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   `Session::read_only` says why, every edit passes `writable` (in `ready`, after `refresh`, which
   finds a repository made since, as with `git init`), and `Index::writes` offers no edit while
   `Spec::read_only` is set. A new kind of edit must pass `ready` or `writable` too.
-- A new specification comes from the template in `start.rs` (FDS-EDIT.NEWSPEC-01), which the
+- A new specification comes from the template in `start.rs` (FDS-EDIT.NEWSPEC-02), which the
   clients offer where `session::holds_none` finds no main file. It writes nothing where one of its
   files exists, and commits only in a repository that it made, naming its files one by one, in
   reqman's name where Git knows nobody. Its main file loads only packages that both installers
