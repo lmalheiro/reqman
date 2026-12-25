@@ -2,7 +2,7 @@
 id = "01KBQ7REQMAN0SPEC000000000"
 name = "Requirement Manager: Specification"
 format = 1
-reqman = "0.2.0"
+reqman = "0.3.0"
 main-branch = "main"
 
 [[type]]
@@ -69,7 +69,7 @@ description = "Implementation: source code satisfying a requirement or design."
 terminal = true
 
 [rules]
-defaults = "0.2.0"
+defaults = "0.3.0"
 title-limit = 36
 vague-terms = ["appropriate", "adequate", "user-friendly", "robust", "seamless", "seamlessly", "intuitive", "flexible", "efficient", "sufficient", "easy", "minimize", "maximize", "etc.", "and/or"]
 escape-clauses = ["where possible", "if possible", "as far as possible", "if practical", "where practical", "as appropriate", "as required", "if necessary", "where necessary", "to the extent possible"]
