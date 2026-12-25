@@ -11,6 +11,7 @@ use reqman_core::render::{escape_html, markdown_to_html, markdown_to_text};
 use reqman_import::label::{self, Home, Labels};
 use reqman_import::{Imported, convert};
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 /// How much of a caption the tip of a reference says.
 const TIP: usize = 160;
@@ -64,7 +65,7 @@ pub fn dress(html: &str, home: &Home, imported: &Imported) -> String {
                 from = at + KEPT.len();
             } else if source.trim().strip_prefix('\\') == Some(label::TYPES.0) {
                 out.push_str(&html[from..at]);
-                out.push_str(&types(imported));
+                out.push_str(&all_types(imported));
                 from = html.len() - after.len();
             }
             continue;
@@ -97,22 +98,53 @@ pub fn dress(html: &str, home: &Home, imported: &Imported) -> String {
     out
 }
 
-/// The table of the types that the document has artifacts of, and its caption.
-fn types(imported: &Imported) -> String {
-    let state = &imported.state;
+/// A part of a dressed text, to show alone. Its references name a drawing by
+/// its place in the whole text, and `drawings` are the places that the part
+/// holds: these count from the start of the part, and the others go.
+pub fn part(html: &str, drawings: Range<usize>) -> String {
+    const AT: &str = " data-at=\"";
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some((before, after)) = rest.split_once(AT) {
+        out.push_str(before);
+        let (n, next) = after.split_once('"').unwrap_or((after, ""));
+        // One that comes with its source stands in another text.
+        let elsewhere = next.starts_with(" data-source=");
+        match n.parse::<usize>() {
+            Ok(n) if elsewhere => out.push_str(&format!("{AT}{n}\"")),
+            Ok(n) if drawings.contains(&n) => out.push_str(&format!("{AT}{}\"", n - drawings.start)),
+            _ => {}
+        }
+        rest = next;
+    }
+    out + rest
+}
+
+/// What the document calls a stereotype.
+pub fn stereotype(imported: &Imported, name: &str) -> String {
+    imported.stereotypes.get(name).cloned().unwrap_or_else(|| spaced(name))
+}
+
+/// The table of these types.
+pub fn types(imported: &Imported, shown: &dyn Fn(&ArtifactType) -> bool) -> String {
     let row = |t: &ArtifactType| {
-        let stereotype = imported.stereotypes.get(&t.stereotype).cloned().unwrap_or_else(|| spaced(&t.stereotype));
+        let stereotype = stereotype(imported, &t.stereotype);
         let cells = [&t.prefix, &format!("«{stereotype}»"), &t.description].map(|c| escape_html(c));
         format!("<tr><td>{}</td><td><em>{}</em></td><td>{}</td></tr>\n", cells[0], cells[1], cells[2])
     };
-    let used = state.project.types.iter().filter(|t| state.artifacts.keys().any(|k| k.prefix == t.prefix));
-    let rows: String = used.map(row).collect();
-    let (_, label, kind, caption) = label::TYPES;
+    let rows: String = imported.state.project.types.iter().filter(|t| shown(t)).map(row).collect();
     format!(
         "<table><thead><tr><th>Prefix</th><th>Stereotype</th><th>Artifact type</th></tr></thead>\n<tbody>{rows}</tbody>\
-         </table>\n<p class=\"caption\"{}><em>{kind}: {caption}</em></p>",
-        attribute("data-labels", &named(label))
+         </table>\n"
     )
+}
+
+/// The table of the types that the document has artifacts of, and its caption.
+fn all_types(imported: &Imported) -> String {
+    let (_, label, kind, caption) = label::TYPES;
+    let used = |t: &ArtifactType| imported.state.artifacts.keys().any(|k| k.prefix == t.prefix);
+    let labels = attribute("data-labels", &named(label));
+    format!("{}<p class=\"caption\"{labels}><em>{kind}: {caption}</em></p>", types(imported, &used))
 }
 
 /// The words of a name such as `stakeholderRequirement`.
@@ -190,10 +222,16 @@ fn cut(text: &str) -> String {
     }
 }
 
-/// A text in plain words, with its references as its readers see them.
+/// A text in plain words, with its references as its readers see them, and
+/// without its local diagrams: what these show, other artifacts say.
 pub fn plain(md: &str, labels: &Labels) -> String {
-    let mut out = md.to_string();
-    for l in format::find_links(md).iter().rev() {
+    let local = format!("```latex\n\\{}", convert::LOCAL);
+    let md = match md.contains(&local) {
+        true => blocks(md).into_iter().filter(|b| !b.trim_start().starts_with(&local)).collect::<Vec<_>>().join("\n\n"),
+        false => md.to_string(),
+    };
+    let mut out = md.clone();
+    for l in format::find_links(&md).iter().rev() {
         let label = label::addressed(&l.target).filter(|label| l.text == convert::escape(label));
         if let Some(at) = label.and_then(|label| labels.get(&label)) {
             out.replace_range(l.start..l.end, &convert::escape(&at.words()));

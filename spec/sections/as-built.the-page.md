@@ -2,13 +2,13 @@
 title: The Page
 ---
 
-**Modules.** What needs no browser stands apart in [the modules of the page](as-built.the-page.md), so that its tests run as those of any other crate: looking things up, choosing what a graph shows, finding what lies at a point. The modules under `page` draw, listen to the user, and talk to the program.
+**Modules.** What needs no browser stands apart in [the modules of the page](as-built.the-page.md), so that its tests run as those of any other crate: looking things up, choosing what a graph shows, finding what lies at a point. `snippets` holds the LaTeX of the diagrams that the text editor inserts ([FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)), and `keys` the keys and the gestures, as the list of them and the help name them. The modules under `page` draw, listen to the user, and talk to the program.
 
 ```latex
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
   \begin{tikzpicture}[uml]
-    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{outline}, \texttt{pins}, \texttt{dialogs}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over it\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices} & the graph: its canvas, its drawing, and what lies over it\\\texttt{reader}, \texttt{editor}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
+    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{outline}, \texttt{pins}, \texttt{dialogs}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over it\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices}, \texttt{help} & the graph: its canvas, its drawing, and what lies over it or takes its place\\\texttt{reader}, \texttt{editor}, \texttt{passage}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
     \umlpackage[minimum width=24mm, minimum height=84mm]{api}{0, -5.6}{reqman-api}{}
     \umlpackage[minimum width=24mm, minimum height=28mm]{layout}{14.6, -5.6}{reqman-layout}{}
     \umlpackage[minimum width=42mm, minimum height=10mm]{drawing}{6.9, -5.6}{drawing}{what is asked for next}
@@ -19,7 +19,9 @@ title: The Page
     \umlpackage[minimum width=18mm, minimum height=10mm]{route}{11.2, -11}{route}{the address}
     \umlpackage[minimum width=73mm, minimum height=10mm]{marks}{3.5, -12.8}{marks}{what stands out about an artifact}
     \umlpackage[minimum width=24mm, minimum height=10mm]{places}{11.2, -12.8}{places}{the way back, pins}
-    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(starts)(view)(index)(route)(marks)(places)}
+    \umlpackage[minimum width=42mm, minimum height=10mm]{keys}{3.5, -14.6}{keys}{the keys, for their list}
+    \umlpackage[minimum width=50mm, minimum height=10mm]{snippets}{8.6, -14.6}{snippets}{the diagrams to insert}
+    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(starts)(view)(index)(route)(marks)(places)(keys)(snippets)}
     \umluses{drawing}{down=20mm}{scene}{}
     \umluses{scene}{down=8mm}{index}{}
     \umluses{scene}{down=25mm}{view}{}
@@ -47,7 +49,7 @@ title: The Page
 
 *Figure: Packages: the modules of the page.*
 
-**What the page knows.** [The `Store`](as-built.the-page.md) holds it all, in signals: whatever shows one of them is drawn again when it changes. Each change of the specification, and each step to another place in it, is a method of the store. What only concerns the look of the page, such as the artifact under the pointer, or the one that the pointer carries over the outline, its parts set there themselves. Where the user is, a `Route`, stands in the page's address, so that the browser's back button leads through the specification. The page's own buttons go back and forth along the same history, from artifact to section: the `Trail` of `places` notes which entries of the history the page added, and what each displays. The edits that are open are its `drafts`, and the browser keeps them, and the `Pins`, under the specification and the user's name.
+**What the page knows.** [The `Store`](as-built.the-page.md) holds it all, in signals: whatever shows one of them is drawn again when it changes. Each change of the specification, and each step to another place in it, is a method of the store. What only concerns the look of the page, such as the artifact under the pointer, or the one that the pointer carries over the outline, its parts set there themselves. Where the user is, a `Route`, stands in the page's address, so that the browser's back button leads through the specification. The page's own buttons go back and forth along the same history, from artifact to section: the `Trail` of `places` notes which entries of the history the page added, and what each displays. The address also names the page of the help that shows in the place of the graph, if one does. The edits that are open are its `drafts`, and the browser keeps them, and the `Pins`, under the specification and the user's name. Where a section takes another title, `follow_titles()` leads the address, the edits and the pins to its new name.
 
 ```latex
 \begin{figure}[H]
@@ -78,6 +80,7 @@ title: The Page
       \+ bring(part) \\
       \+ front(): Part \\
       \+ edit(key) \\
+      \+ edit\_own(section, passage) \\
       \+ relate(a, b) \\
       \+ start(draft) \\
       \+ start\_in(section) \\
@@ -91,6 +94,8 @@ title: The Page
       \+ keep\_drafts() \\
       \- restore() \\
       \+ view\_drawing(v) \\
+      \+ open\_help(page) \\
+      \- follow\_titles(renamed) \\
       \dots \\
     \end{umlclass}
     \begin{umlclass}{index}{7.6, 0}{struct}{ui::index}{Index}
@@ -105,6 +110,7 @@ title: The Page
       \dots \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{route}{index.south west}{struct}{ui::route}{Route}
+      \+ help: Option<String> \\
       \umlops
       \+ parse(fragment): Route \\
       \+ renamed(renamed): Option<Route> \\
@@ -112,10 +118,12 @@ title: The Page
     \begin{umlclass}[yshift=-6mm]{editing}{route.south west}{struct}{ui::page::store}{Editing}
       \+ was: RwSignal<Document> \\
       \+ stale: RwSignal<bool> \\
+      \+ placed: RwSignal<bool> \\
       \dots \\
       \umlops
       \+ changed(): bool \\
       \+ name(): String \\
+      \+ in\_words(): String \\
       \dots \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{viewing}{editing.south west}{struct}{ui::page::store}{Viewing}
@@ -140,9 +148,12 @@ title: The Page
       Artifact(String) \\
       New(u32) \\
       Section(String) \\
+      Passage(String, Option<usize>) \\
       Between(String, String) \\
       \umlops
       \+ artifact(): Option<str> \\
+      \+ section(): Option<str> \\
+      \+ retitled(renamed): Option<Shown> \\
     \end{umlclass}
     \begin{umlclass}[yshift=-4mm]{draft}{shown.south west}{struct}{api}{Draft}
       \dots \\
@@ -150,12 +161,12 @@ title: The Page
     \umlhas{store}{right=19mm}{index}{index}
     \umlhas{store}{right=51mm}{route}{route}
     \umlhas{store}{right=81mm}{editing}{drafts *}
-    \umlhas{store}{right=111mm}{viewing}{viewing 0..1}
+    \umlhas{store}{right=121mm}{viewing}{viewing 0..1}
     \umlhas{index}{right=6mm}{spec}{spec}
     \umlhas{route}{right=2mm}{scope}{scope}
     \umlhas{route}{right=12mm}{shown}{show}
     \umlhas{editing}{right=8mm}{shown}{shown}
-    \umlhas{editing}{right=26mm}{draft}{draft}
+    \umlhas{editing}{right=34mm}{draft}{draft}
   \end{tikzpicture}
   \end{adjustbox}
   \caption{Classes: what the page knows.}
@@ -165,7 +176,7 @@ title: The Page
 
 *Figure: Classes: what the page knows.*
 
-[The states of an edit](as-built.the-page.md) start when the user opens the form of an artifact, and end when it is saved or discarded. Until then it survives the page: the browser keeps it, under the specification and the user's name.
+[The states of an edit](as-built.the-page.md) start when the user opens the form of an artifact, of a passage or of a section's title, and end when it is saved or discarded. Until then it survives the page: the browser keeps it, under the specification and the user's name.
 
 ```latex
 \begin{figure}[H]
@@ -413,7 +424,7 @@ title: The Page
 
 *Figure: Classes: the graph on its canvas.*
 
-**Drawings in the page.** [The `Drawings` of the page](as-built.the-page.md) are known by their source. A text that shows one follows it (`Followed`): while the source changes, the last picture stays until the next one is there. The page asks for three at a time. Of one diagram it asks for a single state, and while that is being drawn, only the newest of the later ones waits ([the states of a drawing](as-built.the-page.md)).
+**Drawings in the page.** [The `Drawings` of the page](as-built.the-page.md) are known by their source, those of the help apart from those of the specification. A text that shows one follows it (`Followed`): while the source changes, the last picture stays until the next one is there. The page asks for three at a time. Of one diagram it asks for a single state, and while that is being drawn, only the newest of the later ones waits ([the states of a drawing](as-built.the-page.md)).
 
 ```latex
 \begin{figure}[H]
@@ -441,6 +452,7 @@ title: The Page
     \begin{umlclass}{desk}{0, -5.2}{struct}{ui::page::drawing}{Desk}
       \- revision: u64 \\
       \- used: u64 \\
+      \- help: bool \\
       \umlops
       \- of(source): Known \\
     \end{umlclass}

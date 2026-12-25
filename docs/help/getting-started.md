@@ -1,0 +1,81 @@
+# Getting started
+
+reqman edits a specification that is written in LaTeX: a main `.tex` file, and a
+file for each chapter. It shows the artifacts of the specification, which are its
+requirements, decisions, designs and test cases, as a graph, and lets you write
+each in a form. What it saves goes into your `.tex` files, and nowhere else.
+
+## The window
+
+- **On the left**, the document by its chapters and sections, the changes, and the
+  problems.
+- **In the middle**, the graph. A diagram that you enlarge, or a page of this
+  help, takes its place for a while.
+- **On the right**, what is open: an artifact or a section, to read or to edit.
+
+A click on an artifact opens it, wherever it is named. A window too narrow for
+three parts shows one at a time, and the bar at its foot switches between them.
+
+## A first specification
+
+In the desktop client, choose “New specification…” in the menu “Project”, and a
+folder. On the command line, `reqman-editor new FOLDER` does the same. reqman
+writes the files under `docs` in that folder, and makes the folder a Git
+repository where it is in none.
+
+The new specification holds a sample about a program that keeps notes. Each
+chapter shows what belongs in it: the need of a stakeholder, a use case, two
+requirements, a decision, two designs with their diagrams, and a test case. Read
+“The Refinement Model” and “Conventions” in its first chapter: they are worth
+keeping.
+
+Make it yours in three steps:
+
+1. **Write your first need.** Press `N`, choose the type `HLR`, and give it a
+   domain and a name, such as `SALES.INVOICE`. State what the stakeholder needs,
+   then save with `Ctrl S`.
+2. **Work it out.** The artifact that you saved lists what it still needs, such as
+   a use case that refines it. “Write it” starts that one, already related.
+3. **Remove the sample.** reqman deletes an artifact only where no other refers to
+   it, so start with the test case and go up to `HLR-NOTES.KEEP-01`. The texts of
+   the sections change under “Edit”, beside each.
+
+## A specification that exists
+
+Choose “Open specification…” in the menu “Project” of the desktop client, and its
+main `.tex` file. On the command line, name the file or a folder of its project:
+`reqman-editor FOLDER`. reqman opens any specification that is written with
+`reqman.sty`, whatever its types are called.
+
+A specification in no Git repository opens for reading alone. Run `git init` in
+its folder, and the edits come without a restart.
+
+## The document
+
+reqman does not build the PDF. LaTeX does, in the folder of the main file:
+
+```sh
+latexmk -pdf NAME
+```
+
+`latexmk` comes with reqman's package for Debian and Ubuntu. On Windows, install
+TeX Live for it: the LaTeX that reqman's installer brings draws the diagrams
+that reqman shows, and nothing else.
+
+Once built, the PDF is in the menu “Project”, to download. The foot of the list
+on the left says whether the files have changed since.
+
+## Your work in Git
+
+reqman commits nothing. `git diff` shows what you saved, and you commit it as you
+do any other change. The versions of the artifacts count from the last commit
+that your branch shares with the main one: however often you save, a change
+raises a version once.
+
+## Where to go on
+
+- [Using the clients](clients.md): every operation, with its controls and keys.
+- [The model](model.md): the types, the relationships, and the rules.
+- [Artifacts and relationships](artifacts.md): their LaTeX.
+- [Text, formulas and references](text.md): the LaTeX of a body.
+- [Diagrams](diagrams.md): the LaTeX of each kind.

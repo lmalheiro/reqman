@@ -1,5 +1,5 @@
 ---
-version: 3
+version: 4
 status: draft
 title: Rewriting an artifact in place
 relationships:
@@ -27,7 +27,7 @@ reqman writes an edit into the LaTeX sources by replacing the passages that stat
 5. Add a new artifact at the place that the author chose, and move one that is there already to another with its lines as they are ([FDS-EDIT.ARRANGE-01](EDIT.ARRANGE.md), steps 1 to 3). Take one out only if nothing refers to it.
 6. Read the changed texts in memory ([FDS-INTEROP.READ-01](INTEROP.READ.md)). If the artifact's title or body now differs from the main line's, give the artifact its next version, and write the new identifier wherever the files refer to the artifact ([FDS-IMPACT.GENERATE-01](IMPACT.GENERATE.md)).
 7. Check the result, and show the breaches that the edit brings in ([FDS-EDIT.VALIDATE-03](EDIT.VALIDATE.md)).
-8. Compare each file with the text from which the edit started, then write each changed text to a new file beside the old one and put it in the old one's place: all of them, or none.
+8. Compare each file with the text from which the edit started, then write each changed text to a new file beside the old one and put it in the old one's place: all of them, or none. Where every line of a file ends in a carriage return and a line feed, as Git checks files out on Windows, the text is read without the carriage returns, and written with them.
 
 **Refusals:** an edit is not written if it brings one of these into a title, a body, a note or a reason ([FRE-EDIT.BROKEN-01](../FRE/EDIT.BROKEN.md)):
 

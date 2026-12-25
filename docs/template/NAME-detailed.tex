@@ -1,0 +1,35 @@
+% The chapter Detailed Refinement, which NAME.tex takes in.
+This chapter records the architecture decisions: each is a choice among
+alternatives, with its context and its consequences. The base requirements that
+a decision brings belong here too.
+
+\begin{requirement}{ADR-NOTES.STORE-01}[draft][designConstraint]{Notes kept in text files}
+\textbf{Decision:} the program keeps each note in a text file of its own, in one
+directory of the writer's.
+\begin{itemize}
+  \item The first line of the file is the title, and the rest is the text, in
+    UTF-8.
+  \item The program writes a file beside the earlier one, then puts it in the
+    earlier one's place, so that a failure leaves one of the two whole.
+\end{itemize}
+
+\textbf{Context:} the program saves a note when its writer asks
+(\reqref{FRE-NOTES.SAVE-01}), and a note holds up to 1\,MiB
+(\reqref{REQ-NOTES.SIZE-01}). A writer has some thousands of notes.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A database in one file: searches are quick, but only the program reads
+    the notes, and one damaged file loses them all.
+  \item A service on the network: the notes are on every machine of the writer,
+    but none is at hand without a connection.
+\end{itemize}
+
+\textbf{Consequences:} any other program reads the notes, copies them and keeps
+their versions. To search them, the program reads every file.
+
+\satisfy{REQ-NOTES.SIZE-01}
+\satisfy{FRE-NOTES.SAVE-01}
+\reqcover{satisfy}{SDS}
+\reqcover{satisfy}{FDS}
+\end{requirement}

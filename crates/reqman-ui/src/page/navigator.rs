@@ -6,6 +6,7 @@
 // IMP-UI.PDF-01: satisfy FDS-VIEW.DOWNLOAD-02 partial: steps 2 and 4, and what the page says of the failures; store.rs fetches the file and saves it, and pdf.rs of reqman-editor finds it
 // IMP-UI.SWITCH-01: satisfy FDS-EDIT.SWITCH-01 partial: steps 2 and 3 and the failures, the menu of the project; index.rs gives its entries, and store.rs posts the choice
 
+use super::help::HelpMenu;
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::net::Failure;
 use super::outline::Outline;
@@ -13,6 +14,7 @@ use super::pins::PinBar;
 use super::store::{Dialog, Part, Store, Tab, store};
 use super::{artifact_name, close_menus, count, message, message_in_list, open_menu, phrase, spot};
 use crate::index::{Entry, Index, marked};
+use crate::keys::choice;
 use crate::marks::{self, Mark};
 use crate::places::Place;
 use crate::route::Shown;
@@ -119,14 +121,14 @@ fn Project() -> impl IntoView {
         Entry::Start => view! {
             <button class="choice" disabled=busy on:click=move |_| ask(Ask::Start)>
                 <Icon name="plus" />
-                "New specification…"
+                {e.words()}
             </button>
         }
         .into_any(),
         Entry::Open => view! {
             <button class="choice" disabled=busy on:click=move |_| ask(Ask::Open)>
                 <Icon name="folder" />
-                "Open specification…"
+                {e.words()}
             </button>
         }
         .into_any(),
@@ -136,12 +138,7 @@ fn Project() -> impl IntoView {
             let recent = recent.unwrap_or_default();
             let (path, title, shown) = (recent.path.clone(), recent.path.clone(), recent.path);
             view! {
-                <button
-                    class="choice"
-                    title=title
-                    disabled=busy
-                    on:click=move |_| ask(Ask::Recent(path.clone()))
-                >
+                <button class="choice" title=title disabled=busy on:click=move |_| ask(Ask::Recent(path.clone()))>
                     <Icon name="file" />
                     <span class="grow">
                         <span class="title">{recent.title}</span>
@@ -154,7 +151,7 @@ fn Project() -> impl IntoView {
         Entry::Close => view! {
             <button class="choice" disabled=busy on:click=move |_| ask(Ask::Close)>
                 <Icon name="close" />
-                "Close"
+                {e.words()}
             </button>
         }
         .into_any(),
@@ -169,7 +166,7 @@ fn Project() -> impl IntoView {
             >
                 <Icon name="download" />
                 <span class="grow">
-                    <span class="title">"Download the PDF"</span>
+                    <span class="title">{e.words()}</span>
                     <span class="second">{move || store.pdf.with(|p| standing(p.as_ref()))}</span>
                 </span>
             </button>
@@ -185,7 +182,10 @@ fn Project() -> impl IntoView {
     };
     view! {
         <details class="menu project">
-            <summary class="button" title="The project: open another specification, start one, close it, or download its PDF">
+            <summary
+                class="button"
+                title="The project: open another specification, start one, close it, or download its PDF"
+            >
                 <Icon name="file" />
                 <span class="word">"Project"</span>
                 <Icon name="down" />
@@ -200,9 +200,13 @@ fn Project() -> impl IntoView {
                             let rule = last
                                 .is_some_and(|l| l != group(&e))
                                 .then(|| view! { <div class="apart" role="separator"></div> });
-                            let heading = (e == Entry::Recent(0)).then(|| view! { <h4>"Opened lately"</h4> });
+                            let heading = (e == Entry::Recent(0)).then(|| view! { <h4>{e.words()}</h4> });
                             last = Some(group(&e));
-                            view! { {rule} {heading} {entry(e)} }
+                            view! {
+                                {rule}
+                                {heading}
+                                {entry(e)}
+                            }
                         })
                         .collect_view()
                 }}
@@ -694,7 +698,7 @@ fn Account() -> impl IntoView {
                             }
                         >
                             <Icon name="leave" />
-                            "Sign out"
+                            {choice::SIGN_OUT}
                         </button>
                     </div>
                 </details>
@@ -766,6 +770,7 @@ pub fn TopBar() -> impl IntoView {
         <header class="top">
             <img src="icon.svg" alt="" width="20" height="20" />
             <Project />
+            <HelpMenu />
             <div class="group" role="group" aria-label="Back and forward">
                 {way(false)}
                 {way(true)}

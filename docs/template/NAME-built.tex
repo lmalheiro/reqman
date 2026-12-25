@@ -1,0 +1,54 @@
+% The chapter As Built, which NAME.tex takes in.
+This chapter describes the program as its code has it, in UML. It holds no
+artifacts: where the code and a design disagree, one of the two is to be
+changed. Write it once there is code, and change it with the code. The sample
+shows the program as it would be.
+
+\section{Packages}
+
+The program has two packages, as \hyperref[fig:built-packages]{their diagram}
+shows. The editor is all that the writer sees. The store alone touches the
+files.
+
+\begin{figure}[H]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tikzpicture}[uml]
+    \umlpackage[minimum width=36mm, minimum height=14mm]{editor}{0, 0}{editor}{what the writer sees}
+    \umlpackage[minimum width=36mm, minimum height=14mm]{store}{6.6, 0}{store}{the files of the notes}
+    \umluses{editor}{right=7mm}{store}{save, load}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Packages of the program.}
+  \label{fig:built-packages}
+\end{figure}
+
+\section{Classes of the store}
+
+The store keeps the texts to write in a queue, and writes them one after
+another, so that the editor never waits
+(\hyperref[fig:built-store]{the diagram}).
+
+\begin{figure}[H]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{store}{0, 0}{class}{store}{Store}
+      \- queue: Queue \\
+      \umlops
+      \+ save(note, text) \\
+      \+ load(title): String \\
+      \- write\_next() \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=30mm]{writing}{store.north east}{class}{store}{Writing}
+      \+ file: Path \\
+      \+ text: String \\
+      \umlops
+      \+ replace() \\
+    \end{umlclass}
+    \umlhas{store}{right=9mm}{writing}{queue *}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes of the store.}
+  \label{fig:built-store}
+\end{figure}

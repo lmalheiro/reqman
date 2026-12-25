@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds reqman's package for Debian 13 and for Ubuntu from 24.04
-# (SDS-ARCH.PLATFORMS-04): reqman's own programs, and the system's archive
+# (SDS-ARCH.PLATFORMS-05): reqman's own programs, and the system's archive
 # for the programs that they run (ADR-ARCH.INSTALL-01).
 #
 # Run it from anywhere, on the system that the package is for:
@@ -13,7 +13,7 @@
 # CARGO_TARGET_DIR, if that is set. REQMAN_VERSION and REQMAN_MAINTAINER set
 # the fields of the same names.
 
-# IMP-PACKAGE.DEBIAN-01: satisfy SDS-ARCH.PLATFORMS-04 partial: the package of Debian and Ubuntu, and the menu entry of FDS-ARCH.WINDOW-01; Windows's is in packaging/windows
+# IMP-PACKAGE.DEBIAN-01: satisfy SDS-ARCH.PLATFORMS-05 partial: the package of Debian and Ubuntu, and the menu entry of FDS-ARCH.WINDOW-01; Windows's is in packaging/windows
 set -eu
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -54,6 +54,9 @@ fi
 # Modern and pdftocairo, for the drawings; Python with Jinja2 and Graphviz,
 # for the overview of the domains; and the system's opener of links.
 programs="git, texlive-latex-base, texlive-latex-recommended, texlive-latex-extra, texlive-pictures, lmodern, poppler-utils, python3, python3-jinja2, graphviz, xdg-utils"
+# What builds the document of a specification that reqman starts. reqman runs
+# it nowhere, so the package installs without it too.
+builds="latexmk"
 
 mkdir "$stage/DEBIAN"
 cat > "$stage/DEBIAN/control" <<CONTROL
@@ -63,6 +66,7 @@ Architecture: $arch
 Maintainer: ${REQMAN_MAINTAINER:-reqman <maintainers@reqman.invalid>}
 Installed-Size: $(du -sk "$stage/usr" | cut -f 1)
 Depends: $libraries, $programs
+Recommends: $builds
 Section: devel
 Priority: optional
 Description: requirements of a LaTeX specification, edited beside their graph

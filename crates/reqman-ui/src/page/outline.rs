@@ -41,8 +41,7 @@ pub fn Outline() -> impl IntoView {
         let ix = store.index.get();
         let section = match &shown {
             Shown::Artifact(k) => ix.get(k).map(|a| a.section.clone()),
-            Shown::Section(s) => Some(s.clone()),
-            _ => None,
+            s => s.section().map(str::to_string),
         };
         let Some(section) = section else { return };
         let above: Vec<String> = ix.section_path(&section).iter().map(|s| s.name.clone()).collect();
@@ -72,12 +71,11 @@ pub fn Outline() -> impl IntoView {
             let leaf = !deeper && s.artifacts.is_empty();
             let name = || s.name.clone();
             let (fold, read, chosen, into, add) = (name(), name(), name(), Place::In(name()), name());
-            let prose = s.prose;
             out.push(
                 view! {
                     <div
                         class=format!("section d{}", s.depth)
-                        class:chosen=move || store.shown.with(|s| *s == Shown::Section(chosen.clone()))
+                        class:chosen=move || store.shown.with(|s| s.section() == Some(&chosen))
                         class:into=move || store.drop.with(|d| d.as_ref() == Some(&into))
                         data-section=name()
                     >
@@ -117,12 +115,12 @@ pub fn Outline() -> impl IntoView {
                                     </button>
                                 }
                             })}
-                        {(prose && !leaf)
+                        {(!leaf)
                             .then(|| {
                                 view! {
                                     <button
                                         class="tool"
-                                        title="Read the section's own text"
+                                        title="Open the section, its title and its own text"
                                         on:click=move |_| store.set_shown(Shown::Section(read.clone()))
                                     >
                                         <Icon name="file" />

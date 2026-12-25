@@ -15,6 +15,7 @@ pub mod arrange;
 pub mod convert;
 pub mod label;
 pub mod latex;
+pub mod narrative;
 pub mod source;
 
 use convert::{Converter, Loss, MODEL_MACROS};
@@ -36,6 +37,16 @@ pub struct Place {
     pub line: u32,
 }
 
+/// A piece of a section's text.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Block {
+    /// Words of its own, as Markdown, and where they start in the sources.
+    Prose { text: String, at: Place },
+    Artifact(Key),
+    /// A subsection, by its name.
+    Section(String),
+}
+
 /// What an import produced.
 pub struct Imported {
     pub state: State,
@@ -43,6 +54,8 @@ pub struct Imported {
     pub artifact_places: BTreeMap<Key, Place>,
     /// Where each section's heading stands. The root has none.
     pub section_places: BTreeMap<String, Place>,
+    /// What each section's text is made of, in the order of the document.
+    pub blocks: BTreeMap<String, Vec<Block>>,
     pub losses: Vec<Loss>,
     /// Macros and environments that the mapping does not know, unwrapped to
     /// their text.
@@ -455,6 +468,11 @@ pub fn import(
     read: &dyn Fn(&str) -> Result<String, String>,
     options: &Options,
 ) -> Result<Imported, String> {
+    // The file of external links stays as it is, to the byte.
+    let externals = read(&externals_file(main)).ok();
+    // The LaTeX reads alike whichever way its lines end: no place in what
+    // comes of it counts the bytes of a file.
+    let read = &|path: &str| read(path).map(|text| if text.contains('\r') { text.replace("\r\n", "\n") } else { text });
     let raw = read(main)?;
     let text = latex::strip_comments(&raw);
     let mut imp = Importer {
@@ -597,11 +615,13 @@ pub fn import(
     }
 
     let mut sections = BTreeMap::new();
+    let mut pieces = BTreeMap::new();
     for s in &imp.sections {
         let path = format::section_path(&s.name);
         let home = Home::Section(s.name.clone());
         let label = |l: &str| label(&home, l);
         let mut blocks: Vec<String> = Vec::new();
+        let mut held: Vec<Block> = Vec::new();
         for part in &s.parts {
             match part {
                 Part::Prose { text, file, line } => {
@@ -616,10 +636,14 @@ pub fn import(
                     losses.extend(c.losses);
                     unknown.extend(c.unknown);
                     if !md.trim().is_empty() {
+                        let blank = text.len() - text.trim_start_matches(|c: char| c.is_whitespace() || c == latex::JOIN).len();
+                        let at = Place { file: file.clone(), line: latex::line_at(text, blank, *line) };
+                        held.push(Block::Prose { text: md.clone(), at });
                         blocks.push(md);
                     }
                 }
                 Part::Artifact(key) => {
+                    held.push(Block::Artifact(key.clone()));
                     let id = artifacts.get(key).map(|a: &Artifact| a.id.to_string()).unwrap_or_default();
                     blocks.push(format!(
                         "[{id}]({})",
@@ -627,6 +651,7 @@ pub fn import(
                     ));
                 }
                 Part::Section(name) => {
+                    held.push(Block::Section(name.clone()));
                     let title = imp
                         .sections
                         .iter()
@@ -642,6 +667,7 @@ pub fn import(
             }
         }
         let title = if s.name == "index" { imp.title.clone() } else { s.title.clone() };
+        pieces.insert(s.name.clone(), held);
         sections.insert(
             s.name.clone(),
             Section {
@@ -689,11 +715,12 @@ pub fn import(
         .collect();
     let mut state = State::new(project, artifacts, sections, Vec::new());
     // IMP-IMPORT.EXTERNALS-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: step 1, the file beside the main file
-    state.externals = read(&externals_file(main)).ok().map(|text| format::parse_externals(&text));
+    state.externals = externals.map(|text| format::parse_externals(&text));
     Ok(Imported {
         state,
         artifact_places,
         section_places,
+        blocks: pieces,
         losses,
         unknown,
         missing: missing.into_inner(),

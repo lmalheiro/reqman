@@ -1,0 +1,30 @@
+% The chapter Test Case Specifications, which NAME.tex takes in.
+This chapter holds the test cases that verify the use cases, the requirements
+and the designs: for each, its setup, its steps, and what to expect of them.
+
+\begin{requirement}{TC-NOTES.SAVE-01}[draft][verify]{A note saved and found again}
+\textbf{Method:} automated test of the program.
+
+\textbf{Setup:} an empty directory of notes.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Add a note with a title and a line of text, and save it. Expect one file
+    in the directory, with the title and the text
+    (\reqref{FRE-NOTES.SAVE-01}, \reqref{SDS-NOTES.MODEL-01}).
+  \item Close the program, and start it again. Expect the note listed under its
+    title, and its text as it was left (\reqref{UC-NOTES.WRITE-01}).
+  \item Write 1\,MiB of text into the note, save it, and type on while the store
+    writes. Expect no pause, and the file whole
+    (\reqref{REQ-NOTES.SIZE-01}, \reqref{FDS-NOTES.SAVE-01}).
+  \item Fill the disk, change the note, and save it. Expect the program to say
+    why the note is not saved, and the file as it was after step 3
+    (\reqref{FDS-NOTES.SAVE-01}).
+\end{enumerate}
+
+\verify{UC-NOTES.WRITE-01}
+\verify{REQ-NOTES.SIZE-01}
+\verify{FRE-NOTES.SAVE-01}
+\verify{SDS-NOTES.MODEL-01}
+\verify{FDS-NOTES.SAVE-01}
+\end{requirement}

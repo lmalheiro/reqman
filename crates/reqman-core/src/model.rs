@@ -260,9 +260,14 @@ impl Artifact {
         self.status == Status::Deprecated
     }
 
-    /// The normative statement: the body's first paragraph.
+    /// The normative statement: the body's first paragraph, after the
+    /// drawings that open it, if any does.
     pub fn statement(&self) -> &str {
-        let body = self.body.trim_start();
+        let mut body = self.body.trim_start();
+        while let Some(end) = body.strip_prefix("```latex\n").and_then(|rest| rest.find("\n```")) {
+            let after = "```latex\n".len() + end + "\n```".len();
+            body = body[after..].trim_start();
+        }
         match body.find("\n\n") {
             Some(end) => body[..end].trim(),
             None => body.trim(),
@@ -549,5 +554,37 @@ impl Project {
             .addresses
             .iter()
             .any(|p| crate::glob_match(&p.to_ascii_lowercase(), &address))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_statement_follows_the_drawings_that_open_a_body() {
+        let statement = |body: &str| {
+            let a = Artifact {
+                id: Ident::parse("ABC-X-01").unwrap(),
+                title: "A thing".into(),
+                status: Status::Draft,
+                stereotype: None,
+                interface: false,
+                relationships: Vec::new(),
+                obligations: Vec::new(),
+                terminal: None,
+                body: body.into(),
+                formerly: Vec::new(),
+            };
+            a.statement().to_string()
+        };
+        assert_eq!(statement("\nIt shall work.\n\nMore."), "It shall work.");
+        let drawing = "```latex\n\\localreqdiagram*{x-around}{ABC-X-01}{Around it}\n```";
+        assert_eq!(statement(&format!("{drawing}\n\nIt shall work.\n\nMore.")), "It shall work.");
+        assert_eq!(statement(&format!("{drawing}\n\n{drawing}\n\nIt shall work.")), "It shall work.");
+        assert_eq!(statement(drawing), "");
+        // Other code is no drawing, and one that nothing ends is left alone.
+        assert_eq!(statement("```rust\nlet x = 1;\n```\n\nIt shall work."), "```rust\nlet x = 1;\n```");
+        assert_eq!(statement("```latex\nIt shall work."), "```latex\nIt shall work.");
     }
 }

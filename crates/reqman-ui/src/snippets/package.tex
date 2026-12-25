@@ -1,0 +1,12 @@
+\begin{figure}[H]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tikzpicture}[uml]
+    \umlpackage[minimum width=34mm, minimum height=14mm]{editor}{0, 0}{editor}{what the writer sees}
+    \umlpackage[minimum width=34mm, minimum height=14mm]{store}{6.2, 0}{store}{the files of the notes}
+    \umluses{editor}{right=7mm}{store}{save(), load()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Packages: the editor and the store.}
+  \label{fig:@LABEL@-packages}
+\end{figure}

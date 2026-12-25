@@ -256,6 +256,30 @@ export class TextEditor {
     this.view.focus()
   }
 
+  /// Puts lines after the line of the cursor, or in its place where it is
+  /// blank, indented as it is, and selects the first `select` in them: one
+  /// change, which one undo takes back.
+  block(text, select) {
+    const {state} = this.view
+    const line = state.doc.lineAt(state.selection.main.head)
+    const indent = /^[ \t]*/.exec(line.text)[0]
+    const body = text
+      .split("\n")
+      .map(l => (l ? indent + l : l))
+      .join("\n")
+    const blank = line.text.trim() === ""
+    const start = blank ? line.from : line.to + 1
+    const at = select ? body.indexOf(select) : -1
+    const anchor = at < 0 ? start + body.length : start + at
+    this.view.dispatch({
+      changes: blank ? {from: line.from, to: line.to, insert: body} : {from: line.to, insert: "\n" + body},
+      selection: {anchor, head: at < 0 ? anchor : anchor + select.length},
+      scrollIntoView: true,
+      userEvent: "input",
+    })
+    this.view.focus()
+  }
+
   /// Starts a reference at the cursor, and offers the artifacts.
   refer() {
     const {state} = this.view

@@ -46,8 +46,12 @@ pub const OVERVIEW: &str = "reqoverviewdiagram";
 /// which the toolchain draws from the whole specification as well.
 pub const DOMAIN: &str = "reqdomaindiagram";
 
+/// The macro that shows some artifacts, or what lies around them, which the
+/// toolchain lays out from the whole specification too.
+pub const LOCAL: &str = "localreqdiagram";
+
 /// The macros that show one picture, which LaTeX can draw.
-const PICTURES: &[&str] = &["includegraphics", OVERVIEW, DOMAIN];
+const PICTURES: &[&str] = &["includegraphics", OVERVIEW, DOMAIN, LOCAL];
 
 /// Macros dropped with no argument.
 const DROP_BARE: &[&str] = &[
@@ -90,7 +94,8 @@ pub const FLOATS: &[&str] = &["figure", "figure*", "table", "table*"];
 
 /// Macros that draw an artifact among its neighbours. In an artifact they are
 /// dropped, as the predecessor's post-processor does: reqman draws that
-/// diagram itself.
+/// diagram itself. A Markdown that keeps the labels, the editor's, keeps the
+/// one that LaTeX draws there (FDS-EDIT.INSERT-01).
 const DROP_IN_ARTIFACT: &[&str] = &["localreqdiagram", "localreqdiagrams"];
 
 /// The macros that `reqman.sty` reads as relationships and obligations.
@@ -318,6 +323,40 @@ pub fn domains(text: &str) -> Vec<String> {
     out
 }
 
+/// A local diagram that LaTeX asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Local {
+    /// Which names its files, and its figure.
+    pub label: String,
+    /// The artifacts that it shows, or that it shows what lies around.
+    pub ids: Vec<String>,
+    /// Whether it shows what lies around them.
+    pub star: bool,
+}
+
+/// The local diagrams that LaTeX asks for, each label once, in its order. A
+/// label is letters, digits, hyphens and dots, since it names files.
+pub fn locals(text: &str) -> Vec<Local> {
+    let masked = source::mask_comments(text);
+    let mut out: Vec<Local> = Vec::new();
+    for (at, _) in masked.match_indices(&format!("\\{LOCAL}")) {
+        let after = at + 1 + LOCAL.len();
+        if masked[after..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+            continue;
+        }
+        let star = masked[after..].starts_with('*');
+        let (args, _) = arguments_at(&masked, after, 2);
+        let [label, ids] = args.as_slice() else { continue };
+        let label = label.trim().to_string();
+        let fits = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_');
+        let ids: Vec<String> = ids.split([',', ';']).map(|i| i.trim().to_string()).filter(|i| !i.is_empty()).collect();
+        if !label.is_empty() && label.chars().all(fits) && !ids.is_empty() && !out.iter().any(|l| l.label == label) {
+            out.push(Local { label, ids, star });
+        }
+    }
+    out
+}
+
 /// Whether LaTeX can draw this much of the sources by itself, or given the
 /// domain overview and the domains' diagrams. What the toolchain's other
 /// macros show comes from the rest of the document.
@@ -489,7 +528,8 @@ impl<'a> Converter<'a> {
 
     /// How many arguments a macro takes, if it is kept as LaTeX here.
     fn kept(&self, name: &str) -> Option<usize> {
-        arguments(LOSS_MACROS, name).filter(|_| self.reqid.is_none() || !DROP_IN_ARTIFACT.contains(&name))
+        let drops = DROP_IN_ARTIFACT.contains(&name) && !(self.mark_captions && name == LOCAL);
+        arguments(LOSS_MACROS, name).filter(|_| self.reqid.is_none() || !drops)
     }
 
     fn loss(&mut self, offset_line: u32, construct: &str, original: &str) -> String {
@@ -1377,6 +1417,15 @@ mod tests {
         let (md, losses, unknown) = conv_in(body, Some(("ABC-X-01", "Thing")));
         assert_eq!(md, "The thing shall work [always].");
         assert!(losses.is_empty() && unknown.is_empty(), "{losses:?} {unknown:?}");
+        // The editor's Markdown keeps the one that LaTeX draws.
+        let mut c = Converter {
+            reqid: Some(("ABC-X-01".into(), "Thing".into())),
+            mark_captions: true,
+            ..Converter::new("sections/intro.md".into(), &path, &label)
+        };
+        let md = c.blocks(&latex::strip_comments(body), 1);
+        assert!(md.starts_with("```latex\n\\localreqdiagram*[0.5\\textwidth]{d1}{\\reqid}{\\reqdesc}\n```\n\nThe"), "{md}");
+        assert_eq!(fenced(&md), drawings(body).into_iter().map(|d| d.source).collect::<Vec<_>>());
         // In a section, only its author knows what one shows.
         let (md, losses, _) = conv_in("See:\n\n\\localreqdiagram{d2}{ABC-X-01; ABC-Y-01}{Two}\n\n{Done}.", None);
         assert_eq!(md, "See:\n\n```latex\n\\localreqdiagram{d2}{ABC-X-01; ABC-Y-01}{Two}\n```\n\nDone.");
@@ -1533,7 +1582,7 @@ mod tests {
         let kept: Vec<String> = fenced(&md).into_iter().filter(|s| drawable(s)).collect();
         let found = drawings(&body);
         assert_eq!(found.iter().map(|d| d.source.as_str()).collect::<Vec<_>>(), kept);
-        assert_eq!(kept.len(), 6, "{md}");
+        assert_eq!(kept.len(), 7, "{md}");
         for d in found {
             assert_eq!(body[d.span.clone()], d.source);
         }
@@ -1547,7 +1596,8 @@ mod tests {
         assert!(drawable("\\reqoverviewdiagram") && !drawable("\\reqoverviewdiagrams"));
         assert!(drawable("\\reqdomaindiagram[\\linewidth]{STORE}{}"));
         assert!(!drawable("\\includereqstereotypes") && !drawable("\\reqoverviewdiagram\\includetracingreport"));
-        assert!(!drawable("\\begin{figure}\\includegraphics{a}\\localreqdiagram{d}{\\reqid}{A}\\end{figure}"));
+        assert!(drawable("\\begin{figure}\\includegraphics{a}\\localreqdiagram{d}{\\reqid}{A}\\end{figure}"));
+        assert!(!drawable("\\localreqdiagrams{d}{\\reqid}{3}{A}"));
         assert!(!drawable("\\begin{table}\\begin{tabular}{l}a\\end{tabular}\\end{table}"));
     }
 
@@ -1560,5 +1610,24 @@ mod tests {
         let found = drawings(text);
         assert_eq!(found.len(), 4, "{found:?}");
         assert_eq!(found[0].source, "\\reqdomaindiagram[1.3\\linewidth]{STORE}{The store}");
+    }
+
+    #[test]
+    fn the_local_diagrams_drawn_are_named_once_with_their_artifacts() {
+        let text = "\\localreqdiagram*{abc-x-around}{ABC-X.Y-01}{Around}\n%\\localreqdiagram{old}{ABC-Z.Z-01}{}\n\
+                    \\localreqdiagram[0.8\\linewidth]{both}{ABC-X.Y-01; DES-X.Z-01}{Both}\\localreqdiagram{both}{ABC-Q.Q-01}{}\n\
+                    \\localreqdiagram{fig:x}{ABC-X.Y-01}{}\\localreqdiagrams{x}{ABC-X.Y-01}{3}{}";
+        let local = |label: &str, ids: &[&str], star| Local {
+            label: label.to_string(),
+            ids: ids.iter().map(|i| i.to_string()).collect(),
+            star,
+        };
+        assert_eq!(
+            locals(text),
+            [local("abc-x-around", &["ABC-X.Y-01"], true), local("both", &["ABC-X.Y-01", "DES-X.Z-01"], false)]
+        );
+        let found = drawings(text);
+        assert_eq!(found.len(), 4, "{found:?}");
+        assert_eq!(found[0].source, "\\localreqdiagram*{abc-x-around}{ABC-X.Y-01}{Around}");
     }
 }

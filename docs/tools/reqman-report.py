@@ -21,6 +21,9 @@ are read from and written to outdir/<jobname>-*, except <jobname>-requirements.j
 and <jobname>-types.json, which always stay alongside the PDF, and
 <jobname>-externals.csv (hand-authored), which is always read from the current
 directory.
+
+Every file and every program's output is UTF-8, as LaTeX, Git and dot write it,
+whatever the system's own encoding: on Windows that is another one.
 """
 import csv
 import glob
@@ -217,13 +220,22 @@ PREFIX_REQTYPE = {
     "TC":   "verify",
 }
 
-# This script lives at docs/tools/reqman-report.py; derive the repo root
-# from that rather than from cwd, since IMP-comment scanning must find the
-# source tree regardless of where the script is invoked from (latexmkrc
-# runs it with cwd=docs/, but that's an implementation detail this
-# shouldn't depend on).
-_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-REPO_ROOT   = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
+
+def repository_root():
+    """Where the scan for IMP markers starts: the root of the git repository
+    that this script lies in, in docs/tools/ or beside the document. In none,
+    it takes itself to be in docs/tools/, or in docs/. The current directory
+    has no say: latexmkrc runs the script in docs/, but someone may not."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    try:
+        r = subprocess.run(["git", "-C", here, "rev-parse", "--show-toplevel"],
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=10)
+        if r.returncode == 0 and r.stdout.strip():
+            return os.path.realpath(r.stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        pass
+    up = os.path.dirname(here)
+    return os.path.dirname(up) if os.path.basename(here) == "tools" else up
 
 
 # ── Jinja2 environment ─────────────────────────────────────────────────────────
@@ -676,7 +688,7 @@ TMPL_COVERAGE = r"""(% for group in groups %)
 def load_csv(path):
     if not os.path.exists(path):
         return []
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
@@ -1085,7 +1097,7 @@ def parse_dot_plain(dotpath):
     try:
         result = subprocess.run(
             ["dot", "-Tplain", dotpath],
-            capture_output=True, text=True, check=True,
+            capture_output=True, encoding="utf-8", check=True,
         )
     except Exception as e:
         print(f"  WARNING: dot -Tplain failed: {e}, skipping tikz generation")
@@ -1173,7 +1185,7 @@ def generate_layout_dot(outdir, jobname, artifacts, links, included_ids=None, la
 
     dotpath = (f"{outdir}/{jobname}-partial-{label}-layout.dot" if label
                else f"{outdir}/{jobname}-req-layout.dot")
-    with open(dotpath, "w") as f:
+    with open(dotpath, "w", encoding="utf-8") as f:
         f.write(JINJA_ENV.from_string(TMPL_LAYOUT_DOT).render(
             node_width=NODE_DOT_WIDTH,
             node_height=NODE_DOT_HEIGHT,
@@ -1281,7 +1293,7 @@ def generate_tikz_diagram(outdir, jobname, artifacts, layout, neighbor_ids=None,
                                     hypertarget_prefix=prefix)
     ctx["label_pt"] = label_pt
     filename = f"{outdir}/{jobname}-partial-{effective}-tikz.tikz"
-    with open(filename, "w") as f:
+    with open(filename, "w", encoding="utf-8") as f:
         f.write(JINJA_ENV.from_string(TMPL_TIKZ_DIAGRAM).render(**ctx))
     print(f"  wrote {filename}")
 
@@ -1353,7 +1365,7 @@ def generate_overview_diagram(outdir, jobname, artifacts, links, type_order,
     across = -(-len(alone) // 5) if joined else 5
 
     dotpath = f"{outdir}/{jobname}-overview-layout.dot"
-    with open(dotpath, "w") as f:
+    with open(dotpath, "w", encoding="utf-8") as f:
         f.write(JINJA_ENV.from_string(TMPL_LAYOUT_OVERVIEW_DOT).render(
             box_h=OVERVIEW_BOX_H, label_pt=OVERVIEW_LABEL_PT,
             domains=domains, edges=edges, alone=alone, across=across,
@@ -1387,7 +1399,7 @@ def generate_overview_diagram(outdir, jobname, artifacts, links, type_order,
     colors = {OVERVIEW_DOMAIN_FILL, OVERVIEW_LINK_COLOR} | {REL_MAP[r][1] for r in present}
 
     filename = f"{outdir}/{jobname}-overview-tikz.tikz"
-    with open(filename, "w") as f:
+    with open(filename, "w", encoding="utf-8") as f:
         f.write(JINJA_ENV.from_string(TMPL_TIKZ_OVERVIEW).render(
             colors=[{"name": cname(h), "hex": h.lstrip("#")} for h in sorted(colors)],
             domain_fill=cname(OVERVIEW_DOMAIN_FILL), link_color=cname(OVERVIEW_LINK_COLOR),
@@ -1521,6 +1533,93 @@ def domain_parts(ids, edges, column, per_column=DOMAIN_PER_COLUMN):
     return [sorted(part, key=order.get) for part in parts]
 
 
+def generate_local_diagram(outdir, jobname, label, ids, show_neighbors, max_per_part,
+                           artifacts, links):
+    r"""Write the parts of the local diagram that \localreqdiagram asks for:
+    {outdir}/{jobname}-partial-{label}-p{k}-tikz.tikz. One of the artifacts
+    alone, or of all, has a single part, which \reqdiagram takes as
+    {outdir}/{jobname}-partial-{label}-tikz.tikz. `ids` holds the focus
+    artifacts, separated by semicolons; none stands for all of them."""
+    art_by_id = {a["ID"]: a for a in artifacts}
+    if not ids:
+        focus_ids  = set(art_by_id)
+    else:
+        focus_ids  = {rid.strip() for rid in ids.split(";") if rid.strip()}
+
+    # Determine neighbours from the links CSV (not from the global layout)
+    neighbor_ids = set()
+    if show_neighbors:
+        for lnk in links:
+            src_focus = lnk["Source_ID"] in focus_ids
+            tgt_focus = lnk["Target_ID"] in focus_ids
+            if src_focus and not tgt_focus and lnk["Target_ID"] in art_by_id:
+                neighbor_ids.add(lnk["Target_ID"])
+            if tgt_focus and not src_focus and lnk["Source_ID"] in art_by_id:
+                neighbor_ids.add(lnk["Source_ID"])
+
+    # Clear any stale per-part tikz from a previous run so that a shrinking
+    # (or removed) partition never leaves orphaned parts behind.
+    for old in glob.glob(f"{outdir}/{jobname}-partial-{label}-p*-tikz.tikz"):
+        os.remove(old)
+
+    if ids and show_neighbors:
+        # Local diagram of a focus artifact: star layout, split into parts
+        # by row capacity (max_per_part is not needed for this layout).
+        stale = f"{outdir}/{jobname}-partial-{label}-tikz.tikz"
+        if os.path.exists(stale):
+            os.remove(stale)
+        for k, (part_layout, part_neighbors) in enumerate(
+                star_layout_parts(focus_ids, links, art_by_id), start=1):
+            generate_tikz_diagram(outdir, jobname, artifacts, part_layout,
+                                  neighbor_ids=part_neighbors, label=f"{label}-p{k}",
+                                  label_pt=STAR_LABEL_PT)
+        return
+
+    if max_per_part > 0 and neighbor_ids:
+        # Partitioned mode: split the neighbours into deterministic chunks,
+        # repeating the focus node(s) in every part so that every neighbour
+        # is rendered in exactly one readable sub-diagram. Use the fewest
+        # parts that keep each at or below max_per_part, then balance sizes
+        # evenly so no part is left with a lone, oversized node (e.g. 9 with
+        # cap 4 -> 3 parts of 3, not 4+4+1).
+        ordered   = sorted(neighbor_ids)
+        n         = len(ordered)
+        nparts    = -(-n // max_per_part)        # ceil(n / max_per_part)
+        base, rem = divmod(n, nparts)            # spread the remainder
+        chunks, start = [], 0
+        for p in range(nparts):
+            size = base + (1 if p < rem else 0)
+            chunks.append(ordered[start:start + size])
+            start += size
+        for k, chunk in enumerate(chunks, start=1):
+            part_label   = f"{label}-p{k}"
+            part_include = focus_ids | set(chunk)
+            part_dotpath = generate_layout_dot(outdir, jobname, artifacts, links,
+                                               included_ids=part_include, label=part_label)
+            part_layout  = parse_dot_plain(part_dotpath)
+            if not (part_layout and part_layout["nodes"]):
+                print(f"  WARNING: layout failed for partial diagram '{part_label}'")
+                continue
+            generate_tikz_diagram(outdir, jobname, artifacts, part_layout,
+                                  neighbor_ids=set(chunk), label=part_label)
+        return
+
+    included_ids = focus_ids | neighbor_ids
+
+    # Generate a dedicated layout DOT for just the included nodes so that
+    # DOT produces a tight arrangement rather than a cut-out of the global graph.
+    partial_dotpath = generate_layout_dot(outdir, jobname, artifacts, links,
+                                          included_ids=included_ids, label=label)
+    partial_layout  = parse_dot_plain(partial_dotpath)
+    if not (partial_layout and partial_layout["nodes"]):
+        print(f"  WARNING: layout failed for partial diagram '{label}'")
+        return
+
+    for name in (label, f"{label}-p1"):
+        generate_tikz_diagram(outdir, jobname, artifacts, partial_layout,
+                              neighbor_ids=neighbor_ids, label=name)
+
+
 def generate_domain_diagram(outdir, jobname, domain, artifacts, links, type_order, met):
     r"""Write {outdir}/{jobname}-partial-domain-{domain}-p{k}-tikz.tikz, the
     parts of the diagram of one domain that \reqdomaindiagram asks for.
@@ -1536,7 +1635,7 @@ def generate_domain_diagram(outdir, jobname, domain, artifacts, links, type_orde
     mine = [a for a in artifacts if domain_of(a["ID"]) == domain]
     if not mine:
         print(f"  WARNING: \\reqdomaindiagram: no artifact belongs to the domain {domain}")
-        with open(f"{outdir}/{jobname}-partial-{label}-p1-tikz.tikz", "w") as f:
+        with open(f"{outdir}/{jobname}-partial-{label}-p1-tikz.tikz", "w", encoding="utf-8") as f:
             f.write(rf"\fbox{{\textsf{{No artifact belongs to the domain {fmt_id(domain)}.}}}}" "\n")
         return 1
     ids = [a["ID"] for a in mine]
@@ -1579,7 +1678,7 @@ def generate_domain_diagram(outdir, jobname, domain, artifacts, links, type_orde
                    for c in range(max(column.values()) + 1)]
         edges = [{"src": s, "tgt": t} for s, t, _ in rels if s in shown and t in shown]
         dotpath = f"{outdir}/{jobname}-partial-{label}-p{k}-layout.dot"
-        with open(dotpath, "w") as f:
+        with open(dotpath, "w", encoding="utf-8") as f:
             f.write(JINJA_ENV.from_string(TMPL_LAYOUT_DOMAIN_DOT).render(
                 nodesep=DOMAIN_NODESEP, ranksep=DOMAIN_RANKSEP, card_w=DOMAIN_CARD_W,
                 columns=columns, edges=edges))
@@ -1665,7 +1764,7 @@ def generate_domain_diagram(outdir, jobname, domain, artifacts, links, type_orde
         # A narrower part stands in the middle of the widest one's width.
         left = min(0.0, (wide - widest) / 2)
         filename = f"{outdir}/{jobname}-partial-{label}-p{k}-tikz.tikz"
-        with open(filename, "w") as f:
+        with open(filename, "w", encoding="utf-8") as f:
             f.write(JINJA_ENV.from_string(TMPL_TIKZ_DOMAIN).render(
                 colors=[{"name": cname(h), "hex": h.lstrip("#")} for h in sorted(colors)],
                 border=cname(DOMAIN_BORDER), ink=cname(DOMAIN_INK), ink_2=cname(DOMAIN_INK_2),
@@ -2023,7 +2122,7 @@ def generate_tracing_report(outdir, jobname, artifacts, links, obligations, pref
         })
 
     path = f"{outdir}/{jobname}-tracing-report.tex"
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write(JINJA_ENV.from_string(TMPL_TRACING_REPORT).render(
             statuses=statuses,
             table_rows=table_rows,
@@ -2046,7 +2145,7 @@ def generate_tracing_report(outdir, jobname, artifacts, links, obligations, pref
     # Standalone stereotype reference fragment (see \includereqstereotypes in
     # reqman.sty) -- same data, placeable anywhere.
     stereotypes_path = f"{outdir}/{jobname}-stereotypes.tex"
-    with open(stereotypes_path, "w") as f:
+    with open(stereotypes_path, "w", encoding="utf-8") as f:
         f.write(JINJA_ENV.from_string(TMPL_REQ_STEREOTYPES).render(stereotype_rows=stereotype_rows))
     print(f"  wrote {stereotypes_path}")
 
@@ -2124,7 +2223,7 @@ def _git(repo_root, *args):
     """Stdout of a git command run in repo_root, or None if it fails."""
     try:
         r = subprocess.run(["git", "-C", repo_root, *args],
-                           capture_output=True, text=True, timeout=10)
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=10)
     except (OSError, subprocess.SubprocessError):
         return None
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
@@ -2175,7 +2274,7 @@ def source_template():
     if not _source_template_cache:
         template = os.environ.get("REQMAN_SOURCE_URL", "").strip()
         if not template:
-            template = derived_source_template(REPO_ROOT) or "file"
+            template = derived_source_template(repository_root()) or "file"
         print(f"  source links: {template}")
         _source_template_cache.append(template)
     return _source_template_cache[0]
@@ -2189,7 +2288,8 @@ def source_url(path, relpath, lineno):
     it records that checkout's absolute path in the PDF."""
     template = source_template()
     if template == "file":
-        return f"file://{os.path.abspath(path)}"
+        place = os.path.abspath(path).replace(os.sep, "/")
+        return f"file://{'' if place.startswith('/') else '/'}{place}"
     return template.format(path=relpath.replace(os.sep, "/"), line=lineno)
 
 # An identifier as reqman's grammar has it (FRE-MODEL.GRAMMAR-02): capital
@@ -2326,7 +2426,7 @@ def extract_imp_links(repo_root, jobname, outdir, type_rows):
     files = working_files(repo_root)
     roles, exclude, spec_dir = project_settings(repo_root, files)
     implementation = implementation_prefixes(type_rows, roles)
-    here = lambda d: os.path.relpath(os.path.abspath(d), repo_root).replace(os.sep, "/")
+    here = lambda d: os.path.relpath(os.path.realpath(d), repo_root).replace(os.sep, "/")
     doc_dir, out_dir = here("."), here(outdir)
 
     def excluded(relpath):
@@ -2428,7 +2528,7 @@ def generate_requirements_json(outdir, jobname, artifacts, links, obligations,
         body_path = f"{outdir}/{jobname}-reqbody-{aid}.tex"
         body = ""
         if os.path.exists(body_path):
-            with open(body_path) as f:
+            with open(body_path, encoding="utf-8") as f:
                 body = strip_latex(f.read())
 
         relationships = defaultdict(list)
@@ -2469,7 +2569,7 @@ def generate_requirements_json(outdir, jobname, artifacts, links, obligations,
         }
 
     path = f"{jobname}-requirements.json"
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(requirements, f, indent=2, ensure_ascii=False)
     print(f"  wrote {path}")
 
@@ -2480,7 +2580,7 @@ def generate_requirements_json(outdir, jobname, artifacts, links, obligations,
     pending      = {tid: exps for tid, exps in expected_by.items() if tid not in art_ids}
     pending_path = f"{jobname}-pending-coverage.json"
     if pending:
-        with open(pending_path, "w") as f:
+        with open(pending_path, "w", encoding="utf-8") as f:
             json.dump(pending, f, indent=2, ensure_ascii=False)
         print(f"  wrote {pending_path} ({len(pending)} pending ID(s))")
     elif os.path.exists(pending_path):
@@ -2501,7 +2601,7 @@ def generate_types_json(jobname, prefix_reqtype, type_descriptions, terminal_pre
         "terminal":    prefix in terminal_prefixes,
     } for prefix, reqtype in prefix_reqtype.items()]
     path = f"{jobname}-types.json"
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(types, f, indent=2, ensure_ascii=False)
     print(f"  wrote {path}")
 
@@ -2596,7 +2696,7 @@ def generate_reqtables(outdir, jobname, artifacts, links, obligations, ext_links
         aid  = a["ID"]
         rows = _make_rows(aid)
         if rows:
-            with open(f"{outdir}/{jobname}-reqtables-{aid}.tex", "w") as f:
+            with open(f"{outdir}/{jobname}-reqtables-{aid}.tex", "w", encoding="utf-8") as f:
                 f.write(template.render(rows=rows))
             written += 1
     print(f"  wrote {written} reqtables files")
@@ -2617,7 +2717,7 @@ def generate_coverage_report(outdir, jobname, artifacts, links):
             {"label": MAPPING_RELATIONSHIPS[rel_type], "srcs": sorted(rel_groups[rel_type])}
             for rel_type in sorted(rel_groups.keys())
         ]
-        with open(f"{outdir}/{jobname}-coverage-{aid}.tex", "w") as f:
+        with open(f"{outdir}/{jobname}-coverage-{aid}.tex", "w", encoding="utf-8") as f:
             f.write(template.render(groups=groups))
         written += 1
     print(f"  wrote {written} coverage files")
@@ -2636,6 +2736,9 @@ def latex_stopped(jobname):
 
 
 def main():
+    # A title that the terminal cannot print stops no build.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     if len(sys.argv) < 2:
         print("Usage: reqman-report.py <jobname> [outdir]")
         sys.exit(1)
@@ -2658,7 +2761,7 @@ def main():
     coverage      = load_csv(f"{outdir}/{jobname}-coverage.csv")
     externals_csv = load_csv(f"{jobname}-externals.csv")
     type_rows     = load_csv(f"{outdir}/{jobname}-types.csv")
-    imp_links     = extract_imp_links(REPO_ROOT, jobname, outdir, type_rows)
+    imp_links     = extract_imp_links(repository_root(), jobname, outdir, type_rows)
     ext_links     = externals_csv + imp_links
     vocab         = load_csv(f"{outdir}/{jobname}-reqtypes-vocab.csv")
     print(f"  artifacts: {len(artifacts)}, links: {len(links)}, "
@@ -2781,88 +2884,13 @@ def main():
                 os.remove(old)
             generate_domain_diagram(outdir, jobname, ids, artifacts, links, list(prefix_reqtype), met)
             continue
-        if not ids:
-            focus_ids  = set(art_by_id)
-        else:
-            focus_ids  = {rid.strip() for rid in ids.split(";") if rid.strip()}
-        show_neighbors = req["ShowNeighbors"].strip().lower() == "true"
-
-        # Determine neighbours from the links CSV (not from the global layout)
-        neighbor_ids = set()
-        if show_neighbors:
-            for lnk in links:
-                src_focus = lnk["Source_ID"] in focus_ids
-                tgt_focus = lnk["Target_ID"] in focus_ids
-                if src_focus and not tgt_focus and lnk["Target_ID"] in art_by_id:
-                    neighbor_ids.add(lnk["Target_ID"])
-                if tgt_focus and not src_focus and lnk["Source_ID"] in art_by_id:
-                    neighbor_ids.add(lnk["Source_ID"])
-
         try:
             max_per_part = int((req.get("MaxPerPart") or "0").strip() or "0")
         except ValueError:
             max_per_part = 0
-
-        # Clear any stale per-part tikz from a previous run so that a shrinking
-        # (or removed) partition never leaves orphaned parts behind.
-        for old in glob.glob(f"{outdir}/{jobname}-partial-{label}-p*-tikz.tikz"):
-            os.remove(old)
-
-        if ids and show_neighbors:
-            # Local diagram of a focus artifact: star layout, split into parts
-            # by row capacity (max_per_part is not needed for this layout).
-            stale = f"{outdir}/{jobname}-partial-{label}-tikz.tikz"
-            if os.path.exists(stale):
-                os.remove(stale)
-            for k, (part_layout, part_neighbors) in enumerate(
-                    star_layout_parts(focus_ids, links, art_by_id), start=1):
-                generate_tikz_diagram(outdir, jobname, artifacts, part_layout,
-                                      neighbor_ids=part_neighbors, label=f"{label}-p{k}",
-                                      label_pt=STAR_LABEL_PT)
-            continue
-
-        if max_per_part > 0 and neighbor_ids:
-            # Partitioned mode: split the neighbours into deterministic chunks,
-            # repeating the focus node(s) in every part so that every neighbour
-            # is rendered in exactly one readable sub-diagram. Use the fewest
-            # parts that keep each at or below max_per_part, then balance sizes
-            # evenly so no part is left with a lone, oversized node (e.g. 9 with
-            # cap 4 -> 3 parts of 3, not 4+4+1).
-            ordered   = sorted(neighbor_ids)
-            n         = len(ordered)
-            nparts    = -(-n // max_per_part)        # ceil(n / max_per_part)
-            base, rem = divmod(n, nparts)            # spread the remainder
-            chunks, start = [], 0
-            for p in range(nparts):
-                size = base + (1 if p < rem else 0)
-                chunks.append(ordered[start:start + size])
-                start += size
-            for k, chunk in enumerate(chunks, start=1):
-                part_label   = f"{label}-p{k}"
-                part_include = focus_ids | set(chunk)
-                part_dotpath = generate_layout_dot(outdir, jobname, artifacts, links,
-                                                   included_ids=part_include, label=part_label)
-                part_layout  = parse_dot_plain(part_dotpath)
-                if not (part_layout and part_layout["nodes"]):
-                    print(f"  WARNING: layout failed for partial diagram '{part_label}'")
-                    continue
-                generate_tikz_diagram(outdir, jobname, artifacts, part_layout,
-                                      neighbor_ids=set(chunk), label=part_label)
-            continue
-
-        included_ids = focus_ids | neighbor_ids
-
-        # Generate a dedicated layout DOT for just the included nodes so that
-        # DOT produces a tight arrangement rather than a cut-out of the global graph.
-        partial_dotpath = generate_layout_dot(outdir, jobname, artifacts, links,
-                                              included_ids=included_ids, label=label)
-        partial_layout  = parse_dot_plain(partial_dotpath)
-        if not (partial_layout and partial_layout["nodes"]):
-            print(f"  WARNING: layout failed for partial diagram '{label}'")
-            continue
-
-        generate_tikz_diagram(outdir, jobname, artifacts, partial_layout,
-                              neighbor_ids=neighbor_ids, label=label)
+        generate_local_diagram(outdir, jobname, label, ids,
+                               req["ShowNeighbors"].strip().lower() == "true", max_per_part,
+                               artifacts, links)
 
     generate_overview_diagram(outdir, jobname, artifacts, links, list(prefix_reqtype),
                               terminal_prefixes)

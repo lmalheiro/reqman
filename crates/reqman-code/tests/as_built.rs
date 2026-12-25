@@ -191,7 +191,22 @@ impl Code {
                 code.add(&path.join("::"), &parsed.items);
             }
         }
+        code.gather();
         code
+    }
+
+    /// A module may hold functions of a type of the module around it. They
+    /// are that type's.
+    fn gather(&mut self) {
+        let strays: Vec<_> = self.classes.iter().filter(|(_, c)| c.kind.is_empty()).map(|(at, _)| at.clone()).collect();
+        for at in strays {
+            let Some((around, _)) = at.0.rsplit_once("::") else { continue };
+            let home = (around.to_string(), at.1.clone());
+            if self.classes.contains_key(&home) {
+                let functions = self.classes.remove(&at).unwrap().functions;
+                self.classes.get_mut(&home).unwrap().functions.extend(functions);
+            }
+        }
     }
 
     fn add(&mut self, module: &str, items: &[Item]) {

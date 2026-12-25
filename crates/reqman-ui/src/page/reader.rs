@@ -26,7 +26,7 @@ use std::time::Duration;
 use wasm_bindgen::JsCast;
 
 /// The link under an event in a text that the server rendered.
-fn link_at(target: Option<web_sys::EventTarget>) -> Option<(web_sys::Element, String)> {
+pub fn link_at(target: Option<web_sys::EventTarget>) -> Option<(web_sys::Element, String)> {
     let a = target?.dyn_into::<web_sys::Element>().ok()?.closest("a").ok().flatten()?;
     let href = a.get_attribute("href")?;
     Some((a, href))
@@ -79,6 +79,10 @@ pub fn Prose(
     /// What a click on a drawing does, given which it is and the line of it.
     #[prop(optional)]
     choose: Option<Callback<(usize, u32)>>,
+    /// What the control of a passage does, given which it is. The style shows
+    /// the controls where the user may edit.
+    #[prop(optional)]
+    edit: Option<Callback<usize>>,
 ) -> impl IntoView {
     let store = store();
     let text = NodeRef::<html::Div>::new();
@@ -103,8 +107,8 @@ pub fn Prose(
             source,
             key: cited.home.artifact().map(str::to_string),
             at: a.get_attribute("data-at").and_then(|n| n.parse().ok()).unwrap_or_default(),
-            line: None,
             cited: Some(cited),
+            ..Default::default()
         }));
         true
     };
@@ -116,6 +120,9 @@ pub fn Prose(
             && let Ok(fresh) = document().create_element("div")
         {
             fresh.set_inner_html(&now);
+            if edit.is_some() {
+                add_controls(&fresh);
+            }
             figures.update_value(|f| f.place(&fresh));
             div.set_text_content(None);
             while let Some(child) = fresh.first_child() {
@@ -140,6 +147,9 @@ pub fn Prose(
     // The reference that was clicked last.
     let last = StoredValue::new(String::new());
     let click = move |e: ev::MouseEvent| {
+        if let Some((edit, n)) = edit.zip(control_at(e.target())) {
+            return edit.run(n);
+        }
         let Some((a, href)) = link_at(e.target()) else { return };
         e.prevent_default();
         if let Some(label) = a.get_attribute("data-label") {
@@ -150,6 +160,7 @@ pub fn Prose(
                 if open && !narrow() {
                     store.viewing.set(None);
                 } else if cite(&a, cited.clone()) {
+                    store.leave_help();
                     store.bring(Part::Graph);
                 } else {
                     store.land(&cited);
@@ -187,6 +198,35 @@ pub fn Prose(
             on:mouseleave=move |_| store.hover.set(None)
         ></div>
     }
+}
+
+/// Puts a control that edits it before each passage of a section's text, or
+/// says why it has none.
+fn add_controls(text: &web_sys::Element) {
+    let Ok(passages) = text.query_selector_all("[data-passage]") else { return };
+    for i in 0..passages.length() {
+        let Some(passage) = passages.get(i).and_then(|p| p.dyn_into::<web_sys::Element>().ok()) else { continue };
+        let held = passage.has_attribute("data-held");
+        let Ok(control) = document().create_element(if held { "p" } else { "button" }) else { continue };
+        if held {
+            control.set_class_name("note held");
+            control.set_text_content(Some(
+                "Something else stands in this text, such as an artifact in a list: edit it in its file.",
+            ));
+        } else {
+            control.set_class_name("button small edit");
+            let _ = control.set_attribute("type", "button");
+            let _ = control.set_attribute("title", "Edit this text");
+            control.set_text_content(Some("Edit"));
+        }
+        let _ = passage.insert_before(&control, passage.first_child().as_ref());
+    }
+}
+
+/// The passage whose control is under an event.
+fn control_at(target: Option<web_sys::EventTarget>) -> Option<usize> {
+    let control = target?.dyn_into::<web_sys::Element>().ok()?.closest("button.edit").ok().flatten()?;
+    control.closest("[data-passage]").ok().flatten()?.get_attribute("data-passage")?.parse().ok()
 }
 
 /// Where a link of a text leads within the specification.
@@ -800,6 +840,14 @@ pub fn SectionReader(name: String) -> impl IntoView {
     });
     let title = move || store.index.with(|ix| name.with_value(|n| ix.section(n).map(|s| phrase(&s.title))));
     let html = Signal::derive(move || text.with(|t| t.as_ref().map(|t| t.html.clone()).unwrap_or_default()));
+    // Its one passage is then an empty one, for its first words.
+    let wordless = Memo::new(move |_| {
+        let empty = |t: &SectionText| match t.passages.as_slice() {
+            [p] => p.document.as_ref().is_some_and(|d| d.draft.body.is_empty()),
+            _ => false,
+        };
+        text.with(|t| t.as_ref().is_some_and(empty))
+    });
     view! {
         <header class="head">
             <div class="line">
@@ -813,6 +861,14 @@ pub fn SectionReader(name: String) -> impl IntoView {
                 <div class="line actions">
                     <button
                         class="button"
+                        title="Edit the title of this section"
+                        on:click=move |_| name.with_value(|n| store.edit_own(n, None))
+                    >
+                        <Icon name="edit" />
+                        "Edit title"
+                    </button>
+                    <button
+                        class="button"
                         title="New artifact at the end of this section (N)"
                         on:click=move |_| name.with_value(|n| store.start_in(n))
                     >
@@ -823,23 +879,30 @@ pub fn SectionReader(name: String) -> impl IntoView {
             </Show>
         </header>
         <div class="scroll pad">
-            <Prose html class="prose section-text" home=Shown::Section(name.get_value()) />
+            <div class:authored=move || store.index.with(|ix| ix.writes())>
+                <Prose
+                    html
+                    class="prose section-text"
+                    home=Shown::Section(name.get_value())
+                    edit=Callback::new(move |n| name.with_value(|name| store.edit_own(name, Some(n))))
+                />
+            </div>
+            <Show when=move || wordless.get() && store.index.with(|ix| ix.writes())>
+                <p class="note">"This section has no text of its own yet."</p>
+                <button
+                    class="button"
+                    title="Write a text under the heading of this section"
+                    on:click=move |_| name.with_value(|n| store.edit_own(n, Some(0)))
+                >
+                    <Icon name="edit" />
+                    "Write it"
+                </button>
+            </Show>
             {move || {
                 text.get()
                     .map(|t| {
                         let ix = store.index.get();
-                        view! {
-                            {ix
-                                .writes()
-                                .then(|| {
-                                    view! {
-                                        <p class="note">
-                                            "This editor changes artifacts. A section's own words are edited in its file."
-                                        </p>
-                                    }
-                                })}
-                            <p class="source">{file_line(&ix, &t.file, t.line)}</p>
-                        }
+                        view! { <p class="source">{file_line(&ix, &t.file, t.line)}</p> }
                     })
             }}
         </div>

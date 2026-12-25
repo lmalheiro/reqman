@@ -2,7 +2,7 @@
 title: What the Page and the Program Exchange
 ---
 
-The types of `reqman-api` are what the two say to each other, as JSON. Only the PDF goes to the page as the file that it is. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed. Both name the `Pdf`, since that comes, grows old and goes without a new revision. The `Base` of the specification names the two sides of the changes: the main line at the commit where the work left it, and the branch or the commit checked out, with the commits of each since then. Where the specification lies in no Git repository, `read_only` says so, and the page offers no edit ([FDS-ARCH.NOREPO-01](../artifacts/FDS/ARCH.NOREPO.md)). In the desktop client, `desktop` lists the specifications opened lately, each by its title and the path of its main file, for the menu of the project; the page answers with an `Ask`, which goes to the window and not to the server. A browser, and anybody signed in, receive none ([FDS-EDIT.SWITCH-01](../artifacts/FDS/EDIT.SWITCH.md)).
+The types of `reqman-api` are what the two say to each other, as JSON. Only the PDF goes to the page as the file that it is. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed. Both name the `Pdf`, since that comes, grows old and goes without a new revision. The `Base` of the specification names the two sides of the changes: the main line at the commit where the work left it, and the branch or the commit checked out, with the commits of each since then. Where the specification lies in no Git repository, `read_only` says so, and the page offers no edit ([FDS-ARCH.NOREPO-01](../artifacts/FDS/ARCH.NOREPO.md)). In the desktop client, `desktop` lists the specifications opened lately, each by its title and the path of its main file, for the menu of the project; the page answers with an `Ask`, which goes to the window and not to the server. A browser, and anybody signed in, receive none ([FDS-EDIT.SWITCH-01](../artifacts/FDS/EDIT.SWITCH.md)). `packages` names those that the main file loads, from which the page knows the diagrams that an author can insert ([FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)), and `help` lists the pages of the help.
 
 ```latex
 \begin{figure}[H]
@@ -18,12 +18,14 @@ The types of `reqman-api` are what the two say to each other, as JSON. Only the 
       \+ read\_only: Option<String> \\
       \+ statuses: Vec<String> \\
       \+ stereotypes: Vec<String> \\
+      \+ packages: Vec<String> \\
       \+ title\_limit: usize \\
       \+ removed: Vec<Named> \\
       \+ problems: Vec<Problem> \\
       \+ undo: Option<String> \\
       \+ redo: Option<String> \\
       \+ desktop: Option<Desktop> \\
+      \+ help: Help \\
     \end{umlclass}
     \begin{umlclass}{pdf}{5.8, 2.7}{struct}{api}{Pdf}
       \+ name: String \\
@@ -79,7 +81,7 @@ The types of `reqman-api` are what the two say to each other, as JSON. Only the 
       \+ citations: usize \\
       \+ formerly: Vec<String> \\
     \end{umlclass}
-    \begin{umlclass}{link}{0, -8.6}{struct}{api}{Link}
+    \begin{umlclass}{link}{0, -8.1}{struct}{api}{Link}
       \+ kind: String \\
       \+ to: String \\
       \+ id: String \\
@@ -139,8 +141,8 @@ The types of `reqman-api` are what the two say to each other, as JSON. Only the 
     \umlhas{spec}{right=10mm}{kind}{kinds *}
     \umlhas{spec}{right=40mm}{section}{sections *}
     \umlhas{spec}{down=19mm}{artifact}{artifacts *}
-    \umlhas{artifact}{left=33mm}{link}{links *}
-    \umlhas{artifact}{left=53mm}{ob}{obligations *}
+    \umlhas{artifact}{left=15mm}{link}{links *}
+    \umlhas{artifact}{left=40mm}{ob}{obligations *}
     \umlhas{artifact}{right=19mm}{problem}{problems *}
     \umlhas{artifact}{down=9mm}{change}{change}
     \umlhas{problem}{down=4mm}{severity}{severity}
@@ -177,6 +179,8 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
     \begin{umlclass}[yshift=-6mm]{saved}{move.south west}{struct}{api}{Saved}
       \+ spec: Spec \\
       \+ key: Option<String> \\
+      \+ section: Option<String> \\
+      \+ renamed: Vec<(String, String)> \\
       \+ message: String \\
       \+ undoable: bool \\
     \end{umlclass}
@@ -196,6 +200,7 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
       \+ relationships: Vec<Link> \\
       \+ terminal: Option<Words> \\
       \+ body: String \\
+      \+ within: Option<Within> \\
     \end{umlclass}
     \begin{umlclass}{cite}{12, 0}{struct}{api}{Citation}
       \+ file: String \\
@@ -221,7 +226,7 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
       After(String) \\
       In(String) \\
     \end{umlclass}
-    \begin{umlclass}{checked}{0, -13.4}{struct}{api}{Checked}
+    \begin{umlclass}{checked}{0, -13.8}{struct}{api}{Checked}
       \+ html: Option<String> \\
       \+ id: String \\
       \+ problems: Vec<Problem> \\
@@ -232,13 +237,14 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
       \umlops
       \+ saves(): bool \\
     \end{umlclass}
-    \begin{umlclass}{sketch}{5.6, -13.4}{struct}{api}{Sketch}
+    \begin{umlclass}{sketch}{5.6, -13.8}{struct}{api}{Sketch}
       \+ source: String \\
       \+ line: u32 \\
     \end{umlclass}
-    \begin{umlclass}{draw}{5.6, -15.6}{struct}{api}{Draw}
+    \begin{umlclass}{draw}{5.6, -16}{struct}{api}{Draw}
       \+ source: String \\
       \+ key: Option<String> \\
+      \+ help: bool \\
     \end{umlclass}
     \begin{umlclass}{drawing}{10.2, -8.9}{enum}{api}{Drawing}
       Picture \\
@@ -276,3 +282,44 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
 ```
 
 *Figure: Classes: an edit and a drawing, between the page and the program.*
+
+A [`SectionText`](as-built.what-the-page-and-the-program-exchange.md) is what a section says of its own: its HTML, in which each passage has its number, and a `Document` to start an edit from, for the title and for each `Passage`. The draft of such an edit says `Within` which section it stands, and which passage it is, and uses no more than the title or the body. A passage that something else stands in, such as a list around an artifact, has no document, and so no edit. `Saved` says which sections have another name since, for a section is known by its title.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{text}{0, 0}{struct}{api}{SectionText}
+      \+ name: String \\
+      \+ title: String \\
+      \+ html: String \\
+      \+ file: String \\
+      \+ line: u32 \\
+      \+ heading: Document \\
+    \end{umlclass}
+    \begin{umlclass}{passage}{5.8, 0}{struct}{api}{Passage}
+      \+ file: String \\
+      \+ lines: (u32, u32) \\
+    \end{umlclass}
+    \begin{umlclass}{doc}{12, 0}{struct}{api}{Document}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{draft}{12, -2.4}{struct}{api}{Draft}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{within}{5.8, -2.4}{struct}{api}{Within}
+      \+ section: String \\
+      \+ passage: Option<usize> \\
+    \end{umlclass}
+    \umlhas{text}{right=8mm}{passage}{passages *}
+    \umlhas{passage}{right=8mm}{doc}{document 0..1}
+    \umlhas{doc}{down=8mm}{draft}{draft}
+    \umlhas{draft}{left=8mm}{within}{within 0..1}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: a section's own text, between the page and the program.}
+  \label{fig:built-api-section}
+\end{figure}
+```
+
+*Figure: Classes: a section's own text, between the page and the program.*

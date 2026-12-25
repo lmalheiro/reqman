@@ -2,9 +2,13 @@
 //! wraps, with buttons for what a body may hold.
 
 // IMP-UI.BODY-01: satisfy ADR-EDIT.EDITOR-02 partial: forms for the attributes, the relationships and the obligations, and the body's LaTeX in CodeMirror beside its preview; the checks run in the editor's local server, not yet in the page
+// IMP-UI.INSERT-01: satisfy FDS-EDIT.INSERT-01 partial: steps 1, 3 and 4, the menu of diagrams, its keys, and the insertion as one change; snippets.rs holds the texts, and overview.rs of reqman-editor draws what step 5 asks for
 
+use super::close_menus;
 use super::icons::Icon;
 use super::store::{Editing, store};
+use crate::snippets::{Around, Snippet};
+use leptos::ev;
 use leptos::html;
 use leptos::prelude::*;
 use wasm_bindgen::prelude::*;
@@ -31,6 +35,8 @@ extern "C" {
     fn wrap(this: &TextEditor, before: &str, after: &str);
     #[wasm_bindgen(method)]
     fn list(this: &TextEditor, environment: &str);
+    #[wasm_bindgen(method)]
+    fn block(this: &TextEditor, text: &str, select: &str);
     #[wasm_bindgen(method)]
     fn refer(this: &TextEditor);
     #[wasm_bindgen(method)]
@@ -71,6 +77,9 @@ pub fn BodyEditor(
     /// The line that the cursor is in, counted from 1, as long as the user is
     /// at the text.
     cursor: RwSignal<Option<u32>>,
+    /// The artifact that the diagrams start from, if there is one.
+    #[prop(into)]
+    around: Signal<Option<Around>>,
     /// Whether the user starts typing here.
     start: bool,
     /// More of the toolbar.
@@ -154,8 +163,38 @@ pub fn BodyEditor(
             </button>
         }
     };
+    let hindrance =
+        move |s: Snippet| store.index.with(|ix| around.with(|a| s.hindrance(&ix.spec.packages, a.as_ref())));
+    let insert = move |s: Snippet| {
+        close_menus(store, None);
+        if let Some(why) = untrack(|| hindrance(s)) {
+            return store.notify(&why);
+        }
+        if let Some(i) = around.with_untracked(|a| s.insert(a.as_ref())) {
+            with(&|e| e.block(&i.text, &i.select));
+        }
+    };
+    let key = move |e: ev::KeyboardEvent| {
+        let held = e.alt_key() && e.shift_key() && !e.ctrl_key() && !e.meta_key();
+        if let Some(s) = held.then(|| Snippet::of_code(&e.code())).flatten() {
+            e.prevent_default();
+            e.stop_propagation();
+            insert(s);
+        }
+    };
+    let diagram = move |s: Snippet| {
+        view! {
+            <button class="choice" type="button" disabled=move || hindrance(s).is_some() on:click=move |_| insert(s)>
+                <span class="grow">
+                    <span class="title">{s.name()}</span>
+                    <span class="second">{move || hindrance(s).unwrap_or_else(|| s.shows().to_string())}</span>
+                </span>
+                <kbd>{format!("Alt Shift {}", s.letter())}</kbd>
+            </button>
+        }
+    };
     view! {
-        <div class="body-editor">
+        <div class="body-editor" on:keydown:capture=key>
             <div class="bar" role="toolbar" aria-label="Text">
                 <button
                     type="button"
@@ -185,6 +224,14 @@ pub fn BodyEditor(
                     <Icon name="link" />
                     "Reference"
                 </button>
+                <details class="menu diagrams">
+                    <summary class="tool wide" title="Insert a diagram">
+                        <Icon name="picture" />
+                        "Diagram"
+                        <Icon name="down" />
+                    </summary>
+                    <div class="sheet">{Snippet::ALL.map(diagram).collect_view()}</div>
+                </details>
                 <span class="spacer"></span>
                 {children()}
                 <span class="quiet">"LaTeX"</span>

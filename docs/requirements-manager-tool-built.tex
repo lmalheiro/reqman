@@ -126,10 +126,10 @@ Crate & Modules & What it holds \\
 \hline
 \endhead
 \texttt{reqman-core} & \texttt{model}, \texttt{ident}, \texttt{state}, \texttt{format}, \texttt{rules}, \texttt{check}, \texttt{marks}, \texttt{impact}, \texttt{edits}, \texttt{cite}, \texttt{records}, \texttt{diff}, \texttt{render}, \texttt{math} & The model, its files and its rules, and every computation over them, down to the HTML of a text and its formulas (\reqref{SDS-MODEL.CORE-02}, \reqref{SDS-CHECK.REGISTRY-02}, \reqref{SDS-CHECK.DIAGNOSTIC-01}, \reqref{FDS-IMPACT.MARKS-01}, \reqref{FDS-IMPACT.TRAVERSE-01}, \reqref{FDS-VIEW.FORMULA-01}). \\
-\texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source}, \texttt{arrange} & The LaTeX sources, read as data and edited in place (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-03}, \reqref{FDS-EDIT.ARRANGE-01}). \\
-\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{pdf}, \texttt{start} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, the PDF that it left, and a new specification (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-ARCH.PROGRAMS-01}, \reqref{FDS-EDIT.NEWSPEC-02}). \\
+\texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source}, \texttt{arrange}, \texttt{narrative} & The LaTeX sources, read as data and edited in place: the artifacts, and what a section has of its own (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-04}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-EDIT.NARRATIVE-01}). \\
+\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{pdf}, \texttt{start}, \texttt{help} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, the PDF that it left, a new specification with its sample, and the help (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-ARCH.PROGRAMS-01}, \reqref{FDS-EDIT.NEWSPEC-02}, \reqref{FDS-EDIT.SAMPLE-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
 \texttt{reqman-desktop} & \texttt{recent} & The desktop client: the editor's server and page in one process, the page in a window of its own, and the specifications that it opened lately (\reqref{FDS-ARCH.WINDOW-01}, \reqref{FDS-EDIT.NEWSPEC-02}, \reqref{FDS-EDIT.SWITCH-01}). \\
-\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-06}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-EDIT.SWITCH-01}). \\
+\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{keys}, \texttt{snippets}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-06}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-EDIT.SWITCH-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
 \texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
 \texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
 \texttt{reqman-git} & \texttt{programs} & The history of a repository, read with the program \texttt{git}, and where each program that reqman runs is found (\reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-ARCH.PROGRAMS-01}). \\
@@ -165,7 +165,10 @@ specification, both offer to start one there: \texttt{reqman-editor} names its
 command \texttt{new}, and the client asks, of a user who chooses no main file
 too. Then \texttt{start()} writes the files of the template under
 \texttt{docs}, and makes the directory a Git repository where it lies in none
-(\reqref{FDS-EDIT.NEWSPEC-02}). The client turns its window to another
+(\reqref{FDS-EDIT.NEWSPEC-02}). The template is a small specification of its
+own, which the program takes in when it is built: a sample of each type of
+artifact and of each kind of diagram, with the name and the title still to be
+filled in (\reqref{FDS-EDIT.SAMPLE-01}). The client turns its window to another
 specification when the page's menu of the project asks it, through the web
 view rather than the server: it serves the other on that one's own port, and
 keeps the list of those opened lately in reqman's directory of the user's data
@@ -174,8 +177,8 @@ keeps the list of those opened lately in reqman's directory of the user's data
 LaTeX draws in a temporary directory. On Linux, the kernel holds it to the
 files of the one specification (\reqref{REQ-INTEROP.SANDBOX-01}).
 \texttt{python3} runs the toolchain's own post-processor, which lays out the
-overview of the domains and the diagram of a domain. Where one of these
-programs is missing, the editor
+overview of the domains, the diagram of a domain and a local diagram. Where one
+of these programs is missing, the editor
 shows the source of a diagram instead. reqman looks for each of these programs
 first in the directories of its own installation, which the installer of
 Windows fills, and then on the \texttt{PATH}, where Debian's archive puts them
@@ -198,7 +201,7 @@ editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-02}).
     \umlnode[minimum width=114mm, minimum height=12mm]{editor}{0, -3}{program}{reqman-editor}{one process for each open specification, on the loopback interface}
     \umlnode[minimum width=39mm, minimum height=12mm]{reqman}{12.4, -3}{program}{reqman}{a command, or the\\MCP server}
     \umlnode[minimum width=33mm, minimum height=14mm]{latex}{0, -5.8}{program}{pdflatex}{and \texttt{pdftocairo}: draw\\a diagram, confined}
-    \umlnode[minimum width=30mm, minimum height=14mm]{python}{3.7, -5.8}{program}{python3}{and \texttt{dot}: lay out\\the domains}
+    \umlnode[minimum width=30mm, minimum height=14mm]{python}{3.7, -5.8}{program}{python3}{and \texttt{dot}: lay out\\the toolchain’s graphs}
     \umlnode[minimum width=49mm, minimum height=14mm]{git}{8.1, -5.8}{program}{git}{reads the history, for both}
     \umlnode[minimum width=24mm, minimum height=14mm]{chromium}{13.6, -5.8}{program}{chromium}{prints a PDF}
     \umlnode[minimum width=25mm, minimum height=14mm]{temp}{0, -8.8}{files}{temporary}{gone when the\\editor stops}
@@ -690,7 +693,8 @@ it holds. \texttt{markdown\_to\_text()} writes the same formula as a line,
 \paragraph{Reading.} \hyperref[fig:built-import]{The function
 \texttt{import()}} follows the inputs of the main file, and gives a
 \texttt{State}, with what the sources hold besides it: the place of each
-artifact, the labels, and each construct that has no counterpart in the model
+artifact, what each section's text is made of, in its order (\texttt{Block}),
+the labels, and each construct that has no counterpart in the model
 (\texttt{Loss}). It gets the texts from a function that its caller passes in,
 so that a session can have it read files as an edit would leave them.
 
@@ -837,7 +841,7 @@ replaces the parts that an edit alters, and leaves every other byte as it is.
 What it adds follows the way in which the file is written (\texttt{Layout}):
 the indentation, the order of the macros, and the folding of long lines. The
 module \texttt{arrange} says where in the files an artifact can go: at the end
-of a section's text (\texttt{section\_ends()}), or beside another artifact
+of a section's text (\texttt{sections()}), or beside another artifact
 (\texttt{before()}, \texttt{after()}). It moves an artifact there by its lines,
 within a file (\texttt{shift()}) or into another (\texttt{transfer()}).
 
@@ -888,7 +892,7 @@ within a file (\texttt{shift()}) or into another (\texttt{transfer()}).
       \+ breaks: bool \\
     \end{umlclass}
     \begin{umlclass}{arrange}{13, 0}{module}{import}{arrange}
-      \+ section\_ends(main, files) \\
+      \+ sections(main, files) \\
       \+ before(text, found) \\
       \+ after(text, found) \\
       \+ shift(text, found, at) \\
@@ -925,11 +929,65 @@ within a file (\texttt{shift()}) or into another (\texttt{transfer()}).
   \label{fig:built-sources}
 \end{figure}
 
+\paragraph{A section's own text.} What a section holds besides its artifacts is
+edited in place too (\reqref{FDS-EDIT.NARRATIVE-01}). The function
+\texttt{sections()} reads the document from input to input. It gives, for each
+heading, \hyperref[fig:built-narrative]{what is the section's own}
+(\texttt{Own}): its title, the place where its text ends, and its passages. A
+\texttt{Passage} is what stands between two of the lines that frame the text,
+which are the headings, the inputs and the artifacts. The module
+\texttt{narrative} puts new words in the place of a passage
+(\texttt{rewrite()}), under a heading that has none yet (\texttt{begin()}), or
+in the argument of the heading (\texttt{retitle()}). What may not stand in a
+text depends on what the text is part of (\texttt{Within}): in a section, a
+heading, an input or an artifact would move the frame.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{arrange}{0, 0}{module}{import}{arrange}
+      \+ sections(main, files) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{own}{5.6, 0}{struct}{import::narrative}{Own}
+      \+ end: (String, usize) \\
+      \+ title: Range<usize> \\
+      \+ start: (String, usize) \\
+    \end{umlclass}
+    \begin{umlclass}{passage}{12, 0}{struct}{import::narrative}{Passage}
+      \+ file: String \\
+      \+ span: Range<usize> \\
+      \+ whole: bool \\
+    \end{umlclass}
+    \begin{umlclass}{source}{0, -3.1}{module}{import}{source}
+      \+ lint\_in(body, within) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{within}{5.6, -3.1}{enum}{import::source}{Within}
+      Requirement \\
+      Section \\
+    \end{umlclass}
+    \begin{umlclass}{narrative}{12, -3.1}{module}{import}{narrative}
+      \+ rewrite(text, span, words) \\
+      \+ begin(text, at, words) \\
+      \+ retitle(text, title, words) \\
+    \end{umlclass}
+    \umluses{arrange}{right=8mm}{own}{gives}
+    \umlhas{own}{right=8mm}{passage}{passages *}
+    \umluses{source}{right=8mm}{within}{takes}
+    \umluses{narrative}{up=14mm}{passage}{rewrite()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: what a section has of its own in the sources.}
+  \label{fig:built-narrative}
+\end{figure}
+
 \section{The Editor's Program}
 \label{sec:built-editor}
 
 \paragraph{The server.} \hyperref[fig:built-server]{\texttt{Server}} holds one
-\texttt{Session}, behind a lock, and the \texttt{Drawings}. Its
+\texttt{Session}, behind a lock, the \texttt{Drawings} of its texts, and the
+\texttt{Examples} of the help, which are drawn apart from them. Its
 \texttt{Door} says how it knows who asks: by the key in the address, or, when
 the editor is shared, by an \texttt{Access}, with a \texttt{Diary} that tells
 the user who came in and what was refused. A request becomes an
@@ -946,6 +1004,7 @@ the user who came in and what was refused. A request becomes an
     \begin{umlclass}[yshift=-9mm]{server}{http.south west}{struct}{editor::server}{Server}
       \- port: TcpListener \\
       \- stop: Notify \\
+      \- examples: Examples \\
       \- easels: Semaphore \\
       \- files: Option<PathBuf> \\
       \umlops
@@ -995,6 +1054,7 @@ the user who came in and what was refused. A request becomes an
       Revision \\
       Artifact(String) \\
       Section(String) \\
+      Help(String) \\
       Pdf \\
       Drawing \\
       Check \\
@@ -1167,7 +1227,8 @@ read last, with what they say (\texttt{Sources}), the project file
 started from (\texttt{Base}), from which the next versions are counted, with
 what the page says of it. An
 edit that is applied but not written yet is an \texttt{Applied}; one that is
-written becomes a \texttt{Step}, which can be undone until the program ends.
+written becomes a \texttt{Step}, which can be undone until the program ends. It
+is \texttt{About} an artifact or a section, to which undoing it leads back.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1194,11 +1255,13 @@ written becomes a \texttt{Step}, which can be undone until the program ends.
       \+ document(key) \\
       \+ section(name) \\
       \+ check(draft): Answer<Checked> \\
+      \~ check\_own(draft, at) \\
       \- apply(draft, key, old) \\
       \- import(changed): Answer<Imported> \\
       \- diagnose(state, citations) \\
       \- ready(key, from) \\
       \+ save(save): Answer<Saved> \\
+      \~ save\_own(save, at) \\
       \+ arrange(to): Answer<Saved> \\
       \- put(from, to) \\
       \- keep(step) \\
@@ -1232,7 +1295,6 @@ written becomes a \texttt{Step}, which can be undone until the program ends.
     \begin{umlclass}[yshift=-6mm]{step}{base.south west}{struct}{editor::session}{Step}
       \- by: Option<String> \\
       \- label: String \\
-      \- key: String \\
       \- before: Files \\
       \- after: Files \\
     \end{umlclass}
@@ -1255,11 +1317,16 @@ written becomes a \texttt{Step}, which can be undone until the program ends.
     \begin{umlclass}[yshift=-9mm]{state}{imported.south west}{struct}{core::state}{State}
       \dots \\
     \end{umlclass}
+    \begin{umlclass}{about}{13.2, 0 |- step.north west}{enum}{editor::session}{About}
+      Artifact(String) \\
+      Section \{ \dots \} \\
+    \end{umlclass}
     \umlhas{session}{right=18mm}{sources}{now}
     \umlhas{session}{right=57mm}{config}{config}
     \umlhas{session}{right=86mm}{base}{base 0..1}
     \umlhas{session}{right=104mm}{step}{undo *}
     \umlhas{session}{right=110mm}{step}{redo *}
+    \umlhas{step}{right=8mm}{about}{about}
     \umluses{session}{down=19mm}{applied}{apply()}
     \umlhas{sources}{right=6mm}{layout}{layout}
     \umlhas{sources}{right=26mm}{imported}{imported}
@@ -1304,7 +1371,12 @@ has not finished.
 moment after the last key. It applies the draft to the texts in memory,
 imports the result, gives the artifact its next version, has the references
 follow, and runs the checks on the specification that would come out. So what
-the author sees before saving is what the files will say.
+the author sees before saving is what the files will say. The draft of a
+section's title, or of one of its passages, comes with the same request
+(\reqref{FDS-EDIT.NARRATIVE-01}): \texttt{check()} hands it on to
+\texttt{check\_own()}, and \texttt{save()} to \texttt{save\_own()}. These put
+the words in their place, run the same checks, and refuse what would add or
+take away an artifact or a section. No version follows from such an edit.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1346,7 +1418,10 @@ the author sees before saving is what the files will say.
 \hyperref[fig:built-seq-save]{Saving} does the same once more, and then writes. It
 refuses if the artifact is no longer what the edit started from, and gives the
 page the text that the file holds now. \texttt{put()} compares each file with
-the text that it is about to replace, and replaces all of them or none. The
+the text that it is about to replace, and replaces all of them or none. In the
+memory of the session, each line ends with a line feed alone; a file whose lines
+end as on Windows gets them back so (\texttt{unified()},
+\texttt{ends\_as\_on\_windows()}). The
 answer is the specification as the files have it, read back from the disk.
 A move takes no draft and no check, since it alters nothing: the page sends a
 \texttt{Move}, and \texttt{arrange()} finds the place in the files as they are,
@@ -1371,7 +1446,7 @@ moves the artifact's lines there, and writes the files in the same way.
         \begin{call}{session}{apply(draft, key, old)}{session}{the new text of each file}
         \end{call}
         \postlevel
-        \begin{call}{session}{write(label, key, files)}{session}{}
+        \begin{call}{session}{write(label, about, files)}{session}{}
           \postlevel
           \begin{call}{session}{put(from, to)}{files}{replaced, all of them or none}
           \end{call}
@@ -1398,10 +1473,11 @@ document's preamble. LaTeX therefore reads it once and writes down what it
 then knows, as a format (\texttt{Start}), from which each drawing begins.
 \texttt{Reach} lists what a program may open while it draws, and
 \texttt{within()} has the kernel see to it. For the toolchain's own pictures,
-the domain overview and the diagram of a domain, \texttt{Overview} hands the
-post-processor what the session holds: for a domain, a \texttt{Card} for
-each artifact, with its title as the sources write it, and whether its
-obligations are met (\reqref{FDS-VIEW.DOCDOMAIN-01}).
+the domain overview, the diagram of a domain and a local diagram,
+\texttt{Overview} hands the post-processor what the session holds: for a
+domain or a local diagram, a \texttt{Card} for each artifact, with its title
+as the sources write it, whether its obligations are met, and its stereotype
+(\reqref{FDS-VIEW.DOCDOMAIN-01}, \reqref{FDS-EDIT.INSERT-01}).
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1455,13 +1531,15 @@ obligations are met (\reqref{FDS-VIEW.DOCDOMAIN-01}).
       \- 0: String \\
       \umlops
       \+ of(st): Overview \\
-      \+ with\_domains(st, overview, domains, card): Overview \\
+      \+ with\_domains(st, overview, domains, locals, card): Overview \\
+      \+ drawn(source, id, st, card) \\
       \+ json(): str \\
       \+ lay\_out(dir) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-12mm]{card}{over.south west}{struct}{editor::overview}{Card}
       \+ title: String \\
       \+ met: Option<bool> \\
+      \+ stereotype: String \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{reach}{drawings.south west}{struct}{editor::confine}{Reach}
       \+ programs: Vec<PathBuf> \\
@@ -1528,6 +1606,74 @@ that is known already comes from memory.
   \label{fig:built-seq-draw}
 \end{figure}
 
+\paragraph{The help.} \hyperref[fig:built-help]{The module \texttt{help}} holds
+the pages of \texttt{docs/help}, which it takes in when the program is built
+(\reqref{FDS-EDIT.HELP-01}). \texttt{contents()} lists them for the page's
+menu, with the version of the release, and \texttt{page()} gives one as HTML.
+Whoever asks first has the \texttt{Book} made, which stays. It takes the
+examples out of all pages, puts each in a chapter of its own at the end of the
+template's sample, and imports that specification from memory, as any other. So
+what stands beside an example, a text, a table of types, or an artifact with
+its relationships, is what reqman makes of it, and an example that names an
+artifact finds it. \texttt{Examples} draws the diagrams among them, in
+\texttt{Drawings} of its own, with the preamble of that specification.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{help}{0, 0}{module}{editor}{help}
+      \+ contents(): Help \\
+      \+ page(name) \\
+      \- book() \\
+    \end{umlclass}
+    \begin{umlclass}{menu}{7.2, 0}{struct}{api}{Help}
+      \+ release: String \\
+    \end{umlclass}
+    \begin{umlclass}{topic}{13, 0}{struct}{api}{Topic}
+      \+ name: String \\
+      \+ title: String \\
+    \end{umlclass}
+    \begin{umlclass}{book}{0, -3.4}{struct}{editor::help}{Book}
+      \- preamble: String \\
+      \- drawings: HashSet<String> \\
+      \umlops
+      \- read() \\
+      \- page(md, first, examples): String \\
+      \- gives(example, n): String \\
+      \- artifact(a): String \\
+      \- document(directory, source): Document \\
+    \end{umlclass}
+    \begin{umlclass}{helppage}{7.2, -3.4}{struct}{api}{HelpPage}
+      \+ name: String \\
+      \+ title: String \\
+      \+ html: String \\
+    \end{umlclass}
+    \begin{umlclass}{imported}{13, -5}{struct}{import}{Imported}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{examples}{7.2, -6.6}{struct}{editor::help}{Examples}
+      \- 0: Drawings \\
+      \umlops
+      \+ new(drawings): Examples \\
+      \+ draw(source) \\
+      \+ stop() \\
+      \+ clear() \\
+    \end{umlclass}
+    \begin{umlclass}{server}{13, -6.6}{struct}{editor::server}{Server}
+      \dots \\
+    \end{umlclass}
+    \umluses{help}{right=8mm}{menu}{gives}
+    \umlhas{menu}{right=8mm}{topic}{pages *}
+    \umluses{help}{down=8mm}{book}{book()}
+    \umlhas{book}{right=8mm}{helppage}{pages *}
+    \umlhas[pos=0.78]{book}{right=22mm}{imported}{imported}
+    \umlhas{server}{left=8mm}{examples}{examples}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the help and its examples.}
+  \label{fig:built-help}
+\end{figure}
+
 \section{What the Page and the Program Exchange}
 \label{sec:built-api}
 
@@ -1547,7 +1693,10 @@ repository, \texttt{read\_only} says so, and the page offers no edit
 the specifications opened lately, each by its title and the path of its main
 file, for the menu of the project; the page answers with an \texttt{Ask},
 which goes to the window and not to the server. A browser, and anybody signed
-in, receive none (\reqref{FDS-EDIT.SWITCH-01}).
+in, receive none (\reqref{FDS-EDIT.SWITCH-01}). \texttt{packages} names
+those that the main file loads, from which the page knows the diagrams that an
+author can insert (\reqref{FDS-EDIT.INSERT-01}), and \texttt{help} lists the
+pages of the help.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1562,12 +1711,14 @@ in, receive none (\reqref{FDS-EDIT.SWITCH-01}).
       \+ read\_only: Option<String> \\
       \+ statuses: Vec<String> \\
       \+ stereotypes: Vec<String> \\
+      \+ packages: Vec<String> \\
       \+ title\_limit: usize \\
       \+ removed: Vec<Named> \\
       \+ problems: Vec<Problem> \\
       \+ undo: Option<String> \\
       \+ redo: Option<String> \\
       \+ desktop: Option<Desktop> \\
+      \+ help: Help \\
     \end{umlclass}
     \begin{umlclass}{pdf}{5.8, 2.7}{struct}{api}{Pdf}
       \+ name: String \\
@@ -1623,7 +1774,7 @@ in, receive none (\reqref{FDS-EDIT.SWITCH-01}).
       \+ citations: usize \\
       \+ formerly: Vec<String> \\
     \end{umlclass}
-    \begin{umlclass}{link}{0, -8.6}{struct}{api}{Link}
+    \begin{umlclass}{link}{0, -8.1}{struct}{api}{Link}
       \+ kind: String \\
       \+ to: String \\
       \+ id: String \\
@@ -1683,8 +1834,8 @@ in, receive none (\reqref{FDS-EDIT.SWITCH-01}).
     \umlhas{spec}{right=10mm}{kind}{kinds *}
     \umlhas{spec}{right=40mm}{section}{sections *}
     \umlhas{spec}{down=19mm}{artifact}{artifacts *}
-    \umlhas{artifact}{left=33mm}{link}{links *}
-    \umlhas{artifact}{left=53mm}{ob}{obligations *}
+    \umlhas{artifact}{left=15mm}{link}{links *}
+    \umlhas{artifact}{left=40mm}{ob}{obligations *}
     \umlhas{artifact}{right=19mm}{problem}{problems *}
     \umlhas{artifact}{down=9mm}{change}{change}
     \umlhas{problem}{down=4mm}{severity}{severity}
@@ -1722,6 +1873,8 @@ one that moves, is to stand: beside another, or at the end of a section's text.
     \begin{umlclass}[yshift=-6mm]{saved}{move.south west}{struct}{api}{Saved}
       \+ spec: Spec \\
       \+ key: Option<String> \\
+      \+ section: Option<String> \\
+      \+ renamed: Vec<(String, String)> \\
       \+ message: String \\
       \+ undoable: bool \\
     \end{umlclass}
@@ -1741,6 +1894,7 @@ one that moves, is to stand: beside another, or at the end of a section's text.
       \+ relationships: Vec<Link> \\
       \+ terminal: Option<Words> \\
       \+ body: String \\
+      \+ within: Option<Within> \\
     \end{umlclass}
     \begin{umlclass}{cite}{12, 0}{struct}{api}{Citation}
       \+ file: String \\
@@ -1766,7 +1920,7 @@ one that moves, is to stand: beside another, or at the end of a section's text.
       After(String) \\
       In(String) \\
     \end{umlclass}
-    \begin{umlclass}{checked}{0, -13.4}{struct}{api}{Checked}
+    \begin{umlclass}{checked}{0, -13.8}{struct}{api}{Checked}
       \+ html: Option<String> \\
       \+ id: String \\
       \+ problems: Vec<Problem> \\
@@ -1777,13 +1931,14 @@ one that moves, is to stand: beside another, or at the end of a section's text.
       \umlops
       \+ saves(): bool \\
     \end{umlclass}
-    \begin{umlclass}{sketch}{5.6, -13.4}{struct}{api}{Sketch}
+    \begin{umlclass}{sketch}{5.6, -13.8}{struct}{api}{Sketch}
       \+ source: String \\
       \+ line: u32 \\
     \end{umlclass}
-    \begin{umlclass}{draw}{5.6, -15.6}{struct}{api}{Draw}
+    \begin{umlclass}{draw}{5.6, -16}{struct}{api}{Draw}
       \+ source: String \\
       \+ key: Option<String> \\
+      \+ help: bool \\
     \end{umlclass}
     \begin{umlclass}{drawing}{10.2, -8.9}{enum}{api}{Drawing}
       Picture \\
@@ -1819,19 +1974,66 @@ one that moves, is to stand: beside another, or at the end of a section's text.
   \label{fig:built-api-edit}
 \end{figure}
 
+A \hyperref[fig:built-api-section]{\texttt{SectionText}} is what a section says
+of its own: its HTML, in which each passage has its number, and a
+\texttt{Document} to start an edit from, for the title and for each
+\texttt{Passage}. The draft of such an edit says \texttt{Within} which section
+it stands, and which passage it is, and uses no more than the title or the
+body. A passage that something else stands in, such as a list around an
+artifact, has no document, and so no edit. \texttt{Saved} says which sections
+have another name since, for a section is known by its title.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{text}{0, 0}{struct}{api}{SectionText}
+      \+ name: String \\
+      \+ title: String \\
+      \+ html: String \\
+      \+ file: String \\
+      \+ line: u32 \\
+      \+ heading: Document \\
+    \end{umlclass}
+    \begin{umlclass}{passage}{5.8, 0}{struct}{api}{Passage}
+      \+ file: String \\
+      \+ lines: (u32, u32) \\
+    \end{umlclass}
+    \begin{umlclass}{doc}{12, 0}{struct}{api}{Document}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{draft}{12, -2.4}{struct}{api}{Draft}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{within}{5.8, -2.4}{struct}{api}{Within}
+      \+ section: String \\
+      \+ passage: Option<usize> \\
+    \end{umlclass}
+    \umlhas{text}{right=8mm}{passage}{passages *}
+    \umlhas{passage}{right=8mm}{doc}{document 0..1}
+    \umlhas{doc}{down=8mm}{draft}{draft}
+    \umlhas{draft}{left=8mm}{within}{within 0..1}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: a section's own text, between the page and the program.}
+  \label{fig:built-api-section}
+\end{figure}
+
 \section{The Page}
 \label{sec:built-page}
 
 \paragraph{Modules.} What needs no browser stands apart in
 \hyperref[fig:built-page-modules]{the modules of the page}, so that its tests
 run as those of any other crate: looking things up, choosing what a graph
-shows, finding what lies at a point. The modules under \texttt{page} draw,
-listen to the user, and talk to the program.
+shows, finding what lies at a point. \texttt{snippets} holds the LaTeX of the
+diagrams that the text editor inserts (\reqref{FDS-EDIT.INSERT-01}), and
+\texttt{keys} the keys and the gestures, as the list of them and the help name
+them. The modules under \texttt{page} draw, listen to the user, and talk to the
+program.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
   \begin{tikzpicture}[uml]
-    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{outline}, \texttt{pins}, \texttt{dialogs}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over it\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices} & the graph: its canvas, its drawing, and what lies over it\\\texttt{reader}, \texttt{editor}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
+    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{outline}, \texttt{pins}, \texttt{dialogs}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over it\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices}, \texttt{help} & the graph: its canvas, its drawing, and what lies over it or takes its place\\\texttt{reader}, \texttt{editor}, \texttt{passage}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
     \umlpackage[minimum width=24mm, minimum height=84mm]{api}{0, -5.6}{reqman-api}{}
     \umlpackage[minimum width=24mm, minimum height=28mm]{layout}{14.6, -5.6}{reqman-layout}{}
     \umlpackage[minimum width=42mm, minimum height=10mm]{drawing}{6.9, -5.6}{drawing}{what is asked for next}
@@ -1842,7 +2044,9 @@ listen to the user, and talk to the program.
     \umlpackage[minimum width=18mm, minimum height=10mm]{route}{11.2, -11}{route}{the address}
     \umlpackage[minimum width=73mm, minimum height=10mm]{marks}{3.5, -12.8}{marks}{what stands out about an artifact}
     \umlpackage[minimum width=24mm, minimum height=10mm]{places}{11.2, -12.8}{places}{the way back, pins}
-    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(starts)(view)(index)(route)(marks)(places)}
+    \umlpackage[minimum width=42mm, minimum height=10mm]{keys}{3.5, -14.6}{keys}{the keys, for their list}
+    \umlpackage[minimum width=50mm, minimum height=10mm]{snippets}{8.6, -14.6}{snippets}{the diagrams to insert}
+    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(starts)(view)(index)(route)(marks)(places)(keys)(snippets)}
     \umluses{drawing}{down=20mm}{scene}{}
     \umluses{scene}{down=8mm}{index}{}
     \umluses{scene}{down=25mm}{view}{}
@@ -1878,8 +2082,12 @@ stands in the page's address, so that the browser's back button leads through
 the specification. The page's own buttons go back and forth along the same
 history, from artifact to section: the \texttt{Trail} of \texttt{places} notes
 which entries of the history the page added, and what each displays. The
+address also names the page of the help that shows in the place of the graph,
+if one does. The
 edits that are open are its \texttt{drafts}, and the browser keeps them, and
-the \texttt{Pins}, under the specification and the user's name.
+the \texttt{Pins}, under the specification and the user's name. Where a section
+takes another title, \texttt{follow\_titles()} leads the address, the edits and
+the pins to its new name.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -1909,6 +2117,7 @@ the \texttt{Pins}, under the specification and the user's name.
       \+ bring(part) \\
       \+ front(): Part \\
       \+ edit(key) \\
+      \+ edit\_own(section, passage) \\
       \+ relate(a, b) \\
       \+ start(draft) \\
       \+ start\_in(section) \\
@@ -1922,6 +2131,8 @@ the \texttt{Pins}, under the specification and the user's name.
       \+ keep\_drafts() \\
       \- restore() \\
       \+ view\_drawing(v) \\
+      \+ open\_help(page) \\
+      \- follow\_titles(renamed) \\
       \dots \\
     \end{umlclass}
     \begin{umlclass}{index}{7.6, 0}{struct}{ui::index}{Index}
@@ -1936,6 +2147,7 @@ the \texttt{Pins}, under the specification and the user's name.
       \dots \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{route}{index.south west}{struct}{ui::route}{Route}
+      \+ help: Option<String> \\
       \umlops
       \+ parse(fragment): Route \\
       \+ renamed(renamed): Option<Route> \\
@@ -1943,10 +2155,12 @@ the \texttt{Pins}, under the specification and the user's name.
     \begin{umlclass}[yshift=-6mm]{editing}{route.south west}{struct}{ui::page::store}{Editing}
       \+ was: RwSignal<Document> \\
       \+ stale: RwSignal<bool> \\
+      \+ placed: RwSignal<bool> \\
       \dots \\
       \umlops
       \+ changed(): bool \\
       \+ name(): String \\
+      \+ in\_words(): String \\
       \dots \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{viewing}{editing.south west}{struct}{ui::page::store}{Viewing}
@@ -1971,9 +2185,12 @@ the \texttt{Pins}, under the specification and the user's name.
       Artifact(String) \\
       New(u32) \\
       Section(String) \\
+      Passage(String, Option<usize>) \\
       Between(String, String) \\
       \umlops
       \+ artifact(): Option<str> \\
+      \+ section(): Option<str> \\
+      \+ retitled(renamed): Option<Shown> \\
     \end{umlclass}
     \begin{umlclass}[yshift=-4mm]{draft}{shown.south west}{struct}{api}{Draft}
       \dots \\
@@ -1981,12 +2198,12 @@ the \texttt{Pins}, under the specification and the user's name.
     \umlhas{store}{right=19mm}{index}{index}
     \umlhas{store}{right=51mm}{route}{route}
     \umlhas{store}{right=81mm}{editing}{drafts *}
-    \umlhas{store}{right=111mm}{viewing}{viewing 0..1}
+    \umlhas{store}{right=121mm}{viewing}{viewing 0..1}
     \umlhas{index}{right=6mm}{spec}{spec}
     \umlhas{route}{right=2mm}{scope}{scope}
     \umlhas{route}{right=12mm}{shown}{show}
     \umlhas{editing}{right=8mm}{shown}{shown}
-    \umlhas{editing}{right=26mm}{draft}{draft}
+    \umlhas{editing}{right=34mm}{draft}{draft}
   \end{tikzpicture}
   \end{adjustbox}
   \caption{Classes: what the page knows.}
@@ -1994,7 +2211,8 @@ the \texttt{Pins}, under the specification and the user's name.
 \end{figure}
 
 \hyperref[fig:built-states-edit]{The states of an edit} start when the user opens the
-form of an artifact, and end when it is saved or discarded. Until then it
+form of an artifact, of a passage or of a section's title, and end when it is
+saved or discarded. Until then it
 survives the page: the browser keeps it, under the specification and the
 user's name.
 
@@ -2241,7 +2459,7 @@ the mouse, the fingers and the keyboard, moves the \texttt{Camera}, and has an
 
 \paragraph{Drawings in the page.}
 \hyperref[fig:built-page-drawings]{The \texttt{Drawings} of the page} are known
-by their source. A text that shows one follows it (\texttt{Followed}): while
+by their source, those of the help apart from those of the specification. A text that shows one follows it (\texttt{Followed}): while
 the source changes, the last picture stays until the next one is there. The page
 asks for three at a time. Of one diagram it asks for a single state, and while
 that is being drawn, only the newest of the later ones waits
@@ -2272,6 +2490,7 @@ that is being drawn, only the newest of the later ones waits
     \begin{umlclass}{desk}{0, -5.2}{struct}{ui::page::drawing}{Desk}
       \- revision: u64 \\
       \- used: u64 \\
+      \- help: bool \\
       \umlops
       \- of(source): Known \\
     \end{umlclass}
@@ -2524,7 +2743,7 @@ Design & What it says & What the program does \\
 \hline
 \endhead
 \reqref{ADR-ARCH.CLIENTS-01}, \reqref{SDS-ARCH.CLIENT-01} & The desktop client is a window of its own, in a Tauri shell, which reaches the service through the shell. & \texttt{reqman-desktop} opens the window with wry and tao, the crates of Tauri's window and web view, without the rest of Tauri. It serves the editor's page from its own process, over HTTP on the loopback interface, as \texttt{reqman-editor} does (\reqref{FDS-ARCH.WINDOW-01}). \\
-\reqref{SDS-ARCH.PLATFORMS-04} & Packages for Debian 13, Ubuntu from 24.04, Windows 11 and macOS 14. & The workflow \texttt{release.yml} builds the package of Debian and Ubuntu on each system, and installs it on fresh ones, where it finds every program that reqman runs. It builds the installer of Windows on Windows Server 2025, from downloads that it checks first, installs it there, and runs its programs with nothing else on the \texttt{PATH}. Nothing runs on Windows 11, or opens the client's window. No disk image is made for macOS. \\
+\reqref{SDS-ARCH.PLATFORMS-05} & Packages for Debian 13, Ubuntu from 24.04, Windows 11 and macOS 14. & The workflow \texttt{release.yml} builds the package of Debian and Ubuntu on each system, and installs it on fresh ones, where it finds every program that reqman runs. It builds the installer of Windows on Windows Server 2025, from downloads that it checks first, installs it there, and runs its programs with nothing else on the \texttt{PATH}. On each system, it has the installed program start a specification, and builds that. Nothing runs on Windows 11, or opens the client's window. No disk image is made for macOS. \\
 \reqref{ADR-ARCH.TIERS-01}, \reqref{SDS-ARCH.WORKSTATION-03} & A service keeps its work in a store, tells its clients of events, and runs jobs. & The editor is a program of its own for one specification, which it holds in memory. It has no store and no jobs, and its page asks every two seconds whether anything is new. \\
 \reqref{SDS-ARCH.CRATES-02} & Crates for the store, the service, the shell, the model of code and the build. The client of the API is generated from its description. & None of these crates exists. \texttt{reqman-import}, \texttt{reqman-ops} and \texttt{reqman-editor} do, and \texttt{reqman-api} is written by hand. \\
 \reqref{ADR-INTEROP.FORMAT-03} & Everything reads the LaTeX sources. & The editor does. The commands and the agents' server read \texttt{spec/}, a copy in Markdown that \texttt{reqman import} writes; with \texttt{-{}-force}, it takes away what the sources no longer hold. \\

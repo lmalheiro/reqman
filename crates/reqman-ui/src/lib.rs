@@ -7,10 +7,12 @@
 
 pub mod drawing;
 pub mod index;
+pub mod keys;
 pub mod marks;
 pub mod places;
 pub mod route;
 pub mod scene;
+pub mod snippets;
 pub mod starts;
 pub mod view;
 

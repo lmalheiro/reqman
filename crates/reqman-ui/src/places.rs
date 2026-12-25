@@ -24,7 +24,7 @@ impl Place {
     pub fn of(shown: &Shown) -> Option<Place> {
         match shown {
             Shown::Artifact(key) => Some(Place::Artifact(key.clone())),
-            Shown::Section(name) => Some(Place::Section(name.clone())),
+            Shown::Section(name) | Shown::Passage(name, _) => Some(Place::Section(name.clone())),
             Shown::Nothing | Shown::New(_) | Shown::Between(..) => None,
         }
     }
@@ -222,14 +222,10 @@ impl Pins {
         self.0.retain(|p| p != place);
     }
 
-    /// Names each pinned artifact by its current key, which `renamed` gives
-    /// after a rename, and says whether any pin changed. Two pins of one
-    /// artifact become one.
-    pub fn follow(&mut self, renamed: impl Fn(&str) -> Option<String>) -> bool {
-        let renamed = |p: &Place| match p {
-            Place::Artifact(k) => renamed(k).map(Place::Artifact),
-            Place::Section(_) => None,
-        };
+    /// Names each pinned place anew where `renamed` gives it another name: an
+    /// artifact after a rename, and a section after a change of its title.
+    /// Says whether any pin changed. Two pins of one place become one.
+    pub fn follow(&mut self, renamed: impl Fn(&Place) -> Option<Place>) -> bool {
         if !self.0.iter().any(|p| renamed(p).is_some()) {
             return false;
         }
@@ -409,7 +405,10 @@ mod tests {
         let mut spec = crate::index::tests::sample().spec;
         spec.artifacts[0].formerly = vec!["NEED-POWER.COLD".into()];
         let ix = crate::index::Index::new(spec);
-        let renamed = |k: &str| ix.renamed(k).map(str::to_string);
+        let renamed = |p: &Place| match p {
+            Place::Artifact(k) => ix.renamed(k).map(|k| Place::Artifact(k.to_string())),
+            Place::Section(_) => None,
+        };
         let mut pins = Pins::default();
         for p in [a("NEED-POWER.COLD"), s("intro"), a("NEED-POWER.START"), a("DES-POWER.CELL")] {
             pins.toggle(p.unwrap());
@@ -425,6 +424,8 @@ mod tests {
         for shown in [Shown::Artifact("NEED-A.B".into()), Shown::Section("intro".into())] {
             assert_eq!(Place::of(&shown).map(|p| p.shown()), Some(shown));
         }
+        // The edit of a section's text is a view of the section.
+        assert_eq!(Place::of(&Shown::Passage("intro".into(), Some(1))), s("intro"));
         for shown in [Shown::Nothing, Shown::New(2), Shown::Between("A".into(), "B".into())] {
             assert_eq!(Place::of(&shown), None);
         }

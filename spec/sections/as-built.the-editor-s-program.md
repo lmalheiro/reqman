@@ -2,7 +2,7 @@
 title: The Editor's Program
 ---
 
-**The server.** [`Server`](as-built.the-editor-s-program.md) holds one `Session`, behind a lock, and the `Drawings`. Its `Door` says how it knows who asks: by the key in the address, or, when the editor is shared, by an `Access`, with a `Diary` that tells the user who came in and what was refused. A request becomes an `Errand` only once its sender may have what it asks for.
+**The server.** [`Server`](as-built.the-editor-s-program.md) holds one `Session`, behind a lock, the `Drawings` of its texts, and the `Examples` of the help, which are drawn apart from them. Its `Door` says how it knows who asks: by the key in the address, or, when the editor is shared, by an `Access`, with a `Diary` that tells the user who came in and what was refused. A request becomes an `Errand` only once its sender may have what it asks for.
 
 ```latex
 \begin{figure}[H]
@@ -16,6 +16,7 @@ title: The Editor's Program
     \begin{umlclass}[yshift=-9mm]{server}{http.south west}{struct}{editor::server}{Server}
       \- port: TcpListener \\
       \- stop: Notify \\
+      \- examples: Examples \\
       \- easels: Semaphore \\
       \- files: Option<PathBuf> \\
       \umlops
@@ -65,6 +66,7 @@ title: The Editor's Program
       Revision \\
       Artifact(String) \\
       Section(String) \\
+      Help(String) \\
       Pdf \\
       Drawing \\
       Check \\
@@ -236,7 +238,7 @@ title: The Editor's Program
 
 *Figure: States: a person, as a shared editor knows them.*
 
-**The open specification.** [A `Session`](as-built.the-editor-s-program.md) holds the sources as they were read last, with what they say (`Sources`), the project file (`Config`), and the state of the main line that the working copy started from (`Base`), from which the next versions are counted, with what the page says of it. An edit that is applied but not written yet is an `Applied`; one that is written becomes a `Step`, which can be undone until the program ends.
+**The open specification.** [A `Session`](as-built.the-editor-s-program.md) holds the sources as they were read last, with what they say (`Sources`), the project file (`Config`), and the state of the main line that the working copy started from (`Base`), from which the next versions are counted, with what the page says of it. An edit that is applied but not written yet is an `Applied`; one that is written becomes a `Step`, which can be undone until the program ends. It is `About` an artifact or a section, to which undoing it leads back.
 
 ```latex
 \begin{figure}[H]
@@ -264,11 +266,13 @@ title: The Editor's Program
       \+ document(key) \\
       \+ section(name) \\
       \+ check(draft): Answer<Checked> \\
+      \~ check\_own(draft, at) \\
       \- apply(draft, key, old) \\
       \- import(changed): Answer<Imported> \\
       \- diagnose(state, citations) \\
       \- ready(key, from) \\
       \+ save(save): Answer<Saved> \\
+      \~ save\_own(save, at) \\
       \+ arrange(to): Answer<Saved> \\
       \- put(from, to) \\
       \- keep(step) \\
@@ -302,7 +306,6 @@ title: The Editor's Program
     \begin{umlclass}[yshift=-6mm]{step}{base.south west}{struct}{editor::session}{Step}
       \- by: Option<String> \\
       \- label: String \\
-      \- key: String \\
       \- before: Files \\
       \- after: Files \\
     \end{umlclass}
@@ -325,11 +328,16 @@ title: The Editor's Program
     \begin{umlclass}[yshift=-9mm]{state}{imported.south west}{struct}{core::state}{State}
       \dots \\
     \end{umlclass}
+    \begin{umlclass}{about}{13.2, 0 |- step.north west}{enum}{editor::session}{About}
+      Artifact(String) \\
+      Section \{ \dots \} \\
+    \end{umlclass}
     \umlhas{session}{right=18mm}{sources}{now}
     \umlhas{session}{right=57mm}{config}{config}
     \umlhas{session}{right=86mm}{base}{base 0..1}
     \umlhas{session}{right=104mm}{step}{undo *}
     \umlhas{session}{right=110mm}{step}{redo *}
+    \umlhas{step}{right=8mm}{about}{about}
     \umluses{session}{down=19mm}{applied}{apply()}
     \umlhas{sources}{right=6mm}{layout}{layout}
     \umlhas{sources}{right=26mm}{imported}{imported}
@@ -368,7 +376,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
 
 *Figure: States: the specification that is open.*
 
-**An edit.** While an author writes, [the program checks each state of the draft](as-built.the-editor-s-program.md), a moment after the last key. It applies the draft to the texts in memory, imports the result, gives the artifact its next version, has the references follow, and runs the checks on the specification that would come out. So what the author sees before saving is what the files will say.
+**An edit.** While an author writes, [the program checks each state of the draft](as-built.the-editor-s-program.md), a moment after the last key. It applies the draft to the texts in memory, imports the result, gives the artifact its next version, has the references follow, and runs the checks on the specification that would come out. So what the author sees before saving is what the files will say. The draft of a section's title, or of one of its passages, comes with the same request ([FDS-EDIT.NARRATIVE-01](../artifacts/FDS/EDIT.NARRATIVE.md)): `check()` hands it on to `check_own()`, and `save()` to `save_own()`. These put the words in their place, run the same checks, and refuse what would add or take away an artifact or a section. No version follows from such an edit.
 
 ```latex
 \begin{figure}[H]
@@ -411,7 +419,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
 
 *Figure: Sequence: a draft is checked.*
 
-[Saving](as-built.the-editor-s-program.md) does the same once more, and then writes. It refuses if the artifact is no longer what the edit started from, and gives the page the text that the file holds now. `put()` compares each file with the text that it is about to replace, and replaces all of them or none. The answer is the specification as the files have it, read back from the disk. A move takes no draft and no check, since it alters nothing: the page sends a `Move`, and `arrange()` finds the place in the files as they are, moves the artifact's lines there, and writes the files in the same way.
+[Saving](as-built.the-editor-s-program.md) does the same once more, and then writes. It refuses if the artifact is no longer what the edit started from, and gives the page the text that the file holds now. `put()` compares each file with the text that it is about to replace, and replaces all of them or none. In the memory of the session, each line ends with a line feed alone; a file whose lines end as on Windows gets them back so (`unified()`, `ends_as_on_windows()`). The answer is the specification as the files have it, read back from the disk. A move takes no draft and no check, since it alters nothing: the page sends a `Move`, and `arrange()` finds the place in the files as they are, moves the artifact's lines there, and writes the files in the same way.
 
 ```latex
 \begin{figure}[H]
@@ -433,7 +441,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
         \begin{call}{session}{apply(draft, key, old)}{session}{the new text of each file}
         \end{call}
         \postlevel
-        \begin{call}{session}{write(label, key, files)}{session}{}
+        \begin{call}{session}{write(label, about, files)}{session}{}
           \postlevel
           \begin{call}{session}{put(from, to)}{files}{replaced, all of them or none}
           \end{call}
@@ -457,7 +465,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
 
 *Figure: Sequence: a draft is saved.*
 
-**Drawings.** [`Drawings`](as-built.the-editor-s-program.md) has LaTeX draw the diagrams of the bodies. What takes the longest is the document's preamble. LaTeX therefore reads it once and writes down what it then knows, as a format (`Start`), from which each drawing begins. `Reach` lists what a program may open while it draws, and `within()` has the kernel see to it. For the toolchain's own pictures, the domain overview and the diagram of a domain, `Overview` hands the post-processor what the session holds: for a domain, a `Card` for each artifact, with its title as the sources write it, and whether its obligations are met ([FDS-VIEW.DOCDOMAIN-01](../artifacts/FDS/VIEW.DOCDOMAIN.md)).
+**Drawings.** [`Drawings`](as-built.the-editor-s-program.md) has LaTeX draw the diagrams of the bodies. What takes the longest is the document's preamble. LaTeX therefore reads it once and writes down what it then knows, as a format (`Start`), from which each drawing begins. `Reach` lists what a program may open while it draws, and `within()` has the kernel see to it. For the toolchain's own pictures, the domain overview, the diagram of a domain and a local diagram, `Overview` hands the post-processor what the session holds: for a domain or a local diagram, a `Card` for each artifact, with its title as the sources write it, whether its obligations are met, and its stereotype ([FDS-VIEW.DOCDOMAIN-01](../artifacts/FDS/VIEW.DOCDOMAIN.md), [FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)).
 
 ```latex
 \begin{figure}[H]
@@ -512,13 +520,15 @@ The files stay the master. Whenever the page asks whether anything is new, and b
       \- 0: String \\
       \umlops
       \+ of(st): Overview \\
-      \+ with\_domains(st, overview, domains, card): Overview \\
+      \+ with\_domains(st, overview, domains, locals, card): Overview \\
+      \+ drawn(source, id, st, card) \\
       \+ json(): str \\
       \+ lay\_out(dir) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-12mm]{card}{over.south west}{struct}{editor::overview}{Card}
       \+ title: String \\
       \+ met: Option<bool> \\
+      \+ stereotype: String \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{reach}{drawings.south west}{struct}{editor::confine}{Reach}
       \+ programs: Vec<PathBuf> \\
@@ -588,3 +598,65 @@ The files stay the master. Whenever the page asks whether anything is new, and b
 ```
 
 *Figure: Sequence: a diagram is drawn.*
+
+**The help.** [The module `help`](as-built.the-editor-s-program.md) holds the pages of `docs/help`, which it takes in when the program is built ([FDS-EDIT.HELP-01](../artifacts/FDS/EDIT.HELP.md)). `contents()` lists them for the page's menu, with the version of the release, and `page()` gives one as HTML. Whoever asks first has the `Book` made, which stays. It takes the examples out of all pages, puts each in a chapter of its own at the end of the template's sample, and imports that specification from memory, as any other. So what stands beside an example, a text, a table of types, or an artifact with its relationships, is what reqman makes of it, and an example that names an artifact finds it. `Examples` draws the diagrams among them, in `Drawings` of its own, with the preamble of that specification.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{help}{0, 0}{module}{editor}{help}
+      \+ contents(): Help \\
+      \+ page(name) \\
+      \- book() \\
+    \end{umlclass}
+    \begin{umlclass}{menu}{7.2, 0}{struct}{api}{Help}
+      \+ release: String \\
+    \end{umlclass}
+    \begin{umlclass}{topic}{13, 0}{struct}{api}{Topic}
+      \+ name: String \\
+      \+ title: String \\
+    \end{umlclass}
+    \begin{umlclass}{book}{0, -3.4}{struct}{editor::help}{Book}
+      \- preamble: String \\
+      \- drawings: HashSet<String> \\
+      \umlops
+      \- read() \\
+      \- page(md, first, examples): String \\
+      \- gives(example, n): String \\
+      \- artifact(a): String \\
+      \- document(directory, source): Document \\
+    \end{umlclass}
+    \begin{umlclass}{helppage}{7.2, -3.4}{struct}{api}{HelpPage}
+      \+ name: String \\
+      \+ title: String \\
+      \+ html: String \\
+    \end{umlclass}
+    \begin{umlclass}{imported}{13, -5}{struct}{import}{Imported}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{examples}{7.2, -6.6}{struct}{editor::help}{Examples}
+      \- 0: Drawings \\
+      \umlops
+      \+ new(drawings): Examples \\
+      \+ draw(source) \\
+      \+ stop() \\
+      \+ clear() \\
+    \end{umlclass}
+    \begin{umlclass}{server}{13, -6.6}{struct}{editor::server}{Server}
+      \dots \\
+    \end{umlclass}
+    \umluses{help}{right=8mm}{menu}{gives}
+    \umlhas{menu}{right=8mm}{topic}{pages *}
+    \umluses{help}{down=8mm}{book}{book()}
+    \umlhas{book}{right=8mm}{helppage}{pages *}
+    \umlhas[pos=0.78]{book}{right=22mm}{imported}{imported}
+    \umlhas{server}{left=8mm}{examples}{examples}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the help and its examples.}
+  \label{fig:built-help}
+\end{figure}
+```
+
+*Figure: Classes: the help and its examples.*

@@ -515,13 +515,21 @@
 %   parts, each repeating the focus, rendered as figures chained with
 %   \ContinuedFloat so they share one figure number, caption, and \label. Each
 %   part is drawn at natural size, shrunk only when wider than <max width>
-%   (default \linewidth).
+%   (default \linewidth). With \reqmanfloatsfalse, as when reqman's editor
+%   draws a passage that holds the macro, the parts stand one under another,
+%   without figure or caption.
 \newcounter{reqman@partno}
+\newif\ifreqmanfloats
+\reqmanfloatstrue
 \NewDocumentCommand{\localreqdiagram}{s O{\linewidth} m m m}{%
   \IfBooleanTF{#1}%
       { \reqdiagrams*{#3}{#4}{} }%
       { \reqdiagrams{#3}{#4}{} }%
-  \reqman@partsfigure{max width=#2}{#3}{#5}%
+  \ifreqmanfloats
+    \reqman@partsfigure{max width=#2}{#3}{#5}%
+  \else
+    \reqman@partsalone{#3}%
+  \fi
 }
 
 % \localreqdiagrams*[max width]{label}{ids}{maxPerPart}{caption}
@@ -579,19 +587,21 @@
 %   line. A domain that no artifact belongs to is said so.
 %   With \reqmanfloatsfalse, as when reqman's editor draws a passage that holds
 %   the macro, the parts stand one under another, without figure or caption.
-\newif\ifreqmanfloats
-\reqmanfloatstrue
 \NewDocumentCommand{\reqdomaindiagram}{O{\linewidth} m m}{%
   \immediate\write\@reqman@partfile{domain-#2,domain,#2,}%
   \ifreqmanfloats
     \reqman@partsfigure{max width=#1, max totalheight=0.85\textheight, center}{domain-#2}%
       {\if\relax\detokenize{#3}\relax The domain #2: its artifacts and the relationships between them.\else #3\fi}%
   \else
-    \reqmanpartexists{domain-#2}{1}%
-      {\setcounter{reqman@partno}{1}\vbox{\reqman@domainparts{domain-#2}}}%
-      {\reqman@missing{partial-domain-#2-p1-tikz.tikz}%
-       \textbf{[Diagram ``domain-#2'' not yet generated -- recompile]}}%
+    \reqman@partsalone{domain-#2}%
   \fi
+}
+% \reqman@partsalone{label}: the parts of a diagram, one under another.
+\newcommand{\reqman@partsalone}[1]{%
+  \reqmanpartexists{#1}{1}%
+    {\setcounter{reqman@partno}{1}\vbox{\reqman@domainparts{#1}}}%
+    {\reqman@missing{partial-#1-p1-tikz.tikz}%
+     \textbf{[Diagram ``#1'' not yet generated -- recompile]}}%
 }
 \newcommand{\reqman@domainparts}[1]{%
   \reqmanpartexists{#1}{\arabic{reqman@partno}}{%

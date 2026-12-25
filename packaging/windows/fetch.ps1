@@ -7,7 +7,7 @@
 #
 #     pwsh packaging/windows/fetch.ps1 -Out target\windows\stage
 #
-# Nothing is laid out unchecked (SDS-ARCH.PLATFORMS-04). Each download but
+# Nothing is laid out unchecked (SDS-ARCH.PLATFORMS-05). Each download but
 # TeX Live's is checked against the SHA-256 written here. TeX Live changes from
 # day to day, so its signature is checked instead: GnuPG's gpg for Windows,
 # pinned here, checks install-tl.zip against TeX Live's key, whose fingerprint
@@ -17,7 +17,7 @@
 # The licences of the programs stay in their directories; Poppler and Git are
 # under the GPL, so whoever hands the installer on also offers their sources.
 
-# IMP-PACKAGE.WINFETCH-01: satisfy SDS-ARCH.PLATFORMS-04 partial: the programs that the installer for Windows carries, each checked before it is laid out; run by release.yml on Windows Server 2025
+# IMP-PACKAGE.WINFETCH-01: satisfy SDS-ARCH.PLATFORMS-05 partial: the programs that the installer for Windows carries, each checked before it is laid out; run by release.yml on Windows Server 2025
 param([Parameter(Mandatory = $true)][string]$Out)
 
 $ErrorActionPreference = 'Stop'

@@ -1,4 +1,4 @@
-; reqman's installer for Windows 11 (SDS-ARCH.PLATFORMS-04): reqman's
+; reqman's installer for Windows 11 (SDS-ARCH.PLATFORMS-05): reqman's
 ; programs, and those that they run (ADR-ARCH.INSTALL-01), for the user who
 ; installs them, on a machine where nothing else is installed.
 ;
@@ -7,7 +7,7 @@
 ; STAGE holds reqman-desktop.exe, reqman.exe and reqman-editor.exe, with the
 ; directories that fetch.ps1 lays out beside them.
 
-; IMP-PACKAGE.INSTALLER-01: satisfy SDS-ARCH.PLATFORMS-04 partial: the installer for Windows 11, with the entries of FDS-ARCH.WINDOW-01 in the menu and among the applications for LaTeX files; built by release.yml, which installs it on Windows Server 2025; not yet tried on Windows 11
+; IMP-PACKAGE.INSTALLER-01: satisfy SDS-ARCH.PLATFORMS-05 partial: the installer for Windows 11, with the entries of FDS-ARCH.WINDOW-01 in the menu and among the applications for LaTeX files; built by release.yml, which installs it on Windows Server 2025; not yet tried on Windows 11
 
 Unicode true
 ManifestDPIAware true

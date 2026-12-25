@@ -3,6 +3,7 @@
 
 // IMP-IMPORT.ARRANGE-01: satisfy FDS-EDIT.ARRANGE-01 partial: steps 1 to 3, on the texts of the files; the session of reqman-editor writes them, and outline.rs of reqman-ui shows the places
 
+use crate::narrative::{Own, after_labels, only_labels, passage, title, with_comment};
 use crate::source::{Found, cut, line_start, mask_comments, put};
 use crate::{Place, latex};
 use std::collections::BTreeMap;
@@ -19,16 +20,15 @@ pub(crate) fn input_path(main: &str, name: &str) -> String {
     }
 }
 
-/// Where the text directly under each heading ends, by the place of the
-/// heading: the file and the position to which an artifact goes that is added
-/// at the end of its section. The text goes on in the files that it inputs, so
-/// that of a chapter whose sections are in a file of their own ends in that
-/// file, before the first of them.
-pub fn section_ends(main: &str, files: &BTreeMap<String, String>) -> BTreeMap<Place, (String, usize)> {
-    let mut walk = Walk { main, files, open: None, ends: BTreeMap::new() };
+/// What each section has of its own in the files, by the place of its heading.
+/// The text of a section goes on in the files that it inputs, so that of a
+/// chapter whose sections are in a file of their own ends in that file, before
+/// the first of them: there goes an artifact that is added at its end.
+pub fn sections(main: &str, files: &BTreeMap<String, String>) -> BTreeMap<Place, Own> {
+    let mut walk = Walk { main, files, open: None, sections: BTreeMap::new() };
     walk.read(main);
     walk.close();
-    walk.ends
+    walk.sections
 }
 
 /// A reading of a document from heading to heading.
@@ -36,31 +36,40 @@ struct Walk<'a> {
     main: &'a str,
     files: &'a BTreeMap<String, String>,
     open: Option<Under>,
-    ends: BTreeMap<Place, (String, usize)>,
+    sections: BTreeMap<Place, Own>,
 }
 
 /// The text under a heading, as far as it is read.
 struct Under {
     heading: Place,
-    /// Where it ends, in a file.
-    end: (String, usize),
+    own: Own,
     /// Whether it says anything yet.
     says: bool,
+    /// Whether it holds an artifact or a passage yet.
+    begun: bool,
 }
 
 impl Walk<'_> {
     fn close(&mut self) {
         if let Some(under) = self.open.take() {
-            self.ends.insert(under.heading, under.end);
+            self.sections.insert(under.heading, under.own);
         }
     }
 
-    /// Takes a passage of a file into the text under the last heading.
-    fn passage(&mut self, file: &str, text: &str, masked: &str, at: Range<usize>) {
+    /// Takes a stretch of a file into the text under the last heading.
+    fn stretch(&mut self, file: &str, text: &str, masked: &str, at: Range<usize>) {
         let words = masked[at.clone()].trim_end();
         if let (Some(under), false) = (&mut self.open, words.trim().is_empty()) {
-            under.end = (file.to_string(), with_comment(text, at.start + words.len()));
+            under.own.end = (file.to_string(), with_comment(text, at.start + words.len()));
             under.says |= !only_labels(words);
+        }
+    }
+
+    /// Takes what stands between two of the lines that frame a section.
+    fn between(&mut self, file: &str, text: &str, masked: &str, at: Range<usize>) {
+        if let (Some(under), Some(p)) = (&mut self.open, passage(file, text, masked, at)) {
+            under.own.passages.push(p);
+            under.begun = true;
         }
     }
 
@@ -74,6 +83,8 @@ impl Walk<'_> {
             Some(p) if file == self.main => p + BEGIN.len(),
             _ => 0,
         };
+        // Where the passage starts that is being read.
+        let mut own = from;
         let (mut line, mut counted) = (1, 0);
         let mut i = from;
         while let Some(p) = masked[i..].find('\\') {
@@ -83,76 +94,90 @@ impl Walk<'_> {
             let environment = || latex::arg(&masked, after).map(|(e, _)| e.trim());
             match name {
                 name if HEADINGS.contains(&name) => {
-                    self.passage(file, text, &masked, from..at);
+                    self.stretch(file, text, &masked, from..at);
+                    self.between(file, text, &masked, own..at);
                     self.close();
                     let end = if masked[after..].starts_with('*') { after + 1 } else { after };
                     let end = latex::opt_arg(&masked, end).map_or(end, |(_, e)| e);
-                    let end = latex::arg(&masked, end).map_or(end, |(_, e)| e);
+                    let (inner, end) = latex::arg(&masked, end).unwrap_or(("", end));
                     line = latex::line_at(&text[counted..], at - counted, line);
                     counted = at;
+                    let named = after_labels(&masked, end);
                     self.open = Some(Under {
                         heading: Place { file: file.to_string(), line },
-                        end: (file.to_string(), with_comment(text, end)),
+                        own: Own {
+                            end: (file.to_string(), with_comment(text, end)),
+                            title: title(&masked, inner, end),
+                            passages: Vec::new(),
+                            start: (file.to_string(), with_comment(text, named)),
+                        },
                         says: false,
+                        begun: false,
                     });
-                    (from, i) = (end, end);
+                    (from, i, own) = (end, end, named);
                 }
                 "appendix" => {
-                    self.passage(file, text, &masked, from..at);
+                    self.stretch(file, text, &masked, from..at);
+                    self.between(file, text, &masked, own..at);
                     self.close();
-                    from = i;
+                    (from, own) = (i, i);
                 }
                 "input" | "include" => {
                     let Some((name, end)) = latex::arg(&masked, after) else { continue };
-                    self.passage(file, text, &masked, from..at);
-                    (from, i) = (end, end);
+                    self.stretch(file, text, &masked, from..at);
+                    self.between(file, text, &masked, own..at);
+                    (from, i, own) = (end, end, end);
                     if !self.input(&input_path(self.main, name.trim()), (file.to_string(), with_comment(text, end))) {
                         return false;
                     }
                 }
                 "begin" if environment() == Some("requirement") => {
+                    self.between(file, text, &masked, own..at);
                     i = latex::environment(&masked, at, "requirement").map_or(i, |(_, _, end)| end);
+                    own = i;
+                    if let Some(under) = &mut self.open {
+                        under.begun = true;
+                    }
                 }
                 "end" if environment() == Some("document") => {
-                    self.passage(file, text, &masked, from..at);
+                    self.stretch(file, text, &masked, from..at);
+                    self.between(file, text, &masked, own..at);
                     return false;
                 }
                 _ => {}
             }
         }
-        self.passage(file, text, &masked, from..masked.len());
+        self.stretch(file, text, &masked, from..masked.len());
+        self.between(file, text, &masked, own..masked.len());
         true
     }
 
     /// Reads a file where another one inputs it, which goes on at `then`.
     fn input(&mut self, file: &str, then: (String, usize)) -> bool {
+        if let Some(under) = self.open.as_mut().filter(|u| !u.begun)
+            && let Some(text) = self.files.get(file)
+        {
+            under.own.start = (file.to_string(), first(text));
+        }
         match &mut self.open {
             // The text goes on in the file: it is all that the heading has, or
             // it holds artifacts or sections.
             Some(under) if !under.says || self.files.get(file).is_some_and(|text| holds_parts(text)) => {
                 let text = self.files.get(file).map_or("", String::as_str);
-                under.end = (file.to_string(), first(text));
+                under.own.end = (file.to_string(), first(text));
             }
             // A piece of the text, such as a figure.
-            Some(under) => {
-                under.end = then;
-                return true;
+            Some(_) => {
+                let goes_on = self.read(file);
+                if let Some(under) = &mut self.open {
+                    under.own.end = then;
+                }
+                return goes_on;
             }
             None => {}
         }
         self.read(file)
     }
-}
-
-/// Whether a passage says nothing but what others may call the heading above
-/// it.
-fn only_labels(passage: &str) -> bool {
-    let mut rest = passage.trim();
-    while let Some(label) = rest.strip_prefix("\\label") {
-        let Some((_, end)) = latex::arg(label, 0) else { return false };
-        rest = label[end..].trim_start();
-    }
-    rest.is_empty()
 }
 
 /// Whether a file holds a part of the document's structure.
@@ -183,13 +208,6 @@ fn lines_of(text: &str, found: &Found) -> Range<usize> {
         start => start,
     };
     start..with_comment(text, found.span.end)
-}
-
-/// The end of the line of `at` if a comment ends that line, and otherwise
-/// `at`.
-fn with_comment(text: &str, at: usize) -> usize {
-    let rest = text[at..].split('\n').next().unwrap_or_default();
-    if rest.trim_start().starts_with('%') { at + rest.trim_end().len() } else { at }
 }
 
 /// Where an environment goes that is to stand right before this one.
@@ -289,11 +307,12 @@ More words.
     #[test]
     fn a_section_ends_where_its_last_words_are() {
         let files = document();
-        let ends = section_ends("doc/main.tex", &files);
+        let sections = sections("doc/main.tex", &files);
         // What stands before each end, in its file, back to the line's start.
-        let ends: Vec<(&str, u32, &str, &str)> = ends
+        let ends: Vec<(&str, u32, &str, &str)> = sections
             .iter()
-            .map(|(heading, (file, at))| {
+            .map(|(heading, own)| {
+                let (file, at) = &own.end;
                 let last = files[file].get(..*at).unwrap().rsplit('\n').next().unwrap();
                 (heading.file.as_str(), heading.line, file.as_str(), last)
             })
@@ -314,6 +333,10 @@ More words.
                 ("doc/two-b.tex", 1, "doc/two-b.tex", "Words."),
             ]
         );
+        // Its own words may stand in a file that it inputs.
+        let figure = &sections[&Place { file: "doc/main.tex".into(), line: 19 }].passages;
+        let files: Vec<&str> = figure.iter().map(|p| p.file.as_str()).collect();
+        assert_eq!(files, ["doc/main.tex", "doc/figure.tex"]);
     }
 
     const FILE: &str = "% What this file holds.

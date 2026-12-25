@@ -1,0 +1,23 @@
+% The chapter High-Level Requirements, which NAME.tex takes in.
+This chapter states what the stakeholders need, each need without commitment to
+a solution. The sample holds one, about the domain \texttt{NOTES}.
+
+\begin{requirement}{HLR-NOTES.KEEP-01}[draft][stakeholderRequirement]{Notes kept between sessions}
+The program shall keep each note that a writer saves, until that writer deletes
+the note.
+
+A \emph{writer} is a person who uses the program. A \emph{note} is a title with
+a text of any length, without formatting.
+
+\emph{Rationale:} a writer takes a note to read it on another day. One that the
+program loses is worse than one never written, since the writer relies on it.
+
+\reqcover{refine}{UC}
+\reqcover{deriveReqt}{FRE}
+\end{requirement}
+
+\hyperref[domain-NOTES]{The diagram of the domain} shows the artifacts of the
+sample, each to the right of those that it answers. \texttt{latexmk} draws it
+from the artifacts as they are, and so does reqman.
+
+\reqdomaindiagram[1.35\linewidth]{NOTES}{The domain NOTES: its artifacts, and the relationships between them.}

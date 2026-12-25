@@ -1,0 +1,76 @@
+% The main file of the specification NAME. LaTeX builds it with the files of
+% this directory alone: run `latexmk` here. Run pdflatex twice instead, and the
+% document goes without the tables and the diagrams that reqman-report.py lays
+% out, which take Python with Jinja2, and Graphviz.
+\documentclass[a4paper]{report}
+% Latin Modern, where the LaTeX distribution holds it: fonts in outline, which
+% a reader of the PDF zooms and searches.
+\IfFileExists{lmodern.sty}{\usepackage{lmodern}}{}
+
+% reqman.sty sets out the artifacts, and lists them with their links for
+% reqman and its tools; reqman-uml.sty draws packages, classes and states.
+% Both, and reqman-report.py, are copies of those of the release of reqman
+% that started the specification.
+\usepackage{reqman}
+\reqmanoutdir{build}  % where a build writes those lists
+\usepackage{reqman-uml}
+% Sequence diagrams.
+\usepackage[underline=false]{pgf-umlsd}
+% The diamonds of flowcharts.
+\usetikzlibrary{shapes.geometric}
+% Formulas of several lines.
+\usepackage{amsmath}
+
+\title{TITLE}
+\author{}
+\date{}
+
+\begin{document}
+
+% The types of artifact, in the order of the refinement: the needs of the
+% stakeholders, their refinement, the decisions, the designs, and last the
+% test cases and the code. A declaration gives a type's prefix, the stereotype
+% of its artifacts and its description, whose words before the colon tell
+% reqman the type's role. [terminal] marks a type that ends the refinement:
+% its artifacts need declare no coverage.
+\reqmantype{HLR}{stakeholderRequirement}{High-Level Requirement: a stakeholder need or expectation, stated without commitment to a solution.}
+\reqmantype{UC}{useCase}{Use Case: a behavioural scenario elaborating a stakeholder goal.}
+\reqmantype{REQ}{requirement}{Base Requirement: a solution-neutral statement of capability or constraint.}
+\reqmantype{FRE}{functionalRequirement}{Functional Requirement: a solution-neutral statement of a verifiable function that the system must perform.}
+\reqmantype{ADR}{designConstraint}{Architecture Decision Record: a choice among alternatives, closing design freedom; argued by context, alternatives, and consequences.}
+\reqmantype{SDS}{structuralRequirement}{Structural Design: the static aspect of a design --- the shape realising the decisions above it; it specifies rather than decides.}
+\reqmantype{FDS}{functionalRequirement}{Functional Design: the dynamic aspect of a design --- the behaviour realising the decisions above it; it specifies rather than decides.}
+\reqmantype{TC}{verify}{Test Case: verifies that a requirement, decision, or design holds.}[terminal]
+\reqmantype{IMP}{requirement}{Implementation: source code satisfying a requirement or design.}[terminal]
+
+% Test cases, whose stereotype is verify, read as such.
+\reqmanlabel{verify}{test case}
+
+\maketitle
+\tableofcontents
+
+% Each chapter is in a file of its own, taken in right after the line that
+% opens the chapter. reqman adds an artifact at the end of the chapter, or of
+% the section, that its author chooses.
+\chapter{Introduction}
+\input{NAME-intro}
+
+\chapter{High-Level Requirements}
+\input{NAME-hlr}
+
+\chapter{High-Level Refinement}
+\input{NAME-refinement}
+
+\chapter{Detailed Refinement}
+\input{NAME-detailed}
+
+\chapter{Structural and Functional Design}
+\input{NAME-design}
+
+\chapter{As Built}
+\input{NAME-built}
+
+\chapter{Test Case Specifications}
+\input{NAME-testcases}
+
+\end{document}

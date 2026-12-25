@@ -125,7 +125,8 @@ fn a_drawing_that_cannot_be_had_says_why() {
     f.write("doc/main.tex", &without);
     let s = Own::new(&f);
     let source = "\\begin{picture}(9,9)\\end{picture}".to_string();
-    let (status, answer) = s.post("/api/drawing", &api::Draw { source, key: Some("NEED-STORE.KEEP".into()) });
+    let (status, answer) =
+        s.post("/api/drawing", &api::Draw { source, key: Some("NEED-STORE.KEEP".into()), help: false });
     assert_eq!(status, 200);
     let api::Drawing::Unable(reason) = read(&answer) else { panic!("{answer}") };
     let known = ["LaTeX stops in the document's preamble, before the drawing: ", "Drawings need LaTeX: "];

@@ -8,6 +8,9 @@ use std::fmt;
 pub struct Route {
     pub scope: Scope,
     pub show: Shown,
+    /// The page of the help that shows in the place of the graph, by its
+    /// name (FDS-EDIT.HELP-01).
+    pub help: Option<String>,
 }
 
 /// What the graph shows.
@@ -49,6 +52,9 @@ pub enum Shown {
     /// An artifact that is not in the files yet, by its number.
     New(u32),
     Section(String),
+    /// The edit of a text that a section has of its own: one of its passages,
+    /// or its title.
+    Passage(String, Option<usize>),
     /// The relationships between two domains.
     Between(String, String),
 }
@@ -79,6 +85,24 @@ impl Shown {
     pub fn artifact(&self) -> Option<&str> {
         match self {
             Shown::Artifact(k) => Some(k),
+            _ => None,
+        }
+    }
+
+    /// The section whose text is open, to read or to edit.
+    pub fn section(&self) -> Option<&str> {
+        match self {
+            Shown::Section(name) | Shown::Passage(name, _) => Some(name),
+            _ => None,
+        }
+    }
+
+    /// The same where a section that it names took another name.
+    pub fn retitled(&self, renamed: &[(String, String)]) -> Option<Shown> {
+        let to = |name: &String| renamed.iter().find(|(from, _)| from == name).map(|(_, to)| to.clone());
+        match self {
+            Shown::Section(name) => to(name).map(Shown::Section),
+            Shown::Passage(name, at) => to(name).map(|name| Shown::Passage(name, *at)),
             _ => None,
         }
     }
@@ -137,10 +161,15 @@ impl Route {
         } else if let Some(n) = part("new").and_then(|n| n.parse().ok()) {
             out.show = Shown::New(n);
         } else if let Some(name) = part("section") {
-            out.show = Shown::Section(name.to_string());
+            out.show = match part("passage") {
+                Some("title") => Shown::Passage(name.to_string(), None),
+                Some(n) if n.parse::<usize>().is_ok() => Shown::Passage(name.to_string(), n.parse().ok()),
+                _ => Shown::Section(name.to_string()),
+            };
         } else if let Some((a, b)) = part("between").and_then(|p| p.split_once('+')) {
             out.show = Shown::Between(a.to_string(), b.to_string());
         }
+        out.help = part("help").map(str::to_string);
         out
     }
 }
@@ -163,9 +192,20 @@ impl fmt::Display for Route {
             Shown::Artifact(k) => write!(f, "&show={k}"),
             Shown::New(n) => write!(f, "&new={n}"),
             Shown::Section(s) => write!(f, "&section={s}"),
+            Shown::Passage(s, None) => write!(f, "&section={s}&passage=title"),
+            Shown::Passage(s, Some(n)) => write!(f, "&section={s}&passage={n}"),
             Shown::Between(a, b) => write!(f, "&between={a}+{b}"),
+        }?;
+        match &self.help {
+            Some(page) => write!(f, "&help={page}"),
+            None => Ok(()),
         }
     }
+}
+
+/// The page of the help that a link of another one leads to.
+pub fn help_at(href: &str) -> Option<&str> {
+    href.strip_prefix("#help=")
 }
 
 #[cfg(test)]
@@ -189,12 +229,16 @@ mod tests {
             Shown::Artifact("DES-POWER.CELL".into()),
             Shown::New(3),
             Shown::Section("need-power".into()),
+            Shown::Passage("need-power".into(), Some(2)),
+            Shown::Passage("need-power".into(), None),
             Shown::Between("HEAT".into(), "POWER".into()),
         ];
         for scope in &scopes {
             for show in &shown {
-                let route = Route { scope: scope.clone(), show: show.clone() };
-                assert_eq!(Route::parse(&format!("#{route}")), route);
+                for help in [None, Some("diagrams".to_string())] {
+                    let route = Route { scope: scope.clone(), show: show.clone(), help };
+                    assert_eq!(Route::parse(&format!("#{route}")), route);
+                }
             }
         }
     }
@@ -210,6 +254,17 @@ mod tests {
         assert_eq!(format!("{now}"), "around=NEED-POWER.START&depth=3&show=NEED-POWER.START");
         assert_eq!(now.renamed(renamed), None);
         assert_eq!(Route::parse("#around=NEED-GONE.X").renamed(renamed), None);
+    }
+
+    // IMP-TEST.RETITLED-01: satisfy TC-EDIT.NARRATIVE-01 partial: the address of step 5
+    #[test]
+    fn an_address_follows_a_section_to_its_new_name() {
+        let renamed = [("a".to_string(), "b".to_string()), ("a.x".into(), "b.x".into())];
+        let to = |s: Shown| s.retitled(&renamed);
+        assert_eq!(to(Shown::Section("a.x".into())), Some(Shown::Section("b.x".into())));
+        assert_eq!(to(Shown::Passage("a".into(), Some(1))), Some(Shown::Passage("b".into(), Some(1))));
+        assert_eq!((to(Shown::Section("c".into())), to(Shown::Artifact("a".into()))), (None, None));
+        assert_eq!(Route::parse("#section=a&passage=x").show, Shown::Section("a".into()));
     }
 
     #[test]

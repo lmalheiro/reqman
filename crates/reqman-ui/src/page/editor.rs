@@ -17,6 +17,7 @@ use crate::drawing;
 use crate::marks::Mark;
 use crate::places::Place;
 use crate::route::Shown;
+use crate::snippets::Around;
 use crate::starts;
 use leptos::html;
 use leptos::prelude::*;
@@ -28,19 +29,10 @@ use wasm_bindgen::JsCast;
 /// milliseconds.
 const PAUSE: u64 = 160;
 
-#[component]
-pub fn Editor(editing: Editing) -> impl IntoView {
+/// Has a draft checked when its form opens, a moment after each change, and
+/// when the files say something else. To be called by the form.
+pub fn keep_checked(e: Editing) {
     let store = store();
-    let e = editing;
-    let shown = e.shown.get_untracked();
-    let is_new = matches!(shown, Shown::New(_));
-    let reveal = RwSignal::new(None);
-    let sketched = Sketched::new(e, reveal);
-    // Nothing is missing from a new artifact before the user starts it.
-    let blank = Memo::new(move |_| is_new && !e.changed());
-
-    // Checked when it opens, a moment after each change, and when the files
-    // say something else.
     let timer = StoredValue::new_local(None::<TimeoutHandle>);
     Effect::new(move |before: Option<()>| {
         e.draft.track();
@@ -61,8 +53,21 @@ pub fn Editor(editing: Editing) -> impl IntoView {
             }
         });
     });
+}
 
-    let checked = move || e.checked.get().unwrap_or_default();
+/// A text in LaTeX beside the way it reads, with what is wrong with it.
+#[component]
+pub fn TextPanes(
+    e: Editing,
+    /// A passage to show and select.
+    reveal: RwSignal<Option<(usize, usize)>>,
+    sketched: Sketched,
+    /// The artifact that the diagrams of its menu start from.
+    #[prop(into)]
+    around: Signal<Option<Around>>,
+    /// Whether the user starts typing here.
+    start: bool,
+) -> impl IntoView {
     let html = Memo::new(move |before: Option<&String>| {
         // The last text that could be read stays while the next one cannot.
         let now = e.checked.with(|c| c.as_ref().and_then(|c| c.html.clone()));
@@ -74,13 +79,56 @@ pub fn Editor(editing: Editing) -> impl IntoView {
             let (from, to) = drawing::passage(&body, s.line)?;
             Some((from, to, false, format!("Not drawn: {}", s.message)))
         });
-        checked()
+        e.checked
+            .get()
+            .unwrap_or_default()
             .problems
             .iter()
             .filter(|p| p.field == Field::Body && p.severity != Severity::Open)
             .filter_map(|p| p.span.map(|(from, to)| (from, to, p.severity == Severity::Error, p.message.clone())))
             .chain(stopped)
             .collect::<Vec<_>>()
+    });
+    let home = e.shown.get_untracked();
+    // Only an artifact's text opens with its statement, which stands out.
+    let class = if home.section().is_some() { "prose section-text" } else { "prose" };
+    view! {
+        <div class="row-field" data-field=field_name(Field::Body)>
+            <span class="label">"Text"</span>
+            <div class="text-panes">
+                <BodyEditor editing=e problems=passages reveal cursor=sketched.cursor around start>
+                    <DrawingButton sketched />
+                </BodyEditor>
+                <div class="preview">
+                    <span class="corner">"As it reads"</span>
+                    <Prose html class home choose=sketched.choose />
+                </div>
+            </div>
+            <Problems e fields=vec![Field::Body] reveal=reveal />
+        </div>
+    }
+}
+
+#[component]
+pub fn Editor(editing: Editing) -> impl IntoView {
+    let store = store();
+    let e = editing;
+    let shown = e.shown.get_untracked();
+    let is_new = matches!(shown, Shown::New(_));
+    let reveal = RwSignal::new(None);
+    let sketched = Sketched::new(e, reveal);
+    // Nothing is missing from a new artifact before the user starts it.
+    let blank = Memo::new(move |_| is_new && !e.changed());
+
+    keep_checked(e);
+
+    // Its diagrams are drawn around itself.
+    let around = Signal::derive(move || {
+        let id = match store.held(e) {
+            Some(id) => id,
+            None => e.draft.with(|d| format!("{}-{}-01", d.prefix, d.subid)),
+        };
+        Some(Around { id, own: true, saved: !is_new })
     });
     // A relationship drawn on the graph shows in the form, and so does what
     // the user came to mend. Otherwise they start with what is missing first,
@@ -151,7 +199,6 @@ pub fn Editor(editing: Editing) -> impl IntoView {
         }
     };
     let close = shown.clone();
-    let home = shown.clone();
     view! {
         <header class="head">
             <div class="line">
@@ -215,19 +262,7 @@ pub fn Editor(editing: Editing) -> impl IntoView {
                     />
                 </div>
             </div>
-            <div class="row-field" data-field=field_name(Field::Body)>
-                <span class="label">"Text"</span>
-                <div class="text-panes">
-                    <BodyEditor editing=e problems=passages reveal cursor=sketched.cursor start=!is_new && !turned>
-                        <DrawingButton sketched />
-                    </BodyEditor>
-                    <div class="preview">
-                        <span class="corner">"As it reads"</span>
-                        <Prose html home=home choose=sketched.choose />
-                    </div>
-                </div>
-                <Problems e fields=vec![Field::Body] reveal=reveal />
-            </div>
+            <TextPanes e reveal sketched around start=!is_new && !turned />
             <Relationships e />
             <Obligations e />
             <Problems e fields=vec![Field::Whole, Field::Identifier] />
@@ -257,7 +292,7 @@ pub fn Editor(editing: Editing) -> impl IntoView {
 
 /// What saving would do, or what stands in its way.
 #[component]
-fn Effects(
+pub fn Effects(
     e: Editing,
     is_new: bool,
     blank: Memo<bool>,
@@ -291,10 +326,12 @@ fn Effects(
         if !e.changed() && !is_new && !store.takes_version(e) {
             return view! { <span class="quiet">"Nothing is changed yet."</span> }.into_any();
         }
-        let mut says = vec![match store.held(e) {
-            None => format!("Saving adds {}", c.id),
-            Some(h) if h != c.id => format!("Saving makes it {}", c.id),
-            Some(_) => "Saving keeps its version".to_string(),
+        let mut says = vec![match (store.held(e), e.shown.get()) {
+            (_, Shown::Passage(_, None)) => "Saving changes the title in its heading alone".to_string(),
+            (_, Shown::Passage(_, Some(_))) => "Saving changes the lines of this text alone".to_string(),
+            (None, _) => format!("Saving adds {}", c.id),
+            (Some(h), _) if h != c.id => format!("Saving makes it {}", c.id),
+            (Some(_), _) => "Saving keeps its version".to_string(),
         }];
         if c.references > 0 {
             says.push(format!(
@@ -448,7 +485,7 @@ pub fn Choice(
 /// A short text. One that holds LaTeX that plain text cannot say is edited
 /// as LaTeX, and says so.
 #[component]
-fn WordsField(
+pub fn WordsField(
     #[prop(optional)] id: &'static str,
     #[prop(into)] value: Signal<Words>,
     set: Callback<Words>,
@@ -545,7 +582,7 @@ fn field_name(field: Field) -> String {
 
 /// The problems of some fields, each with the rule that it breaches.
 #[component]
-fn Problems(
+pub fn Problems(
     e: Editing,
     fields: Vec<Field>,
     #[prop(optional)] reveal: Option<RwSignal<Option<(usize, usize)>>>,
@@ -620,7 +657,7 @@ fn problem(store: Store, p: Problem, reveal: Option<RwSignal<Option<(usize, usiz
 /// The problems that the edit brings in through other artifacts
 /// (FRE-EDIT.BREACHWIDE-01).
 #[component]
-fn Elsewhere(e: Editing) -> impl IntoView {
+pub fn Elsewhere(e: Editing) -> impl IntoView {
     let store = store();
     let found = Memo::new(move |_| e.checked.with(|c| c.as_ref().map(|c| c.elsewhere.clone()).unwrap_or_default()));
     view! {

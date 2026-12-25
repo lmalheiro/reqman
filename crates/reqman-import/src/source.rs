@@ -7,7 +7,7 @@
 //! as it was, so that a difference shows the edit and nothing else
 //! (FRE-EDIT.INPLACE-01).
 
-// IMP-IMPORT.SOURCE-01: satisfy FDS-EDIT.INPLACE-03 partial: steps 1 to 5 and the refusals: the passages of an artifact, the texts that replace them, and what would break the document
+// IMP-IMPORT.SOURCE-01: satisfy FDS-EDIT.INPLACE-04 partial: steps 1 to 5 and the refusals: the passages of an artifact, the texts that replace them, and what would break the document; and the ends of the lines, of step 8
 // IMP-IMPORT.ADVICE-01: satisfy FDS-VIEW.FORMULA-01 partial: the advice, in what would break the document or may
 // IMP-IMPORT.RECORD-01: satisfy FDS-EDIT.RENAME-01 partial: steps 1 and 3, the record of former keys read and written in the LaTeX sources
 
@@ -40,6 +40,19 @@ pub fn mask_comments(text: &str) -> String {
     }
     // Whole characters are blanked, from a `%` to the end of its line.
     String::from_utf8(out).expect("a masked text stays UTF-8")
+}
+
+/// Whether every line of a file ends in `\r\n`, as Git for Windows checks
+/// texts out.
+pub fn ends_as_on_windows(text: &str) -> bool {
+    let ends = text.matches('\n').count();
+    ends > 0 && ends == text.matches("\r\n").count()
+}
+
+/// A file's text as it is worked on: with `\n` alone at the end of each line.
+/// One that mixes both kinds stays as it is, or its bytes would be lost.
+pub fn unified(text: String) -> String {
+    if ends_as_on_windows(&text) { text.replace("\r\n", "\n") } else { text }
 }
 
 /// One entry of the block that ends a requirement: a relationship, a
@@ -276,7 +289,7 @@ pub struct Found {
 }
 
 /// The place of an argument's content, from the position after the argument.
-fn content(text: &str, inner: &str, end: usize) -> Range<usize> {
+pub(crate) fn content(text: &str, inner: &str, end: usize) -> Range<usize> {
     let start = end - 1 - inner.len();
     debug_assert_eq!(&text[start..end - 1], inner);
     start..end - 1
@@ -630,7 +643,7 @@ const WIDTH: usize = 78;
 /// `new` with its long lines folded, except those that `old` holds as well.
 /// Each line is to stand after `lead`. To LaTeX, a line break is the space
 /// that it replaces.
-fn fold(new: &str, old: &str, lead: &str) -> String {
+pub(crate) fn fold(new: &str, old: &str, lead: &str) -> String {
     let width = WIDTH.saturating_sub(lead.chars().count());
     let held: HashSet<&str> = old.lines().collect();
     let lines = new.split('\n').map(|line| {
@@ -870,8 +883,23 @@ fn power(text: &str, base: usize, exponent: usize) -> String {
     format!("${base}^{{{exponent}}}$")
 }
 
+/// What a text is part of, which says what it may not hold.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Within {
+    Requirement,
+    /// A section, whose heading, artifacts and inputs frame its text.
+    Section,
+}
+
 /// What in a body would break the document it is part of, or may.
 pub fn lint(body: &str) -> Vec<Lint> {
+    lint_in(body, Within::Requirement)
+}
+
+/// What in a text would break the document, or the part of it that holds the
+/// text, or may.
+pub fn lint_in(body: &str, within: Within) -> Vec<Lint> {
+    let section = within == Within::Section;
     let masked = mask_comments(body);
     let bytes = masked.as_bytes();
     let mut out = Vec::new();
@@ -899,7 +927,22 @@ pub fn lint(body: &str) -> Vec<Lint> {
                         continue;
                     };
                     let span = i..e;
-                    if env == "requirement" {
+                    if env == "requirement" && section {
+                        add(span, true, "an artifact is no part of a section's own text: add it with its form".into());
+                    } else if env == "document" {
+                        add(span, true, format!("`\\{name}{{document}}` belongs in the main file alone"));
+                    } else if section && name == "begin" && crate::narrative::verbatim(env) {
+                        // What shows as it is written means nothing to LaTeX.
+                        let close = format!("\\end{{{env}}}");
+                        match masked[e..].find(&close) {
+                            Some(p) => i = e + p + close.len(),
+                            None => {
+                                add(span, true, format!("`{env}` is not closed"));
+                                i = masked.len();
+                            }
+                        }
+                        continue;
+                    } else if env == "requirement" {
                         add(span, true, "a requirement cannot hold another: add an artifact instead".into());
                     } else if env.starts_with("verbatim") || env == "lstlisting" {
                         add(span, true, "a requirement's body cannot hold verbatim text".into());
@@ -918,12 +961,29 @@ pub fn lint(body: &str) -> Vec<Lint> {
                     i = e;
                     continue;
                 }
+                if name == "verb" && section {
+                    let sign = masked[after..].trim_start_matches('*').chars().next();
+                    let from = after + usize::from(masked[after..].starts_with('*')) + sign.map_or(0, char::len_utf8);
+                    match sign.and_then(|s| masked[from..].split('\n').next()?.find(s).map(|p| from + p + s.len_utf8())) {
+                        Some(end) => i = end,
+                        None => {
+                            add(here, true, "`\\verb` does not end on its line".into());
+                            i = after;
+                        }
+                    }
+                    continue;
+                }
                 if name == "verb" {
                     add(here, true, "a requirement's body cannot hold `\\verb`: write `\\texttt{…}`".into());
+                } else if section && matches!(name, "input" | "include" | "appendix") {
+                    add(here, true, format!("`\\{name}` frames the text of a section: write it in the file"));
+                } else if section && matches!(name, "chapter" | "section" | "subsection" | "subsubsection") {
+                    add(here, true, format!("`\\{name}` starts another section: write it in the file"));
                 } else if matches!(name, "chapter" | "section" | "subsection" | "subsubsection" | "input" | "include") {
                     add(here, true, format!("`\\{name}` belongs outside a requirement"));
                 } else if RELATIONSHIPS.contains(&name) || matches!(name, "reqcover" | "reqexpect" | "reqterminal") {
-                    add(here, true, format!("`\\{name}` belongs in the lists of relationships and obligations"));
+                    let home = if section { "an artifact" } else { "the lists of relationships and obligations" };
+                    add(here, true, format!("`\\{name}` belongs in {home}"));
                 }
                 match name {
                     "[" | "(" => math = Some(i),
@@ -1024,7 +1084,9 @@ pub fn lint(body: &str) -> Vec<Lint> {
         let message = format!("LaTeX does not know “{c}” (U+{:04X}), and would stop there{}", c as u32, instead(c));
         add(at..at + c.len_utf8(), false, message);
     }
-    if masked != body {
+    // An author may keep a comment in a section, as in any other text of a
+    // document; a requirement says what it says.
+    if masked != body && !section {
         let mut at = 0;
         for (line, blank) in body.split_inclusive('\n').zip(masked.split_inclusive('\n')) {
             if line != blank {
@@ -1118,6 +1180,19 @@ Text.\n\
                 "New text."
             )
         );
+    }
+
+    #[test]
+    fn one_kind_of_line_ends_is_worked_on() {
+        let plain = "One\n\nTwo\n";
+        let windows = "One\r\n\r\nTwo\r\n";
+        assert!(ends_as_on_windows(windows) && !ends_as_on_windows(plain) && !ends_as_on_windows("One"));
+        assert_eq!(unified(windows.into()), plain);
+        assert_eq!(unified(plain.into()), plain);
+        // Which lines end how would be lost.
+        let mixed = "One\r\nTwo\n";
+        assert!(!ends_as_on_windows(mixed));
+        assert_eq!(unified(mixed.into()), mixed);
     }
 
     #[test]
@@ -1488,6 +1563,36 @@ Text.\n\
         assert_eq!(found("$$\\alpha_12$$"), [("_12".to_string(), index.to_string(), false)]);
         assert_eq!(found("($> 2^53-1$)")[0].1, "`2^53` raises the 5 alone, as LaTeX sets it: for the power 53, write `2^{53}`");
         assert!(lint("$10^{28}$, $10^2$, $x_1 y$, $10^2 8$, x\\_12").is_empty());
+    }
+
+    // IMP-TEST.FRAME-01: satisfy TC-EDIT.NARRATIVE-01 partial: the refusals of step 3, on texts alone
+    #[test]
+    fn a_passage_holds_no_line_that_frames_its_section() {
+        let breaks = |text: &str| {
+            let found = lint_in(text, Within::Section).into_iter().filter(|l| l.breaks);
+            found.map(|l| (text[l.span].to_string(), l.message)).collect::<Vec<_>>()
+        };
+        for (text, at) in [
+            ("One.\n\\section{Two}", "\\section"),
+            ("\\subsubsection*{Two}", "\\subsubsection"),
+            ("\\input{x}", "\\input"),
+            ("\\appendix", "\\appendix"),
+            ("\\begin{requirement}{ABC-A-01}{A}", "\\begin{requirement}"),
+            ("\\end{document}", "\\end{document}"),
+            ("\\trace{ABC-A-01}", "\\trace"),
+            ("\\reqcover{verify}{ABC}", "\\reqcover"),
+            ("An {open brace", "{"),
+            ("\\begin{itemize}\\item One", "\\begin{itemize}"),
+            ("\\begin{lstlisting}\nfn {", "\\begin{lstlisting}"),
+            ("\\verb|x", "\\verb"),
+            ("a_b", "_"),
+        ] {
+            let found = breaks(text);
+            assert!(found.len() == 1 && found[0].0 == at, "{text}: {found:?}");
+        }
+        let fine = "Words. % a comment\n\\begin{lstlisting}\n// a_b & {\n\\end{lstlisting}\n\\verb|{_| \\verb*+}+ and \
+                    \\begin{verbatim}\n\\section{x}\n\\end{verbatim}\\clearpage \\label{fig:a_b}";
+        assert_eq!(lint_in(fine, Within::Section), vec![]);
     }
 
     #[test]

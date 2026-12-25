@@ -1,5 +1,5 @@
 ---
-version: 4
+version: 5
 status: draft
 title: Builds for each platform
 relationships:
@@ -24,7 +24,7 @@ Continuous integration builds each release of reqman into the packages below, fr
 **Elements:**
 
 - Debian packages of the desktop client, holding the reqman program beside the shell, for x86-64 and 64-bit ARM processors: one built on Debian 13, for Debian 13 and later releases, and one built on Ubuntu 24.04, for that release and later ones ([REQ-ARCH.OSLIST-01](../REQ/ARCH.OSLIST.md)). Each is built on the oldest release it serves, since a program linked with a newer C library does not run with an older one.
-- Each Debian package declares its dependencies by the names of packages of its system's archive: the WebKitGTK web view, GTK and the libraries they need, Git, the TeX Live packages of [ADR-ARCH.INSTALL-01](../ADR/ARCH.INSTALL.md), Poppler's utilities, Python 3 with Jinja2, Graphviz, and the system's utilities that open a file or an address in the application set for it, and nothing else ([REQ-ARCH.DEBPKG-01](../REQ/ARCH.DEBPKG.md)). It adds the client to the system's menu of applications, as one that opens LaTeX files.
+- Each Debian package declares its dependencies by the names of packages of its system's archive: the WebKitGTK web view, GTK and the libraries they need, Git, the TeX Live packages of [ADR-ARCH.INSTALL-01](../ADR/ARCH.INSTALL.md), Poppler's utilities, Python 3 with Jinja2, Graphviz, and the system's utilities that open a file or an address in the application set for it, and nothing else ([REQ-ARCH.DEBPKG-01](../REQ/ARCH.DEBPKG.md)). It recommends `latexmk`, which builds the document of a specification that reqman starts ([FDS-EDIT.SAMPLE-01](../FDS/EDIT.SAMPLE.md)) and which reqman itself never runs. It adds the client to the system's menu of applications, as one that opens LaTeX files.
 - An installer for Windows 11 on x86-64, which installs for the user who runs it, without an administrator's rights. It holds, beside reqman's programs, the TeX Live tree, Poppler, Python, Graphviz and MinGit of [ADR-ARCH.INSTALL-01](../ADR/ARCH.INSTALL.md), uses the WebView2 that Windows 11 includes, and adds the client to the Start menu.
 - A disk image of the application for macOS 14 and later on Apple silicon, which holds the same programs as the installer for Windows.
 - The web client: the front end's WebAssembly, scripts and styles, which the service serves. When it starts, it checks for WebAssembly and WebGL2, and names what the browser lacks instead of failing without a word ([REQ-ARCH.BROWSERS-01](../REQ/ARCH.BROWSERS.md)).

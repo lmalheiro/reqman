@@ -5,6 +5,7 @@ use super::icons::{Icon, MarkIcon};
 use super::outline::PlaceFields;
 use super::store::{Dialog, store};
 use super::{count, phrase};
+use crate::keys::{GROUPS, Group, Way};
 use crate::marks::Mark;
 use leptos::html;
 use leptos::prelude::*;
@@ -89,9 +90,9 @@ fn Modal(dialog: Dialog) -> impl IntoView {
             .into_any()
         }
         Dialog::Discard(shown) => {
-            let name = untrack(|| store.editing(&shown).map(|e| e.name())).unwrap_or_default();
+            let what = untrack(|| store.editing(&shown).map(|e| e.in_words())).unwrap_or_default();
             view! {
-                <h2>"Discard what you changed in "{name}"?"</h2>
+                <h2>"Discard what you changed in "{phrase(&what)}"?"</h2>
                 <p>"The files keep what they hold now. What you typed cannot be brought back."</p>
                 <div class="line end">
                     <button class="button" autofocus on:click=move |_| close()>
@@ -175,75 +176,33 @@ fn Modal(dialog: Dialog) -> impl IntoView {
             .into_any()
         }
         Dialog::Keys => {
-            // Whether an entry is about an edit, and what it says.
             let writes = store.now().writes();
-            let keys = [
-                (false, "Ctrl K  /", "Search; Enter goes to the next match"),
-                (false, "← → ↑ ↓", "Move along the graph, once it is clicked"),
-                (false, "F", "Centre the graph on the artifact that is open"),
-                (false, "P", "Pin what is open to the bar at the top, or unpin it"),
-                (true, "E", "Edit it"),
-                (true, "Ctrl S", "Save"),
-                (true, "N", "New artifact, in the section that is open if one is"),
-                (true, "M", "Move the artifact that is open to another place in the document"),
-                (false, "[  ]", "The artifact before or after, in the document"),
-                (false, "+  −  0", "Zoom the graph or a drawing, or fit it to the window"),
-                (false, "Esc", "Close what is open"),
-                (
-                    false,
-                    "Alt ←  Alt →",
-                    "Back and forward through the views, as in any page; the arrows at the top go from artifact to section",
-                ),
-            ];
-            let mouse = [
-                (false, "Click", "Open an artifact, a domain, or the link between two domains"),
-                (false, "Double click", "Centre the graph on an artifact"),
-                (false, "Right click", "What can be done with an artifact"),
-                (true, "Drag the knob", "Draw a relationship, from the left side of a card to another card"),
-                (false, "Drag  Wheel", "Move the graph, and zoom it"),
-            ];
-            let outline = [
-                (true, "Drag", "Move an artifact to another section, or between two others"),
-                (true, "+", "New artifact in a section or a chapter"),
-            ];
-            let drawings = [
-                (false, "Click", "Open it large"),
-                (true, "Click", "While you edit, go to the line that draws what you click"),
-                (false, "Drag  Wheel", "Move it, and zoom it"),
-            ];
-            let list = |entries: &[(bool, &'static str, &'static str)]| {
-                let entry = |&(_, how, what): &(bool, &'static str, &'static str)| {
-                    let how = how
-                        .split("  ")
-                        .map(|k| {
-                            view! {
-                                <kbd>{k}</kbd>
-                                " "
-                            }
-                        })
-                        .collect_view();
-                    view! {
-                        <dt>{how}</dt>
-                        <dd>{what}</dd>
-                    }
-                };
-                let offered = entries.iter().filter(|(edits, ..)| writes || !edits);
-                view! { <dl class="keys">{offered.map(entry).collect_view()}</dl> }
+            let entry = |w: &Way| {
+                let how = w
+                    .how
+                    .split("  ")
+                    .map(|k| {
+                        view! {
+                            <kbd>{k}</kbd>
+                            " "
+                        }
+                    })
+                    .collect_view();
+                view! {
+                    <dt>{how}</dt>
+                    <dd>{w.what}</dd>
+                }
+            };
+            let group = |g: &Group| {
+                let title = (!g.title.is_empty()).then(|| view! { <h3>{g.title}</h3> });
+                view! {
+                    {title}
+                    <dl class="keys">{g.offered(writes).map(entry).collect_view()}</dl>
+                }
             };
             view! {
                 <h2>"Keys and mouse"</h2>
-                {list(&keys)}
-                <h3>"On the graph"</h3>
-                {list(&mouse)}
-                {writes
-                    .then(|| {
-                        view! {
-                            <h3>"In the document's outline"</h3>
-                            {list(&outline)}
-                        }
-                    })}
-                <h3>"On a drawing"</h3>
-                {list(&drawings)}
+                {GROUPS.iter().filter(|g| g.offered(writes).next().is_some()).map(group).collect_view()}
                 <div class="line end">
                     <button class="button main" autofocus on:click=move |_| close()>
                         "Close"

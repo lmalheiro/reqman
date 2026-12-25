@@ -1,7 +1,8 @@
 //! This specification's own LaTeX sources, read and rewritten in place.
 
 // IMP-TEST.EVERYPLACE-01: satisfy TC-EDIT.PLACE-01 partial: steps 1 and 5, on each section and on artifacts of this specification
-// IMP-TEST.SOURCES-01: satisfy TC-EDIT.INPLACE-02 partial: step 1, and step 2 for a body and a relationship, on each artifact of this specification
+// IMP-TEST.SOURCES-01: satisfy TC-EDIT.INPLACE-03 partial: step 1, step 2 for a body and a relationship, and the reading of step 3, on each artifact of this specification
+// IMP-TEST.EVERYPASSAGE-01: satisfy TC-EDIT.NARRATIVE-01 partial: step 4 on each passage of this specification, and step 5 on each title, as texts
 // IMP-TEST.RECORD-01: satisfy TC-EDIT.RENAMES-01 partial: step 9
 
 use reqman_core::Key;
@@ -10,8 +11,9 @@ use reqman_core::render::markdown_to_text;
 use reqman_import::arrange;
 use reqman_import::convert::{CAPTION, drawable};
 use reqman_import::label::Home;
+use reqman_import::narrative::{Passage, retitle, rewrite};
 use reqman_import::source::{self, Found, Layout, Parts, Statement};
-use reqman_import::{Imported, Options, import};
+use reqman_import::{Block, Imported, Options, import, latex};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -101,14 +103,14 @@ fn order(files: &BTreeMap<String, String>) -> Vec<Key> {
 fn every_section_takes_an_artifact_at_its_end() {
     let mut files: BTreeMap<String, String> = sources().into_iter().collect();
     let sections = read(&files).section_places;
-    let ends = arrange::section_ends(MAIN, &files);
+    let own = arrange::sections(MAIN, &files);
     assert!(sections.len() > 100, "{}", sections.len());
     // The last of a file first, so that the other positions still hold.
     let mut added: Vec<(&(String, usize), Key, &String)> = sections
         .iter()
         .enumerate()
         .map(|(i, (name, heading))| {
-            let end = ends.get(heading).unwrap_or_else(|| panic!("{name} has no end"));
+            let end = &own.get(heading).unwrap_or_else(|| panic!("{name} has no end")).end;
             (end, Key::parse(&format!("REQ-NEW.S{i}")).unwrap(), name)
         })
         .collect();
@@ -134,6 +136,39 @@ fn every_section_takes_an_artifact_at_its_end() {
         });
         assert_eq!(artifacts.next_back(), Some(&key), "{name}");
     }
+}
+
+#[test]
+fn every_passage_is_edited_in_its_own_lines_alone() {
+    let files: BTreeMap<String, String> = sources().into_iter().collect();
+    let before = read(&files);
+    let own = arrange::sections(MAIN, &files);
+    let mut passages = 0;
+    for (name, heading) in &before.section_places {
+        let own = &own[heading];
+        let title = retitle(&files[&heading.file], &own.title, &files[&heading.file][own.title.clone()]);
+        assert_eq!(title, files[&heading.file], "{name}");
+        // Each piece of the text that a reader sees lies in one passage.
+        for block in &before.blocks[name] {
+            let Block::Prose { at, .. } = block else { continue };
+            let holds = |p: &&Passage| {
+                let line = |at: usize| latex::line_at(&files[&p.file], at, 1);
+                p.file == at.file && (line(p.span.start)..=line(p.span.end)).contains(&at.line)
+            };
+            assert_eq!(own.passages.iter().filter(holds).count(), 1, "{name}: {at:?}");
+        }
+        for p in &own.passages {
+            passages += 1;
+            assert!(p.whole, "{name}: {}", &files[&p.file][p.span.clone()]);
+            let text = &files[&p.file];
+            let words = &text[p.span.clone()];
+            assert_eq!(rewrite(text, &p.span, words), *text, "{name}");
+            let edited = rewrite(text, &p.span, &format!("{words}\n\nOne more paragraph."));
+            assert_eq!(edited.len(), text.len() + "\n\nOne more paragraph.".len(), "{name}");
+            assert!(edited.starts_with(&text[..p.span.end]) && edited.ends_with(&text[p.span.end..]), "{name}");
+        }
+    }
+    assert!(passages > 90, "{passages}");
 }
 
 #[test]
@@ -219,4 +254,16 @@ fn a_label_is_at_the_caption_and_the_drawing_that_its_text_shows() {
         }
     }
     assert!(captioned > 5 && drawn > 0, "{captioned} {drawn}");
+}
+
+#[test]
+fn a_checkout_on_windows_reads_alike() {
+    let plain = |p: &str| std::fs::read_to_string(docs().join(p)).map_err(|e| format!("{p}: {e}"));
+    let read = |of: &dyn Fn(String) -> String| {
+        let i = import(MAIN, &|p: &str| plain(p).map(of), &Options::default()).unwrap();
+        // Everything but the places in the files, which count lines, is in these.
+        format!("{:?} {:?} {:?} {:?}", i.state, i.blocks, i.artifact_places, i.section_places)
+    };
+    let unified = |t: String| t.replace("\r\n", "\n");
+    assert!(read(&unified) == read(&|t| unified(t).replace('\n', "\r\n")), "another reading of the same words");
 }

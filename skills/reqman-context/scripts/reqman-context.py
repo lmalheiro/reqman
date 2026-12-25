@@ -62,7 +62,7 @@ STATUS_RE = re.compile(r"^(\\begin\{requirement\}\{[^}]+\})\[[^\]]*\]")
 def load_requirements(jobname, directory):
     path = os.path.join(directory, f"{jobname}-requirements.json")
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError:
         print(f"error: {path} not found -- run reqman-report.py {jobname} first",
@@ -76,7 +76,7 @@ def load_pending(jobname, directory):
     missing file just means there's nothing pending -- not an error."""
     path = os.path.join(directory, f"{jobname}-pending-coverage.json")
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError:
         return {}
@@ -89,7 +89,7 @@ def load_types(jobname, directory):
     --overview lists the types alphabetically."""
     path = os.path.join(directory, f"{jobname}-types.json")
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return [t["prefix"] for t in json.load(f)]
     except FileNotFoundError:
         return []
@@ -283,12 +283,12 @@ def substitute_ids(text, mapping):
 
 
 def git(root, *args):
-    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, encoding="utf-8", errors="replace")
 
 
 def repo_root():
     r = subprocess.run(["git", "rev-parse", "--show-toplevel"],
-                       capture_output=True, text=True)
+                       capture_output=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         sys.exit("error: --changed and --ripple need a git checkout")
     return r.stdout.strip()
@@ -319,7 +319,7 @@ def blocks_at(rev, files, directory, root):
         local = os.path.join(directory, name)
         if rev is None:
             try:
-                with open(local) as f:
+                with open(local, encoding="utf-8") as f:
                     text = f.read()
             except FileNotFoundError:
                 continue

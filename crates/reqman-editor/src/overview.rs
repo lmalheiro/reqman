@@ -1,7 +1,9 @@
 //! The domain overview, which the toolchain draws of the whole specification:
 //! how many artifacts of each type each domain holds, and how many
 //! relationships join the domains. And the diagram of a domain: its artifacts
-//! and the relationships between them (FDS-VIEW.DOCDOMAIN-01).
+//! and the relationships between them (FDS-VIEW.DOCDOMAIN-01). And a local
+//! diagram: the artifacts that it names, or what lies around them
+//! (FDS-EDIT.INSERT-01).
 //!
 //! In the document, the post-processor writes them from what LaTeX noted of
 //! the artifacts. Here the same program writes them from what the editor
@@ -9,14 +11,17 @@
 //! now.
 
 // IMP-EDITOR.DOCDOMAIN-01: satisfy FDS-VIEW.DOCDOMAIN-01 partial: what a client draws of step 5, from the editor's state; the package and the post-processor, under docs/tools, do the rest
+// IMP-EDITOR.LOCALDIAGRAM-01: satisfy FDS-EDIT.INSERT-01 partial: step 5, the local diagrams from the editor's state; their prologue is in drawing.rs, and steps 1 to 4 are in reqman-ui
 
 use reqman_core::State;
 use reqman_core::model::{Artifact, RelKind};
+use reqman_import::convert::{self, Local};
 use std::path::Path;
 
 /// The toolchain's post-processor. The editor has its own copy: a program
-/// that comes with a specification does not run because someone reads that.
-const REPORT: &str = include_str!("../../../docs/tools/reqman-report.py");
+/// that comes with a specification does not run because someone reads that. A
+/// new specification starts with a copy of it, for its builds.
+pub(crate) const REPORT: &str = include_str!("../../../docs/tools/reqman-report.py");
 
 /// Has it draw the overview, and nothing else.
 const PROGRAM: &str = include_str!("overview.py");
@@ -28,13 +33,15 @@ pub const WHY: &str = "why.txt";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Overview(String);
 
-/// What the card of an artifact shows in a domain's diagram, besides its
-/// identifier and status.
+/// What the card of an artifact shows in a domain's diagram, or in a local
+/// one, besides its identifier and status.
 pub struct Card {
     /// As LaTeX.
     pub title: String,
     /// Whether all its obligations are met, where it has any.
     pub met: Option<bool>,
+    /// Its stereotype, which colours its card in a local diagram.
+    pub stereotype: String,
 }
 
 impl Overview {
@@ -43,23 +50,52 @@ impl Overview {
         Overview(Self::given(st).to_string())
     }
 
-    /// The diagrams of `domains` too, and the overview where `overview` says
-    /// so.
-    pub fn with_domains(st: &State, overview: bool, domains: &[String], card: &dyn Fn(&Artifact) -> Card) -> Overview {
+    /// The diagrams of `domains` and the local diagrams `locals` too, and the
+    /// overview where `overview` says so.
+    pub fn with_domains(
+        st: &State,
+        overview: bool,
+        domains: &[String],
+        locals: &[Local],
+        card: &dyn Fn(&Artifact) -> Card,
+    ) -> Overview {
         let mut given = Self::given(st);
         let cards: serde_json::Map<String, serde_json::Value> = st
             .artifacts_in_order()
             .iter()
             .map(|a| {
-                let Card { title, met } = card(a);
-                let shown = serde_json::json!({ "title": title, "status": a.status.name(), "met": met });
+                let Card { title, met, stereotype } = card(a);
+                let shown = serde_json::json!({
+                    "title": title, "status": a.status.name(), "met": met, "stereotype": stereotype,
+                });
                 (a.id.to_string(), shown)
             })
             .collect();
         given["cards"] = cards.into();
         given["domains"] = domains.into();
+        let locals: Vec<serde_json::Value> =
+            locals.iter().map(|l| serde_json::json!({ "label": l.label, "ids": l.ids, "star": l.star })).collect();
+        given["locals"] = locals.into();
         given["overview"] = overview.into();
         Overview(given.to_string())
+    }
+
+    /// What the toolchain's own pictures in a drawing show, if it has any: the
+    /// domain overview, the diagrams of domains and the local diagrams. `id` is
+    /// what `\reqid` stands for in the drawing, in an artifact's body.
+    pub fn drawn(source: &str, id: Option<&str>, st: &State, card: &dyn Fn(&Artifact) -> Card) -> Option<Overview> {
+        let overview = convert::holds(source, convert::OVERVIEW);
+        let domains = convert::domains(source);
+        let mut locals = convert::locals(source);
+        for ids in locals.iter_mut().map(|l| &mut l.ids) {
+            ids.retain(|i| i != "\\reqid" || id.is_some());
+            ids.iter_mut().filter(|i| *i == "\\reqid").for_each(|i| *i = id.unwrap_or_default().to_string());
+        }
+        locals.retain(|l| !l.ids.is_empty());
+        if domains.is_empty() && locals.is_empty() {
+            return overview.then(|| Overview::of(st));
+        }
+        Some(Overview::with_domains(st, overview, &domains, &locals, card))
     }
 
     fn given(st: &State) -> serde_json::Value {

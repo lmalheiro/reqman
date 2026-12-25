@@ -18,7 +18,7 @@ These designs give the parts of reqman and where they run: the crates of its cod
 
 [SDS-ARCH.WORKSTATION-03](../artifacts/SDS/ARCH.WORKSTATION.md)
 
-[SDS-ARCH.PLATFORMS-04](../artifacts/SDS/ARCH.PLATFORMS.md)
+[SDS-ARCH.PLATFORMS-05](../artifacts/SDS/ARCH.PLATFORMS.md)
 
 [FDS-ARCH.EVENTS-01](../artifacts/FDS/ARCH.EVENTS.md)
 

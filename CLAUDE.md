@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 requirements are written as `requirement` environments in `.tex` files. The model is inspired by
 SysML requirement diagrams. reqman keeps that format. The LaTeX sources of a specification are its
 only master: reqman reads them as data, without running TeX, and edits them in place
-(ADR-INTEROP.FORMAT-03, ADR-EDIT.INPLACE-01). The repository has five parts:
+(ADR-INTEROP.FORMAT-03, ADR-EDIT.INPLACE-01). The repository has six parts:
 
 - `docs/tools/`: the toolchain. `reqman.sty` is the LaTeX package. `reqman-report.py` is the
   post-processor. `reqman-html.py` renders an HTML reading copy. `reqman-uml.sty` draws source code
@@ -36,6 +36,9 @@ only master: reqman reads them as data, without running TeX, and edits them in p
   specification beside a graph of its artifacts (see "The editor" below), and `reqman-desktop`,
   which shows that editor in a window of its own. `packaging/` and `.github/workflows/release.yml`
   make the packages for Debian, Ubuntu and Windows (see "The packages" below).
+- `docs/template/` and `docs/help/`: the specification that reqman starts in an empty directory,
+  with its sample, and the pages of the help that the editor shows. `reqman-editor` takes both in
+  when it is built.
 - `spec/`: this specification converted to Markdown by `reqman import`, for the `reqman` commands and
   the MCP server, which do not read the LaTeX sources yet. Regenerate it after a change to them
   (command below), and never edit it. With `--force` the import also takes away the files of
@@ -107,6 +110,7 @@ cargo run --release -p reqman-editor               # or [PATH] [--port N] [--no-
 cargo run --release -p reqman-editor -- new DIR    # starts a specification in DIR/docs, then opens it
 cargo run --release -p reqman-editor -- users --help    # who may sign in to a shared one (--share)
 cargo test -p reqman-editor -p reqman-import -p reqman-ui -p reqman-layout
+cargo test -p reqman-editor --lib -- help:: start::   # the help, the template and the inserted diagrams
 cargo clippy -p reqman-ui --target wasm32-unknown-unknown   # src/page/ compiles for this target only
 cargo fmt -p reqman-api -p reqman-desktop -p reqman-editor -p reqman-layout -p reqman-ui   # only these crates
 cd crates/reqman-ui && leptosfmt src               # then the view! macros (cargo install leptosfmt)
@@ -177,7 +181,8 @@ These rules are easy to break:
 `reqman-editor` is a program with a local HTTP server (`server.rs`) over one open specification
 (`session.rs`). Its page, `reqman-ui`, is Leptos compiled to WebAssembly. They exchange the types of
 `reqman-api` as JSON. An edit goes this way: the page sends a draft; the session rewrites the LaTeX
-source in memory (`reqman-import/src/source.rs`), imports the result, runs the checks of
+source in memory (`reqman-import/src/source.rs`, or `narrative.rs` for a section's own text), imports
+the result, runs the checks of
 `reqman-core` on it and answers with the breaches, the next version and the references that follow;
 saving writes the same texts to the files. `reqman-layout` computes the positions of the graph,
 which the page draws on a canvas (`page/draw.rs`).
@@ -196,13 +201,19 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   `Session::read_only` says why, every edit passes `writable` (in `ready`, after `refresh`, which
   finds a repository made since, as with `git init`), and `Index::writes` offers no edit while
   `Spec::read_only` is set. A new kind of edit must pass `ready` or `writable` too.
-- A new specification comes from the template in `start.rs` (FDS-EDIT.NEWSPEC-02), which the
-  clients offer where `session::holds_none` finds no main file. It writes nothing where one of its
-  files exists, and commits only in a repository that it made, naming its files one by one, in
-  reqman's name where Git knows nobody. Its main file loads only packages that both installers
-  carry: give a new one a line in the `kpsewhich` lists of `release.yml`. Its type descriptions
-  keep the words before the colon that `infer_role` reads. A main file that declares no
-  `\reqmantype` is refused, whether named or looked for (`declares_types`).
+- A new specification comes from `docs/template/`, which `start.rs` takes in (FDS-EDIT.NEWSPEC-02,
+  FDS-EDIT.SAMPLE-01) and the clients offer where `session::holds_none` finds no main file. `NAME`
+  and `TITLE` are all that `start()` replaces in it. The rest is a specification as any other: the
+  tests of `start.rs` open it, allow it no problem but the code that it lacks, draw its diagrams,
+  build it, and delete its sample artifact by artifact. Its `latexmkrc` is Perl alone, so that it
+  runs on Windows, and must do what `docs/latexmkrc` does. An identifier of the sample that stands
+  outside `docs/`, such as in a test, is a citation of an unknown artifact: write it in parts there.
+  `start()` writes nothing where one of its files exists, and commits only in a repository that it
+  made, naming its files one by one, in reqman's name where Git knows nobody. Its main file loads
+  only packages that both installers carry: give a new one a line in the `kpsewhich` lists of
+  `release.yml`, whose steps also start a specification and build it with the installed programs.
+  Its type descriptions keep the words before the colon that `infer_role` reads. A main file that
+  declares no `\reqmantype` is refused, whether named or looked for (`declares_types`).
 - Every request passes `Server::admit` (`server.rs`), which settles from its head alone who sends it
   and whether they may. A new request of the page goes into `Call::parse`, with its permission in
   `Call::takes`. The page offers an edit only where `Index::writes` allows it, and every other second
@@ -237,15 +248,25 @@ user's brings the TLS. The server listens on the loopback interface in any case.
 - An edit changes only the lines it concerns, an unchanged draft writes nothing, and undoing gives the
   bytes back. `crates/reqman-import/tests/sources.rs` holds `source.rs` to this over the whole
   specification.
+- In the session, every line of a text ends with `\n` alone (`source::unified`), and `Session::put`
+  writes a file back with the ends that it has on the disk: Git for Windows checks files out with
+  `\r\n`. A file that mixes the two keeps each. Never compare a text of the session with a file's
+  bytes.
+- The text that a section has of its own is edited too (FDS-EDIT.NARRATIVE-01), through the same
+  `check` and `save` requests: `Draft::within` names the section, and the passage by its position, or
+  the title. `arrange::sections` finds the passages (`narrative::Own`), and `session/narrative.rs`
+  checks and saves them. No edit of a section may change the sections or the artifacts. A section's
+  name follows its title, so whatever holds a name on the page, such as a pin, a draft or the address,
+  must follow `Saved::renamed` in `Store::follow_titles`.
 - The editor takes the types from the main file, and the role of each from `reqman.toml`, or else from
   the words before the colon of its description, or else from its stereotype (`infer_role` in
   `reqman-import/src/lib.rs`).
-- An artifact's place is the end of a section's text, or before or after another artifact (`api::Place`).
-  `reqman-import/src/arrange.rs` finds it in the files: `section_ends` reads the document from input to
-  input, so a chapter whose sections are in a file of their own ends in that file, before the first of
-  them. Only a chapter without such a file gets an artifact right under its `\chapter` in the main file,
-  where the HTML copy passes over it. Never fall back to a section that nobody chose: without a place, an
-  edit is refused at `Field::Place`.
+- An artifact's place is the end of a section's text, or before or after another artifact
+  (`api::Place`). `reqman-import/src/arrange.rs` finds it in the files: `sections` reads the
+  document from input to input, so a chapter whose sections are in a file of their own ends in that
+  file, before the first of them. Only a chapter without such a file gets an artifact right under
+  its `\chapter` in the main file, where the HTML copy passes over it. Never fall back to a section
+  that nobody chose: without a place, an edit is refused at `Field::Place`.
 - A move (`Session::arrange`) is an edit of its own, written at once: the artifact's lines and the
   comment right above them keep their bytes, and it keeps its version. In the outline (`outline.rs`) only
   a mouse drags, by pointer events; the Move dialog has the same for the keyboard and for fingers.
@@ -281,13 +302,25 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   the artifact's i-th relationship in the order of the source, and `Spot` says where a problem lies
   that shows apart from there.
 - The n-th `pre.drawing` in a text's HTML is the n-th entry of `Checked::sketches`. What the
-  toolchain's own macros show comes from the whole document. For `\reqoverviewdiagram` and
-  `\reqdomaindiagram[width]{DOMAIN}{caption}` (FDS-VIEW.DOCDOMAIN-01), the editor runs
-  `reqman-report.py` on what the session holds (`overview.rs`, `overview.py`): its own copy, taken when
-  it is built, because a program that comes with a specification must not run when someone reads that.
-  The drawing's prologue sets `\reqmanfloatsfalse`, so that a domain's parts stand without the figure
-  that the page cannot hold. `text.rs` writes the table of `\includereqstereotypes`. The others
-  (`\localreqdiagram` and the like) stay code (`convert::drawable`).
+  toolchain's own macros show comes from the whole document. For `\reqoverviewdiagram`,
+  `\reqdomaindiagram[width]{DOMAIN}{caption}` (FDS-VIEW.DOCDOMAIN-01) and `\localreqdiagram`,
+  starred or not (FDS-EDIT.INSERT-01), the editor runs `reqman-report.py` on what the session holds
+  (`overview.rs`, `overview.py`): its own copy, taken when it is built, because a program that comes
+  with a specification must not run when someone reads that. The drawing's prologue sets
+  `\reqmanfloatsfalse`, so that the parts of a diagram stand without the figure that the page cannot
+  hold, and defines anew the macro that makes that figure in a `reqman.sty` of 0.2.0 or earlier,
+  which a specification may hold. `text.rs` writes the table of `\includereqstereotypes`. The others
+  (`\includetracingreport`, `\localreqdiagrams` and the like) stay code (`convert::drawable`).
+- The diagrams that the text editor inserts are in `reqman-ui/src/snippets.rs`, and the longer ones in
+  files beside it (FDS-EDIT.INSERT-01). A test of `start.rs` draws each with the packages of the
+  template. An entry of the menu is offered only where the main file loads the package that it takes
+  (`Spec::packages`).
+- The help (FDS-EDIT.HELP-01) is `docs/help/*.md`, in the order of `PAGES` in `help.rs`. A block marked
+  `latex` is an example, beside which the page shows what the document makes of it; a block marked
+  `tex` is none. All the examples stand in one specification, made in memory: the template's sample,
+  with a chapter for each. So no two may declare the same identifier, and each must pass the checks.
+  `clients.md` lists the keys as `keys::GROUPS` does and names every entry of the menus, and
+  `diagrams.md` every insertion: a test in `keys.rs` compares them, so a new key goes into both.
 - A drawing is cut at the edges of its box. What only places it (`\makebox`, `\hspace`, the `center`
   of an `adjustbox`) is therefore taken off (`one_box` in `drawing.rs`): a wide one would stick out.
 - Nothing of LaTeX's work stays in the project: it runs in a temporary directory, without shell
@@ -328,7 +361,8 @@ user's brings the TLS. The server listens on the loopback interface in any case.
 ### The packages
 
 `packaging/debian/build.sh` builds the `.deb` on the system that it is for: Debian's archive brings
-Git, TeX Live, Poppler, Python with Jinja2 and Graphviz as dependencies, and `dpkg-shlibdeps`
+Git, TeX Live, Poppler, Python with Jinja2 and Graphviz as dependencies, and latexmk, which builds a
+document's PDF and which reqman itself never runs, as a recommendation; `dpkg-shlibdeps`
 gives the libraries. `packaging/windows/fetch.ps1` lays out what the Windows installer carries,
 in the directories of `programs::CARRIED`, each download checked against a SHA-256 in the script:
 a new version of one needs its new digest. TeX Live changes daily, so it is checked by its
@@ -390,6 +424,9 @@ These rules are easy to break:
   `\reqbreakid`, never `\reqman@breakid`.
 - Titles, notes and reasons reach the CSVs as the source writes them (`\reqman@quote`), so they are
   LaTeX already: `reqman-report.py` typesets them through `fmt_title`, which escapes nothing twice.
+- `reqman-report.py` and `reqman-context.py` give each text file that they open, and the output of
+  each program that they run, `encoding="utf-8"`. Without it, Python on Windows takes the code page
+  of the system, and the one in reqman's installer passes over `PYTHONUTF8`.
 - The Jinja2 templates in `reqman-report.py` use custom delimiters so that LaTeX braces don't clash:
   `(( ))` for variables, `(% %)` for blocks and `(# #)` for comments. They also use
   `StrictUndefined`.
@@ -401,8 +438,8 @@ These rules are easy to break:
   tables. For cross-references in prose, write `\hyperref[label]{words}`, not `Table~\ref{label}`:
   the HTML copy and the JSON export would print a raw `\ref` label.
 - The post-processor scans for implementation (IMP) markers as reqman's citation scan does
-  (`extract_imp_links`): every text file that git lists under the repository root (two levels above
-  `docs/tools/`), but the document's directory, the specification's (that of the shallowest
+  (`extract_imp_links`): every text file that git lists in the repository that holds the script, in
+  `docs/tools/` or beside the document, but the document's directory, the specification's (that of the shallowest
   `reqman.toml`), any `.claude` directory and what that file's `[source] exclude` names. It matches
   comments alone on their line behind `//`, `#`, `--`, `;` or `%`, of the form
   `IMP-<SLUG>-NN: <relation> <TARGET-ID> [note]`, whose prefix is an implementation type. It adds

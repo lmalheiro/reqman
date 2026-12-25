@@ -43,12 +43,21 @@ const KEPT: usize = 200;
 const MARGIN: &str = "2pt";
 
 /// Follows the preamble. `reqman.sty` then writes beside the drawing, and not
-/// in a directory of the document, and sets the parts of a domain's diagram
-/// one under another, without the figure that the page could not hold.
+/// in a directory of the document, and sets the parts of a domain's diagram, or
+/// of a local one, one under another, without the figure that the page could
+/// not hold. The `reqman.sty` of an earlier release, which a specification may
+/// hold, knows figures alone for a local diagram: it learns the parts here.
 const PROLOGUE: &str = "
 \\makeatletter
 \\ifdefined\\reqmanoutdir\\reqmanoutdir{.}\\fi
 \\ifdefined\\reqmanfloatsfalse\\reqmanfloatsfalse\\fi
+\\ifdefined\\reqman@partsalone\\else\\ifdefined\\reqman@partsfigure
+\\def\\reqman@partsfigure#1#2#3{\\setcounter{reqman@partno}{1}\\vbox{\\reqman@partsalone{#2}}}
+\\def\\reqman@partsalone#1{\\reqmanpartexists{#1}{\\arabic{reqman@partno}}{%
+  \\ifnum\\value{reqman@partno}>1\\relax\\vskip 12pt\\fi
+  \\hbox{\\reqdiagrampartinput{#1}{\\arabic{reqman@partno}}}%
+  \\stepcounter{reqman@partno}\\reqman@partsalone{#1}}{}}
+\\fi\\fi
 \\makeatother
 ";
 
@@ -405,6 +414,11 @@ impl Drawings {
             ))),
             Err(_) => work(),
         }
+    }
+
+    /// The directory of the packages that reqman carries.
+    pub fn own(&self) -> PathBuf {
+        self.bench.as_ref().map(|b| b.path().join(OWN)).unwrap_or_default()
     }
 
     /// The bitmaps of fonts that LaTeX has made on the way, which it would

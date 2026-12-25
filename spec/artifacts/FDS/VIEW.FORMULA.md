@@ -27,7 +27,7 @@ The core library sets each formula of a text as MathML Core when it renders the 
 
 **Text around formulas:** `\ textsuperscript` and `\ textsubscript` raise and lower their text, and an accent of text, such as `\^`, sits on the letter or the digit that follows it, as in the PDF.
 
-**Advice:** where a body holds a `^` outside a formula, a `\^` before a digit, or a digit of superscript, the check of an edit ([FDS-EDIT.INPLACE-03](EDIT.INPLACE.md)) advises the formula of the power, such as `$10^{38}$`. Within a formula, it warns of a power or an index of two digits or more without braces, such as `10^38`, and advises the braces, `10^{38}`.
+**Advice:** where a body holds a `^` outside a formula, a `\^` before a digit, or a digit of superscript, the check of an edit ([FDS-EDIT.INPLACE-04](EDIT.INPLACE.md)) advises the formula of the power, such as `$10^{38}$`. Within a formula, it warns of a power or an index of two digits or more without braces, such as `10^38`, and advises the braces, `10^{38}`.
 
 **Failures:** a formula that holds a macro or an environment that the core library does not know, or a brace that does not close, stays as it is written, in the font of code, with a tip that names what it holds.
 

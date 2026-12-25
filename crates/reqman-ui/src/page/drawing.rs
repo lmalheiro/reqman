@@ -103,6 +103,8 @@ struct Desk {
     /// The state of the files as the page knows it.
     revision: u64,
     used: u64,
+    /// Whether they are the examples of the help.
+    help: bool,
 }
 
 impl Desk {
@@ -126,8 +128,9 @@ impl Desk {
 pub struct Drawings(StoredValue<Desk, LocalStorage>);
 
 impl Drawings {
-    pub fn new() -> Drawings {
-        Drawings(StoredValue::new_local(Desk::default()))
+    /// Those of the specification, or else of the help.
+    pub fn new(help: bool) -> Drawings {
+        Drawings(StoredValue::new_local(Desk { help, ..Desk::default() }))
     }
 
     /// What became of a drawing, once the server has said.
@@ -158,8 +161,9 @@ impl Drawings {
 
     async fn answer(self, wanted: Wanted, revision: u64) {
         let source = wanted.source;
+        let help = self.0.with_value(|d| d.help);
         let (outcome, known) =
-            match net::post::<_, Drawing>("drawing", &Draw { source: source.clone(), key: wanted.key }).await {
+            match net::post::<_, Drawing>("drawing", &Draw { source: source.clone(), key: wanted.key, help }).await {
                 Ok(Drawing::Picture(p)) => match Shown::new(source.clone(), p) {
                     Some(shown) => (Outcome::Picture(shown), true),
                     None => (Outcome::Unable("The browser cannot show its picture.".to_string()), true),
@@ -198,17 +202,19 @@ struct Followed {
 }
 
 impl Followed {
-    /// Asks for the drawing, again when its source or the files change.
-    fn new(source: Signal<String>, key: Signal<Option<String>>) -> Followed {
+    /// Asks for the drawing, again when its source or the files change. No
+    /// file changes one of the help.
+    fn new(source: Signal<String>, key: Signal<Option<String>>, help: bool) -> Followed {
         let store = store();
         let place = store.number();
+        let drawings = if help { store.examples } else { store.drawings };
         Effect::new(move || {
-            let revision = store.index.with(|ix| ix.spec.revision);
-            store.drawings.want(Wanted { source: source.get(), key: key.get(), place }, revision);
+            let revision = if help { 0 } else { store.index.with(|ix| ix.spec.revision) };
+            drawings.want(Wanted { source: source.get(), key: key.get(), place }, revision);
         });
         let now = Memo::new(move |_| {
             store.index.track();
-            store.drawings.of(&source.get()).get()
+            drawings.of(&source.get()).get()
         });
         let last = Memo::new(move |before: Option<&Option<Arc<Outcome>>>| match now.get() {
             Some(o) if matches!(*o, Outcome::Picture(_)) => Some(o),
@@ -258,6 +264,8 @@ pub struct Figures {
     /// What a click on a picture does, given the figure and the line of its
     /// source. Without it, the picture shows large.
     choose: Option<Callback<(usize, u32)>>,
+    /// Whether it is a text of the help.
+    help: bool,
 }
 
 struct Held {
@@ -275,6 +283,7 @@ struct Drawn {
     at: RwSignal<usize>,
     key: Option<String>,
     choose: Option<Callback<(usize, u32)>>,
+    help: bool,
 }
 
 impl Drawn {
@@ -293,6 +302,7 @@ impl Drawn {
             source: self.source.get_untracked(),
             key: self.key.clone(),
             at: self.at.get_untracked(),
+            help: self.help,
             ..Default::default()
         });
     }
@@ -301,7 +311,12 @@ impl Drawn {
 impl Figures {
     /// To be made by the component that shows the text, and to go with it.
     pub fn new(key: Option<String>, choose: Option<Callback<(usize, u32)>>) -> Figures {
-        Figures { held: Vec::new(), owner: Owner::current().unwrap_or_default(), key, choose }
+        Figures { held: Vec::new(), owner: Owner::current().unwrap_or_default(), key, choose, help: false }
+    }
+
+    /// Those of a page of the help.
+    pub fn of_help() -> Figures {
+        Figures { help: true, ..Figures::new(None, None) }
     }
 
     /// Puts a figure in the place of each drawing of a text.
@@ -353,10 +368,10 @@ impl Figures {
     fn figure(&self, source: String, i: usize) -> Option<Held> {
         let element: web_sys::HtmlElement = document().create_element("figure").ok()?.unchecked_into();
         element.set_class_name("drawing");
-        let (key, choose) = (self.key.clone(), self.choose);
+        let (key, choose, help) = (self.key.clone(), self.choose, self.help);
         let (drawn, view) = self.owner.with(|| {
             let name = format!("figure {}", store().number());
-            let drawn = Drawn { name, source: RwSignal::new(source), at: RwSignal::new(i), key, choose };
+            let drawn = Drawn { name, source: RwSignal::new(source), at: RwSignal::new(i), key, choose, help };
             let shown = drawn.clone();
             let view: UnmountHandle<_> = mount_to(element.clone(), move || view! { <Figure drawn=shown /> }.into_any());
             (drawn, view)
@@ -369,8 +384,8 @@ impl Figures {
 #[component]
 fn Figure(drawn: Drawn) -> impl IntoView {
     let store = store();
-    let Drawn { source, at, key, choose, .. } = drawn.clone();
-    let f = Followed::new(source.into(), Signal::stored(key));
+    let Drawn { source, at, key, choose, help, .. } = drawn.clone();
+    let f = Followed::new(source.into(), Signal::stored(key), help);
     let image = NodeRef::<html::Img>::new();
     // What shows large follows the text, and goes with it.
     let mine = drawn.clone();
@@ -528,7 +543,7 @@ impl Sketched {
                 Some((at, line, source)) => {
                     let key = e.shown.with(|s| s.artifact().map(str::to_string));
                     let name = format!("{name}{at}");
-                    store.viewing.set(Some(Viewing { name, source, key, at, line: Some(line), cited: None }));
+                    store.viewing.set(Some(Viewing { name, source, key, at, line: Some(line), ..Default::default() }));
                 }
                 None => leave(),
             }
@@ -641,9 +656,12 @@ pub fn DrawingButton(sketched: Sketched) -> impl IntoView {
 #[component]
 pub fn Viewer() -> impl IntoView {
     let store = store();
-    // What the user chooses on the graph comes first.
+    // What the user chooses on the graph comes first, and then the help, over
+    // which only its own drawings show.
     let name = Memo::new(move |_| {
-        store.viewing.with(|v| v.as_ref().map(|v| v.name.clone())).filter(|_| store.picking.with(Option::is_none))
+        let help = store.help().is_some();
+        let shown = store.viewing.with(|v| v.as_ref().filter(|v| v.help == help).map(|v| v.name.clone()));
+        shown.filter(|_| store.picking.with(Option::is_none))
     });
     // So does another part of the graph.
     Effect::new(move |before: Option<_>| {
@@ -671,7 +689,8 @@ fn Large() -> impl IntoView {
     let source = Memo::new(move |_| viewing.with(|v| v.source.clone()));
     let key = Memo::new(move |_| viewing.with(|v| v.key.clone()));
     let editing = viewing.with_untracked(|v| v.line.is_some());
-    let f = Followed::new(source.into(), key.into());
+    let help = viewing.with_untracked(|v| v.help);
+    let f = Followed::new(source.into(), key.into(), help);
 
     let window = NodeRef::<html::Div>::new();
     let room = RwSignal::new(Size { w: 0.0, h: 0.0 });
@@ -867,6 +886,9 @@ fn Large() -> impl IntoView {
         if editing {
             return "Click a text in it to go to its line.".into_any();
         }
+        if help {
+            return "An example of the help".into_any();
+        }
         let home = match cited.get() {
             Some(at) => at.home,
             None => key.get().map(route::Shown::Artifact).unwrap_or_default(),
@@ -937,7 +959,7 @@ fn Large() -> impl IntoView {
                 <button
                     type="button"
                     class="tool"
-                    title="Back to the graph (Esc)"
+                    title=if help { "Back to the help (Esc)" } else { "Back to the graph (Esc)" }
                     on:click=move |_| store.close_drawing()
                 >
                     <Icon name="close" />

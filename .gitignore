@@ -8,6 +8,7 @@ docs/*.out
 docs/*.toc
 docs/*.lof
 docs/*.lot
+docs/*.synctex(busy)
 docs/*.synctex.gz
 
 # Generated outputs: the PDF, the HTML reading copy, and the JSON exports

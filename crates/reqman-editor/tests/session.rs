@@ -1,7 +1,7 @@
 //! The editor's work on LaTeX sources, in a small repository of its own.
 
 // IMP-TEST.EDITCHECK-01: satisfy TC-EDIT.VALIDATE-02 partial: steps 1 and 2, on what the editor's local server answers; the page itself has no automatic test yet
-// IMP-TEST.INPLACE-01: satisfy TC-EDIT.INPLACE-02 partial: steps 2, 3 and 5 to 7 on two small specifications, each laid out in its own way; step 4 for some constructs, without LaTeX's word on them
+// IMP-TEST.INPLACE-01: satisfy TC-EDIT.INPLACE-03 partial: steps 2 to 4 and 6 to 8 on two small specifications, each laid out in its own way; step 5 for some constructs, without LaTeX's word on them
 // IMP-TEST.KEEP-01: satisfy TC-EDIT.KEEP-01 partial: steps 3 to 5; step 6 is in shared.rs, and steps 1 and 2, in the browser, have no automatic test yet
 // IMP-TEST.PLACED-01: satisfy TC-EDIT.PLACE-01 partial: steps 1, 2, 5 and 6, on what the session answers and writes
 // IMP-TEST.PROPOSE-01: satisfy TC-EDIT.PROPOSE-02 partial: step 5, in three tests; steps 1, 3, 4 and 6 are in starts.rs of reqman-ui, and the message of step 2 has no automatic test yet
@@ -152,6 +152,54 @@ fn an_edit_is_made_again_until_another_one_is_saved() {
     edit(&mut s, "NEED-FIND.WORD", |d| d.status = "proposed".into());
     assert_eq!(s.spec().redo, None);
     assert_eq!(s.step_back(true).unwrap_err().message, "nothing to redo");
+}
+
+#[test]
+fn lines_that_end_as_on_windows_go_on_ending_so() {
+    // Git for Windows checks out so what the repository holds with `\n`.
+    let crlf = |text: &str| text.replace('\n', "\r\n");
+    let f = Fixture::new();
+    let row = "DES-STORE.FILE-01,NEED-FIND.WORD-01,trace,,By hand\n";
+    f.write("doc/main-externals.csv", &format!("Source_ID,Target_ID,Rel_Type,URL,Display\n{row}"));
+    f.git(&["add", "-A"]);
+    f.git(&["commit", "-qm", "A row"]);
+    let files = ["doc/main.tex", "doc/needs.tex", "doc/designs.tex", "doc/main-externals.csv"];
+    files.iter().for_each(|file| f.write(file, &crlf(&f.read(file))));
+    let mut s = f.open();
+    assert!(s.spec().artifacts.iter().all(|a| a.change == Change::None), "the base holds the same words");
+    // The new version goes into the other file, and a new name into the rows.
+    edit(&mut s, "NEED-STORE.KEEP", |d| {
+        assert_eq!(d.body, "The tool shall keep 100\\,\\% of the\nthings it is given.");
+        d.body.push_str("\n\nA second\nparagraph.");
+    });
+    let renamed = |text: &str| {
+        crlf(&text.replace("STORE.KEEP-01}", "STORE.KEEP-02}").replace("{USE-STORE.KEEP-02}", "{USE-STORE.KEEP-01}"))
+    };
+    let longer = NEEDS.replacen("things it is given.\n", "things it is given.\n\nA second\nparagraph.\n", 1);
+    assert_eq!((f.read("doc/needs.tex"), f.read("doc/designs.tex")), (renamed(&longer), renamed(DESIGNS)));
+    edit(&mut s, "NEED-FIND.WORD", |d| d.subid = "FIND.THING".into());
+    let rows = f.read("doc/main-externals.csv");
+    assert!(rows.ends_with("Display\r\nDES-STORE.FILE-01,NEED-FIND.THING-01,trace,,By hand\r\n"), "{rows:?}");
+    // Undoing gives the bytes back, and another program's work stops it as ever.
+    s.step_back(false).unwrap();
+    s.step_back(false).unwrap();
+    assert_eq!((f.read("doc/needs.tex"), f.read("doc/designs.tex")), (crlf(NEEDS), crlf(DESIGNS)));
+    s.step_back(true).unwrap();
+    f.write("doc/designs.tex", &format!("{}% From another program.\r\n", f.read("doc/designs.tex")));
+    assert!(s.step_back(false).unwrap_err().message.starts_with("doc/designs.tex changed on the disk meanwhile"));
+}
+
+#[test]
+fn a_file_that_mixes_its_line_ends_keeps_each() {
+    let f = Fixture::new();
+    let mixed = NEEDS.replacen(".\n", ".\r\n", 2);
+    f.write("doc/needs.tex", &mixed);
+    let mut s = f.open();
+    edit(&mut s, "NEED-FIND.WORD", |d| d.status = "accepted".into());
+    let (before, after) = mixed.split_once("NEED-FIND.WORD-01}[draft]").unwrap();
+    assert_eq!(f.read("doc/needs.tex"), format!("{before}NEED-FIND.WORD-01}}[accepted]{after}"));
+    s.step_back(false).unwrap();
+    assert_eq!(f.read("doc/needs.tex"), mixed);
 }
 
 #[test]
@@ -1422,7 +1470,9 @@ fn drawings_are_found_in_every_text() {
         "doc/needs.tex",
         &NEEDS.replace(body, &format!("{body}\n\n{DRAWING}")).replace(
             "Nothing here yet.",
-            &format!("See:\n{DRAWING}\n\n\\localreqdiagram{{d}}{{NEED-FIND.WORD-01}}{{Find}}"),
+            &format!(
+                "See:\n{DRAWING}\n\n\\localreqdiagram{{d}}{{NEED-FIND.WORD-01}}{{Find}}\n\n\\localreqdiagrams{{d}}{{NEED-FIND.WORD-01}}{{3}}{{Find}}"
+            ),
         ),
     );
     let s = f.open();
@@ -1434,8 +1484,8 @@ fn drawings_are_found_in_every_text() {
     assert_eq!(checked.html, Some(doc.html));
     // What the toolchain's own macros show comes from the whole document.
     let section = s.section("needs.empty").unwrap().html;
-    assert!(section.contains(&drawn()) && section.matches("class=\"drawing\"").count() == 1, "{section}");
-    assert!(section.contains("<code class=\"language-latex\">\\localreqdiagram"), "{section}");
+    assert!(section.contains(&drawn()) && section.matches("class=\"drawing\"").count() == 2, "{section}");
+    assert!(section.contains("<code class=\"language-latex\">\\localreqdiagrams"), "{section}");
 
     let document = s.drawn_in(Some("NEED-STORE.KEEP"), DRAWN);
     assert!(document.preamble.ends_with("\\title{Fixture Specification}\n"), "{}", document.preamble);
@@ -1488,7 +1538,9 @@ fn a_domain_s_diagram_gives_its_cards_the_titles_as_written_and_their_coverage()
     let store = shown("\\reqdomaindiagram[\\linewidth]{STORE}{}");
     assert_eq!((&store["domains"], &store["overview"]), (&serde_json::json!(["STORE"]), &false.into()));
     // The need expects a use case that nothing writes.
-    let need = serde_json::json!({"title": "Keep \\emph{things}", "status": "draft", "met": false});
+    let need = serde_json::json!({
+        "title": "Keep \\emph{things}", "status": "draft", "met": false, "stereotype": "stakeholderRequirement",
+    });
     assert_eq!(store["cards"]["NEED-STORE.KEEP-01"], need);
     assert_eq!(store["cards"]["CHK-STORE.FILE-01"]["met"], serde_json::Value::Null);
     // With the overview, and a domain named twice.

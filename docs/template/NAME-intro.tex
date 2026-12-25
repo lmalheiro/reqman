@@ -1,0 +1,138 @@
+% The chapter Introduction, which NAME.tex takes in.
+\section{Purpose}
+
+This document specifies a small program that keeps notes. It is a sample:
+reqman wrote it when it started the specification, so that each chapter shows
+what belongs in it. State here instead what your own specification is for, who
+its stakeholders are, and what lies outside its scope.
+
+Replace the sample as your own artifacts take shape. reqman deletes an artifact
+only where no other refers to it, so start with the test case, and go up to the
+high-level requirement. The two sections that follow hold for any program: keep
+them, and change what your project does in another way.
+
+\section{The Refinement Model}
+\label{sec:refinement-model}
+
+Every element of a specification is an \emph{artifact}: a unit with an
+identifier, a status, a title and a body. Artifacts are related by typed
+relationships, and each declares what it expects further down the chain.
+
+\paragraph{Types.} In the order in which a need is refined, they are those
+below. \hyperref[tab:sysml-requirement-stereotypes]{The table of stereotypes}
+gives the word that marks the artifacts of each.
+\begin{itemize}
+  \item \textbf{HLR}, a high-level requirement: what a stakeholder needs,
+    without commitment to a solution.
+  \item \textbf{UC}, a use case: how someone reaches a goal with the program,
+    step by step. It refines a high-level requirement.
+  \item \textbf{REQ}, a base requirement: a capability or a constraint that
+    derives from a high-level requirement, or that a decision brings.
+  \item \textbf{FRE}, a functional requirement: something that the program must
+    do, and that a test can verify. It derives from a high-level requirement.
+  \item \textbf{ADR}, an architecture decision: a choice among alternatives,
+    which satisfies requirements.
+  \item \textbf{SDS}, a structural design: the parts that realise a decision,
+    and how they fit together.
+  \item \textbf{FDS}, a functional design: what those parts do, in which order.
+  \item \textbf{TC}, a test case: the steps that show that a use case, a
+    requirement or a design holds.
+  \item \textbf{IMP}, an implementation: a marker in the source code, where the
+    code satisfies a design.
+\end{itemize}
+Test cases and implementations end the chain: they are \emph{terminal}.
+
+\includereqstereotypes
+
+\paragraph{Relationships.} A relationship is written in its source, and points
+at its target. \hyperref[tab:relationships]{The table of relationships} gives
+each kind, with the roles that it joins.
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{5cm} X}
+\hline
+Relationship & From source to target & Meaning \\
+\hline
+deriveReqt & requirement to the requirement or the decision that it derives from & The source adds detail or a constraint to the target. \\
+refine & use case to a requirement; decision to a broader decision; design to a decision or a design & The source works the target out in more detail. \\
+satisfy & decision, design or implementation to a requirement; design or implementation to a decision; implementation to a design or a test case & The source fulfils the target. \\
+verify & test case to any other artifact & The source shows that the target holds. \\
+trace & any artifact to any artifact & A dependency that no other kind describes. \\
+copies & copy to master & The source repeats the text of the target. \\
+conflictsWith & between two artifacts & The two cannot both hold, until someone settles which one does. \\
+\hline
+\end{tabularx}
+\caption{The kinds of relationship.}
+\label{tab:relationships}
+\end{table}
+
+\paragraph{Obligations.} An artifact that is not terminal declares the coverage
+that it needs: that a use case refine it, for instance, or that a test case
+verify it. In this document:
+\begin{itemize}
+  \item a high-level requirement expects a use case that refines it, and a
+    functional requirement that derives from it;
+  \item a use case expects a test case that verifies it;
+  \item a base or a functional requirement expects a decision that satisfies
+    it, and a test case that verifies it;
+  \item a decision expects a structural and a functional design that satisfy
+    it;
+  \item a design expects an implementation that satisfies it, and a test case
+    that verifies it.
+\end{itemize}
+reqman reports each obligation that nothing meets yet. Those of the designs to
+an implementation stay open until the code is written.
+
+\section{Conventions}
+\label{sec:conventions}
+
+\paragraph{Requirements.} The statement of a requirement comes first in its
+body, in one of the patterns of the Easy Approach to Requirements Syntax
+(EARS). The examples are about the program of the sample.
+\begin{itemize}
+  \item \textbf{Ubiquitous}, which always holds: The \emph{system} shall
+    \emph{response}. ``The program shall accept a note of up to 1\,MiB of
+    text.''
+  \item \textbf{Event-driven}: WHEN \emph{trigger}, the \emph{system} shall
+    \emph{response}. ``WHEN the writer saves a note, the program shall write the
+    text of that note to storage that outlasts the program.''
+  \item \textbf{State-driven}: WHILE \emph{state}, the \emph{system} shall
+    \emph{response}. ``WHILE a note holds changes that are not saved, the
+    program shall mark its title.''
+  \item \textbf{Unwanted behaviour}: IF \emph{condition}, THEN the
+    \emph{system} shall \emph{response}. ``IF the disk is full, THEN the program
+    shall keep the earlier text of the note.''
+  \item \textbf{Optional feature}: WHERE \emph{feature}, the \emph{system} shall
+    \emph{response}. ``WHERE a printer is installed, the program shall print a
+    note.''
+\end{itemize}
+``Shall'' is the only word that binds. Each requirement holds a single one, and
+says what a test can observe. Its rationale and its notes follow the statement,
+and bind nothing.
+
+\paragraph{Identifiers.} An identifier has the form
+\texttt{TYPE-SUBID-VERSION}, as in \texttt{FRE-NOTES.SAVE-01}: a type, a name in
+capital letters, digits and dots, and a version. The part of the name before its
+first dot is the artifact's \emph{domain}, the concern that it belongs to.
+
+\paragraph{Versions.} When a change alters the title or the body of an artifact,
+its version goes up by one, once for the whole change, and every reference to
+the artifact follows. A new status is no alteration. reqman's editor counts the
+versions by itself, from the last commit that the main branch shares with the
+work at hand.
+
+\paragraph{Statuses.} An artifact starts as \texttt{draft}. It is then
+\texttt{proposed}, \texttt{accepted} and \texttt{implemented}, and
+\texttt{deprecated} once it holds no longer.
+
+\paragraph{Code.} The source code names the design that it implements in a
+comment, alone on its line: an identifier of its own, whose number tells it from
+the others, then the relationship, the target, and a note if one helps.
+\begin{verbatim}
+// IMP-STORE.SAVE-01: satisfy FDS-NOTES.SAVE-01 the store
+fn save(note: &Note) -> Result<(), Error> {
+\end{verbatim}
+reqman finds these markers in every text file of the repository outside this
+directory, and counts them as implementations.

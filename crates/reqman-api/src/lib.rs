@@ -36,6 +36,10 @@ pub struct Spec {
     pub kinds: Vec<KindInfo>,
     pub statuses: Vec<String>,
     pub stereotypes: Vec<String>,
+    /// The packages that the main file loads, by their names alone, such as
+    /// `pgf-umlsd`.
+    #[serde(default)]
+    pub packages: Vec<String>,
     pub title_limit: usize,
     /// In document order.
     pub sections: Vec<SectionInfo>,
@@ -54,6 +58,32 @@ pub struct Spec {
     /// What the desktop client around the page offers: none in a web browser,
     /// and none to somebody signed in to a shared editor.
     pub desktop: Option<Desktop>,
+    #[serde(default)]
+    pub help: Help,
+}
+
+/// The help that the release carries, as its menu lists it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Help {
+    /// The version of the release.
+    pub release: String,
+    pub pages: Vec<Topic>,
+}
+
+/// A page of the help, by its name.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Topic {
+    pub name: String,
+    pub title: String,
+}
+
+/// A page of the help, to read. An example of LaTeX in it is a block of the
+/// class `example`: the source, and what the document makes of it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct HelpPage {
+    pub name: String,
+    pub title: String,
+    pub html: String,
 }
 
 /// What the page asks every other second: whether its index still holds. A
@@ -366,6 +396,21 @@ pub struct Draft {
     pub body: String,
     /// Where a new artifact goes. None as long as nobody has said so.
     pub place: Option<Place>,
+    /// For a text that a section has of its own, and no artifact: which one.
+    /// Then `title` is the section's title, `body` the passage, and the rest
+    /// says nothing (FDS-EDIT.NARRATIVE-01).
+    #[serde(default)]
+    pub within: Option<Within>,
+}
+
+/// A text that a section has of its own.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Within {
+    /// The section's name.
+    pub section: String,
+    /// Which of its passages, in the order of the document. Without one, its
+    /// title.
+    pub passage: Option<usize>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -446,9 +491,28 @@ pub struct Citation {
 pub struct SectionText {
     pub name: String,
     pub title: String,
+    /// The element whose `data-passage` is N holds the passage N.
     pub html: String,
     pub file: String,
     pub line: u32,
+    /// Its title, to start an edit from.
+    #[serde(default)]
+    pub heading: Document,
+    /// Its passages, in the order of the document. One that has none yet has
+    /// an empty one, which `html` does not show.
+    #[serde(default)]
+    pub passages: Vec<Passage>,
+}
+
+/// What stands in a section between two of the lines that frame it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Passage {
+    /// To start an edit from. None for a text that something else stands in,
+    /// such as a list around an artifact: it is no text of its own.
+    pub document: Option<Document>,
+    pub file: String,
+    /// Its first line and its last one, counted from 1.
+    pub lines: (u32, u32),
 }
 
 /// What a draft would do, if it were saved.
@@ -487,6 +551,10 @@ pub struct Draw {
     pub source: String,
     /// The key of the artifact that holds it, if one does.
     pub key: Option<String>,
+    /// Whether it is an example of the help, which is drawn as a new
+    /// specification draws it.
+    #[serde(default)]
+    pub help: bool,
 }
 
 /// What became of a drawing.
@@ -544,6 +612,13 @@ pub struct Saved {
     pub spec: Spec,
     /// The artifact that it was about, if it still exists.
     pub key: Option<String>,
+    /// The section whose own text it was about, by its name now.
+    #[serde(default)]
+    pub section: Option<String>,
+    /// The sections that have another name since, which follows their titles:
+    /// each with the earlier name and the new one.
+    #[serde(default)]
+    pub renamed: Vec<(String, String)>,
     /// What was done, in a sentence.
     pub message: String,
     /// Whether an undo would take it back.

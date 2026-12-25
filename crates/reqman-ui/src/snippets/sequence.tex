@@ -1,0 +1,18 @@
+\begin{figure}[H]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{sequencediagram}
+    \newthread{writer}{Writer}
+    \newinst[2]{editor}{Editor}
+    \newinst[2]{store}{Store}
+    \begin{call}{writer}{save()}{editor}{saved}
+      \begin{callself}{editor}{check()}{no problem}
+      \end{callself}
+      \mess{editor}{write the note}{store}
+    \end{call}
+    \mess{store}{written}{editor}
+  \end{sequencediagram}
+  \end{adjustbox}
+  \caption{Sequence: a note saved, and written while the writer goes on.}
+  \label{fig:@LABEL@-sequence}
+\end{figure}

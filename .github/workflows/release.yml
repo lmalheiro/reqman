@@ -1,9 +1,9 @@
-# reqman's packages (SDS-ARCH.PLATFORMS-04, ADR-ARCH.INSTALL-01): one for
+# reqman's packages (SDS-ARCH.PLATFORMS-05, ADR-ARCH.INSTALL-01): one for
 # Debian 13 and one for Ubuntu 24.04, each built on its own system, and the
 # installer for Windows 11. The workflow runs by hand, or for a tag that
 # starts with v, and leaves the packages as the run's artifacts.
 
-# IMP-PACKAGE.RELEASE-01: satisfy SDS-ARCH.PLATFORMS-04 partial: the builds of the packages for Debian, Ubuntu and Windows; the disk image for macOS is not built
+# IMP-PACKAGE.RELEASE-01: satisfy SDS-ARCH.PLATFORMS-05 partial: the builds of the packages for Debian, Ubuntu and Windows; the disk image for macOS is not built
 name: release
 
 on:
@@ -84,12 +84,13 @@ jobs:
             command -v "$program"
           done
           python3 -c 'import jinja2'
-          for package in xltabular adjustbox enumitem tikz pdfpages caption float xcolor lmodern pgf-umlsd; do
+          for package in xltabular adjustbox enumitem tikz pdfpages caption float xcolor lmodern pgf-umlsd amsmath; do
             kpsewhich "$package.sty"
           done
           reqman --version
           reqman-desktop --help
-      # IMP-PACKAGE.NEWSPECTEST-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the sample, and step 3 without a requirement, on a bare Debian 13 and Ubuntu 24.04 with the LaTeX that the package brings, where Git knows nobody
+      # IMP-PACKAGE.NEWSPECTEST-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on a bare Debian 13 and Ubuntu 24.04 with the LaTeX that the package brings, where Git knows nobody
+      # IMP-PACKAGE.SAMPLETEST-01: satisfy TC-EDIT.SAMPLE-01 partial: step 4, on a bare Debian 13 and Ubuntu 24.04 with what the package brings
       - name: Start a specification, and build it
         run: |
           reqman-editor new /tmp/started --no-browser --port 0 > /tmp/started.log 2>&1 &
@@ -104,12 +105,26 @@ jobs:
           kill "$editor"
           test "$(git -C /tmp/started log --format=%s)" = 'Start the specification started'
           cd /tmp/started/docs
-          pdflatex -interaction=nonstopmode -halt-on-error started.tex
+          latexmk started
+          # The report on the artifacts was made, and its diagrams are in the document.
+          python3 -c '
+          import json
+          listed = json.load(open("started-requirements.json", encoding="utf-8"))
+          types = sorted(identifier.split("-")[0] for identifier in listed)
+          assert types == ["ADR", "FDS", "FRE", "HLR", "REQ", "SDS", "TC", "UC"], types
+          '
+          grep -q 'partial-domain-NOTES' started.fls
+          grep -q 'partial-hlr-notes-keep-around' started.fls
           pdffonts started.pdf
           if pdffonts started.pdf | grep -q 'Type 3'; then
             echo 'The document is set in fonts of bitmaps, not in Latin Modern.'
             exit 1
           fi
+          # LaTeX alone builds it as well.
+          latexmk -C started
+          pdflatex -interaction=nonstopmode -halt-on-error started.tex
+          pdflatex -interaction=nonstopmode -halt-on-error started.tex
+          test -z "$(git -C /tmp/started status --porcelain)"
 
   windows:
     name: Windows 11
@@ -170,7 +185,7 @@ jobs:
           Invoke-Installed 'reqman-editor.exe' '--help'
           Invoke-Installed 'git\cmd\git.exe' '--version'
           Invoke-Installed 'python\python.exe' '-c', 'import jinja2, markupsafe'
-          foreach ($package in 'xltabular', 'adjustbox', 'enumitem', 'tikz', 'pdfpages', 'caption', 'float', 'xcolor', 'lmodern', 'pgf-umlsd') {
+          foreach ($package in 'xltabular', 'adjustbox', 'enumitem', 'tikz', 'pdfpages', 'caption', 'float', 'xcolor', 'lmodern', 'pgf-umlsd', 'amsmath') {
             Invoke-Installed 'tex\bin\windows\kpsewhich.exe' "$package.sty"
           }
           'digraph { a -> b }' | & (Join-Path $dir 'graphviz\bin\dot.exe') -Tplain
@@ -200,7 +215,8 @@ jobs:
           Invoke-Installed 'poppler\bin\pdftocairo.exe' '-svg', 'check.pdf', 'check.svg'
           Pop-Location
           if ((Get-Item (Join-Path $drawing 'check.svg')).Length -eq 0) { throw 'pdftocairo made an empty drawing' }
-      # IMP-PACKAGE.NEWSPECWIN-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the sample, and step 3 without a requirement, on Windows Server 2025 with the Git and the TeX Live that the installer carries
+      # IMP-PACKAGE.NEWSPECWIN-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on Windows Server 2025 with the Git and the TeX Live that the installer carries
+      # IMP-PACKAGE.SAMPLEWIN-01: satisfy TC-EDIT.SAMPLE-01 partial: of step 4 the build with pdflatex, on Windows Server 2025, with the report made by the installer's own Python and Graphviz; the installer carries no latexmk
       - name: Start a specification, and build it
         shell: pwsh
         run: |
@@ -223,6 +239,17 @@ jobs:
           $subject = & (Join-Path $dir 'git\cmd\git.exe') -C $started log --format=%s
           if ($subject -ne 'Start the specification started') { throw "the first commit is: $subject" }
           Push-Location (Join-Path $started 'docs')
-          & (Join-Path $dir 'tex\bin\windows\pdflatex.exe') -interaction=nonstopmode -halt-on-error started.tex
-          if ($LASTEXITCODE -ne 0) { throw "pdflatex ended with $LASTEXITCODE" }
+          $env:PATH = "$(Join-Path $dir 'graphviz\bin');$(Join-Path $dir 'git\cmd');$env:PATH"
+          $env:PYTHONUTF8 = '1'
+          foreach ($pass in 1, 2) {
+            & (Join-Path $dir 'tex\bin\windows\pdflatex.exe') -interaction=nonstopmode -halt-on-error started.tex
+            if ($LASTEXITCODE -ne 0) { throw "pdflatex ended with $LASTEXITCODE" }
+            & (Join-Path $dir 'python\python.exe') reqman-report.py started build
+            if ($LASTEXITCODE -ne 0) { throw "reqman-report.py ended with $LASTEXITCODE" }
+          }
+          $listed = (Get-Content -Raw -Encoding utf8 started-requirements.json | ConvertFrom-Json -AsHashtable).Keys
+          if ($listed.Count -ne 8) { throw "the build lists $($listed.Count) artifacts, not the 8 of the sample" }
+          foreach ($diagram in 'partial-domain-NOTES', 'partial-hlr-notes-keep-around') {
+            if (-not (Get-ChildItem build -Filter "*$diagram*.tikz")) { throw "the report laid out no $diagram" }
+          }
           Pop-Location

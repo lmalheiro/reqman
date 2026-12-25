@@ -1,0 +1,65 @@
+% The chapter High-Level Refinement, which NAME.tex takes in.
+This chapter works the high-level requirements out: in use cases, which tell how
+a person reaches a goal with the program, and in requirements that a test can
+verify. None of them chooses a solution yet.
+
+\begin{requirement}{UC-NOTES.WRITE-01}[draft][useCase]{Write a note, and find it again}
+A writer writes a note, closes the program, and finds the note on the next day.
+
+\textbf{Actor:} a writer.
+
+\textbf{Preconditions:} the program is installed, and holds no note.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The writer starts the program, and asks for a new note.
+  \item The writer types the title and the text, and saves the note.
+  \item The program shows that the note is saved.
+  \item The writer closes the program. On the next day, they start it again.
+  \item The program lists the note under its title. The writer opens it, and
+    reads the text as they left it.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 4, the writer closes the program with a change that is not
+    saved. The program asks whether to save it.
+\end{itemize}
+
+\textbf{Outcome:} the writer has the note, and trusts the program with the next
+one.
+
+\refine{HLR-NOTES.KEEP-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-NOTES.SIZE-01}[draft][requirement]{Size of a note}
+The program shall accept a note of up to 1\,MiB of text.
+
+\emph{Rationale:} the longest notes that writers keep are minutes of meetings,
+of some hundred kilobytes.
+
+\deriveReqt{HLR-NOTES.KEEP-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-NOTES.SAVE-01}[draft][functionalRequirement]{Note saved on request}
+WHEN the writer saves a note, the program shall write the text of that note to
+storage that outlasts the program.
+
+The writer goes on typing meanwhile. The program shows when the note is saved.
+
+\emph{Rationale:} a writer decides when a text is worth keeping, and wants to
+know that it is kept.
+
+\deriveReqt{HLR-NOTES.KEEP-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\hyperref[hlr-notes-keep-around]{The local diagram} of the high-level
+requirement shows what lies around it alone: what refines it, and what derives
+from it.
+
+\localreqdiagram*{hlr-notes-keep-around}{HLR-NOTES.KEEP-01}{The artifacts around HLR-NOTES.KEEP-01.}

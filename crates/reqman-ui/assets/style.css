@@ -228,12 +228,13 @@ kbd {
 .compared .sheet { width: 330px; }
 .compared .note { padding: 0 8px 6px; }
 .project .sheet { width: 360px; max-width: calc(100vw - 56px); }
-.project .apart { height: 1px; margin: 4px 2px; background: var(--line); }
-.project .choice .grow { min-width: 0; text-align: left; }
-.project .choice .title, .project .choice .second { display: block; overflow: hidden; text-overflow: ellipsis; }
-.project .choice .second { color: var(--ink-3); font-size: 12px; }
-.project .choice:disabled { cursor: default; }
-.project .choice:disabled > * { opacity: .5; }
+.diagrams .sheet { width: 340px; max-width: calc(100vw - 56px); }
+.choice .grow { flex: 1; min-width: 0; text-align: left; }
+.sheet .apart { height: 1px; margin: 4px 2px; background: var(--line); }
+.choice .title, .choice .second { display: block; overflow: hidden; text-overflow: ellipsis; }
+.choice .second { color: var(--ink-3); font-size: 12px; }
+.choice:disabled { cursor: default; }
+.choice:disabled > * { opacity: .5; }
 .card-menu { position: fixed; z-index: 40; top: auto; left: auto; max-height: none; }
 .card-menu .icon { color: var(--ink-3); }
 .card-menu .swatch { margin: 0 3.5px; }
@@ -455,6 +456,40 @@ div.tip li { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
 .listing button { font-weight: 550; }
 .listing .note { padding: 8px 12px 20px; }
 
+/* A page of the help, in the place of the graph. */
+.help { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--surface); }
+.help > header { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 14px; border-bottom: 1px solid var(--line); }
+.book { flex: 1; min-height: 0; display: flex; }
+.book nav { flex: none; width: 206px; overflow: auto; padding: 10px 6px; border-right: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.book nav button { display: block; width: 100%; padding: 5px 9px; border-radius: 6px; text-align: left; color: var(--ink-2); }
+.book nav button:hover { background: var(--hover); color: var(--ink); }
+.book nav [aria-current="page"] { background: var(--chosen); color: var(--ink); font-weight: 600; }
+.book nav .part { padding: 3px 9px 3px 20px; font-size: 12.5px; }
+.book .scroll { padding: 18px 26px 40px; container-type: inline-size; outline: none; }
+.book .scroll > h2 { font-size: 20px; }
+.book .scroll > * { max-width: 980px; }
+.book .prose { margin-top: 12px; }
+.book .prose > p, .book .prose > ul, .book .prose > ol { max-width: 660px; }
+.book .prose > h2 { margin-top: 1.9em; font-size: 16.5px; scroll-margin-top: 14px; }
+.book .prose > h3 { margin-top: 1.4em; font-size: 14px; }
+/* An example: its source, and beside it what the document makes of it. */
+.example { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; }
+.example > .source { margin: 0; border: 0; border-radius: 0; background: var(--surface-2); }
+.example > .gives { min-width: 0; padding: 12px 14px; border-top: 1px solid var(--line-2); overflow-x: auto; }
+.example .gives > * + * { margin-top: .75em; }
+@container (min-width: 760px) {
+  .example { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .example > .gives { border-top: 0; border-left: 1px solid var(--line-2); }
+}
+.given .kind { margin: 0; font-size: 12px; color: var(--ink-3); }
+.given h4 { margin: 2px 0 .6em; font-size: 14px; color: var(--ink); }
+.given > * + p { margin-top: .6em; }
+.given dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: .9em 0 0; padding-top: .6em; border-top: 1px solid var(--line); font-size: 13px; }
+.given dt { color: var(--ink-3); }
+.given dd { margin: 0; }
+.helps .sheet { width: 280px; max-width: calc(100vw - 56px); }
+.helps .release { padding: 4px 8px 5px; }
+
 /* A drawing in the place of the graph. */
 .viewer { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--stage); }
 .viewer header { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 14px; }
@@ -495,7 +530,7 @@ button.stops:hover { text-decoration: underline; text-underline-offset: 3px; }
 .flag { display: flex; gap: 8px; align-items: baseline; margin-bottom: 10px; padding: 7px 10px; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); }
 
 .prose { font-size: 14px; line-height: 1.6; overflow-wrap: break-word; }
-.prose > * + * { margin-top: .75em; }
+.prose > * + *, .passage > * + * { margin-top: .75em; }
 .prose:not(.section-text) > p:first-child { font-size: 15.5px; line-height: 1.52; font-weight: 500; }
 .prose ul, .prose ol { margin: .75em 0 0; padding-left: 1.5em; }
 .prose ul { list-style: disc; }
@@ -514,6 +549,12 @@ a.artifact:hover { text-decoration: underline; text-underline-offset: 3px; }
 .prose a.place { display: block; padding: 5px 9px; border: 1px solid var(--line); border-radius: 7px; white-space: normal; font-weight: 400; font-size: 13px; text-decoration: none; }
 .prose a.place:hover { background: var(--hover); text-decoration: none; }
 .prose a.place + a.place { margin-top: 5px; }
+/* The controls of a section's text, for an author alone. */
+.passage > .edit, .passage > .held { display: none; }
+.authored .passage > .edit { display: inline-flex; float: right; position: relative; z-index: 1; margin: 0 0 4px 12px; }
+.authored .passage > .held { display: block; margin: 0 0 6px; }
+.passage > .edit + *, .passage > .held + * { margin-top: 0; }
+.authored .passage:has(> .edit:hover), .authored .passage:has(> .edit:focus-visible) { outline: 1px dashed var(--line-2); outline-offset: 6px; border-radius: 4px; }
 .prose h1, .prose h2, .prose h3, .prose h4 { font-size: 1.05em; font-weight: 650; }
 .prose pre { margin-bottom: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; line-height: 1.5; overflow: auto; scrollbar-width: thin; }
 .prose pre code { padding: 0; background: none; }
@@ -595,6 +636,10 @@ textarea.field { display: block; resize: none; line-height: 1.5; overflow: hidde
 .text-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 @container (min-width: 780px) { .text-panes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .body-editor { display: flex; flex-direction: column; border: 1px solid var(--line-2); border-radius: 9px; background: var(--field); overflow: hidden; }
+/* An open menu of its bar reaches over what is below. */
+.body-editor:has(.menu[open]) { overflow: visible; }
+.body-editor .bar { border-radius: 9px 9px 0 0; }
+.diagrams .choice:disabled .second { white-space: normal; }
 .body-editor:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .body-editor .bar { display: flex; align-items: center; gap: 1px; padding: 3px 10px 3px 4px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .body-editor .bar .quiet { margin-left: 8px; font-size: 11.5px; }
@@ -680,6 +725,12 @@ textarea.field { display: block; resize: none; line-height: 1.5; overflow: hidde
   .top > .pins { order: 1; flex: 1 0 100%; }
   .top > .quiet, .top .word, .keys-help { display: none; }
   .top .button:has(.word) { padding: 0 6px; }
+  /* The list of the pages of help lies over the page, without its parts. */
+  .book { flex-direction: column; }
+  .book nav { display: flex; width: auto; padding: 6px 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .book nav button { flex: none; width: auto; }
+  .book nav .part { display: none; }
+  .book .scroll { padding: 14px 14px 30px; }
   .panes { position: relative; }
   .panes > .grip { display: none; }
   .panes > .pane, .panes > .graph { position: absolute; inset: 0; width: auto !important; min-width: 0; visibility: hidden; }

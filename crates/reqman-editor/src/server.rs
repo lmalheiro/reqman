@@ -13,6 +13,7 @@
 
 use crate::access::{Access, Permission, Role, User, is_this_machine};
 use crate::drawing::Drawings;
+use crate::help::{self, Examples};
 use crate::http::{self, Request, Response};
 use crate::pdf;
 use crate::session::{Answer, Session};
@@ -81,6 +82,7 @@ pub struct Server {
     door: Door,
     session: Mutex<Session>,
     drawings: Drawings,
+    examples: Examples,
     easels: Semaphore,
     files: Option<PathBuf>,
 }
@@ -146,11 +148,15 @@ impl Errand {
 /// What the page asks of the session.
 #[derive(Debug)]
 enum Call {
-    Spec { fresh: bool },
+    Spec {
+        fresh: bool,
+    },
     Revision,
     Artifact(String),
     Section(String),
     Pdf,
+    /// A page of the help, by its name.
+    Help(String),
     Drawing,
     Check,
     Save,
@@ -169,6 +175,7 @@ impl Call {
             ("GET", "artifact") => Call::Artifact(rest.to_string()),
             ("GET", "section") => Call::Section(rest.to_string()),
             ("GET", "pdf") => Call::Pdf,
+            ("GET", "help") => Call::Help(rest.to_string()),
             ("POST", "drawing") => Call::Drawing,
             ("POST", "check") => Call::Check,
             ("POST", "save") => Call::Save,
@@ -180,14 +187,13 @@ impl Call {
         })
     }
 
-    /// The permission that it takes. A drawing of the specification is for
-    /// whoever reads that, and any other is part of an edit: `draw` tells
+    /// The permission that it takes. A drawing of the specification, or of the
+    /// help, is for whoever reads that, and any other is part of an edit: `draw` tells
     /// them apart.
     fn takes(&self) -> Permission {
         match self {
-            Call::Spec { .. } | Call::Revision | Call::Artifact(_) | Call::Section(_) | Call::Pdf | Call::Drawing => {
-                Permission::Read
-            }
+            Call::Spec { .. } | Call::Revision | Call::Artifact(_) | Call::Section(_) => Permission::Read,
+            Call::Pdf | Call::Help(_) | Call::Drawing => Permission::Read,
             Call::Check | Call::Save | Call::Delete | Call::Move | Call::Undo | Call::Redo => Permission::Write,
         }
     }
@@ -201,7 +207,7 @@ impl Server {
         getrandom::fill(&mut key).map_err(|e| format!("no random numbers: {e}"))?;
         let key = Door::Key(key.iter().map(|b| format!("{b:02x}")).collect());
         let port = listen(port).or_else(|_| listen(0)).map_err(|e| format!("cannot listen on this machine: {e}"))?;
-        Ok(Server::start(session, port, key, Drawings::new()))
+        Ok(Server::start(session, port, key, Drawings::new))
     }
 
     /// An editor for several people, on the port that the proxy in front of
@@ -217,16 +223,17 @@ impl Server {
         }
         let port = listen(port).map_err(|e| format!("cannot listen on port {port} of this machine: {e}"))?;
         let diary = Diary { write: Box::new(diary), refused: Mutex::default() };
-        Ok(Server::start(session, port, Door::Shared(access, diary), Drawings::for_others()))
+        Ok(Server::start(session, port, Door::Shared(access, diary), Drawings::for_others))
     }
 
-    fn start(session: Session, port: TcpListener, door: Door, drawings: Drawings) -> Arc<Server> {
+    fn start(session: Session, port: TcpListener, door: Door, drawings: fn() -> Drawings) -> Arc<Server> {
         Arc::new(Server {
             port,
             stop: Notify::new(),
             door,
             session: Mutex::new(session),
-            drawings,
+            drawings: drawings(),
+            examples: Examples::new(drawings()),
             easels: Semaphore::new(EASELS),
             files: std::env::var_os(ELSEWHERE).map(PathBuf::from),
         })
@@ -260,11 +267,13 @@ impl Server {
         let served = http::serve(&self.port, &self.stop, move |request| server.clone().answer(request));
         let _ = ahead.join();
         self.drawings.clear();
+        self.examples.clear();
         served
     }
 
     pub fn stop(&self) {
         self.drawings.stop();
+        self.examples.stop();
         self.stop.notify_one();
     }
 
@@ -422,6 +431,11 @@ impl Server {
                     Err(why) => refusal(409, &why),
                 }
             }
+            Call::Help(name) => match help::page(name) {
+                Some(Ok(page)) => json(&page),
+                Some(Err(why)) => refusal(500, &why),
+                None => refusal(404, "The help of this release has no such page."),
+            },
             Call::Drawing => with(body, |d| self.draw(user, &d)),
             Call::Check => with(body, |d| reply(self.session(user).check(&d))),
             Call::Save => with(body, |d| self.wrote(user, self.session(user).save(&d))),
@@ -433,6 +447,10 @@ impl Server {
     }
 
     fn draw(&self, user: Option<&User>, d: &api::Draw) -> Response {
+        if d.help {
+            let drawing = self.examples.draw(&d.source);
+            return drawing.map_or_else(|| refusal(404, "The help of this release has no such drawing."), |d| json(&d));
+        }
         // LaTeX takes its time, and the session is free meanwhile.
         let document = {
             let s = self.session(user);

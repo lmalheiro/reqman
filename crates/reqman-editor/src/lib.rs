@@ -10,6 +10,7 @@
 pub mod access;
 pub mod confine;
 pub mod drawing;
+pub mod help;
 pub mod http;
 pub mod overview;
 pub mod pdf;

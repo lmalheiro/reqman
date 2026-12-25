@@ -1,0 +1,89 @@
+% The chapter Structural and Functional Design, which NAME.tex takes in.
+This chapter holds the designs that realise the decisions: the structural ones
+tell the parts of the program, and the functional ones what the parts do.
+
+\begin{requirement}{SDS-NOTES.MODEL-01}[draft][structuralRequirement]{A notebook and its notes}
+The program holds the notes in two classes, as
+\hyperref[fig:sds-notes-model]{their diagram} shows.
+\begin{itemize}
+  \item A \texttt{Notebook} stands for the directory of the writer's notes
+    (\reqref{ADR-NOTES.STORE-01}). It lists them, and adds one.
+  \item A \texttt{Note} stands for one file. It knows whether its text differs
+    from the file's, and only the notebook knows where the file lies.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{notebook}{0, 0}{class}{notes}{Notebook}
+      \- directory: Path \\
+      \umlops
+      \+ add(title): Note \\
+      \+ find(title): Note \\
+      \+ save(note) \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=30mm]{note}{notebook.north east}{class}{notes}{Note}
+      \+ title: String \\
+      \+ text: String \\
+      \- changed: bool \\
+      \umlops
+      \+ write(text) \\
+    \end{umlclass}
+    \umlhas{notebook}{right=9mm}{note}{notes *}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes of the program: a notebook, and its notes.}
+  \label{fig:sds-notes-model}
+\end{figure}
+
+\textbf{Invariants:} two notes of a notebook never have the same title.
+
+\satisfy{ADR-NOTES.STORE-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-NOTES.SAVE-01}[draft][functionalRequirement]{Saving a note}
+The program saves a note while its writer goes on typing, as
+\hyperref[fig:fds-notes-save]{the sequence} shows.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item The writer saves the note. The editor checks its title: a note without
+    one is not saved, and the editor says why.
+  \item The editor hands the text to the store, which writes it on its own. The
+    editor does not wait: the writer types on.
+  \item The store writes the text to a new file beside the note's, then puts it
+    in the place of the earlier one (\reqref{ADR-NOTES.STORE-01}).
+  \item The store tells the editor, which shows the note as saved.
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{sequencediagram}
+    \newthread{writer}{Writer}
+    \newinst[2]{editor}{Editor}
+    \newinst[3]{store}{Store}
+    \begin{call}{writer}{save()}{editor}{the writer types on}
+      \begin{callself}{editor}{check(title)}{no problem}
+      \end{callself}
+      \mess{editor}{the text to write}{store}
+    \end{call}
+    \mess{store}{written}{editor}
+    \mess{editor}{shown as saved}{writer}
+  \end{sequencediagram}
+  \end{adjustbox}
+  \caption{A note saved. The store writes it while the writer types on.}
+  \label{fig:fds-notes-save}
+\end{figure}
+
+\textbf{Failures:} where the store cannot write the file, the earlier one stays
+as it was, and the editor says why the note is not saved.
+
+\satisfy{ADR-NOTES.STORE-01}
+\trace{SDS-NOTES.MODEL-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}

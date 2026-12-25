@@ -3,9 +3,11 @@
 //! that the user chooses, and, where that one lies in no Git repository, a
 //! repository whose first commit holds them.
 
-// IMP-EDITOR.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-02 partial: steps 2 to 5 without the sample, the post-processor and latexmkrc, the failures and the invariants
+// IMP-EDITOR.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-02 partial: steps 2 to 5, the failures and the invariants; the clients do the rest
+// IMP-EDITOR.SAMPLE-01: satisfy FDS-EDIT.SAMPLE-01 the texts of the template are under docs/template
 
 use crate::drawing::PACKAGES;
+use crate::overview::REPORT;
 use reqman_git::{Repo, programs};
 use reqman_import::source;
 use std::fs::OpenOptions;
@@ -19,108 +21,25 @@ pub const DOCS: &str = "docs";
 /// that reaches nobody.
 const NOBODY: [&str; 4] = ["-c", "user.name=reqman", "-c", "user.email=noreply@reqman.invalid"];
 
-/// The chapters, in their order: the part of each one's file name, its title,
-/// and what it says it holds.
-const CHAPTERS: [(&str, &str, &str); 6] = [
-    (
-        "intro",
-        "Introduction",
-        "State here what the specification is for, who its stakeholders are, and what
-lies outside its scope.
+/// The template of the main file.
+const MAIN: &str = include_str!("../../../docs/template/NAME.tex");
 
-Each chapter that follows holds a level of the refinement: the high-level
-requirements, which state what the stakeholders need without committing to a
-solution; the use cases and the functional requirements that refine them; the
-architecture decisions, and the base requirements that the decisions bring;
-the structural and functional designs that realise the decisions; and the
-test cases that verify them all.
-",
-    ),
-    (
-        "hlr",
-        "High-Level Requirements",
-        "The needs and expectations of the stakeholders, each stated without
-commitment to a solution.
-",
-    ),
-    (
-        "refinement",
-        "High-Level Refinement",
-        "The use cases that elaborate the stakeholders' goals, and the functional
-requirements that refine the high-level requirements.
-",
-    ),
-    (
-        "detailed",
-        "Detailed Refinement",
-        "The architecture decisions, each a choice among alternatives, and the base
-requirements that the decisions bring.
-",
-    ),
-    (
-        "design",
-        "Structural and Functional Design",
-        "The structural and functional designs that realise the decisions.\n",
-    ),
-    (
-        "testcases",
-        "Test Case Specifications",
-        "The test cases that verify the requirements, the decisions and the designs.\n",
-    ),
+/// The template: a specification of its own, under `docs/template`, that the
+/// editor opens and LaTeX builds as they do any other. `NAME` stands in it, and
+/// in the names of its files, for the specification's name, and `TITLE` for its
+/// title. The main file comes first, and then the chapters in their order,
+/// which hold the sample (ADR-EDIT.SAMPLE-01).
+const TEMPLATE: &[(&str, &str)] = &[
+    ("NAME.tex", MAIN),
+    ("NAME-intro.tex", include_str!("../../../docs/template/NAME-intro.tex")),
+    ("NAME-hlr.tex", include_str!("../../../docs/template/NAME-hlr.tex")),
+    ("NAME-refinement.tex", include_str!("../../../docs/template/NAME-refinement.tex")),
+    ("NAME-detailed.tex", include_str!("../../../docs/template/NAME-detailed.tex")),
+    ("NAME-design.tex", include_str!("../../../docs/template/NAME-design.tex")),
+    ("NAME-built.tex", include_str!("../../../docs/template/NAME-built.tex")),
+    ("NAME-testcases.tex", include_str!("../../../docs/template/NAME-testcases.tex")),
+    ("latexmkrc", include_str!("../../../docs/template/latexmkrc")),
 ];
-
-/// The main file. `@NAME@` stands for the specification's name, `@TITLE@` for
-/// its title and `@CHAPTERS@` for the lines that take in the chapters.
-const MAIN: &str = r"% The main file of the specification @NAME@. LaTeX builds it with the files
-% of this directory alone: run `latexmk -pdf @NAME@` here, or pdflatex twice.
-\documentclass[a4paper]{report}
-% Latin Modern, where the LaTeX distribution holds it: fonts in outline, which
-% a reader of the PDF zooms and searches.
-\IfFileExists{lmodern.sty}{\usepackage{lmodern}}{}
-
-% reqman.sty sets out the artifacts, and lists them with their links for
-% reqman and its tools; reqman-uml.sty draws packages, classes and states.
-% Both are copies of those of the release of reqman that started the
-% specification.
-\usepackage{reqman}
-\reqmanoutdir{build}  % where a build writes those lists
-\usepackage{reqman-uml}
-% Sequence diagrams.
-\usepackage[underline=false]{pgf-umlsd}
-
-\title{@TITLE@}
-\author{}
-\date{}
-
-\begin{document}
-
-% The types of artifact, in the order of the refinement: the needs of the
-% stakeholders, their refinement, the decisions, the designs, and last the
-% test cases and the code. A declaration gives a type's prefix, the stereotype
-% of its artifacts and its description, whose words before the colon tell
-% reqman the type's role. [terminal] marks a type that ends the refinement:
-% its artifacts need declare no coverage.
-\reqmantype{HLR}{stakeholderRequirement}{High-Level Requirement: a stakeholder need or expectation, stated without commitment to a solution.}
-\reqmantype{UC}{useCase}{Use Case: a behavioural scenario elaborating a stakeholder goal.}
-\reqmantype{REQ}{requirement}{Base Requirement: a solution-neutral statement of capability or constraint.}
-\reqmantype{FRE}{functionalRequirement}{Functional Requirement: a solution-neutral statement of a verifiable function that the system must perform.}
-\reqmantype{ADR}{designConstraint}{Architecture Decision Record: a choice among alternatives, closing design freedom; argued by context, alternatives, and consequences.}
-\reqmantype{SDS}{structuralRequirement}{Structural Design: the static aspect of a design --- the shape realising the decisions above it; it specifies rather than decides.}
-\reqmantype{FDS}{functionalRequirement}{Functional Design: the dynamic aspect of a design --- the behaviour realising the decisions above it; it specifies rather than decides.}
-\reqmantype{TC}{verify}{Test Case: verifies that a requirement, decision, or design holds.}[terminal]
-\reqmantype{IMP}{requirement}{Implementation: source code satisfying a requirement or design.}[terminal]
-
-% Test cases, whose stereotype is verify, read as such.
-\reqmanlabel{verify}{test case}
-
-\maketitle
-\tableofcontents
-
-% Each chapter is in a file of its own, taken in right after the line that
-% opens the chapter. reqman adds an artifact at the end of the chapter, or of
-% the section, that its author chooses.
-@CHAPTERS@\end{document}
-";
 
 /// What Git leaves out beside the main file.
 const IGNORED: &str = "# What LaTeX writes beside the main file, and the document that it makes
@@ -131,14 +50,15 @@ const IGNORED: &str = "# What LaTeX writes beside the main file, and the documen
 *.log
 *.lot
 *.out
+*.synctex(busy)
 *.synctex.gz
 *.toc
-/@NAME@.pdf
-# What reqman's toolchain makes of the document, where a build runs it
-/@NAME@.html
-/@NAME@-requirements.json
-/@NAME@-types.json
-/@NAME@-pending-coverage.json
+/NAME.pdf
+# What reqman-report.py and the rest of reqman's toolchain make of the document
+/NAME.html
+/NAME-requirements.json
+/NAME-types.json
+/NAME-pending-coverage.json
 ";
 
 /// What Git leaves out of the directory of what a build writes: all but
@@ -225,25 +145,17 @@ pub fn name_of(directory: &str) -> String {
 
 /// The files of a new specification, by their paths from the directory
 /// chosen, the main file first; `title` is LaTeX already.
-fn files(name: &str, title: &str) -> Vec<(String, String)> {
+pub(crate) fn files(name: &str, title: &str) -> Vec<(String, String)> {
     let at = |file: &str| format!("{DOCS}/{file}");
-    let inputs: String = CHAPTERS
-        .iter()
-        .map(|(part, heading, _)| format!("\\chapter{{{heading}}}\n\\input{{{name}-{part}}}\n\n"))
-        .collect();
     // The title last: what it holds is the directory's, and stays as it is.
-    let main = MAIN.replace("@NAME@", name).replace("@CHAPTERS@", &inputs).replace("@TITLE@", title);
-    let mut out = vec![(at(&format!("{name}.tex")), main)];
-    for (part, heading, text) in CHAPTERS {
-        out.push((
-            at(&format!("{name}-{part}.tex")),
-            format!("% The chapter {heading}, which {name}.tex takes in.\n{text}"),
-        ));
-    }
+    let named = |text: &str| text.replace("NAME", name).replace("TITLE", title);
+    let mut out: Vec<(String, String)> = TEMPLATE.iter().map(|(file, text)| (at(&named(file)), named(text))).collect();
     out.extend(PACKAGES.iter().map(|(file, text)| (at(file), text.to_string())));
-    out.push((at(".gitignore"), IGNORED.replace("@NAME@", name)));
+    out.push((at("reqman-report.py"), REPORT.to_string()));
+    out.push((at(".gitignore"), IGNORED.replace("NAME", name)));
     out.push((at("build/.gitignore"), BUILT.to_string()));
-    out
+    // Built on Windows, the program took them in as Git wrote them there.
+    out.into_iter().map(|(path, text)| (path, text.replace("\r\n", "\n"))).collect()
 }
 
 /// Makes `dir` a repository whose first commit holds the files written, in
@@ -329,11 +241,11 @@ mod tests {
     /// The files of a specification of this name, from the directory chosen.
     fn paths(name: &str) -> Vec<String> {
         let mut out = vec![format!("docs/{name}.tex")];
-        let parts = ["intro", "hlr", "refinement", "detailed", "design", "testcases"];
+        let parts = ["intro", "hlr", "refinement", "detailed", "design", "built", "testcases"];
         out.extend(parts.iter().map(|part| format!("docs/{name}-{part}.tex")));
-        out.extend(
-            ["docs/reqman.sty", "docs/reqman-uml.sty", "docs/.gitignore", "docs/build/.gitignore"].map(String::from),
-        );
+        let others =
+            ["latexmkrc", "reqman.sty", "reqman-uml.sty", "reqman-report.py", ".gitignore", "build/.gitignore"];
+        out.extend(others.iter().map(|file| format!("docs/{file}")));
         out
     }
 
@@ -360,7 +272,13 @@ mod tests {
         list
     }
 
-    // IMP-TEST.NEWSPEC-01: satisfy TC-EDIT.NEWSPEC-02 partial: steps 1 to 5, without the sample and the post-processor of step 1; step 6 needs a person at the desktop client, and tests/start.rs holds step 7
+    /// Whether this machine has the programs, and says which it lacks.
+    fn has(programs: &[&str]) -> bool {
+        let lacks = programs.iter().find(|p| programs::find(p).is_none());
+        lacks.inspect(|p| eprintln!("Not checked: no {p}")).is_none()
+    }
+
+    // IMP-TEST.NEWSPEC-01: satisfy TC-EDIT.NEWSPEC-02 partial: steps 1 to 5; step 6 needs a person at the desktop client, and tests/start.rs holds step 7
     #[test]
     fn a_specification_starts_in_an_empty_directory() {
         let git = Git::nobody();
@@ -381,7 +299,7 @@ mod tests {
         assert!(main.contains("\\title{Payments \\& Co\\_2}"), "{main}");
         assert!(main.contains("\\chapter{High-Level Requirements}\n\\input{payments-co-2-hlr}\n"), "{main}");
 
-        // Open: the nine types, each in its role, and no artifact.
+        // Open: the nine types, each in its role, and the sample.
         let mut s = Session::open(Path::new("."), Some(&started.main)).unwrap();
         assert_eq!((s.title(), s.read_only()), ("Payments & Co_2", None));
         let spec = s.spec();
@@ -401,7 +319,7 @@ mod tests {
                 ("IMP", "implementation", true),
             ]
         );
-        assert!(spec.artifacts.is_empty());
+        assert_eq!(spec.artifacts.len(), 8);
         assert!(spec.problems.is_empty(), "{:?}", spec.problems);
 
         // The first artifact, at the end of the chapter of high-level
@@ -426,8 +344,7 @@ mod tests {
         assert_eq!((added.file.as_str(), added.change), ("docs/payments-co-2-hlr.tex", Change::New));
 
         // LaTeX builds it, with nothing of reqman's on its search path.
-        if programs::find("pdflatex").is_none() {
-            eprintln!("no pdflatex: the build is not tried");
+        if !has(&["pdflatex"]) {
             return;
         }
         let out = programs::command("pdflatex")
@@ -440,18 +357,190 @@ mod tests {
         assert!(docs.join("payments-co-2.pdf").is_file());
         let listed = std::fs::read_to_string(docs.join("build/payments-co-2-artifacts.csv")).unwrap();
         assert!(listed.contains(&id), "{listed}");
-        // The editor draws with the template's preamble, as a sequence shows.
-        if programs::find("pdftocairo").is_some() {
-            let sequence = "\\begin{sequencediagram}\n  \\newinst{a}{Payer}\n  \\newinst[3]{b}{Bank}\n  \
-                            \\begin{call}{a}{pay()}{b}{paid}\n  \\end{call}\n\\end{sequencediagram}";
-            let drawn = crate::drawing::Drawings::new().draw(&s.drawn_in(None, sequence), sequence);
-            assert!(matches!(drawn, api::Drawing::Picture(_)), "{drawn:?}");
-        }
         // What the build wrote, Git leaves out.
         assert_eq!(
             git.run(&dir, &["status", "--porcelain", "--untracked-files=all"]),
             " M docs/payments-co-2-hlr.tex\n"
         );
+    }
+
+    // IMP-TEST.INSERTDRAWN-01: satisfy TC-EDIT.INSERT-01 partial: step 2, each text as the page inserts it; steps 1, 4 and 5 are in snippets.rs of reqman-ui, and step 3 is CodeMirror's
+    #[test]
+    fn every_diagram_that_the_page_inserts_draws_with_the_template_s_packages() {
+        if !has(&["pdflatex", "pdftocairo", "python3", "dot"]) {
+            return;
+        }
+        let place = tempfile::tempdir().unwrap();
+        let started = Git::nobody().start(place.path()).unwrap();
+        let s = Session::open(Path::new("."), Some(&started.main)).unwrap();
+        let of_code = |text: &str| text.replace("@LABEL@", "fds-notes-save");
+        let need = ["HLR", "NOTES.KEEP", "01"].join("-");
+        let around = format!("\\localreqdiagram*{{hlr-notes-keep-around}}{{{need}}}{{The artifacts around {need}}}");
+        let texts = [
+            // In its own body, `\reqid` names the artifact.
+            (Some("FDS-NOTES.SAVE"), "\\localreqdiagram*{fds-notes-save-around}{\\reqid}{Around \\reqid}".to_string()),
+            (None, around.clone()),
+            (None, around.replace('*', "")),
+            (None, "\\reqdomaindiagram{NOTES}{The artifacts of NOTES}".to_string()),
+            (None, of_code(include_str!("../../reqman-ui/src/snippets/class.tex"))),
+            (None, of_code(include_str!("../../reqman-ui/src/snippets/package.tex"))),
+            (None, of_code(include_str!("../../reqman-ui/src/snippets/sequence.tex"))),
+        ];
+        let drawings = crate::drawing::Drawings::new();
+        let mut sizes = Vec::new();
+        for (key, text) in texts {
+            let source = &reqman_import::convert::drawings(&text)[0].source;
+            match drawings.draw(&s.drawn_in(key, source), source) {
+                api::Drawing::Picture(p) => sizes.push((p.width, p.height)),
+                api::Drawing::Unable(why) if why.contains("not on this machine") => {
+                    return eprintln!("Not checked: {why}");
+                }
+                other => panic!("{source}: {other:?}"),
+            }
+        }
+        // What lies around the design takes three rows, itself between them.
+        // The need alone, without the star, is a single card.
+        assert!(sizes[0].1 > sizes[2].1 && sizes[1].1 > sizes[2].1, "{sizes:?}");
+        assert!(sizes[1].0 > 2.0 * sizes[2].0, "{sizes:?}");
+    }
+
+    // IMP-TEST.SAMPLE-01: satisfy TC-EDIT.SAMPLE-01 partial: steps 1 to 3, on what the session answers, and step 4 but for what the PDF shows; step 5 is the search for citations in reqman's own code
+    #[test]
+    fn the_sample_holds_an_artifact_of_each_type_and_breaches_no_rule() {
+        let place = tempfile::tempdir().unwrap();
+        let started = Git::nobody().start(place.path()).unwrap();
+        let mut s = Session::open(Path::new("."), Some(&started.main)).unwrap();
+        let spec = s.spec();
+        // One of each type but the implementation, in one domain.
+        let mut types: Vec<&str> = spec.artifacts.iter().map(|a| a.key.split('-').next().unwrap()).collect();
+        types.sort_unstable();
+        assert_eq!(types, ["ADR", "FDS", "FRE", "HLR", "REQ", "SDS", "TC", "UC"]);
+        assert!(spec.artifacts.iter().all(|a| a.domain == "NOTES" && a.title.chars().count() <= 36));
+        // Related as the introduction's table says, each with what its type
+        // expects of others: only code is missing.
+        for a in &spec.artifacts {
+            let prefix = a.key.split('-').next().unwrap();
+            assert_eq!(a.obligations.is_empty(), prefix == "TC", "{}", a.id);
+            for p in &a.problems {
+                assert_eq!((p.rule.as_str(), p.severity), ("coverage.unmet", api::Severity::Open), "{}: {p:?}", a.id);
+                assert!(p.message.contains("IMP"), "{}: {p:?}", a.id);
+            }
+        }
+        let open: Vec<&str> = spec
+            .artifacts
+            .iter()
+            .filter(|a| !a.problems.is_empty())
+            .map(|a| a.key.split('-').next().unwrap())
+            .collect();
+        assert_eq!(open, ["SDS", "FDS"]);
+
+        let sections: Vec<&str> = spec.sections.iter().map(|s| s.title.as_str()).collect();
+        for title in ["The Refinement Model", "Conventions", "As Built"] {
+            assert!(sections.contains(&title), "{sections:?}");
+        }
+        let conventions = spec.sections.iter().find(|s| s.title == "Conventions").unwrap();
+        let html = s.section(&conventions.name).unwrap().html;
+        for word in ["WHEN", "WHILE", "IF", "WHERE", "// IMP-"] {
+            assert!(html.contains(word), "{word}: {html}");
+        }
+
+        // Every section has words of its own but those that frame others.
+        assert!(spec.sections.iter().filter(|s| s.depth == 1).all(|s| s.prose || s.title == "Introduction"));
+
+        // It goes as the help says: one by one, each once no other refers to
+        // it, from the test case up to the need.
+        let mut gone = Vec::new();
+        while let Some(key) = s.spec().artifacts.into_iter().map(|a| a.key).find(|key| {
+            let stamp = s.document(key).unwrap().stamp;
+            s.delete(&api::Delete { key: key.clone(), stamp }).is_ok()
+        }) {
+            gone.push(key);
+        }
+        assert_eq!(gone.len(), spec.artifacts.len(), "{gone:?}");
+        assert!(gone[0].starts_with("TC-") && gone[7].starts_with("HLR-"), "{gone:?}");
+        assert_eq!(s.spec().problems, []);
+    }
+
+    #[test]
+    fn every_diagram_of_the_sample_draws() {
+        if !has(&["pdflatex", "pdftocairo", "python3", "dot"]) {
+            return;
+        }
+        let place = tempfile::tempdir().unwrap();
+        let started = Git::nobody().start(place.path()).unwrap();
+        let s = Session::open(Path::new("."), Some(&started.main)).unwrap();
+        let spec = s.spec();
+        let mut found: Vec<(Option<String>, String)> = Vec::new();
+        for a in &spec.artifacts {
+            let doc = s.document(&a.key).unwrap();
+            let sketches = s.check(&doc.draft).unwrap().sketches;
+            found.extend(sketches.into_iter().map(|d| (Some(a.key.clone()), d.source)));
+        }
+        for x in &spec.sections {
+            for p in s.section(&x.name).unwrap().passages {
+                let sketches = p.document.map(|d| s.check(&d.draft).unwrap().sketches).unwrap_or_default();
+                found.extend(sketches.into_iter().map(|d| (None, d.source)));
+            }
+        }
+        // The classes, the sequence with a message that nobody waits for, the
+        // domain, what lies around the need, and the program as built.
+        for word in ["umlclass", "\\mess{", "\\reqdomaindiagram", "\\localreqdiagram*", "\\umlpackage"] {
+            assert!(found.iter().any(|(_, source)| source.contains(word)), "{word}: {found:?}");
+        }
+        assert_eq!(found.len(), 6, "{found:?}");
+        let drawings = crate::drawing::Drawings::new();
+        for (key, source) in found {
+            match drawings.draw(&s.drawn_in(key.as_deref(), &source), &source) {
+                api::Drawing::Picture(p) => assert!(p.width > 100.0 && p.height > 40.0, "{source}"),
+                api::Drawing::Unable(why) if why.contains("not on this machine") => eprintln!("Not checked: {why}"),
+                other => panic!("{source}: {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn latexmk_builds_the_sample_with_what_the_toolchain_lays_out() {
+        if !has(&["latexmk", "pdflatex", "python3", "dot"]) {
+            return;
+        }
+        let git = Git::nobody();
+        let place = tempfile::tempdir().unwrap();
+        let started = git.start(&place.path().join("ledger")).unwrap();
+        let docs = started.main.parent().unwrap();
+        // The user's own settings of latexmk have no say here.
+        let out = programs::command("latexmk")
+            .args(["-norc", "-r", "latexmkrc"])
+            .current_dir(docs)
+            .env_remove("TEXINPUTS")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success(), "{said}");
+        if said.contains("No Python with Jinja2 here") {
+            return eprintln!("Not checked: no Jinja2");
+        }
+        assert!(docs.join("ledger.pdf").is_file());
+        let log = String::from_utf8_lossy(&std::fs::read(docs.join("ledger.log")).unwrap()).into_owned();
+        assert!(!log.contains("not yet generated") && !log.contains("No file build/"), "{log}");
+        assert!(!log.contains("undefined references"), "{log}");
+        for part in ["partial-domain-NOTES-p1", "partial-hlr-notes-keep-around-p1"] {
+            assert!(log.contains(&format!("build/ledger-{part}-tikz.tikz")), "{part}: {log}");
+        }
+        let listed = std::fs::read_to_string(docs.join("ledger-requirements.json")).unwrap();
+        assert!(listed.contains("NOTES.KEEP"), "{listed}");
+        // Nothing that the build wrote is Git's.
+        let dir = started.main.parent().and_then(Path::parent).unwrap();
+        assert_eq!(git.run(dir, &["status", "--porcelain", "--untracked-files=all"]), "");
+    }
+
+    #[test]
+    fn the_template_names_its_specification_only_where_a_name_goes() {
+        for (file, text) in TEMPLATE {
+            let words = text.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| w.contains("NAME"));
+            assert!(words.clone().all(|w| w == "NAME"), "{file}: {:?}", words.collect::<Vec<_>>());
+            assert_eq!(text.matches("TITLE").count(), usize::from(*file == "NAME.tex"), "{file}");
+            assert!(text.is_ascii(), "{file}");
+        }
     }
 
     #[test]

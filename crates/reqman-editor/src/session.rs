@@ -8,13 +8,14 @@
 //! reference to it.
 
 // IMP-EDITOR.OPEN-01: satisfy FDS-INTEROP.READ-01 partial: step 1, the main file and the project file, and the last state that could be read
-// IMP-EDITOR.SAVE-01: satisfy FDS-EDIT.INPLACE-03 partial: steps 5 to 8, the failures, and the refusal of what the specification does not know: an edit applied in memory, read again, checked, and written to the files, all or none; and taken back
+// IMP-EDITOR.SAVE-01: satisfy FDS-EDIT.INPLACE-04 partial: steps 5 to 8, the failures, and the refusal of what the specification does not know: an edit applied in memory, read again, checked, and written to the files, all or none; and taken back
 // IMP-EDITOR.ARRANGE-01: satisfy FDS-EDIT.ARRANGE-01 partial: the places found in the files as they now are, those that are missing or gone, and step 6, a move written at once; arrange.rs of reqman-import computes the texts
 // IMP-EDITOR.UNDO-01: satisfy FDS-EDIT.KEEP-01 the undoing, its failures and its invariants; the keeping is in store.rs of reqman-ui
 // IMP-EDITOR.NOTICE-01: satisfy FDS-INTEROP.NOTICE-01 the files compared and read again; store.rs of reqman-ui asks every two seconds, and loads the index again
 // IMP-EDITOR.RENAME-01: satisfy FDS-EDIT.RENAME-01 partial: steps 2 and 3, a new key checked, then written with its record and the references that follow it
 // IMP-EDITOR.EXTERNALS-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: steps 4 and 5 in the editor, the rows beside the artifact and the rows that follow an edit; the page shows them
 
+use crate::help;
 use crate::overview::{self, Overview};
 use crate::problems::{self, Placed};
 use crate::{drawing, pdf, text};
@@ -26,16 +27,19 @@ use reqman_core::marks::{self, AlterationKind};
 use reqman_core::model::{
     AgentsConfig, Artifact, External, ObTarget, Placement, RelKind, Role, RulesConfig, SourceConfig, Status,
 };
-use reqman_core::{State, edits, format, render};
+use reqman_core::{State, edits, format};
 use reqman_git::Repo;
 use reqman_import::label::Home;
-use reqman_import::source::{self, Found, Layout, Parts, Statement};
+use reqman_import::narrative::Own;
+use reqman_import::source::{self, Found, Layout, Parts, Statement, Within};
 use reqman_import::{Imported, Options, arrange, convert, latex};
 use sha2::{Digest, Sha256};
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+
+mod narrative;
 
 /// The files of a specification, by their paths from the repository's root.
 type Files = BTreeMap<String, String>;
@@ -72,8 +76,8 @@ struct Sources {
     files: Files,
     /// Where each artifact's environment stands, with its file.
     found: HashMap<Key, (String, Found)>,
-    /// Where the text of each section ends, by the place of its heading.
-    ends: BTreeMap<reqman_import::Place, (String, usize)>,
+    /// What each section has of its own in them, by the place of its heading.
+    own: BTreeMap<reqman_import::Place, Own>,
     layout: Layout,
     imported: Imported,
     /// The drawings in them, by their sources.
@@ -94,12 +98,22 @@ impl Sources {
 /// and an editor that people share may run for weeks.
 const STEPS: usize = 100;
 
+/// What an edit was about.
+#[derive(Clone, Debug)]
+enum About {
+    /// The artifact of this key.
+    Artifact(String),
+    /// A text that a section has of its own. The name of the section follows
+    /// its title.
+    Section { before: String, after: String },
+}
+
 /// An edit that was written, as the texts of its files before and after.
 struct Step {
     /// Whose it is, where several people share the editor.
     by: Option<String>,
     label: String,
-    key: String,
+    about: About,
     before: Files,
     after: Files,
 }
@@ -183,10 +197,9 @@ fn in_latex(words: &api::Words) -> String {
 }
 
 /// What LaTeX may stop at, or read in another way than it looks, in the texts
-/// of an artifact. What the source holds already is no error: its document
-/// may well build.
+/// of an artifact.
 fn stumbles(parts: &Parts, old: Option<&Parts>) -> Vec<api::Problem> {
-    fn lints(parts: &Parts) -> Vec<(api::Field, &str, source::Lint)> {
+    fn texts(parts: &Parts) -> Vec<(api::Field, &str)> {
         let obligations = parts.statements.iter().filter(|s| !matches!(s, Statement::Relationship { .. }));
         let short = obligations.enumerate().filter_map(|(i, s)| match s {
             Statement::Expect { note, .. } => Some((api::Field::Obligation(i), note.as_str())),
@@ -194,15 +207,20 @@ fn stumbles(parts: &Parts, old: Option<&Parts>) -> Vec<api::Problem> {
             _ => None,
         });
         let long = [(api::Field::Body, parts.body.as_str()), (api::Field::Title, parts.title.as_str())];
-        let texts = long.into_iter().chain(short);
-        texts.flat_map(|(field, text)| source::lint(text).into_iter().map(move |l| (field, text, l))).collect()
+        long.into_iter().chain(short).collect()
     }
+    brought_in(&texts(parts), &old.map(texts).unwrap_or_default(), Within::Requirement)
+}
+
+/// The same in the texts of some fields. What their source holds already is
+/// no error: its document may well build.
+fn brought_in(new: &[(api::Field, &str)], old: &[(api::Field, &str)], within: Within) -> Vec<api::Problem> {
     let passage = |text: &str, l: &source::Lint| (l.message.clone(), text[l.span.clone()].to_string());
-    let mut held: Vec<_> =
-        old.map(|o| lints(o).iter().map(|(_, text, l)| passage(text, l)).collect()).unwrap_or_default();
-    lints(parts)
-        .into_iter()
-        .map(|(field, text, l)| {
+    let of = |text: &str| source::lint_in(text, within);
+    let mut held: Vec<_> = old.iter().flat_map(|(_, text)| of(text).into_iter().map(|l| passage(text, &l))).collect();
+    let mut out = Vec::new();
+    for (field, text) in new {
+        for l in of(text) {
             let before = held.iter().position(|h| *h == passage(text, &l)).map(|i| held.swap_remove(i)).is_some();
             let severity = if l.breaks && !before { api::Severity::Error } else { api::Severity::Breach };
             let (span, message) = match field {
@@ -210,9 +228,16 @@ fn stumbles(parts: &Parts, old: Option<&Parts>) -> Vec<api::Problem> {
                 // The form points out no passage of the others.
                 _ => (None, format!("{}, as in “{}”", l.message, word_at(text, l.span))),
             };
-            api::Problem { severity, span, new: !before, ..problems::error(field, message) }
-        })
-        .collect()
+            out.push(api::Problem { severity, span, new: !before, ..problems::error(*field, message) });
+        }
+    }
+    out
+}
+
+/// The drawings of a body, each with the line where it starts.
+fn sketches_of(body: &str) -> Vec<api::Sketch> {
+    let drawings = convert::drawings(body).into_iter();
+    drawings.map(|d| api::Sketch { line: latex::line_at(body, d.span.start, 1), source: d.source }).collect()
 }
 
 /// The words that a passage of a text is part of.
@@ -869,6 +894,7 @@ impl Session {
                 .collect(),
             statuses: Status::ALL.iter().map(|s| s.name().to_string()).collect(),
             stereotypes: self.stereotypes().into_iter().collect(),
+            packages: reqman_import::latex::packages(&self.now.files[&self.main]),
             title_limit: st.project.rules.title_limit,
             sections,
             artifacts,
@@ -878,6 +904,7 @@ impl Session {
             redo: self.last(&self.redo).map(|i| self.redo[i].label.clone()),
             pdf: self.pdf(),
             desktop: self.desktop.clone().filter(|_| self.user.is_none()),
+            help: help::contents(),
         }
     }
 
@@ -966,52 +993,12 @@ impl Session {
         })
     }
 
-    /// A section's own text, with the artifacts it places as links.
-    pub fn section(&self, name: &str) -> Answer<api::SectionText> {
-        let st = self.now.state();
-        let s = st.sections.get(name).ok_or_else(|| refuse(format!("no section {name}")))?;
-        let from = format::section_path(name);
-        let mut html = String::new();
-        for block in text::blocks(&s.body) {
-            let links = format::find_links(block);
-            let placed = match links.as_slice() {
-                [l] if l.start == 0 && l.end == block.trim_end().len() => {
-                    format::resolve_link(&from, &l.target).map(|p| format::classify(&p))
-                }
-                _ => None,
-            };
-            match placed {
-                Some(format::FileKind::Artifact(k)) => {
-                    let a = st.get(&k);
-                    html.push_str(&format!(
-                        "<a class=\"place artifact\" href=\"#{k}\"><b>{}</b> {}</a>",
-                        a.map(|a| a.id.to_string()).unwrap_or_else(|| k.to_string()),
-                        render::escape_html(a.map(|a| a.title.as_str()).unwrap_or_default())
-                    ));
-                }
-                Some(format::FileKind::Section(n)) => {
-                    let title = st.sections.get(&n).map(|s| s.title.as_str()).unwrap_or(&n);
-                    html.push_str(&format!(
-                        "<a class=\"place\" href=\"#section-{n}\">{}</a>",
-                        render::escape_html(title)
-                    ));
-                }
-                _ => html.push_str(&render::markdown_to_html(block, &from, st)),
-            }
-        }
-        let place = self.now.imported.section_places.get(name);
-        Ok(api::SectionText {
-            name: name.to_string(),
-            title: s.title.clone(),
-            html: text::dress(&html, &Home::Section(name.to_string()), &self.now.imported),
-            file: place.map(|p| p.file.clone()).unwrap_or_default(),
-            line: place.map(|p| p.line).unwrap_or_default(),
-        })
-    }
-
     /// What a draft would do, were it saved now.
     pub fn check(&self, draft: &api::Draft) -> Answer<api::Checked> {
         self.writable()?;
+        if let Some(at) = &draft.within {
+            return self.check_own(draft, at);
+        }
         let key = draft.key.as_deref().map(parse_key).transpose()?;
         let old = match &key {
             Some(k) => {
@@ -1020,10 +1007,7 @@ impl Session {
             None => None,
         };
         let old = old.map(|(path, found)| (path.as_str(), found));
-        let sketches = convert::drawings(&draft.body)
-            .into_iter()
-            .map(|d| api::Sketch { line: latex::line_at(&draft.body, d.span.start, 1), source: d.source })
-            .collect();
+        let sketches = sketches_of(&draft.body);
         let applied = match self.apply(draft, key.as_ref(), old)? {
             Ok(a) => a,
             Err(errors) => {
@@ -1105,26 +1089,36 @@ impl Session {
             directory: self.main_path().parent().unwrap_or(&self.root).to_path_buf(),
             packages: self.now.packages.clone(),
             names: found.map(|(_, f)| (f.parts.id.clone(), f.parts.title.clone())),
-            overview: self.pictures(source),
+            overview: self.pictures(source, found.map(|(_, f)| f.parts.id.as_str())),
         }
     }
 
-    /// What the toolchain's own pictures in a drawing show: the domain
-    /// overview, and the diagrams of domains, whose cards give titles as the
-    /// sources write them.
-    fn pictures(&self, source: &str) -> Option<Overview> {
+    /// What the toolchain's own pictures in a drawing show, whose cards give
+    /// titles as the sources write them.
+    fn pictures(&self, source: &str, id: Option<&str>) -> Option<Overview> {
         let st = self.now.state();
-        let overview = convert::holds(source, convert::OVERVIEW);
-        let domains = convert::domains(source);
-        if domains.is_empty() {
-            return overview.then(|| Overview::of(st));
-        }
-        let unmet = self.unmet(st);
-        let card = |a: &reqman_core::model::Artifact| overview::Card {
-            title: self.now.found.get(a.key()).map_or_else(|| a.title.clone(), |(_, f)| f.parts.title.clone()),
-            met: (!a.obligations.is_empty()).then(|| (0..a.obligations.len()).all(|i| !unmet.contains(&(a.key(), i)))),
+        // Counted only where there is a card to draw.
+        let unmet = OnceCell::new();
+        let card = |a: &reqman_core::model::Artifact| {
+            let unmet = unmet.get_or_init(|| self.unmet(st));
+            let own = |i| unmet.contains(&(a.key(), i));
+            overview::Card {
+                title: self.now.found.get(a.key()).map_or_else(|| a.title.clone(), |(_, f)| f.parts.title.clone()),
+                met: (!a.obligations.is_empty()).then(|| !(0..a.obligations.len()).any(own)),
+                stereotype: st.stereotype_of(a),
+            }
         };
-        Some(Overview::with_domains(st, overview, &domains, &card))
+        Overview::drawn(source, id, st, &card)
+    }
+
+    /// A text whose references follow the artifacts that they name, also those
+    /// that took another version while the draft was open.
+    fn follow(&self, text: &str) -> String {
+        let st = self.now.state();
+        let successor = |id: &Ident| {
+            st.holder(&id.key).map(|a| a.id.clone()).filter(|now| now.key != id.key || id.version < now.version)
+        };
+        source::rename(text, &successor).0
     }
 
     /// The parts that a draft gives an artifact, with what stands in the way
@@ -1134,12 +1128,7 @@ impl Session {
         let st = self.now.state();
         let mut errors = Vec::new();
         let mut error = |field: Field, message: String| errors.push(problems::error(field, message));
-        // References follow the artifacts they name, also those that took
-        // another version while the draft was open.
-        let successor = |id: &Ident| {
-            st.holder(&id.key).map(|a| a.id.clone()).filter(|now| now.key != id.key || id.version < now.version)
-        };
-        let follow = |text: &str| source::rename(text, &successor).0;
+        let follow = |text: &str| self.follow(text);
         // What the source says already keeps no edit from being saved.
         let held = |parts: &Parts, kind: &str| {
             let kinds = parts.statements.iter().filter_map(|s| match s {
@@ -1363,6 +1352,16 @@ impl Session {
         let report = self.diagnose(&imported.state, &self.now.citations);
 
         let mut warnings = stumbles(&parts, old.map(|(_, f)| &f.parts));
+        warnings.extend(self.doubts(&imported, &parts.body, &Home::Artifact(ident.key.clone())));
+        Ok(Ok(Applied { files, imported, report, ident, was, references, referring, warnings }))
+    }
+
+    /// What an edit brings in that neither LaTeX's rules nor the checks tell:
+    /// macros that reqman does not know, and references to labels that
+    /// nothing sets. `body` is the text that it changed, which stands at
+    /// `own`.
+    fn doubts(&self, imported: &Imported, body: &str, own: &Home) -> Vec<api::Problem> {
+        let mut warnings = Vec::new();
         for name in imported.unknown.difference(&self.now.imported.unknown) {
             let (what, passage) = match name.strip_prefix("environment ") {
                 Some(env) => (format!("the environment `{env}`"), format!("{{{env}}}")),
@@ -1370,7 +1369,7 @@ impl Session {
             };
             warnings.push(api::Problem {
                 severity: api::Severity::Breach,
-                span: parts.body.find(&passage).map(|p| problems::units(&parts.body, p..p + passage.len())),
+                span: body.find(&passage).map(|p| problems::units(body, p..p + passage.len())),
                 new: true,
                 ..problems::error(
                     api::Field::Body,
@@ -1385,16 +1384,16 @@ impl Session {
             let before = self.now.imported.missing.get(label);
             for home in homes.iter().filter(|h| !before.is_some_and(|b| b.contains(h))) {
                 let mut warning = problems::missing_label(label, home, &imported.state);
-                if *home == Home::Artifact(ident.key.clone()) {
+                if home == own {
                     (warning.place, warning.spot) = Default::default();
                     let named = [format!("{{{label}}}"), format!("[{label}]")];
-                    let at = named.iter().find_map(|n| parts.body.find(n).map(|p| p..p + n.len()));
-                    warning.span = at.map(|r| problems::units(&parts.body, r));
+                    let at = named.iter().find_map(|n| body.find(n).map(|p| p..p + n.len()));
+                    warning.span = at.map(|r| problems::units(body, r));
                 }
                 warnings.push(warning);
             }
         }
-        Ok(Ok(Applied { files, imported, report, ident, was, references, referring, warnings }))
+        warnings
     }
 
     fn import(&self, changed: &Files) -> Answer<Imported> {
@@ -1423,7 +1422,7 @@ impl Session {
             }
             Some(api::Place::In(name)) => {
                 let heading = self.now.imported.section_places.get(name);
-                let end = heading.and_then(|h| self.now.ends.get(h)).cloned();
+                let end = heading.and_then(|h| self.now.own.get(h)).map(|own| own.end.clone());
                 end.ok_or_else(|| format!("the document no longer holds the section {name}"))
             }
             None => Err("choose the section that it goes to".to_string()),
@@ -1455,6 +1454,9 @@ impl Session {
 
     /// Writes a draft to the files.
     pub fn save(&mut self, save: &api::Save) -> Answer<api::Saved> {
+        if let Some(at) = &save.draft.within {
+            return self.save_own(save, at);
+        }
         let key = save.draft.key.as_deref().map(parse_key).transpose()?;
         self.ready(key.as_ref(), &save.stamp)?;
         let old = key.as_ref().and_then(|k| self.now.found.get(k));
@@ -1480,7 +1482,7 @@ impl Session {
         if applied.files.is_empty() {
             return Ok(self.saved(&key, format!("{id} is as the files have it already."), false));
         }
-        self.write(label, &key, applied.files)?;
+        self.write(label, About::Artifact(key.clone()), applied.files)?;
         Ok(self.saved(&key, message + ".", true))
     }
 
@@ -1516,7 +1518,7 @@ impl Session {
             )));
         }
         let (id, key) = (found.parts.id.clone(), key.to_string());
-        self.write(format!("the deletion of {id}"), &key, files)?;
+        self.write(format!("the deletion of {id}"), About::Artifact(key.clone()), files)?;
         Ok(self.saved(&key, format!("Deleted {id}."), true))
     }
 
@@ -1545,22 +1547,40 @@ impl Session {
             (_, Some(to)) => format!("Moved {id} to “{}”.", to.title),
             (_, None) => format!("Moved {id}."),
         };
-        self.write(format!("the move of {id}"), &to.key, files)?;
+        self.write(format!("the move of {id}"), About::Artifact(to.key.clone()), files)?;
         Ok(self.saved(&to.key, message, true))
     }
 
     fn saved(&self, key: &str, message: String, undoable: bool) -> api::Saved {
-        let held = Key::parse(key).is_ok_and(|k| self.now.state().get(&k).is_some());
-        api::Saved { spec: self.spec(), key: held.then(|| key.to_string()), message, undoable }
+        self.told(&About::Artifact(key.to_string()), true, message, undoable, Vec::new())
+    }
+
+    /// The answer to an edit, made or undone, and what it was about, if the
+    /// specification still holds that.
+    fn told(
+        &self,
+        about: &About,
+        made: bool,
+        message: String,
+        undoable: bool,
+        renamed: Vec<(String, String)>,
+    ) -> api::Saved {
+        let st = self.now.state();
+        let (key, section) = match about {
+            About::Artifact(key) => (Key::parse(key).is_ok_and(|k| st.get(&k).is_some()).then(|| key.clone()), None),
+            About::Section { before, after } => (None, Some(if made { after } else { before }).cloned()),
+        };
+        let section = section.filter(|s| st.sections.contains_key(s));
+        api::Saved { spec: self.spec(), key, section, renamed, message, undoable }
     }
 
     /// Writes files, and keeps what they said to undo it.
-    fn write(&mut self, label: String, key: &str, files: Files) -> Answer<()> {
+    fn write(&mut self, label: String, about: About, files: Files) -> Answer<()> {
         let before: Files = files.keys().map(|p| (p.clone(), self.now.files[p].clone())).collect();
         self.put(&before, &files)?;
         let by = self.user.as_ref().map(|u| u.name.clone());
         self.redo.retain(|s| s.by != by);
-        self.keep(Step { by, label, key: key.to_string(), before, after: files });
+        self.keep(Step { by, label, about, before, after: files });
         self.read_back()
     }
 
@@ -1581,19 +1601,28 @@ impl Session {
         }
     }
 
-    /// Replaces texts on the disk, all of them or none.
+    /// Replaces texts on the disk, all of them or none. The lines of each
+    /// file go on ending as they do there.
     fn put(&self, from: &Files, to: &Files) -> Answer<()> {
+        let mut windows = BTreeSet::new();
         for (path, text) in from {
             let on_disk = std::fs::read_to_string(self.root.join(path)).map_err(|e| refuse(format!("{path}: {e}")))?;
-            if on_disk != *text {
+            if source::ends_as_on_windows(&on_disk) {
+                windows.insert(path);
+            }
+            if source::unified(on_disk) != *text {
                 return Err(refuse(format!("{path} changed on the disk meanwhile")));
             }
         }
+        let write = |path: &String, text: &str| {
+            let file = self.root.join(path);
+            if windows.contains(path) { replace(&file, &text.replace('\n', "\r\n")) } else { replace(&file, text) }
+        };
         let mut done = Vec::new();
         for (path, text) in to {
-            if let Err(e) = replace(&self.root.join(path), text) {
+            if let Err(e) = write(path, text) {
                 for path in done {
-                    let _ = replace(&self.root.join(path), &from[path]);
+                    let _ = write(path, &from[path]);
                 }
                 return Err(refuse(format!("{path}: {e}")));
             }
@@ -1619,14 +1648,14 @@ impl Session {
             )));
         }
         let message = format!("{} {}.", if redo { "Redid" } else { "Undid" }, step.label);
-        let key = step.key.clone();
+        let about = step.about.clone();
         if redo {
             self.keep(step)
         } else {
             self.redo.push(step)
         };
-        self.read_back()?;
-        Ok(self.saved(&key, message, false))
+        let renamed = self.renaming(Session::read_back)?;
+        Ok(self.told(&about, redo, message, false, renamed))
     }
 }
 
@@ -1714,14 +1743,14 @@ fn list(repo: &Option<Repo>, root: &Path) -> Result<Vec<String>, String> {
 fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result<Sources, String> {
     let files = RefCell::new(Files::new());
     let from_disk = |path: &str| {
-        let text = std::fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
+        let text = source::unified(std::fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?);
         files.borrow_mut().insert(path.to_string(), text.clone());
         Ok(text)
     };
     let imported = config.import(main, &from_disk)?;
     let files = files.into_inner();
     let found = locate(&files)?;
-    let ends = arrange::section_ends(main, &files);
+    let own = arrange::sections(main, &files);
     let layout = Layout::of(found.values().map(|(path, f)| (files[path].as_str(), f)));
     let state = &imported.state;
     let listed = list(&repo.cloned(), root)?;
@@ -1744,7 +1773,7 @@ fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result
         drawings: files.values().flat_map(|text| convert::drawings(text)).map(|d| d.source).collect(),
         files,
         found,
-        ends,
+        own,
         layout,
         imported,
         citations,

@@ -21,7 +21,7 @@ coverage:
 - The editor draws the local diagram as it draws the diagram of a domain: its copy of the post-processor lays it out from what the editor holds ([FDS-VIEW.DOCDOMAIN-01](../FDS/VIEW.DOCDOMAIN.md)), so that each insertion draws as it is.
 - The text editor of a passage of a section has the same bar ([ADR-EDIT.NARRATIVE-01](EDIT.NARRATIVE.md)).
 
-**Context:** [FRE-EDIT.INSERTDIAGRAM-01](../FRE/EDIT.INSERTDIAGRAM.md). A body is written in CodeMirror, beside a preview that draws its diagrams ([ADR-EDIT.EDITOR-02](EDIT.EDITOR.md), [ADR-EDIT.PREVIEW-01](EDIT.PREVIEW.md)). The editor shows a local diagram as code today.
+**Context:** [FRE-EDIT.INSERTDIAGRAM-01](../FRE/EDIT.INSERTDIAGRAM.md). A body is written in CodeMirror, beside a preview that draws its diagrams ([ADR-EDIT.EDITOR-02](EDIT.EDITOR.md), [ADR-EDIT.PREVIEW-01](EDIT.PREVIEW.md)). Until this decision, the editor showed a local diagram as code.
 
 **Alternatives:**
 

@@ -9,11 +9,13 @@ mod draw;
 mod drawing;
 mod editor;
 mod graph;
+mod help;
 mod icons;
 mod navigator;
 mod net;
 mod outline;
 mod overlay;
+mod passage;
 mod picker;
 mod pins;
 mod reader;
@@ -296,9 +298,14 @@ fn App() -> impl IntoView {
                             {move || {
                                 let (shown, _) = panel.get();
                                 match (store.editing(&shown), shown) {
+                                    (Some(e), Shown::Passage(..)) => {
+                                        view! { <passage::PassageEditor editing=e /> }.into_any()
+                                    }
                                     (Some(e), _) => view! { <editor::Editor editing=e /> }.into_any(),
                                     (None, Shown::Artifact(key)) => view! { <reader::Reader key /> }.into_any(),
-                                    (None, Shown::Section(name)) => view! { <reader::SectionReader name /> }.into_any(),
+                                    (None, Shown::Section(name) | Shown::Passage(name, _)) => {
+                                        view! { <reader::SectionReader name /> }.into_any()
+                                    }
                                     (None, Shown::Between(a, b)) => view! { <navigator::Between a b /> }.into_any(),
                                     (None, Shown::New(_) | Shown::Nothing) => ().into_any(),
                                 }
@@ -330,13 +337,20 @@ fn Parts() -> impl IntoView {
             </button>
         }
     };
-    // A drawing takes the graph's place.
-    let graph = move || if store.viewing.with(Option::is_some) { "Drawing" } else { "Graph" }.to_string();
+    // A drawing takes the graph's place, and so does a page of the help.
+    let graph = move || {
+        match (store.help(), store.viewing.with(Option::is_some)) {
+            (Some(_), _) => "Help",
+            (None, true) => "Drawing",
+            (None, false) => "Graph",
+        }
+        .to_string()
+    };
     let open = Signal::derive(move || match store.shown.get() {
         Shown::Nothing => String::new(),
         Shown::Artifact(key) => key,
         Shown::New(_) => "New artifact".to_string(),
-        Shown::Section(name) => {
+        Shown::Section(name) | Shown::Passage(name, _) => {
             store.index.with(|ix| ix.section(&name).map_or(&ix.spec.title, |s| &s.title).replace('`', ""))
         }
         Shown::Between(a, b) => format!("{a} and {b}"),
@@ -412,18 +426,22 @@ fn shortcut(store: Store, e: &ev::KeyboardEvent) {
                 store.put_down();
             } else if store.picking.with_untracked(Option::is_some) {
                 store.stop_picking();
-            } else if store.viewing.with_untracked(Option::is_some) && !e.default_prevented() {
+            } else if store.enlarges() && !e.default_prevented() {
                 store.close_drawing();
+            } else if untrack(|| store.help()).is_some() && !e.default_prevented() {
+                store.close_help();
             } else if !typing() && editing().is_none() {
                 store.set_shown(Shown::Nothing);
             } else {
                 return;
             }
         }
+        (false, "F1") if store.dialog.with_untracked(Option::is_none) => store.open_help_again(),
         (false, _) if typing() || e.alt_key() || store.dialog.with_untracked(Option::is_some) => return,
         (false, "/") => search(),
         (false, "e") => match store.shown.get_untracked() {
             Shown::Artifact(k) => store.edit(&k),
+            Shown::Section(name) => store.edit_section(&name),
             _ => return,
         },
         (false, "n") => store.start_blank(),

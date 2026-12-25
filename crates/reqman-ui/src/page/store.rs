@@ -2,7 +2,7 @@
 //! every part of the page reads, and the actions that change them.
 
 // IMP-UI.SHARE-01: satisfy FDS-TENANT.ENTRY-02 step 7: no edit offered to a reader, the role asked for again, and the unsaved edits of each user kept apart; navigator.rs shows who is signed in
-// IMP-UI.WORKSPACE-01: satisfy SDS-VIEW.WORKSPACE-06 partial: all but the menu of help, the forms of a section and the menu of diagrams; the store; the address is in route.rs, the list and the bar at the top in navigator.rs, the outline in outline.rs, the middle in graph.rs, overlay.rs and drawing.rs, the panel in reader.rs and editor.rs, and the bar of a narrow window and the keys in mod.rs
+// IMP-UI.WORKSPACE-01: satisfy SDS-VIEW.WORKSPACE-06 the store; the address is in route.rs, the list and the bar at the top in navigator.rs, the outline in outline.rs, the middle in graph.rs, overlay.rs, drawing.rs and help.rs, the panel in reader.rs, editor.rs and passage.rs, with the menu of diagrams in body.rs, and the bar of a narrow window and the keys in mod.rs
 // IMP-UI.STEPS-01: satisfy FDS-VIEW.RETURN-01 going back and forth, and keeping the pins; places.rs notes the history and holds the pins, and navigator.rs and pins.rs show them
 // IMP-UI.NAVIGATE-01: satisfy FDS-VIEW.NAVIGATE-01 steps 1 to 4, 6 and 7, and the failures; step 5 is in scene.rs and graph.rs
 // IMP-UI.KEEP-01: satisfy FDS-EDIT.KEEP-01 the keeping; the undoing is in the session of reqman-editor
@@ -18,7 +18,8 @@ use crate::view::{self, Domains, Filter, View};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use reqman_api::{
-    Checked, Delete, Document, Draft, Field, Link, Move, Now, Pdf, Problem, Refusal, Save, Saved, Spec, User,
+    Checked, Delete, Document, Draft, Field, Link, Move, Now, Pdf, Problem, Refusal, Save, Saved, SectionText, Spec,
+    User,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -71,6 +72,10 @@ pub struct Store {
     pub saving: RwSignal<bool>,
 
     pub drawings: Drawings,
+    /// Those of the help, which are drawn as a new specification draws them.
+    pub examples: Drawings,
+    /// The page of the help that the user read last.
+    read: StoredValue<Option<String>>,
     /// The drawing that shows in the place of the graph.
     pub viewing: RwSignal<Option<Viewing>>,
     /// The line of that drawing that the user chose in its picture.
@@ -145,10 +150,10 @@ impl Shape {
     }
 }
 
-/// An artifact open for editing.
+/// An artifact open for editing, or a text that a section has of its own.
 #[derive(Clone, Copy)]
 pub struct Editing {
-    /// Where it shows: the artifact, or a new one.
+    /// Where it shows: the artifact, a new one, or the section's text.
     pub shown: RwSignal<Shown>,
     /// What the files held when the edit started.
     pub was: RwSignal<Document>,
@@ -184,13 +189,25 @@ impl Editing {
 
     /// How a list names it.
     pub fn name(&self) -> String {
-        match (self.shown.get(), self.was.with(|w| w.draft.prefix.clone())) {
-            (Shown::Artifact(k), _) => k,
+        match self.shown.get() {
+            Shown::Artifact(k) => k,
+            Shown::Passage(_, None) => "Title of a section".to_string(),
+            Shown::Passage(_, Some(_)) => "Text of a section".to_string(),
             _ => self.draft.with(|d| match (d.prefix.as_str(), d.subid.as_str()) {
                 ("", _) => "New artifact".to_string(),
                 (p, "") => format!("New {p}"),
                 (p, s) => format!("{p}-{s}"),
             }),
+        }
+    }
+
+    /// How a sentence names it.
+    pub fn in_words(&self) -> String {
+        let section = || self.was.with(|w| w.draft.title.text.clone());
+        match self.shown.get() {
+            Shown::Passage(_, None) => format!("the title of “{}”", section()),
+            Shown::Passage(_, Some(_)) => format!("the text of “{}”", section()),
+            _ => self.name(),
         }
     }
 }
@@ -216,6 +233,8 @@ pub struct Viewing {
     pub line: Option<u32>,
     /// Where it stands, if the text beside it only refers to it.
     pub cited: Option<Cited>,
+    /// Whether it is an example of the help, over which it then shows.
+    pub help: bool,
 }
 
 /// What the user goes to in a text.
@@ -339,6 +358,10 @@ fn save_as(file: &web_sys::Blob, name: &str) {
     set_timeout(gone, Duration::from_secs(60));
 }
 
+fn refused(why: &str) -> Failure {
+    Failure::Refused(Refusal { message: why.to_string(), ..Default::default() })
+}
+
 pub fn store() -> Store {
     expect_context::<Store>()
 }
@@ -414,7 +437,9 @@ impl Store {
             picking: RwSignal::new(None),
             added: StoredValue::new(None),
             saving: RwSignal::new(false),
-            drawings: Drawings::new(),
+            drawings: Drawings::new(false),
+            examples: Drawings::new(true),
+            read: StoredValue::new(None),
             viewing: RwSignal::new(None),
             chosen: RwSignal::new(None),
             beside: RwSignal::new(true),
@@ -458,9 +483,8 @@ impl Store {
         // An edit that changed nothing ends when the user turns elsewhere.
         Effect::new(move || {
             let shown = store.shown.get();
-            let idle = |e: &Editing| {
-                !e.is(&shown) && !e.changed_now() && matches!(e.shown.get_untracked(), Shown::Artifact(_))
-            };
+            let held = |s: Shown| matches!(s, Shown::Artifact(_) | Shown::Passage(..));
+            let idle = |e: &Editing| !e.is(&shown) && !e.changed_now() && held(e.shown.get_untracked());
             if store.drafts.with_untracked(|d| d.iter().any(idle)) {
                 store.drafts.update(|d| d.retain(|e| !idle(e)));
             }
@@ -650,7 +674,51 @@ impl Store {
     pub fn set_scope(self, scope: Scope) {
         self.bring(Part::Graph);
         let show = self.shown.get_untracked();
-        self.go(Route { scope, show });
+        self.go(Route { scope, show, help: None });
+    }
+
+    // The help, which shows in the place of the graph.
+
+    /// The page of the help that shows, by its name.
+    pub fn help(self) -> Option<String> {
+        self.route.with(|r| r.help.clone())
+    }
+
+    /// Opens a page of the help. What is open beside it stays.
+    pub fn open_help(self, page: &str) {
+        self.read.set_value(Some(page.to_string()));
+        self.bring(Part::Graph);
+        self.go(Route { help: Some(page.to_string()), ..self.route.get_untracked() });
+    }
+
+    /// Opens the help at the page read last, or else at its first.
+    pub fn open_help_again(self) {
+        let first = || self.index.with_untracked(|ix| ix.spec.help.pages.first().map(|p| p.name.clone()));
+        let page = untrack(|| self.help()).or_else(|| self.read.get_value()).or_else(first);
+        if let Some(page) = page {
+            self.open_help(&page);
+        }
+    }
+
+    /// Gives its place back to the graph.
+    pub fn close_help(self) {
+        self.go(Route { help: None, ..self.route.get_untracked() });
+        if self.shown.with_untracked(|s| *s != Shown::Nothing) {
+            self.bring(Part::Panel);
+        }
+    }
+
+    /// Closes the help for a drawing that takes its place.
+    pub fn leave_help(self) {
+        if self.route.with_untracked(|r| r.help.is_some()) {
+            self.replace(Route { help: None, ..self.route.get_untracked() });
+        }
+    }
+
+    /// Whether a drawing shows large. The help lies over one of a text.
+    pub fn enlarges(self) -> bool {
+        let help = self.route.with_untracked(|r| r.help.is_some());
+        self.viewing.with_untracked(|v| v.as_ref().is_some_and(|v| v.help == help))
     }
 
     /// Opens something beside the graph.
@@ -658,8 +726,12 @@ impl Store {
         if show != Shown::Nothing {
             self.bring(Part::Panel);
         }
-        let scope = self.scope.get_untracked();
-        self.go(Route { scope, show });
+        self.go(Route { show, ..self.route.get_untracked() });
+    }
+
+    /// The same in the stead of what is open there.
+    fn replace_shown(self, show: Shown) {
+        self.replace(Route { show, ..self.route.get_untracked() });
     }
 
     /// Whether the graph shows an artifact.
@@ -725,9 +797,10 @@ impl Store {
             scope: Scope::Around(Around { key: key.to_string(), depth, direction }),
             show: match self.shown.get_untracked() {
                 // What is being edited stays open.
-                s @ Shown::New(_) => s,
+                s @ (Shown::New(_) | Shown::Passage(..)) => s,
                 _ => Shown::Artifact(key.to_string()),
             },
+            help: None,
         });
     }
 
@@ -908,7 +981,11 @@ impl Store {
         let ix = self.now();
         let renamed = |k: &str| ix.renamed(k).map(str::to_string);
         let mut pins = self.pins.get_untracked();
-        if pins.follow(renamed) {
+        let place = |p: &Place| match p {
+            Place::Artifact(k) => renamed(k).map(Place::Artifact),
+            Place::Section(_) => None,
+        };
+        if pins.follow(place) {
             self.pins.set(pins);
             self.keep_pins();
         }
@@ -946,20 +1023,33 @@ impl Store {
         e
     }
 
-    /// The edit of an artifact, opened if it is not.
-    async fn opened(self, key: &str) -> Option<Editing> {
+    /// The edit of an artifact, or of a section's own text, opened if it is
+    /// not.
+    async fn opened(self, shown: &Shown) -> Option<Editing> {
         // No key that a reader presses opens a form.
         if !self.now().writes() {
             return None;
         }
-        let shown = Shown::Artifact(key.to_string());
-        if let Some(e) = untrack(|| self.editing(&shown)) {
+        if let Some(e) = untrack(|| self.editing(shown)) {
             return Some(e);
         }
-        match net::get::<Document>(&format!("artifact/{key}")).await {
+        let got = match shown {
+            Shown::Artifact(key) => net::get::<Document>(&format!("artifact/{key}")).await,
+            Shown::Passage(section, at) => {
+                net::get::<SectionText>(&format!("section/{section}")).await.and_then(|mut text| match at {
+                    None => Ok(text.heading),
+                    Some(n) if *n < text.passages.len() => text.passages.swap_remove(*n).document.ok_or_else(|| {
+                        refused("Something else stands in this text, such as an artifact: edit it in its file.")
+                    }),
+                    Some(_) => Err(refused("The section no longer holds this text.")),
+                })
+            }
+            _ => return None,
+        };
+        match got {
             Ok(doc) => {
                 let draft = doc.draft.clone();
-                Some(self.open(shown, doc, draft))
+                Some(self.open(shown.clone(), doc, draft))
             }
             Err(e) => {
                 self.failed(&e);
@@ -991,33 +1081,63 @@ impl Store {
         if self.viewing.with_untracked(|v| v.as_ref().is_some_and(|v| v.line.is_some())) {
             self.beside.set(false);
         }
+        let help = self.viewing.with_untracked(|v| v.as_ref().is_some_and(|v| v.help));
         self.viewing.set(None);
-        self.bring(Part::Panel);
+        self.bring(if help { Part::Graph } else { Part::Panel });
     }
 
     /// Shows a drawing in the place of the graph, or the graph again if it
     /// shows already.
     pub fn view_drawing(self, v: Viewing) {
         let again = self.viewing.with_untracked(|now| now.as_ref().is_some_and(|now| now.name == v.name));
+        if !v.help {
+            self.leave_help();
+        }
         // In a narrow window, it was behind.
         let close = again && !narrow();
         self.viewing.set((!close).then_some(v));
         self.bring(Part::Graph);
     }
 
+    /// Opens a text that a section has of its own for editing: a passage, or
+    /// its title.
+    pub fn edit_own(self, section: &str, passage: Option<usize>) {
+        self.edit_at(Shown::Passage(section.to_string(), passage), |_| {});
+    }
+
+    /// Opens the first text of a section for editing.
+    pub fn edit_section(self, section: &str) {
+        if !self.now().writes() {
+            return;
+        }
+        let section = section.to_string();
+        spawn_local(async move {
+            match net::get::<SectionText>(&format!("section/{section}")).await {
+                Ok(text) => self.edit_own(&section, text.passages.iter().position(|p| p.document.is_some())),
+                Err(e) => self.failed(&e),
+            }
+        });
+    }
+
     /// Opens an artifact for editing, with a change made to it already.
     pub fn edit_with(self, key: &str, change: impl FnOnce(&mut Draft) + 'static) {
-        let key = key.to_string();
+        self.edit_at(Shown::Artifact(key.to_string()), change);
+    }
+
+    fn edit_at(self, shown: Shown, change: impl FnOnce(&mut Draft) + 'static) {
         self.menu.set(None);
         spawn_local(async move {
-            if let Some(e) = self.opened(&key).await {
+            if let Some(e) = self.opened(&shown).await {
                 let mut draft = e.draft.get_untracked();
                 change(&mut draft);
                 if e.draft.with_untracked(|d| *d != draft) {
                     e.draft.set(draft);
                 }
                 self.stop_picking();
-                self.show(&key);
+                match &shown {
+                    Shown::Artifact(key) => self.show(key),
+                    _ => self.set_shown(shown),
+                }
             } else {
                 self.aim.set(None);
                 self.turn.set(None);
@@ -1055,7 +1175,8 @@ impl Store {
         let key = key.to_string();
         self.menu.set(None);
         spawn_local(async move {
-            let Some(e) = self.opened(&key).await else { return };
+            let shown = Shown::Artifact(key.clone());
+            let Some(e) = self.opened(&shown).await else { return };
             self.stop_picking();
             let ix = self.now();
             let mut at = 0;
@@ -1064,7 +1185,6 @@ impl Store {
                 let kind = starts::usual_kind(&ix, &d.prefix).or_else(|| ix.spec.kinds.first().map(|k| k.name.clone()));
                 d.relationships.push(Link { kind: kind.unwrap_or_default(), ..Default::default() });
             });
-            let shown = Shown::Artifact(key.clone());
             self.turn_to_links(shown.clone());
             self.show(&key);
             let picking = Picking { shown, field: Field::Relationship(at) };
@@ -1117,8 +1237,8 @@ impl Store {
     /// Starts an artifact in the section that is open, or of the type and the
     /// domain at hand.
     pub fn start_blank(self) {
-        if let Shown::Section(section) = self.shown.get_untracked() {
-            return self.start_in(&section);
+        if let Some(section) = self.shown.get_untracked().section() {
+            return self.start_in(section);
         }
         let ix = self.now();
         let here =
@@ -1139,8 +1259,12 @@ impl Store {
         self.stop_picking();
         self.drafts.update(|d| d.retain(|e| !e.is(shown)));
         self.keep_drafts();
-        if matches!(shown, Shown::New(_)) && self.shown.with_untracked(|s| s == shown) {
-            self.replace(Route { scope: self.scope.get_untracked(), show: Shown::Nothing });
+        if self.shown.with_untracked(|s| s == shown) {
+            match shown {
+                Shown::New(_) => self.replace_shown(Shown::Nothing),
+                Shown::Passage(section, _) => self.replace_shown(Shown::Section(section.clone())),
+                _ => {}
+            }
         }
     }
 
@@ -1171,7 +1295,7 @@ impl Store {
             return;
         }
         let same = !e.changed_now() && !untrack(|| self.takes_version(e));
-        if same && matches!(e.shown.get_untracked(), Shown::Artifact(_)) {
+        if same && !matches!(e.shown.get_untracked(), Shown::New(_)) {
             return self.notify("Nothing is changed yet.");
         }
         self.saving.set(true);
@@ -1185,11 +1309,20 @@ impl Store {
                     // edit.
                     let more = e.draft.with_untracked(|d| *d != save.draft).then(|| e.draft.get_untracked());
                     self.drafts.update(|d| d.retain(|e| !e.is(&shown)));
-                    let key = saved.key.clone();
+                    let to = match (&saved.key, &saved.section, &shown) {
+                        (Some(key), ..) => Some(Shown::Artifact(key.clone())),
+                        (None, Some(name), Shown::Passage(_, at)) => Some(Shown::Passage(name.clone(), *at)),
+                        _ => None,
+                    };
                     self.took(saved);
-                    if let (Some(draft), Some(key)) = (more, key) {
-                        // It has its place now.
-                        self.edit_with(&key, move |d| *d = Draft { key: d.key.clone(), place: None, ..draft });
+                    if let (Some(draft), Some(to)) = (more, to) {
+                        self.edit_at(to, move |d| {
+                            // It has its place now, and a passage the title
+                            // that its section has.
+                            let titled = d.within.as_ref().is_some_and(|w| w.passage.is_some());
+                            let title = if titled { d.title.clone() } else { draft.title.clone() };
+                            *d = Draft { key: d.key.clone(), within: d.within.clone(), place: None, title, ..draft }
+                        });
                     }
                     self.keep_drafts();
                 }
@@ -1272,11 +1405,17 @@ impl Store {
 
     /// Takes what the files say after a save, and shows what it was about.
     fn took(self, saved: Saved) {
+        self.follow_titles(&saved.renamed);
         self.take(saved.spec);
         self.say(saved.message, false, saved.undoable);
-        match saved.key {
-            Some(key) => self.show(&key),
-            None => {
+        match (saved.key, saved.section) {
+            (Some(key), _) => self.show(&key),
+            (None, Some(name)) => {
+                let edited = self.shown.with_untracked(|s| matches!(s, Shown::Passage(n, _) if *n == name));
+                let to = Shown::Section(name);
+                if edited { self.replace_shown(to) } else { self.set_shown(to) }
+            }
+            (None, None) => {
                 let gone = self.shown.with_untracked(|s| s.artifact().is_some_and(|k| self.now().find(k).is_none()));
                 let mut route = self.route.get_untracked();
                 if gone {
@@ -1292,6 +1431,42 @@ impl Store {
                 }
                 self.replace(route);
             }
+        }
+    }
+
+    /// Names the sections anew that took another name with their titles,
+    /// wherever the page names one.
+    fn follow_titles(self, renamed: &[(String, String)]) {
+        if renamed.is_empty() {
+            return;
+        }
+        let mut pins = self.pins.get_untracked();
+        if pins.follow(|p| Place::of(&p.shown().retitled(renamed)?)) {
+            self.pins.set(pins);
+            self.keep_pins();
+        }
+        let now = |name: &str| renamed.iter().find(|(from, _)| from == name).map(|(_, to)| to.clone());
+        let follow = |d: &mut Draft| {
+            if let Some(w) = &mut d.within
+                && let Some(to) = now(&w.section)
+            {
+                w.section = to;
+            }
+            if let Some(reqman_api::Place::In(section)) = &mut d.place
+                && let Some(to) = now(section)
+            {
+                *section = to;
+            }
+        };
+        for e in self.drafts.get_untracked() {
+            if let Some(to) = e.shown.with_untracked(|s| s.retitled(renamed)) {
+                e.shown.set(to);
+            }
+            e.was.update(|w| follow(&mut w.draft));
+            e.draft.update(follow);
+        }
+        if let Some(show) = self.shown.with_untracked(|s| s.retitled(renamed)) {
+            self.replace_shown(show);
         }
     }
 
@@ -1358,10 +1533,11 @@ impl Store {
         let kept: Vec<Kept> = text.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         let mut opened = 0;
         for k in kept {
-            let shown = match k.key {
-                Some(key) if self.now().find(&key).is_some() => Shown::Artifact(key),
+            let shown = match (k.key, &k.draft.within) {
+                (_, Some(w)) => Shown::Passage(w.section.clone(), w.passage),
+                (Some(key), None) if self.now().find(&key).is_some() => Shown::Artifact(key),
                 // Its artifact is gone: it can only become a new one.
-                Some(_) | None => Shown::New(self.number()),
+                (_, None) => Shown::New(self.number()),
             };
             let mut draft = k.draft;
             if matches!(shown, Shown::New(_)) {
@@ -1381,7 +1557,7 @@ impl Store {
         if let s @ Shown::New(_) = self.shown.get_untracked()
             && untrack(|| self.editing(&s)).is_none()
         {
-            self.replace(Route { scope: self.scope.get_untracked(), show: Shown::Nothing });
+            self.replace_shown(Shown::Nothing);
         }
     }
 

@@ -1,0 +1,23 @@
+\begin{figure}[H]
+  \centering
+  \begin{adjustbox}{max width=\linewidth}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{notebook}{0, 0}{struct}{notes}{Notebook}
+      \+ title: String \\
+      \- path: PathBuf \\
+      \umlops
+      \+ add(text): Note \\
+    \end{umlclass}
+    \begin{umlclass}[xshift=28mm]{note}{notebook.north east}{struct}{notes}{Note}
+      \+ text: String \\
+      \- changed: bool \\
+      \umlops
+      \+ save() \\
+    \end{umlclass}
+    \umlhas{notebook}{right=7mm}{note}{notes *}
+    \umluses{notebook}{right=16mm}{note}{save()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: a notebook and its notes.}
+  \label{fig:@LABEL@-classes}
+\end{figure}

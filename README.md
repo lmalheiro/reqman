@@ -46,6 +46,8 @@ specification of the tool that is to succeed it.
 | `docs/tools/sysml-requirement-diagram-reference.md` | A summary of the SysML requirement diagrams on which the model draws. |
 | `docs/latexmkrc` | Build rules, which run the post-processor after each `pdflatex` pass until the output is stable. |
 | `docs/requirements-manager-tool*.tex` | The specification of reqman: the main file and one file per chapter. |
+| `docs/template/` | The specification that reqman starts in an empty folder, with its sample. |
+| `docs/help/` | The pages of the help that the editor shows. |
 | `docs/hlr-audit-2026-12-01.md` | An audit of the first draft's high-level requirements, since applied. |
 | `docs/bootstrap-audit-2026-12-04.md` | An audit of the bootstrap release's artifacts below its high-level requirements, since applied. |
 | `docs/bootstrap-implementation-2026-12-06.md` | An evaluation of the initial implementation against the bootstrap release. |
@@ -127,6 +129,11 @@ are counted from.*
   artifact names the section and the place in it, and asks for them where
   nothing suggests one. A moved artifact keeps its version, and Undo puts it
   back.
+- **Sections.** “Edit” beside a passage of a chapter or a section changes its
+  text, with the same preview and the same checks, and “Edit title” its title.
+  A passage is what stands between two artifacts, or before the first.
+  Chapters and sections themselves are added, moved and removed in the `.tex`
+  files, and the editor notices when they change.
 - **Renaming.** The type and the SUBID are fields of the form too. A new name
   keeps the version, and every reference follows it. The artifact keeps its
   earlier key in a comment right under its header, such as
@@ -142,6 +149,10 @@ are counted from.*
   picture leads to the line that writes it. A reference to a figure or a
   table shows the opening words of its caption, since only the PDF numbers
   them, and a click on it leads there.
+- **Inserting a diagram.** The menu “Diagram”, in the bar of the text, writes the
+  LaTeX of a local diagram, of the diagram of a domain, or of a small class,
+  package or sequence diagram to change into yours. Each has a key: Alt Shift
+  with L, D, C, P or S.
 - **Formulas** are set as mathematics, as in the PDF: write
   `$1.7 \times 10^{38}$` for 1.7 × 10³⁸. A power takes one character or a
   group in braces, so `$10^38$` is 10³8, as LaTeX sets it, and the editor
@@ -167,14 +178,17 @@ are counted from.*
   left says when it was built, and whether the files are newer. The editor
   does not build it: `latexmk` does, run by you or by the LaTeX
   extension of your code editor, and the page notices a new one by itself.
+- **The help** is in the menu “Help”, and F1 opens it: how to use the editor,
+  the types and the relationships, and the LaTeX of artifacts, texts and
+  diagrams, with examples beside what they give. What you were editing stays as
+  it was.
 
-The text between the artifacts can be read in the editor, but is edited in
-the `.tex` files, and so are the chapters and sections themselves; the editor
-notices when they change. It does not regenerate `spec/`.
+The editor does not regenerate `spec/`.
 
 To draw diagrams, the editor runs `pdflatex`, with the packages that the
-document loads, and `pdftocairo` (in `poppler-utils`). The domain overview
-also takes Graphviz and `python3` with `jinja2`, as it does in the PDF. Where
+document loads, and `pdftocairo` (in `poppler-utils`). The overview of the
+domains, the diagram of a domain and a local diagram also take Graphviz and
+`python3` with `jinja2`, as they do in the PDF. Where
 one of them is missing, the editor shows a diagram's code and says what is
 missing; everything else works. LaTeX runs so that a document cannot start
 other programs through it, nor open files outside the project and the TeX
@@ -217,14 +231,18 @@ install:
   `target/debian/reqman_VERSION_ARCH.deb`, with `reqman-desktop`, `reqman`,
   `reqman-editor` and a menu entry. Git, TeX Live, Poppler, Python with
   Jinja2 and Graphviz come from the system's archive as its dependencies:
-  `sudo apt install ./reqman_0.2.0_amd64.deb`.
+  `sudo apt install ./reqman_0.2.0_amd64.deb`. `latexmk`, which builds the PDF
+  of a specification, comes with it as a recommendation.
 - **Windows 11**: an installer for the user alone, which carries Git, TeX
-  Live, Poppler, Python and Graphviz beside reqman's programs. The workflow
-  installs it on Windows Server 2025; it has not run on Windows 11 yet.
+  Live, Poppler, Python and Graphviz beside reqman's programs. It carries what
+  the editor draws diagrams with, but not `latexmk`: to build the PDF there,
+  install TeX Live. The workflow installs it on Windows Server 2025; it has not
+  run on Windows 11 yet.
 
 The workflow [`release.yml`](.github/workflows/release.yml) builds the three
 when it is run by hand, or for a tag that starts with `v`, and installs each
-on a system with nothing else installed. Every download that goes into the
+on a system with nothing else installed, where it starts a specification and
+builds it. Every download that goes into the
 installer is checked first: against a SHA-256 written in
 [`fetch.ps1`](packaging/windows/fetch.ps1), or, for TeX Live, against TeX
 Live's signature.
@@ -270,9 +288,18 @@ cargo run --release -p reqman-editor -- new /path/to/project
 
 reqman writes the specification under the folder's `docs`: a main file named
 after the folder, which declares the nine types of this specification, a file
-for each of its six chapters, copies of `reqman.sty` and `reqman-uml.sty`, and
-what Git leaves out. LaTeX builds it with those files alone (`latexmk -pdf
-NAME` in `docs`). Where the folder lies in no Git repository, reqman makes
+for each of its seven chapters, copies of the toolchain, and what Git leaves
+out. LaTeX and Python build it with those files alone (`latexmk -pdf NAME` in
+`docs`).
+
+The chapters hold a small sample, about a program that keeps notes: an artifact
+of each type but code, with its relationships and its obligations; a local
+diagram and the diagram of a domain; a class and a sequence diagram in the
+designs; and a chapter *As Built*. The first chapter explains the refinement
+model and the conventions of EARS, and is worth keeping. The rest shows what
+goes where, and makes room for yours: the help says how to remove it.
+
+Where the folder lies in no Git repository, reqman makes
 one, whose first commit holds those files: in your name if Git knows it, or
 else in reqman's. In a repository of yours, it writes the files and commits
 nothing. It overwrites no file: where one of them exists, it starts nothing.

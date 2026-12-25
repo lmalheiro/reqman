@@ -357,6 +357,19 @@ pub enum Entry {
     Pdf,
 }
 
+impl Entry {
+    /// What the menu says for it, or over those opened last.
+    pub fn words(self) -> &'static str {
+        match self {
+            Entry::Start => "New specification…",
+            Entry::Open => "Open specification…",
+            Entry::Recent(_) => "Opened lately",
+            Entry::Close => "Close",
+            Entry::Pdf => "Download the PDF",
+        }
+    }
+}
+
 /// A text in pieces, each with whether it is something that a search for
 /// `query` looks for: the whole of it, or else each of its words.
 pub fn marked(text: &str, query: &str) -> Vec<(String, bool)> {

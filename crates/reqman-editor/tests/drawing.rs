@@ -306,3 +306,44 @@ fn a_domain_comes_from_the_toolchain_without_its_figure() {
     let said = picture(drawings.draw(&s.drawn_in(None, none), none));
     assert!(said.width < drawn.width && said.height < drawn.height, "{} by {}", said.width, said.height);
 }
+
+// IMP-TEST.LOCALDRAWN-01: satisfy TC-EDIT.INSERT-01 partial: the local diagram of step 2, starred and not, also where the specification holds the package of an earlier release
+#[test]
+fn a_local_diagram_shows_its_artifacts_or_what_lies_around_them() {
+    if document(PLAIN).is_none() {
+        return;
+    }
+    let now = include_str!("../../../docs/tools/reqman.sty");
+    // Until 0.2.0, the macro set figures alone.
+    let from = now.find("  \\ifreqmanfloats\n    \\reqman@partsfigure{max width=#2}").unwrap();
+    let to = from + now[from..].find("  \\fi\n").unwrap() + "  \\fi\n".len();
+    let earlier = format!("{}  \\reqman@partsfigure{{max width=#2}}{{#3}}{{#5}}%\n{}", &now[..from], &now[to..]);
+    let earlier = earlier.replace("\\reqman@partsalone", "\\reqman@another");
+    for package in [now, &earlier] {
+        let f = Fixture::new();
+        f.write("tools/reqman.sty", package);
+        let s = f.open();
+        let drawings = Drawings::new();
+        let draw = |key: Option<&str>, source: &str| match drawings.draw(&s.drawn_in(key, source), source) {
+            Drawing::Unable(why) if why.ends_with("which is not on this machine.") => {
+                eprintln!("Not checked: {why}");
+                None
+            }
+            drawing => Some(picture(drawing)),
+        };
+        // The design with the need above it and the test case below it.
+        let Some(around) = draw(Some("DES-STORE.FILE"), "\\localreqdiagram*{des}{\\reqid}{\\reqdesc}") else { return };
+        let Some(alone) = draw(None, "\\localreqdiagram{des}{DES-STORE.FILE-01}{Alone}") else { return };
+        assert!(around.height > 2.0 * alone.height, "{} and {}", around.height, alone.height);
+        // Two of them side by side in a figure, which goes with its caption.
+        let both = "\\begin{figure}\\localreqdiagram{both}{DES-STORE.FILE-01; NEED-FIND.WORD-01}{}\\end{figure}";
+        let Some(both) = draw(None, both) else { return };
+        assert!(both.width > alone.width, "{} and {}", both.width, alone.width);
+        // What names no artifact is said so.
+        let none = "\\localreqdiagram{none}{DES-STORE.GONE-01}{}";
+        match drawings.draw(&s.drawn_in(None, none), none) {
+            Drawing::Unable(why) => assert!(why.contains("none") && why.contains("no artifact"), "{why}"),
+            other => panic!("{other:?}"),
+        }
+    }
+}

@@ -24,7 +24,7 @@ These test cases verify that an author writes an artifact without markup outside
 
 [TC-EDIT.BODY-01](../artifacts/TC/EDIT.BODY.md)
 
-[TC-EDIT.INPLACE-02](../artifacts/TC/EDIT.INPLACE.md)
+[TC-EDIT.INPLACE-03](../artifacts/TC/EDIT.INPLACE.md)
 
 [TC-EDIT.PREVIEW-01](../artifacts/TC/EDIT.PREVIEW.md)
 

@@ -6,6 +6,7 @@
 use super::choices::{Legend, Scopes};
 use super::draw::{Artist, Look, Paint, Paths, Pose, Relating, handle, has_more, more_button};
 use super::drawing::Viewer;
+use super::help::HelpPane;
 use super::icons::Icon;
 use super::overlay::{About, Listing, PickBanner, Tip, TipBox, summary};
 use super::store::{Menu, Part, Shape, Store, store};
@@ -1038,6 +1039,7 @@ pub fn Graph() -> impl IntoView {
                 >
                     <Listing />
                 </Show>
+                <HelpPane />
                 <Viewer />
                 {move || store.picking.get().map(|p| view! { <PickBanner picking=p /> })}
                 {move || {

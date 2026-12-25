@@ -105,6 +105,35 @@ pub fn arg(text: &str, i: usize) -> Option<(&str, usize)> {
     Some((&text[i + 1..close], close + 1))
 }
 
+/// The packages that a preamble loads with `\usepackage` or
+/// `\RequirePackage`, by their names alone: `tools/reqman` is `reqman`. What
+/// stands after `\begin{document}` loads none.
+pub fn packages(text: &str) -> Vec<String> {
+    let masked = crate::source::mask_comments(text);
+    let end = masked.find("\\begin{document}").unwrap_or(masked.len());
+    let masked = &masked[..end];
+    let mut out: Vec<String> = Vec::new();
+    for command in ["\\usepackage", "\\RequirePackage"] {
+        for (at, _) in masked.match_indices(command) {
+            let mut i = at + command.len();
+            if masked[i..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+                continue;
+            }
+            while let Some((_, e)) = opt_arg(masked, i) {
+                i = e;
+            }
+            let Some((names, _)) = arg(masked, i) else { continue };
+            for name in names.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+                let name = name.rsplit('/').next().unwrap_or(name).to_string();
+                if !out.contains(&name) {
+                    out.push(name);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// An optional argument `[...]` at `i`, after spaces, with nested brackets.
 pub fn opt_arg(text: &str, i: usize) -> Option<(&str, usize)> {
     let j = skip_space(text, i);
@@ -221,6 +250,14 @@ pub fn split_top(text: &str, sep: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packages_are_named_without_their_directory() {
+        let preamble = "\\usepackage[T1]{fontenc}\n% \\usepackage{old}\n\\usepackage{tools/reqman, reqman-uml}\n\
+                        \\IfFileExists{lmodern.sty}{\\usepackage{lmodern}}{}\n\\RequirePackage{xcolor}\\usepackagex{no}\n\
+                        \\begin{document}\\usepackage{late}";
+        assert_eq!(packages(preamble), ["fontenc", "reqman", "reqman-uml", "lmodern", "xcolor"]);
+    }
 
     #[test]
     fn comments_keep_lines() {

@@ -1,0 +1,65 @@
+# Builds the specification: run `latexmk` in this directory, and `latexmk -c` to
+# take away all but the document.
+#
+# Each pass of LaTeX writes the artifacts and their relationships into build/.
+# reqman-report.py then lays out from them the tables and the diagrams that the
+# next pass takes in, and latexmk goes on until nothing changes. That program
+# takes Python with Jinja2, and Graphviz. Where one of them is missing, the build
+# goes on without what it would lay out, and says so.
+#
+# It is Perl alone, so that it does the same on Linux and on Windows.
+
+use Digest::MD5;
+
+my $written = 'build';    # as \reqmanoutdir has it in the main file
+
+@default_files = ('NAME.tex');
+$pdf_mode = 1;
+$max_repeat = 6;
+$pdflatex = 'internal pass_and_report %B %O %S';
+
+# Python reads and writes the files in UTF-8 on Windows too.
+$ENV{PYTHONUTF8} = 1;
+
+# One pass of LaTeX, and the report on what it wrote.
+sub pass_and_report {
+    my ($name, @arguments) = @_;
+    my $artifacts = "$written/$name-artifacts.csv";
+    my $before = read_back($name);
+    # An old one would hide that this pass wrote none.
+    unlink $artifacts;
+    my $failed = system('pdflatex', '-interaction=nonstopmode', '-file-line-error', '-synctex=1', @arguments);
+    report($name) if -e $artifacts;
+    # An error fails the build where another pass would meet it again: this
+    # one left all that LaTeX reads back as it was.
+    return $failed && read_back($name) eq $before ? $failed : 0;
+}
+
+# Lays out the tables and the diagrams for the next pass.
+sub report {
+    my ($name) = @_;
+    my $nowhere = $^O eq 'MSWin32' ? 'NUL' : '/dev/null';
+    for my $python ($^O eq 'MSWin32' ? ('python', 'py') : ('python3', 'python')) {
+        next if system("$python -c \"import jinja2\" >$nowhere 2>&1");
+        return if system($python, 'reqman-report.py', $name, $written) == 0;
+        print "reqman-report.py failed: the document keeps the tables and the diagrams that it had.\n";
+        return;
+    }
+    print "No Python with Jinja2 here: the document goes without the tables and the diagrams of reqman-report.py.\n";
+}
+
+# What LaTeX reads back from an earlier pass, and from the report on it.
+sub read_back {
+    my ($name) = @_;
+    my $digest = Digest::MD5->new;
+    for my $file ((map { "$name.$_" } qw(aux toc lof lot out)), glob("$written/$name-*.tex $written/$name-*.tikz")) {
+        open(my $f, '<:raw', $file) or next;
+        $digest->add($file)->addfile($f);
+        close $f;
+    }
+    return $digest->hexdigest;
+}
+
+# What `latexmk -c` takes away, and what `latexmk -C` takes away besides.
+$clean_ext = "synctex.gz $written/%R-*";
+$clean_full_ext = '%R-requirements.json %R-types.json %R-pending-coverage.json';

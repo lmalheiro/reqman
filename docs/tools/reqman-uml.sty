@@ -12,11 +12,12 @@
 %     \umlhas{from}{right=8mm}{to}{field 0..1}
 %   \end{tikzpicture}
 %
-% The kind of a class is struct, enum, trait or module (the functions that
-% belong to no type). Its place is the one of its upper left corner, such as
-% `0, 0' or `above.south west', and the options move it: yshift=-6mm. Each
-% member ends with \\, and starts with \+ if it is public, \~ if its package
-% sees it, or \- if it is private. The variants of an enum have no such sign.
+% The kind of a class is class, interface or enum, or in Rust struct, enum,
+% trait or module (the functions that belong to no type). Its place is the one
+% of its upper left corner, such as `0, 0' or `above.south west', and the
+% options move it: yshift=-6mm. Each member ends with \\, and starts with \+ if
+% it is public, \~ if its package sees it, or \- if it is private. The variants
+% of an enum have no such sign.
 % \umlops draws the line between the attributes and the operations.
 %
 % To make a picture fit, put it into the environment adjustbox, and not into
@@ -34,7 +35,7 @@
 %   \umlhas    a field whose type is the other class: `field', `field 0..1'
 %              for one that may be missing, or `field *' for many
 %   \umluses   a dependency
-%   \umlis     the implementation of a trait
+%   \umlis     the implementation of an interface or a trait
 %   \umlgoes   a transition from one state to another
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{reqman-uml}[2026/12/20 UML diagrams of a program, in TikZ]
@@ -49,8 +50,10 @@
     >={Straight Barb[length=1.5mm, width=1.7mm]}},
   uml box/.style={draw=black!75, inner sep=0pt, outer sep=0pt, anchor=north west},
   % The word above the name tells the kinds apart; the colour only helps.
+  uml class/.style={fill=blue!6},
   uml struct/.style={fill=blue!6},
   uml enum/.style={fill=yellow!16},
+  uml interface/.style={fill=green!9},
   uml trait/.style={fill=green!9},
   uml module/.style={fill=black!4},
   uml package/.style={uml box, fill=blue!6, inner sep=4pt, align=center},

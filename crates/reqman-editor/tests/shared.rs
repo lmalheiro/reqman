@@ -193,8 +193,12 @@ fn name_and_password_let_somebody_in() {
 fn each_does_what_their_role_allows() {
     let s = Shared::new();
     let (reader, author) = (s.with("john", Role::Reader), s.with("maria", Role::Author));
-    let draw = |source: &str| serde_json::to_string(&api::Draw { source: source.into(), key: None }).unwrap();
-    let (held, own) = (draw(HELD), draw("\\begin{picture}(9,9)\\end{picture}"));
+    let draw = |source: &str, help: bool| {
+        serde_json::to_string(&api::Draw { source: source.into(), help, ..Default::default() }).unwrap()
+    };
+    let own = "\\begin{picture}(9,9)\\end{picture}";
+    let (held, own, example, no_example) =
+        (draw(HELD, false), draw(own, false), draw("\\reqoverviewdiagram", true), draw(own, true));
     let sections = author.spec().sections;
     let section = format!("GET /api/section/{}", sections.iter().find(|s| s.title == "Empty").unwrap().name);
     s.f.write("doc/main.pdf", "%PDF-1.7\n%%EOF\n");
@@ -207,6 +211,8 @@ fn each_does_what_their_role_allows() {
         ("GET /api/pdf", "", true),
         ("POST /api/drawing", held.as_str(), true),
         ("POST /api/drawing", own.as_str(), false),
+        ("GET /api/help/diagrams", "", true),
+        ("POST /api/drawing", example.as_str(), true),
         ("POST /api/check", "{}", false),
         ("POST /api/save", "{}", false),
         ("POST /api/delete", "{}", false),
@@ -223,6 +229,19 @@ fn each_does_what_their_role_allows() {
         assert_ne!(author.ask(what, body).0, 403, "{what}");
     }
     assert!(!reader.spec().user.unwrap().writes);
+
+    // The help is the same for both, and draws its own examples alone.
+    assert_eq!(reader.spec().help, author.spec().help);
+    let pages = reader.spec().help.pages;
+    for page in &pages {
+        let what = format!("GET /api/help/{}", page.name);
+        let read: api::HelpPage = read(&reader.ask(&what, "").1);
+        assert_eq!((read.title.as_str(), read.html.is_empty()), (page.title.as_str(), false));
+        assert_eq!(author.ask(&what, "").1, reader.ask(&what, "").1);
+    }
+    assert_eq!(pages.len(), 6);
+    assert_eq!(reader.ask("GET /api/help/nothing", "").0, 404);
+    assert_eq!(author.ask("POST /api/drawing", &no_example).0, 404);
 
     // What the list says counts from the next request on, and the page, which
     // asks every other second, learns it.

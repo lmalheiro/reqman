@@ -5,6 +5,7 @@ use super::choices::KindLine;
 use super::icons::{Icon, MarkIcon, Swatch};
 use super::store::{Menu, Picking, Shape, store};
 use super::{artifact_chip, count, message_in_list};
+use crate::keys::choice;
 use crate::marks::Mark;
 use crate::route::Scope;
 use crate::starts;
@@ -408,22 +409,16 @@ pub fn CardMenu(menu: Menu) -> impl IntoView {
     view! {
         <div node_ref=node class="sheet card-menu" role="menu" aria-label=a.id.clone() style=style on:keydown=step>
             <h4>{a.id.clone()}</h4>
-            {writes.then(|| item("edit", "Edit".into(), "E", Box::new(move || store.edit(&edit))))}
-            {item("target", "Centre the graph on it".into(), "F", Box::new(move || store.focus(&focus)))}
+            {writes.then(|| item("edit", choice::EDIT.into(), "E", Box::new(move || store.edit(&edit))))}
+            {item("target", choice::CENTRE.into(), "F", Box::new(move || store.focus(&focus)))}
             {neighbours}
-            {writes.then(|| item("link", "Relate it to…".into(), "", Box::new(move || store.relate_to(&relate))))}
-            {writes
-                .then(|| item(
-                    "move",
-                    "Move it in the document…".into(),
-                    "M",
-                    Box::new(move || store.ask_place(&place)),
-                ))}
-            {item("copy", "Copy its identifier".into(), "", Box::new(move || store.copy(&copied)))}
+            {writes.then(|| item("link", choice::RELATE.into(), "", Box::new(move || store.relate_to(&relate))))}
+            {writes.then(|| item("move", choice::MOVE.into(), "M", Box::new(move || store.ask_place(&place))))}
+            {item("copy", choice::COPY.into(), "", Box::new(move || store.copy(&copied)))}
             {writes
                 .then(|| {
                     view! {
-                        <h4>"Add an artifact"</h4>
+                        <h4>{choice::ADD}</h4>
                         {adding}
                     }
                 })}
