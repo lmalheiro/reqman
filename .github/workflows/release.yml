@@ -89,6 +89,11 @@ jobs:
           done
           reqman --version
           reqman-desktop --help
+      # For packaging/pictures.py; Git came with the package.
+      - uses: actions/checkout@v4
+        with:
+          path: checkout
+          sparse-checkout: packaging
       # IMP-PACKAGE.NEWSPECTEST-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on a bare Debian 13 and Ubuntu 24.04 with the LaTeX that the package brings, where Git knows nobody
       # IMP-PACKAGE.SAMPLETEST-01: satisfy TC-EDIT.SAMPLE-01 partial: step 4, on a bare Debian 13 and Ubuntu 24.04 with what the package brings
       - name: Start a specification, and build it
@@ -102,6 +107,7 @@ jobs:
           done
           cat /tmp/started.log
           grep -q 'It runs until' /tmp/started.log
+          python3 checkout/packaging/pictures.py "$(sed -n 's/^The editor is at //p' /tmp/started.log)"
           kill "$editor"
           test "$(git -C /tmp/started log --format=%s)" = 'Start the specification started'
           cd /tmp/started/docs
@@ -233,6 +239,9 @@ jobs:
           }
           Get-Content $log, "$log.err"
           if ($editor.HasExited) { throw "reqman-editor new ended with $($editor.ExitCode)" }
+          $address = (Select-String -Path $log -Pattern '^The editor is at (\S+)').Matches[0].Groups[1].Value
+          & (Join-Path $dir 'python\python.exe') packaging\pictures.py $address
+          if ($LASTEXITCODE -ne 0) { throw "a picture is missing: pictures.py ended with $LASTEXITCODE" }
           Stop-Process -Id $editor.Id
           if (Select-String -Quiet -SimpleMatch -Pattern '\\?\' -Path $log) { throw 'reqman-editor named a path in the form \\?\...' }
           if (Select-String -Quiet -Pattern '[A-Za-z]:\\\S*/' -Path $log) { throw 'reqman-editor named a path that mixes \ and /' }

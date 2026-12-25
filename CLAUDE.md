@@ -378,8 +378,11 @@ script at once. `reqman.nsi` builds the installer, for the user alone;
 its uninstaller removes only what it installed. `release.yml` runs all of them, by hand or for a
 tag `v*`, and installs the packages: the `.deb` in bare Debian and Ubuntu containers, the
 installer on GitHub's Windows Server 2025, where it runs each carried program with only Windows on
-the `PATH`. Nothing has run on Windows 11 yet. Building the `.deb` here, give it a
-`CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in release.
+the `PATH`. On each, `packaging/pictures.py` asks the installed editor for every picture of a new
+specification and of the help, as the page does: try a change to the drawings with it, on a running
+editor's address. Nothing has run on Windows 11 yet. Building the `.deb` here, give it a
+`CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in release. Windows builds from files that
+Git ends with `\r\n` there, so a text that a program takes in with `include_str!` may hold them.
 
 ## Build pipeline (spans reqman.sty, latexmkrc and reqman-report.py)
 

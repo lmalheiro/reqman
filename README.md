@@ -52,7 +52,7 @@ specification of the tool that is to succeed it.
 | `docs/bootstrap-audit-2026-12-04.md` | An audit of the bootstrap release's artifacts below its high-level requirements, since applied. |
 | `docs/bootstrap-implementation-2026-12-06.md` | An evaluation of the initial implementation against the bootstrap release. |
 | `crates/` | The Rust workspace of reqman: `reqman-core` (the model and its rules, without input or output), `reqman-import`, `reqman-git`, `reqman-code`, `reqman-publish`, `reqman-ops`, `reqman-mcp` and `reqman-cli` (the `reqman` program). The editor is `reqman-editor` (the program and its local server), `reqman-ui` (its page, in WebAssembly), `reqman-layout` (the layout of the graph) and `reqman-api` (what the page and the server exchange). `reqman-desktop` is the desktop client, the editor in a window of its own. |
-| `packaging/` | The packages: `debian/build.sh` for Debian and Ubuntu, `windows/` for the installer of Windows, and `linux/reqman.desktop`, the menu entry. |
+| `packaging/` | The packages: `debian/build.sh` for Debian and Ubuntu, `windows/` for the installer of Windows, and `linux/reqman.desktop`, the menu entry. `pictures.py` asks an installed editor for each of its pictures. |
 | `spec/` | This specification converted to Markdown by `reqman import`, for the commands of `reqman`, which do not read LaTeX yet. |
 | `.github/workflows/reqman.yml` | Continuous integration: the tests, the core built for WebAssembly, and `reqman check`. |
 | `.github/workflows/release.yml` | The packages for Debian 13, Ubuntu 24.04 and Windows 11, built by hand or for a tag. |
@@ -241,11 +241,11 @@ install:
 
 The workflow [`release.yml`](.github/workflows/release.yml) builds the three
 when it is run by hand, or for a tag that starts with `v`, and installs each
-on a system with nothing else installed, where it starts a specification and
-builds it. Every download that goes into the
-installer is checked first: against a SHA-256 written in
-[`fetch.ps1`](packaging/windows/fetch.ps1), or, for TeX Live, against TeX
-Live's signature.
+on a system with nothing else installed. There it starts a specification, has
+the editor draw every diagram of it and of the help, and builds it. Every
+download that goes into the installer is checked first: against a SHA-256
+written in [`fetch.ps1`](packaging/windows/fetch.ps1), or, for TeX Live, against
+TeX Live's signature.
 
 The checks of the model's rules need nothing more. The checks that need
 judgement, such as whether a requirement keeps to EARS in its sense as well as
