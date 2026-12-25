@@ -4,7 +4,7 @@ status: draft
 title: Offer of a new specification
 relationships:
   deriveReqt:
-  - HLR-EDIT.NEWSPEC-01
+  - HLR-EDIT.NEWSPEC-02
 coverage:
   satisfy:
   - ADR

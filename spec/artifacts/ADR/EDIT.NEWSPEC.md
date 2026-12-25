@@ -25,7 +25,7 @@ coverage:
 - Where the directory lies in no repository, reqman makes one there, and commits the files that it wrote, in the name that Git knows for the user, or else in its own ([FRE-EDIT.NEWREPO-01](../FRE/EDIT.NEWREPO.md)). In a repository that exists already, it commits nothing.
 - Where a file to write exists, reqman writes none ([FRE-EDIT.NEWCLASH-01](../FRE/EDIT.NEWCLASH.md)).
 
-**Context:** [HLR-EDIT.NEWSPEC-01](../HLR/EDIT.NEWSPEC.md). The LaTeX sources are the master ([ADR-INTEROP.FORMAT-03](INTEROP.FORMAT.md)), and editing takes a Git repository for granted ([REQ-ARCH.GITREPO-01](../REQ/ARCH.GITREPO.md)). The stakeholder's specifications keep their main file in a directory `docs`, with a file per chapter.
+**Context:** [HLR-EDIT.NEWSPEC-02](../HLR/EDIT.NEWSPEC.md). The LaTeX sources are the master ([ADR-INTEROP.FORMAT-03](INTEROP.FORMAT.md)), and editing takes a Git repository for granted ([REQ-ARCH.GITREPO-01](../REQ/ARCH.GITREPO.md)). The stakeholder's specifications keep their main file in a directory `docs`, with a file per chapter.
 
 **Alternatives:**
 

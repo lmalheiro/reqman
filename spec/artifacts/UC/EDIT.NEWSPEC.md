@@ -4,7 +4,7 @@ status: draft
 title: Start a specification
 relationships:
   refine:
-  - HLR-EDIT.NEWSPEC-01
+  - HLR-EDIT.NEWSPEC-02
 coverage:
   verify:
   - TC

@@ -36,6 +36,8 @@ title: Authoring
 
 [FRE-EDIT.DIAGRAM-01](../artifacts/FRE/EDIT.DIAGRAM.md)
 
+[FRE-EDIT.INSERTDIAGRAM-01](../artifacts/FRE/EDIT.INSERTDIAGRAM.md)
+
 [FRE-EDIT.BESIDE-01](../artifacts/FRE/EDIT.BESIDE.md)
 
 [FRE-EDIT.DRAWSTOP-01](../artifacts/FRE/EDIT.DRAWSTOP.md)

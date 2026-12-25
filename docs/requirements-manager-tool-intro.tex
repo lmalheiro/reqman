@@ -336,6 +336,35 @@ earlier questions are recorded in
     as at the client's start, for another, and the client ends where the user
     chooses none. Switching asks nothing about unsaved edits, which stay with
     their specification.
+  \item Does the editing of narrative sections
+    (\reqref{HLR-EDIT.NARRATIVE-01}) take in the sections themselves, added,
+    removed or moved? For now it covers the title and the text of each
+    section that exists, its figures and tables included. The main file's
+    preamble and its declarations of types stay edited in the files.
+  \item Does every new specification start as the sample of
+    \reqref{HLR-EDIT.SAMPLE-01}, or may its author choose an empty one? For
+    now every new one starts as the sample, as the stakeholder asked for it
+    in the template, and its author removes what they do not keep. Left to
+    its design: whether the sample holds code, for its implementation and its
+    description as built to point at; and whether a new specification carries
+    the post-processor that lays out the diagram of a domain and a local one,
+    which a build with LaTeX alone leaves out. Until then, the use case, the
+    requirements and the design of a new specification describe it as empty
+    (\reqref{UC-EDIT.NEWSPEC-01}, \reqref{FRE-EDIT.NEWFILES-01}).
+  \item Do the shortcuts of \reqref{FRE-EDIT.INSERTDIAGRAM-01} insert what
+    they should? For now the local diagram is that of the artifact being
+    edited, the diagram of a domain that of its domain, and each insertion
+    goes in at the cursor, in a body, and in the text of a section once a
+    client edits that.
+  \item Is the help of \reqref{HLR-EDIT.HELP-01} what the stakeholder means?
+    For now it is written for authors, not for whoever works on reqman's code;
+    it comes with each release and describes that one, so that it reads
+    without a network; and every client shows it, a shared editor included.
+  \item Do the sections The Refinement Model and Conventions of a new
+    specification (\reqref{HLR-EDIT.SAMPLE-01}) say what this specification's
+    do? For now the first describes the nine types that the template declares
+    and the relationships between them, and the second the patterns of EARS
+    in which requirements are worded, as this document's own sections do.
 \end{enumerate}
 
 To apply the findings of an audit of the first draft, and to word the

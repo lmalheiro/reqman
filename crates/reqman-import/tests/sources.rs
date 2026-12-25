@@ -156,7 +156,14 @@ fn an_artifact_moves_and_leaves_the_rest_as_it_was() {
     // Each to the other end of the document, and next to where it stood.
     for (i, key) in keys.iter().enumerate().step_by(29) {
         let (file, found) = place(key);
-        for beside in [&keys[keys.len() - 1 - i], &keys[(i + 2) % keys.len()]] {
+        for j in [keys.len() - 1 - i, (i + 2) % keys.len()] {
+            // Beside itself, or after the one right before it, an artifact
+            // stands where it would go already, and nothing moves: that falls
+            // to the middle of a document of an even or odd length.
+            if j == i || j + 1 == i {
+                continue;
+            }
+            let beside = &keys[j];
             let (to, next) = place(beside);
             let mut moved = files.clone();
             if file == to {

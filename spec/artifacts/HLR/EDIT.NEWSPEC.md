@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: New specification started
 coverage:
@@ -14,6 +14,6 @@ coverage:
 
 reqman shall let a human user start a specification in a directory that holds none.
 
-The directory may be empty, or hold other files, such as the code of a project. The specification that reqman starts holds no artifact yet, and is ready for the first one.
+The directory may be empty, or hold other files, such as the code of a project. The specification that reqman starts holds the sample of [HLR-EDIT.SAMPLE-01](EDIT.SAMPLE.md), and is ready for its author's own artifacts.
 
 *Rationale:* the stakeholder's question of 24 December 2026, whether the stand-alone product deals with an empty project directory ([HLR-ARCH.STANDALONE-01](ARCH.STANDALONE.md)). Whoever installs reqman to write a new specification has none to open. Without this requirement, they would copy another project's files and empty them, or write the declarations of the types by hand.

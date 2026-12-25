@@ -4,7 +4,7 @@ status: draft
 title: No file overwritten
 relationships:
   deriveReqt:
-  - HLR-EDIT.NEWSPEC-01
+  - HLR-EDIT.NEWSPEC-02
 coverage:
   satisfy:
   - ADR

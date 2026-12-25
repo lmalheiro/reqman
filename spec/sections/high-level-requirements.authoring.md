@@ -20,6 +20,12 @@ title: Authoring
 
 [HLR-EDIT.UNDO-01](../artifacts/HLR/EDIT.UNDO.md)
 
-[HLR-EDIT.NEWSPEC-01](../artifacts/HLR/EDIT.NEWSPEC.md)
+[HLR-EDIT.NEWSPEC-02](../artifacts/HLR/EDIT.NEWSPEC.md)
 
 [HLR-EDIT.SWITCH-01](../artifacts/HLR/EDIT.SWITCH.md)
+
+[HLR-EDIT.NARRATIVE-01](../artifacts/HLR/EDIT.NARRATIVE.md)
+
+[HLR-EDIT.SAMPLE-01](../artifacts/HLR/EDIT.SAMPLE.md)
+
+[HLR-EDIT.HELP-01](../artifacts/HLR/EDIT.HELP.md)

@@ -465,7 +465,7 @@ repository.
 \textbf{Outcome:} the developer has a specification of their own in a
 repository, and neither copied nor wrote its frame by hand.
 
-\refine{HLR-EDIT.NEWSPEC-01}
+\refine{HLR-EDIT.NEWSPEC-02}
 \reqcover{verify}{TC}
 \end{requirement}
 
@@ -2434,6 +2434,40 @@ readable by agents (\reqref{FRE-AGENT.DIAGRAMS-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FRE-EDIT.INSERTDIAGRAM-01}[draft][functionalRequirement]{Diagrams inserted while editing}
+WHILE a human user edits the body of an artifact in a client, reqman shall
+let that user insert at the cursor, with a single action, the LaTeX of a
+diagram of each of these kinds: a local diagram of requirements, the diagram
+of a domain, a class diagram, a package diagram and a sequence diagram.
+
+A single action is a key, or a control of the form. What each insertion
+holds:
+\begin{itemize}
+  \item the local diagram: the artifacts around the artifact that the user
+    edits;
+  \item the diagram of a domain: the domain of the artifact that the user
+    edits, under a caption that names it;
+  \item the class diagram: two classes, each with a public and a private
+    field, and relationships between them;
+  \item the package diagram: two packages, and a relationship between them;
+  \item the sequence diagram: three objects, and interactions of several
+    kinds between them, an asynchronous call among them.
+\end{itemize}
+Each insertion draws as it is, with the packages that the specification
+loads, and the user then changes it while the preview shows it
+(\reqref{HLR-EDIT.PREVIEW-01}). Once a client edits the text of a section
+(\reqref{HLR-EDIT.NARRATIVE-01}), the same insertions are offered there.
+
+\emph{Rationale:} the stakeholder's request of 25 December 2026. A diagram's
+LaTeX takes the macros of several packages
+(\reqref{FRE-EDIT.DIAGRAM-01}). An author who writes one today copies
+another, or looks the macros up in the packages, before a line of it draws.
+
+\deriveReqt{HLR-EDIT.RICH-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{FRE-EDIT.BESIDE-01}[draft][functionalRequirement]{Diagram drawn beside its source}
 WHILE the cursor of a human user who edits a body is in the source of a
 diagram, reqman shall show beside the source the diagram that it draws.
@@ -2615,7 +2649,7 @@ around it holds a main file that declares types of artifact.
 \emph{Rationale:} a user who has no specification yet learns how to start one
 at the moment they look for one.
 
-\deriveReqt{HLR-EDIT.NEWSPEC-01}
+\deriveReqt{HLR-EDIT.NEWSPEC-02}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2631,7 +2665,7 @@ The specification declares its types of artifact, and holds no artifact yet.
 installed, such as on a colleague's machine or a server of continuous
 integration, as the predecessor's specifications are.
 
-\deriveReqt{HLR-EDIT.NEWSPEC-01}
+\deriveReqt{HLR-EDIT.NEWSPEC-02}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2646,7 +2680,7 @@ commit holds the specification's files.
 for reading alone. The first commit is the base from which reqman counts the
 changes.
 
-\deriveReqt{HLR-EDIT.NEWSPEC-01}
+\deriveReqt{HLR-EDIT.NEWSPEC-02}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2662,7 +2696,7 @@ repository.
 chapters of an earlier document. A user who starts a specification there must
 not lose them.
 
-\deriveReqt{HLR-EDIT.NEWSPEC-01}
+\deriveReqt{HLR-EDIT.NEWSPEC-02}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}
