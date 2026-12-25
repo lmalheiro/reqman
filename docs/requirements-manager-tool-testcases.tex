@@ -4837,15 +4837,16 @@ a copy of a clone of this specification's repository.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-ARCH.PROGRAMS-01}[draft][verify]{Programs from the installation}
-\textbf{Method:} automated tests of reqman's crates.
+\begin{requirement}{TC-ARCH.PROGRAMS-02}[draft][verify]{Programs from the installation}
+\textbf{Method:} automated tests of reqman's crates; client, on Windows 11,
+for the last step.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item Lay out an installation with a program in one of its directories,
     and a program of the same name in another directory of the
     \texttt{PATH}. Expect the installation's program found
-    (\reqref{FDS-ARCH.PROGRAMS-01}).
+    (\reqref{FDS-ARCH.PROGRAMS-02}).
   \item Leave the installation out. Expect the program on the \texttt{PATH}
     found, and a name that neither holds reported as missing.
   \item Start a program found so. Expect the installation's directories
@@ -4854,9 +4855,12 @@ a copy of a clone of this specification's repository.
     holds no \texttt{reqman.sty}. Expect it drawn with reqman's copy; and,
     with a \texttt{reqman.sty} of the specification's own, drawn with that
     one.
+  \item On Windows, open a specification in the desktop client, and show an
+    artifact with a diagram. Expect the diagram drawn, and no window opened
+    but the client's, not even for a moment.
 \end{enumerate}
 
-\verify{FDS-ARCH.PROGRAMS-01}
+\verify{FDS-ARCH.PROGRAMS-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 

@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Opens a specification in the window of the installed desktop client, as the
+user of Windows does, and fails where the window does not do its work.
+
+    python packaging\\windows\\window.py reqman-desktop.exe SPECIFICATION SCREEN.png
+
+The specification is a copy of one that reqman started, for which nobody on
+this machine has answered yet. Its page must show in the window, ask before
+LaTeX draws a diagram, and draw it then. No console may open over the window
+meanwhile, and closing the window must end the client. SCREEN.png takes what
+the screen shows at the end, or when something fails.
+
+What drives reqman-editor sees nothing of this: the client has a web view in
+the place of a browser, and no console. The page is reached through the
+debugging port of WebView2, which the environment of this one client opens.
+"""
+
+# IMP-PACKAGE.WINDOWWIN-01: satisfy TC-ARCH.WINDOW-01 partial: of step 1 the window that is named after the specification and displays it, and step 7, on Windows Server 2025
+# IMP-PACKAGE.NOCONSOLE-01: satisfy TC-ARCH.PROGRAMS-02 partial: step 5 with a diagram of a section, on Windows Server 2025
+# IMP-PACKAGE.ASKSPAGE-01: satisfy TC-VIEW.CONSENT-01 partial: of steps 1 and 2 the note, the question and the answer in the client's page, with a diagram of a section, on Windows Server 2025
+
+import base64
+import collections
+import ctypes
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+import zlib
+from ctypes import wintypes
+
+# The classes of the windows in which Windows shows a console.
+CONSOLES = {"ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS"}
+# The section of the template's sample that shows its diagram of packages.
+SECTION = "as-built.packages"
+
+Window = collections.namedtuple("Window", "handle program kind title")
+
+
+class Failed(Exception):
+    pass
+
+
+def until(what, look, seconds=60):
+    """Waits until `look` gives something, and gives that."""
+    end = time.monotonic() + seconds
+    while True:
+        found = look()
+        if found:
+            return found
+        if time.monotonic() > end:
+            raise Failed(f"{what}, after {seconds} seconds")
+        time.sleep(0.1)
+
+
+# --- The windows of the screen ----------------------------------------------
+
+SEE = ctypes.WINFUNCTYPE(wintypes.BOOL, ctypes.c_void_p, ctypes.c_void_p)
+
+
+def system(library, name, result, *arguments):
+    function = getattr(ctypes.WinDLL(library), name)
+    function.restype, function.argtypes = result, arguments
+    return function
+
+
+HANDLE, INT, TEXT, RECT = ctypes.c_void_p, ctypes.c_int, wintypes.LPWSTR, ctypes.POINTER(wintypes.RECT)
+enum_windows = system("user32", "EnumWindows", wintypes.BOOL, SEE, HANDLE)
+is_visible = system("user32", "IsWindowVisible", wintypes.BOOL, HANDLE)
+class_name = system("user32", "GetClassNameW", INT, HANDLE, TEXT, INT)
+window_text = system("user32", "GetWindowTextW", INT, HANDLE, TEXT, INT)
+program_of = system("user32", "GetWindowThreadProcessId", wintypes.DWORD, HANDLE, ctypes.POINTER(wintypes.DWORD))
+window_rect = system("user32", "GetWindowRect", wintypes.BOOL, HANDLE, RECT)
+place_window = system("user32", "SetWindowPos", wintypes.BOOL, HANDLE, HANDLE, INT, INT, INT, INT, wintypes.UINT)
+post_message = system("user32", "PostMessageW", wintypes.BOOL, HANDLE, wintypes.UINT, HANDLE, HANDLE)
+metrics = system("user32", "GetSystemMetrics", INT, INT)
+get_dc = system("user32", "GetDC", HANDLE, HANDLE)
+compatible_dc = system("gdi32", "CreateCompatibleDC", HANDLE, HANDLE)
+compatible_bitmap = system("gdi32", "CreateCompatibleBitmap", HANDLE, HANDLE, INT, INT)
+select_object = system("gdi32", "SelectObject", HANDLE, HANDLE, HANDLE)
+copy_bits = system("gdi32", "BitBlt", wintypes.BOOL, HANDLE, INT, INT, INT, INT, HANDLE, INT, INT, wintypes.DWORD)
+get_bits = system("gdi32", "GetDIBits", INT, HANDLE, HANDLE, wintypes.UINT, wintypes.UINT, HANDLE, HANDLE, wintypes.UINT)
+
+
+def windows():
+    """The windows that show now."""
+    found = []
+
+    def see(handle, _):
+        if is_visible(handle):
+            kind, title = ctypes.create_unicode_buffer(256), ctypes.create_unicode_buffer(256)
+            program = wintypes.DWORD()
+            class_name(handle, kind, 256)
+            window_text(handle, title, 256)
+            program_of(handle, ctypes.byref(program))
+            found.append(Window(handle, program.value, kind.value, title.value))
+        return True
+
+    enum_windows(SEE(see), None)
+    return found
+
+
+class Watch(threading.Thread):
+    """Sees each window that opens while it runs, however soon that closes."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.before = {window.handle for window in windows()}
+        self.opened = {}
+
+    def run(self):
+        while True:
+            for window in windows():
+                if window.handle not in self.before and window.kind:
+                    self.opened[window.handle] = window
+            time.sleep(0.005)
+
+
+def screen(file, window=None):
+    """Keeps what the screen shows as a PNG, and counts the colours in the
+    part of it where the window is."""
+    if window:
+        # In front of all others, and where it was.
+        place_window(window.handle, -1, 0, 0, 0, 0, 0x0001 | 0x0002)
+        time.sleep(1)
+    width, height = metrics(0), metrics(1)
+    shown = get_dc(None)
+    copy = compatible_dc(shown)
+    bitmap = compatible_bitmap(shown, width, height)
+    held = select_object(copy, bitmap)
+    copy_bits(copy, 0, 0, width, height, shown, 0, 0, 0x00CC0020)
+    select_object(copy, held)
+    # Rows from the top, each point as blue, green, red and nothing.
+    head = ctypes.create_string_buffer(struct.pack("<IiiHHIIiiII", 40, width, -height, 1, 32, 0, 0, 0, 0, 0, 0))
+    points = ctypes.create_string_buffer(width * height * 4)
+    get_bits(copy, bitmap, 0, height, points, head, 0)
+    rgb = bytearray(width * height * 3)
+    for channel in range(3):
+        rgb[channel::3] = points.raw[2 - channel :: 4]
+    rows = [bytes(rgb[y * width * 3 : (y + 1) * width * 3]) for y in range(height)]
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    with open(file, "wb") as png:
+        png.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)))
+        png.write(chunk(b"IDAT", zlib.compress(b"".join(b"\0" + row for row in rows))) + chunk(b"IEND", b""))
+    if not window:
+        return 0
+    at = wintypes.RECT()
+    window_rect(window.handle, ctypes.byref(at))
+    left, right = max(at.left, 0), min(at.right, width)
+    colours = set()
+    for row in rows[max(at.top, 0) : min(at.bottom, height)]:
+        part = row[left * 3 : right * 3]
+        colours.update(zip(part[0::3], part[1::3], part[2::3]))
+    return len(colours)
+
+
+# --- The page in the window --------------------------------------------------
+
+
+class Page:
+    """The page, over the protocol of the debugging port: JSON in the frames
+    of a WebSocket."""
+
+    def __init__(self, port):
+        self.count = 0
+        self.web = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        # The page names itself once its server has given it the specification.
+        try:
+            self.title, address = until("The window shows no specification", lambda: self.find(port), 120)
+        except Failed as e:
+            raise Failed(f"{e}: WebView2 has {self.listed}") from None
+        at = urllib.parse.urlsplit(address)
+        self.socket = socket.create_connection((at.hostname, at.port), timeout=60)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.socket.sendall(
+            f"GET {at.path} HTTP/1.1\r\nHost: {at.netloc}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode()
+        )
+        self.answers = self.socket.makefile("rb")
+        status = self.answers.readline()
+        if b" 101 " not in status:
+            raise Failed(f"The debugging port of WebView2 answers {status}")
+        while self.answers.readline().strip():
+            pass
+
+    def find(self, port):
+        try:
+            with self.web.open(f"http://127.0.0.1:{port}/json/list", timeout=10) as listed:
+                self.listed = json.load(listed)
+        except (OSError, ValueError) as e:
+            self.listed = f"{e}"
+            return None
+        for page in self.listed:
+            if page["title"].endswith(" · reqman"):
+                return page["title"], page["webSocketDebuggerUrl"]
+        return None
+
+    def answer(self):
+        whole = b""
+        while True:
+            first, length = self.answers.read(2)
+            if length > 125:
+                length = int.from_bytes(self.answers.read(2 if length == 126 else 8), "big")
+            whole += self.answers.read(length)
+            if first & 0x80:
+                return json.loads(whole)
+
+    def run(self, script):
+        """What a piece of JavaScript gives in the page."""
+        self.count += 1
+        asked = {"id": self.count, "method": "Runtime.evaluate"}
+        asked["params"] = {"expression": script, "returnByValue": True, "userGesture": True}
+        data, mask = json.dumps(asked).encode(), os.urandom(4)
+        size = bytes([0x80 | len(data)]) if len(data) < 126 else b"\xfe" + struct.pack(">H", len(data))
+        self.socket.sendall(b"\x81" + size + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+        while (answer := self.answer()).get("id") != self.count:
+            pass
+        result = answer.get("result", answer)
+        if "result" not in result or "exceptionDetails" in result:
+            raise Failed(f"{script}: {json.dumps(answer)}")
+        return result["result"].get("value")
+
+    def press(self, button):
+        """Presses a button of the page, once it is there."""
+        found = f"document.querySelector({json.dumps(button)})"
+        until(f"The page has no {button}", lambda: self.run(f"!!{found}"))
+        return self.run(f"(b => {{ b.click(); return b.textContent.trim(); }})({found})")
+
+
+# --- The test ------------------------------------------------------------------
+
+
+def test(client, watch, port, file):
+    page = Page(port)
+    name = page.title.removesuffix(" · reqman")
+    print(f"The page names itself {page.title}, and shows {page.run('document.body.innerText.length')} characters.")
+    shown = [w for w in windows() if w.program == client.pid and w.title == f"{name} — reqman"]
+    if len(shown) != 1:
+        raise Failed(f"The client's window is not named after {name}")
+    [window] = shown
+
+    page.run(f"location.hash = '#section={SECTION}'")
+    print("Pressed:", page.press("p.note button.link"))
+    print(until("The page asks nothing", lambda: page.run("document.querySelector('dialog')?.innerText")))
+    print("Pressed:", page.press("dialog button.main"))
+    drawn = "[...document.querySelectorAll('button.picture img')].filter(i => i.complete && i.naturalWidth > 0).length"
+    until("The page shows no picture", lambda: page.run(drawn), 120)
+    print(f"The page shows {page.run(drawn)} picture.")
+
+    # The page may be whole and the window blank all the same.
+    colours = screen(file, window)
+    if colours < 50:
+        raise Failed(f"The screen shows {colours} colours where the window is")
+    print(f"The screen shows {colours} colours where the window is.")
+
+    port = page.run("location.port")
+    post_message(window.handle, 0x0010, None, None)
+    try:
+        ended = client.wait(30)
+    except subprocess.TimeoutExpired:
+        raise Failed("The client still runs 30 seconds after its window was closed") from None
+    if ended != 0:
+        raise Failed(f"The client ended with {ended}")
+    with socket.socket() as again:
+        if again.connect_ex(("127.0.0.1", int(port))) == 0:
+            raise Failed(f"Something still answers on the port {port} of the client that ended")
+    print("Closing the window ended the client.")
+
+    consoles = [w for w in list(watch.opened.values()) if w.kind in CONSOLES]
+    if consoles:
+        raise Failed(f"{len(consoles)} consoles opened over the window")
+
+
+def main(program, specification, file):
+    # A terminal of Windows may have no sign for a character of a name.
+    sys.stdout.reconfigure(errors="replace")
+    with socket.create_server(("127.0.0.1", 0)) as free:
+        port = free.getsockname()[1]
+    watch = Watch()
+    watch.start()
+    opened = {"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={port}"}
+    client = subprocess.Popen([program, specification], env=os.environ | opened)
+    try:
+        test(client, watch, port, file)
+        return 0
+    except (Failed, OSError) as e:
+        print(f"{e}.")
+        screen(file)
+        return 1
+    finally:
+        if client.poll() is None:
+            client.kill()
+        for window in list(watch.opened.values()):
+            print(f"Opened meanwhile: {window.kind} of the process {window.program}: {window.title}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    sys.exit(main(*sys.argv[1:]))

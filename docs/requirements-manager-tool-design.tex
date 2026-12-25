@@ -548,7 +548,7 @@ stopped runs again at its next start.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-ARCH.PROGRAMS-01}[draft][functionalRequirement]{Programs from reqman's installation}
+\begin{requirement}{FDS-ARCH.PROGRAMS-02}[draft][functionalRequirement]{Programs from reqman's installation}
 Each time that reqman runs another program, it finds it, and starts it, so
 that its own installation's copy comes first (\reqref{ADR-ARCH.INSTALL-01}).
 
@@ -569,7 +569,9 @@ that its own installation's copy comes first (\reqref{ADR-ARCH.INSTALL-01}).
     its own \texttt{PATH}, and without those given relative to the working
     directory, so that what it starts in turn comes from the same
     installation: \texttt{dot} for Python, and the helpers of TeX's library
-    for \texttt{pdflatex}.
+    for \texttt{pdflatex}. On Windows, start it without a window. The desktop
+    client has no console that the program could share, and the system would
+    open one for it, in a window over the client's.
   \item For LaTeX, follow the specification's own directories with one that
     holds the copies of \texttt{reqman.sty} and \texttt{reqman-uml.sty} that
     reqman was built with. A specification that holds none of them still has
@@ -2169,7 +2171,7 @@ repository (\reqref{FDS-ARCH.NOREPO-01}).
 
 \textbf{Invariants:} reqman overwrites no file. It commits only in a
 repository that it made, and only the files that it wrote. Git runs as
-reqman's other programs do (\reqref{FDS-ARCH.PROGRAMS-01}).
+reqman's other programs do (\reqref{FDS-ARCH.PROGRAMS-02}).
 
 \satisfy{ADR-EDIT.NEWSPEC-02}
 \trace{SDS-INTEROP.LAYOUT-03}

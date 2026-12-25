@@ -57,7 +57,7 @@ jobs:
   # system's archive alone, brings every program and LaTeX package that
   # reqman runs.
   # IMP-PACKAGE.INSTALLTEST-01: satisfy TC-ARCH.STANDALONE-02 partial: step 1 on Debian 13 and Ubuntu 24.04, in bare containers, and that what reqman runs comes with the package; the steps with a window have no automatic test yet
-  # IMP-PACKAGE.RELEASETEST-01: satisfy TC-ARCH.PLATFORMS-03 partial: step 1, of step 2 the install on a bare Debian 13 from its archive alone, and of step 3 the install on Windows Server 2025, in the job windows; the client's window, the PDF and the other steps have no automatic test yet
+  # IMP-PACKAGE.RELEASETEST-01: satisfy TC-ARCH.PLATFORMS-03 partial: step 1, of step 2 the install on a bare Debian 13 from its archive alone, and of step 3 the install on Windows Server 2025, in the job windows; the client's window on Linux, the PDF and the other steps have no automatic test yet
   installs:
     name: Installs on bare ${{ matrix.image }}
     needs: [debian, ubuntu]
@@ -164,7 +164,7 @@ jobs:
       # The installer on this machine, which has nothing of reqman's: the
       # programs that reqman runs must come with it, and run from where it
       # puts them. GitHub has no Windows 11 to run it on.
-      # IMP-PACKAGE.WININSTALL-01: satisfy TC-ARCH.STANDALONE-02 partial: step 1 on Windows Server 2025, by an administrator, and that what reqman runs comes with the installer and runs from where it puts it; Windows 11 and the steps with a window have no automatic test yet
+      # IMP-PACKAGE.WININSTALL-01: satisfy TC-ARCH.STANDALONE-02 partial: step 1 on Windows Server 2025, by an administrator, and that what reqman runs comes with the installer and runs from where it puts it; packaging/windows/window.py has a part of the steps with a window, and Windows 11 has no automatic test yet
       - name: Install it, and nothing else
         shell: pwsh
         run: |
@@ -239,7 +239,7 @@ jobs:
           cargo test --release --locked -p reqman-editor
       # IMP-PACKAGE.NEWSPECWIN-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on Windows Server 2025 with the Git and the TeX Live that the installer carries
       # IMP-PACKAGE.SAMPLEWIN-01: satisfy TC-EDIT.SAMPLE-01 partial: of step 4 the build with pdflatex, on Windows Server 2025, with the report made by the installer's own Python and Graphviz; the installer carries no latexmk
-      # IMP-PACKAGE.ASKSWIN-01: satisfy TC-VIEW.CONSENT-01 partial: of steps 1, 2 and 4 what the installed editor answers, on Windows Server 2025; the page has no automatic test yet
+      # IMP-PACKAGE.ASKSWIN-01: satisfy TC-VIEW.CONSENT-01 partial: of steps 1, 2 and 4 what the installed editor answers, on Windows Server 2025; packaging/windows/window.py has the page
       - name: Start a specification, and build it
         timeout-minutes: 15
         shell: pwsh
@@ -290,3 +290,22 @@ jobs:
             if (-not (Get-ChildItem build -Filter "*$diagram*.tikz")) { throw "the report laid out no $diagram" }
           }
           Pop-Location
+      # The user of Windows has the client, not the editor in a browser. This
+      # machine has the WebView2 that Windows 11 includes.
+      - name: Open the client's window
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\reqman'
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $clone = Join-Path $env:RUNNER_TEMP 'clone-for-window'
+          & (Join-Path $dir 'git\cmd\git.exe') clone --quiet (Join-Path $env:RUNNER_TEMP 'started') $clone
+          if ($LASTEXITCODE -ne 0) { throw "git clone ended with $LASTEXITCODE" }
+          & (Join-Path $dir 'python\python.exe') packaging\windows\window.py (Join-Path $dir 'reqman-desktop.exe') $clone "$env:RUNNER_TEMP\window.png"
+          if ($LASTEXITCODE -ne 0) { throw "the window does not do its work: window.py ended with $LASTEXITCODE" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-on-windows
+          path: ${{ runner.temp }}/window.png
+          if-no-files-found: ignore

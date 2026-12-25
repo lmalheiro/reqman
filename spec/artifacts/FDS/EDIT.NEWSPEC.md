@@ -29,4 +29,4 @@ reqman starts a specification in a directory from the template of its release ([
 
 **Failures:** where a file to write exists, reqman writes nothing, makes no repository, and names the file; the desktop client then asks for another directory. Where Git fails, the files stay written, and the client shows what Git answered. The specification then opens for reading alone if it lies in no repository ([FDS-ARCH.NOREPO-01](ARCH.NOREPO.md)).
 
-**Invariants:** reqman overwrites no file. It commits only in a repository that it made, and only the files that it wrote. Git runs as reqman's other programs do ([FDS-ARCH.PROGRAMS-01](ARCH.PROGRAMS.md)).
+**Invariants:** reqman overwrites no file. It commits only in a repository that it made, and only the files that it wrote. Git runs as reqman's other programs do ([FDS-ARCH.PROGRAMS-02](ARCH.PROGRAMS.md)).

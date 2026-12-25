@@ -30,7 +30,7 @@ These test cases verify the structure of reqman and where it runs: its crates, i
 
 [TC-ARCH.STANDALONE-02](../artifacts/TC/ARCH.STANDALONE.md)
 
-[TC-ARCH.PROGRAMS-01](../artifacts/TC/ARCH.PROGRAMS.md)
+[TC-ARCH.PROGRAMS-02](../artifacts/TC/ARCH.PROGRAMS.md)
 
 [TC-ARCH.WINDOW-01](../artifacts/TC/ARCH.WINDOW.md)
 

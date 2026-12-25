@@ -164,7 +164,9 @@ These rules are easy to break:
   that overlap.
 - Start every other program through `reqman_git::programs::command` (or `find`), never
   `Command::new("name")`: an installation's own copies (`programs::CARRIED`, beside the
-  executable) come first, and the program finds the others the same way (FDS-ARCH.PROGRAMS-01).
+  executable) come first, and the program finds the others the same way (FDS-ARCH.PROGRAMS-02).
+  On Windows, it also gives the program no window: `reqman-desktop` has no console to share, and the
+  system would open one over it for each program. Nothing that runs `reqman-editor` shows that.
   The exceptions are the system's openers (`xdg-open`, `rundll32`).
 - Canonicalize a path with `dunce::canonicalize`, never with std's, which `clippy.toml` forbids. On
   Windows, std's puts `\\?\` before the path: the user then reads it so, `starts_with` never finds
@@ -400,10 +402,13 @@ the `PATH`. On each, `packaging/pictures.py` asks the installed editor for every
 specification and of the help, as the page does: try a change to the drawings with it, on a running
 editor's address. With `--asks` it expects each picture of the specification to wait for the user's
 word, and gives it: the job for Windows does so on a clone. That job also runs reqman's tests as soon
-as it is built, and those that draw again with the installed programs. Nothing has run on Windows 11
-yet. Building the `.deb` here, give it a `CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in
-release. Windows builds from files that Git ends with `\r\n` there, so a text that a program takes in
-with `include_str!` may hold them.
+as it is built, and those that draw again with the installed programs. Last, `packaging/windows/window.py`
+opens the installed client's window on another clone, and works in its page through WebView2's
+debugging port: a picture of the screen is among the run's artifacts. It alone sees the window, and it
+finds the page's elements by their classes (`p.note button.link`, `dialog button.main`,
+`button.picture img`). GitHub has no Windows 11. Building the `.deb` here, give it a
+`CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in release. Windows builds from files that
+Git ends with `\r\n` there, so a text that a program takes in with `include_str!` may hold them.
 
 From Linux, the tests can run as Windows programs: `cargo test --no-run --target
 x86_64-pc-windows-gnu` builds them, and Wine runs them, with the directories of `programs::CARRIED`

@@ -245,18 +245,20 @@ install:
 - **Windows 11**: an installer for the user alone, which carries Git, TeX
   Live, Poppler, Python and Graphviz beside reqman's programs. It carries what
   the editor draws diagrams with, but not `latexmk`: to build the PDF there,
-  install TeX Live. The workflow installs it on Windows Server 2025; it has not
-  run on Windows 11 yet. Windows does not hold LaTeX to the files of a
-  specification, so reqman asks there before it draws one that you did not start.
+  install TeX Live. The workflow installs it on Windows Server 2025, and opens
+  its window there; it has no Windows 11 to try it on. Windows does not hold
+  LaTeX to the files of a specification, so reqman asks there before it draws
+  one that you did not start.
 
 The workflow [`release.yml`](.github/workflows/release.yml) builds the three
 when it is run by hand, or for a tag that starts with `v`, and installs each
 on a system with nothing else installed. There it starts a specification, has
 the editor draw every diagram of it and of the help, and builds it. On Windows,
-it also sees that the editor asks before it draws a clone of that. Every
-download that goes into the installer is checked first: against a SHA-256
-written in [`fetch.ps1`](packaging/windows/fetch.ps1), or, for TeX Live, against
-TeX Live's signature.
+it also sees that the editor asks before it draws a clone of that, and that the
+client's window shows one, draws in it, and closes. Every download that goes
+into the installer is checked first: against a SHA-256 written in
+[`fetch.ps1`](packaging/windows/fetch.ps1), or, for TeX Live, against TeX Live's
+signature.
 
 The checks of the model's rules need nothing more. The checks that need
 judgement, such as whether a requirement keeps to EARS in its sense as well as

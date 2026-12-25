@@ -1,11 +1,11 @@
 //! The programs that reqman runs, Git first among them: its installation's
-//! own copy where there is one, the system's otherwise (FDS-ARCH.PROGRAMS-01).
+//! own copy where there is one, the system's otherwise (FDS-ARCH.PROGRAMS-02).
 //!
 //! The installer for Windows holds the programs under its own directory. A
 //! Debian package holds none, since the system's archive brings them, and a
 //! build of reqman's sources has no installation: the system's are used.
 
-// IMP-GIT.PROGRAMS-01: satisfy FDS-ARCH.PROGRAMS-01 partial: steps 1 to 3 and the failures: where each program is looked for, and the PATH that it starts with
+// IMP-GIT.PROGRAMS-01: satisfy FDS-ARCH.PROGRAMS-02 partial: steps 1 to 3 and the failures: where each program is looked for, and the PATH that it starts with
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -102,6 +102,14 @@ pub fn path_with(dirs: &[PathBuf], path: Option<&OsStr>) -> OsString {
 pub fn command(name: &str) -> Command {
     let mut c = Command::new(find(name).map_or_else(|| OsString::from(name), PathBuf::into_os_string));
     c.env("PATH", path());
+    // The desktop client has no console that the program could share: Windows
+    // would open one for it, in a window over the client's.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        c.creation_flags(CREATE_NO_WINDOW);
+    }
     c
 }
 
@@ -122,7 +130,7 @@ mod tests {
         file
     }
 
-    // IMP-TEST.PROGRAMS-01: satisfy TC-ARCH.PROGRAMS-01 partial: steps 1 to 3
+    // IMP-TEST.PROGRAMS-01: satisfy TC-ARCH.PROGRAMS-02 partial: steps 1 to 3
     #[test]
     fn the_installation_comes_before_the_system() {
         let root = tempfile_dir();

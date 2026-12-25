@@ -8,7 +8,7 @@
 //! says which line of the source each text of the picture comes from.
 
 // IMP-EDITOR.DRAWING-01: satisfy FDS-VIEW.PICTURE-03 partial: the diagrams, for the editor's preview; formulas stand as their LaTeX
-// IMP-EDITOR.OWNSTY-01: satisfy FDS-ARCH.PROGRAMS-01 partial: step 4, the copies of reqman's LaTeX packages, after the specification's own
+// IMP-EDITOR.OWNSTY-01: satisfy FDS-ARCH.PROGRAMS-02 partial: step 4, the copies of reqman's LaTeX packages, after the specification's own
 // IMP-EDITOR.UNHELD-01: satisfy FDS-VIEW.CONSENT-01 partial: step 1, a machine without LaTeX, and that nothing asks where the system holds it
 
 use crate::confine::{self, Reach};
