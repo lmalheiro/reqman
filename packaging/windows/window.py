@@ -12,7 +12,9 @@ the screen shows at the end, or when something fails.
 
 What drives reqman-editor sees nothing of this: the client has a web view in
 the place of a browser, and no console. The page is reached through the
-debugging port of WebView2, which the environment of this one client opens.
+debugging port of WebView2, which this opens for the one client. That takes the
+port from its environment, or, where it runs as an administrator, as on the
+machines of GitHub, from the policy of the machine alone.
 """
 
 # IMP-PACKAGE.WINDOWWIN-01: satisfy TC-ARCH.WINDOW-01 partial: of step 1 the window that is named after the specification and displays it, and step 7, on Windows Server 2025
@@ -21,6 +23,7 @@ debugging port of WebView2, which the environment of this one client opens.
 
 import base64
 import collections
+import contextlib
 import ctypes
 import json
 import os
@@ -32,6 +35,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import winreg
 import zlib
 from ctypes import wintypes
 
@@ -39,6 +43,8 @@ from ctypes import wintypes
 CONSOLES = {"ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS"}
 # The section of the template's sample that shows its diagram of packages.
 SECTION = "as-built.packages"
+# Where WebView2 finds what an administrator's machine has it start with.
+POLICY = r"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
 
 Window = collections.namedtuple("Window", "handle program kind title")
 
@@ -166,6 +172,22 @@ def screen(file, window=None):
 # --- The page in the window --------------------------------------------------
 
 
+@contextlib.contextmanager
+def debugged(program, port):
+    """The environment in which this program opens its page to the port."""
+    argument = f"--remote-debugging-port={port}"
+    administrator = system("shell32", "IsUserAnAdmin", wintypes.BOOL)()
+    if administrator:
+        with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, POLICY) as key:
+            winreg.SetValueEx(key, os.path.basename(program), 0, winreg.REG_SZ, argument)
+    try:
+        yield os.environ | {"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": argument}
+    finally:
+        if administrator:
+            with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, POLICY) as key:
+                winreg.DeleteValue(key, os.path.basename(program))
+
+
 class Page:
     """The page, over the protocol of the debugging port: JSON in the frames
     of a WebSocket."""
@@ -239,10 +261,25 @@ class Page:
 # --- The test ------------------------------------------------------------------
 
 
+def close(client):
+    """Closes the client's window, which must end the client."""
+    for window in windows():
+        if window.program == client.pid and window.title:
+            post_message(window.handle, 0x0010, None, None)
+    try:
+        ended = client.wait(30)
+    except subprocess.TimeoutExpired:
+        raise Failed("The client still runs 30 seconds after its window was closed") from None
+    if ended != 0:
+        raise Failed(f"The client ended with {ended}")
+    print("Closing the window ended the client.")
+
+
 def test(client, watch, port, file):
+    begun = time.monotonic()
     page = Page(port)
     name = page.title.removesuffix(" · reqman")
-    print(f"The page names itself {page.title}, and shows {page.run('document.body.innerText.length')} characters.")
+    print(f"The page names itself {page.title}, {time.monotonic() - begun:.1f} seconds after the client began.")
     shown = [w for w in windows() if w.program == client.pid and w.title == f"{name} — reqman"]
     if len(shown) != 1:
         raise Failed(f"The client's window is not named after {name}")
@@ -263,17 +300,10 @@ def test(client, watch, port, file):
     print(f"The screen shows {colours} colours where the window is.")
 
     port = page.run("location.port")
-    post_message(window.handle, 0x0010, None, None)
-    try:
-        ended = client.wait(30)
-    except subprocess.TimeoutExpired:
-        raise Failed("The client still runs 30 seconds after its window was closed") from None
-    if ended != 0:
-        raise Failed(f"The client ended with {ended}")
+    close(client)
     with socket.socket() as again:
         if again.connect_ex(("127.0.0.1", int(port))) == 0:
             raise Failed(f"Something still answers on the port {port} of the client that ended")
-    print("Closing the window ended the client.")
 
     consoles = [w for w in list(watch.opened.values()) if w.kind in CONSOLES]
     if consoles:
@@ -281,29 +311,34 @@ def test(client, watch, port, file):
 
 
 def main(program, specification, file):
-    # A terminal of Windows may have no sign for a character of a name.
-    sys.stdout.reconfigure(errors="replace")
+    # Each line when it is true, in the encoding of the log.
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     with socket.create_server(("127.0.0.1", 0)) as free:
         port = free.getsockname()[1]
     watch = Watch()
     watch.start()
-    opened = {"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={port}"}
-    client = subprocess.Popen([program, specification], env=os.environ | opened)
-    try:
-        test(client, watch, port, file)
-        return 0
-    except (Failed, OSError) as e:
-        print(f"{e}.")
-        screen(file)
-        return 1
-    finally:
-        if client.poll() is None:
-            client.kill()
-        for window in list(watch.opened.values()):
-            print(f"Opened meanwhile: {window.kind} of the process {window.program}: {window.title}")
+    with debugged(program, port) as environment:
+        client = subprocess.Popen([program, specification], env=environment)
+        try:
+            test(client, watch, port, file)
+            return 0
+        except (Failed, OSError) as e:
+            print(f"{e}.")
+            for window in list(watch.opened.values()):
+                print(f"Opened meanwhile: {window.kind} of the process {window.program}: {window.title}")
+            if client.poll() is None:
+                screen(file)
+                close(client)
+            return 1
+        finally:
+            if client.poll() is None:
+                client.kill()
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 4:
         sys.exit(__doc__)
-    sys.exit(main(*sys.argv[1:]))
+    try:
+        sys.exit(main(*sys.argv[1:]))
+    except Failed as e:
+        sys.exit(f"{e}.")
