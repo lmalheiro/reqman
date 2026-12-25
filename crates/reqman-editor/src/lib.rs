@@ -9,6 +9,8 @@
 
 pub mod access;
 pub mod confine;
+pub mod consent;
+pub mod data;
 pub mod drawing;
 pub mod help;
 pub mod http;

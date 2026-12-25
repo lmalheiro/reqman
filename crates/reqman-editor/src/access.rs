@@ -11,12 +11,12 @@
 
 // IMP-EDITOR.ACCESS-01: satisfy FDS-TENANT.ENTRY-02 steps 1 to 5: the list of users, the passwords, the sessions and the roles; the server asks them at each request
 
+use crate::data;
 use hyper::Uri;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fmt;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
@@ -85,17 +85,7 @@ impl Users {
     /// Those who may open the specification with this main file, as the user
     /// of this machine lists them.
     pub fn of(specification: PathBuf) -> Result<Users, String> {
-        let var = |name| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
-        let home = |rest| var("HOME").map(|h| h.join(rest));
-        let data = if cfg!(windows) {
-            var("LOCALAPPDATA")
-        } else if cfg!(target_os = "macos") {
-            home("Library/Application Support")
-        } else {
-            var("XDG_DATA_HOME").or_else(|| home(".local/share"))
-        };
-        let data = data.ok_or("this system names no directory for the data of its user")?;
-        Ok(Users::at(data.join("reqman").join("users.toml"), specification))
+        Ok(Users::at(data::file("users.toml")?, specification))
     }
 
     /// Those that another file lists.
@@ -108,16 +98,9 @@ impl Users {
         &self.file
     }
 
-    fn read(&self) -> Result<List, String> {
-        match std::fs::read_to_string(&self.file) {
-            Ok(text) => toml::from_str(&text).map_err(|e| format!("{}: {}", self.file.display(), e.message())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(List::default()),
-            Err(e) => Err(format!("{}: {e}", self.file.display())),
-        }
-    }
-
     pub fn list(&self) -> Result<Vec<User>, String> {
-        Ok(self.read()?.users.into_iter().filter(|u| u.specification == self.specification).collect())
+        let list: List = data::read(&self.file)?;
+        Ok(list.users.into_iter().filter(|u| u.specification == self.specification).collect())
     }
 
     fn find(&self, name: &str) -> Result<Option<User>, String> {
@@ -174,23 +157,9 @@ impl Users {
     fn change<T>(&self, change: impl FnOnce(&mut Vec<User>) -> Result<T, String>) -> Result<T, String> {
         const HEAD: &str =
             "# Who may sign in to the editors that this user shares: see `reqman-editor users --help`.\n";
-        let mut list = self.read()?;
+        let mut list: List = data::read(&self.file)?;
         let out = change(&mut list.users)?;
-        let text = toml::to_string(&list).map_err(|e| e.to_string())?;
-        let dir = self.file.parent().unwrap_or(Path::new("."));
-        let write = || -> std::io::Result<()> {
-            let mut made = std::fs::DirBuilder::new();
-            #[cfg(unix)]
-            std::os::unix::fs::DirBuilderExt::mode(&mut made, 0o700);
-            made.recursive(true).create(dir)?;
-            // Such a file is its user's alone.
-            let mut beside = tempfile::NamedTempFile::new_in(dir)?;
-            write!(beside, "{HEAD}\n{text}")?;
-            beside.as_file().sync_all()?;
-            beside.persist(&self.file)?;
-            Ok(())
-        };
-        write().map_err(|e| format!("{}: {e}", self.file.display()))?;
+        data::write(&self.file, HEAD, &list)?;
         Ok(out)
     }
 }

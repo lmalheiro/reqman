@@ -10,9 +10,11 @@
 //! and each request is answered for somebody whose role allows it.
 
 // IMP-EDITOR.SHARE-01: satisfy FDS-TENANT.ENTRY-02 steps 2 to 6, the failures and the last invariant: the page for strangers, and what each request needs
+// IMP-EDITOR.ALLOW-01: satisfy FDS-VIEW.CONSENT-01 partial: steps 3 and 4 and the first invariant, whose word counts for a drawing
 
 use crate::access::{Access, Permission, Role, User, is_this_machine};
-use crate::drawing::Drawings;
+use crate::consent::Consent;
+use crate::drawing::{Document, Drawings};
 use crate::help::{self, Examples};
 use crate::http::{self, Request, Response};
 use crate::pdf;
@@ -84,6 +86,9 @@ pub struct Server {
     door: Door,
     session: Mutex<Session>,
     drawings: Drawings,
+    /// Whether the user of this machine lets LaTeX draw where nothing holds
+    /// it. Whoever signs in cannot.
+    consent: Option<Consent>,
     examples: Examples,
     easels: Semaphore,
     files: Option<PathBuf>,
@@ -160,6 +165,8 @@ enum Call {
     /// A page of the help, by its name.
     Help(String),
     Drawing,
+    /// To let LaTeX draw the specification.
+    Allow,
     Check,
     Save,
     Delete,
@@ -179,6 +186,7 @@ impl Call {
             ("GET", "pdf") => Call::Pdf,
             ("GET", "help") => Call::Help(rest.to_string()),
             ("POST", "drawing") => Call::Drawing,
+            ("POST", "allow") => Call::Allow,
             ("POST", "check") => Call::Check,
             ("POST", "save") => Call::Save,
             ("POST", "delete") => Call::Delete,
@@ -197,6 +205,8 @@ impl Call {
             Call::Spec { .. } | Call::Revision | Call::Artifact(_) | Call::Section(_) => Permission::Read,
             Call::Pdf | Call::Help(_) | Call::Drawing => Permission::Read,
             Call::Check | Call::Save | Call::Delete | Call::Move | Call::Undo | Call::Redo => Permission::Write,
+            // And more than any role gives: `call` refuses it to whoever signed in.
+            Call::Allow => Permission::Write,
         }
     }
 }
@@ -205,11 +215,23 @@ impl Server {
     /// The editor of this machine's user, on `port`, or on another one if
     /// that is taken.
     pub fn new(session: Session, port: u16) -> Result<Arc<Server>, String> {
+        let consent = Consent::of(&session.main_path());
+        Server::with(session, port, consent, Drawings::new)
+    }
+
+    /// The same, with that user's word on LaTeX from elsewhere than their own
+    /// list, and with these drawings.
+    pub fn with(
+        session: Session,
+        port: u16,
+        consent: Consent,
+        drawings: fn() -> Drawings,
+    ) -> Result<Arc<Server>, String> {
         let mut key = [0u8; 16];
         getrandom::fill(&mut key).map_err(|e| format!("no random numbers: {e}"))?;
         let key = Door::Key(key.iter().map(|b| format!("{b:02x}")).collect());
         let port = listen(port).or_else(|_| listen(0)).map_err(|e| format!("cannot listen on this machine: {e}"))?;
-        Ok(Server::start(session, port, key, Drawings::new))
+        Ok(Server::start(session, port, key, Some(consent), drawings))
     }
 
     /// An editor for several people, on the port that the proxy in front of
@@ -225,13 +247,14 @@ impl Server {
         }
         let port = listen(port).map_err(|e| format!("cannot listen on port {port} of this machine: {e}"))?;
         let diary = Diary { write: Box::new(diary), refused: Mutex::default() };
-        Ok(Server::start(session, port, Door::Shared(access, diary), Drawings::for_others))
+        Ok(Server::start(session, port, Door::Shared(access, diary), None, Drawings::for_others))
     }
 
     fn start(
         session: Session,
         (port, at): (TcpListener, SocketAddr),
         door: Door,
+        consent: Option<Consent>,
         drawings: fn() -> Drawings,
     ) -> Arc<Server> {
         Arc::new(Server {
@@ -241,6 +264,7 @@ impl Server {
             door,
             session: Mutex::new(session),
             drawings: drawings(),
+            consent,
             examples: Examples::new(drawings()),
             easels: Semaphore::new(EASELS),
             files: std::env::var_os(ELSEWHERE).map(PathBuf::from),
@@ -267,7 +291,7 @@ impl Server {
         // LaTeX takes longest over its first drawing, so it starts now.
         let server = self.clone();
         let ahead = std::thread::spawn(move || {
-            let document = Some(server.session(None)).filter(|s| s.draws()).map(|s| s.drawn_in(None, ""));
+            let document = Some(server.session(None)).filter(|s| s.draws()).map(|s| server.drawn_in(&s, None, ""));
             if let Some(document) = document {
                 server.drawings.prepare(&document);
             }
@@ -446,6 +470,10 @@ impl Server {
                 None => refusal(404, "The help of this release has no such page."),
             },
             Call::Drawing => with(body, |d| self.draw(user, &d)),
+            Call::Allow => match &self.consent {
+                Some(consent) => json(&api::Allowed { lost: consent.give().err() }),
+                None => refusal(403, "Only the user of the editor's own machine lets LaTeX draw there."),
+            },
             Call::Check => with(body, |d| reply(self.session(user).check(&d))),
             Call::Save => with(body, |d| self.wrote(user, self.session(user).save(&d))),
             Call::Delete => with(body, |d| self.wrote(user, self.session(user).delete(&d))),
@@ -469,9 +497,15 @@ impl Server {
             {
                 return refused;
             }
-            s.drawn_in(d.key.as_deref(), &d.source)
+            self.drawn_in(&s, d.key.as_deref(), &d.source)
         };
         json(&self.drawings.draw(&document, &d.source))
+    }
+
+    /// What LaTeX needs to draw something of the session, with the word of the
+    /// user of this machine as it is now.
+    fn drawn_in(&self, s: &Session, key: Option<&str>, source: &str) -> Document {
+        Document { trusted: self.consent.as_ref().is_some_and(Consent::given), ..s.drawn_in(key, source) }
     }
 
     /// Answers an edit, and notes it where several people make them.

@@ -127,9 +127,9 @@ Crate & Modules & What it holds \\
 \endhead
 \texttt{reqman-core} & \texttt{model}, \texttt{ident}, \texttt{state}, \texttt{format}, \texttt{rules}, \texttt{check}, \texttt{marks}, \texttt{impact}, \texttt{edits}, \texttt{cite}, \texttt{records}, \texttt{diff}, \texttt{render}, \texttt{math} & The model, its files and its rules, and every computation over them, down to the HTML of a text and its formulas (\reqref{SDS-MODEL.CORE-02}, \reqref{SDS-CHECK.REGISTRY-02}, \reqref{SDS-CHECK.DIAGNOSTIC-01}, \reqref{FDS-IMPACT.MARKS-01}, \reqref{FDS-IMPACT.TRAVERSE-01}, \reqref{FDS-VIEW.FORMULA-01}). \\
 \texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source}, \texttt{arrange}, \texttt{narrative} & The LaTeX sources, read as data and edited in place: the artifacts, and what a section has of its own (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-04}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-EDIT.NARRATIVE-01}). \\
-\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{pdf}, \texttt{start}, \texttt{help} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes, the PDF that it left, a new specification with its sample, and the help (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-02}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-ARCH.PROGRAMS-01}, \reqref{FDS-EDIT.NEWSPEC-02}, \reqref{FDS-EDIT.SAMPLE-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
+\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{consent}, \texttt{data}, \texttt{pdf}, \texttt{start}, \texttt{help} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes and the user's word on them, the PDF that it left, a new specification with its sample, and the help (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-03}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-ARCH.PROGRAMS-01}, \reqref{FDS-EDIT.NEWSPEC-02}, \reqref{FDS-EDIT.SAMPLE-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
 \texttt{reqman-desktop} & \texttt{recent} & The desktop client: the editor's server and page in one process, the page in a window of its own, and the specifications that it opened lately (\reqref{FDS-ARCH.WINDOW-01}, \reqref{FDS-EDIT.NEWSPEC-02}, \reqref{FDS-EDIT.SWITCH-01}). \\
-\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{keys}, \texttt{snippets}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-06}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-EDIT.SWITCH-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
+\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{keys}, \texttt{snippets}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-06}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-01}, \reqref{FDS-EDIT.SWITCH-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
 \texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
 \texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
 \texttt{reqman-git} & \texttt{programs} & The history of a repository, read with the program \texttt{git}, and where each program that reqman runs is found (\reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-ARCH.PROGRAMS-01}). \\
@@ -175,7 +175,9 @@ keeps the list of those opened lately in reqman's directory of the user's data
 (\reqref{FDS-EDIT.SWITCH-01}).
 
 LaTeX draws in a temporary directory. On Linux, the kernel holds it to the
-files of the one specification (\reqref{REQ-INTEROP.SANDBOX-01}).
+files of the one specification (\reqref{REQ-INTEROP.SANDBOX-01}). Where nothing
+does, as on Windows, it draws a specification that reqman started there, and
+any other only once the user has agreed (\reqref{FDS-VIEW.CONSENT-01}).
 \texttt{python3} runs the toolchain's own post-processor, which lays out the
 overview of the domains, the diagram of a domain and a local diagram. Where one
 of these programs is missing, the editor
@@ -196,7 +198,7 @@ editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-02}).
     \umlnodes{ci}{device}{continuous integration}{(checks)}
     \umlnode[minimum width=36mm, minimum height=14mm]{proxy}{4.4, 0}{program}{a proxy}{brings the TLS, if the\\editor is shared}
     \umlnode[minimum width=36mm, minimum height=14mm]{browser}{0, 0}{program}{browser}{\texttt{reqman-ui},\\as WebAssembly}
-    \umlnode[minimum width=29mm, minimum height=14mm]{users}{8.5, 0}{files}{users.toml}{names, roles, and\\passwords’ digests}
+    \umlnode[minimum width=29mm, minimum height=14mm]{users}{8.5, 0}{files}{the user’s data}{\texttt{users.toml},\\\texttt{trusted.toml}}
     \umlnode[minimum width=39mm, minimum height=14mm]{agent}{12.4, 0}{program}{an agent’s host}{has an agent work on\\the specification}
     \umlnode[minimum width=114mm, minimum height=12mm]{editor}{0, -3}{program}{reqman-editor}{one process for each open specification, on the loopback interface}
     \umlnode[minimum width=39mm, minimum height=12mm]{reqman}{12.4, -3}{program}{reqman}{a command, or the\\MCP server}
@@ -210,7 +212,7 @@ editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-02}).
     \umluses[pos=0.3]{theirs}{--}{theirs.south |- proxy.north}{HTTPS}
     \umluses{proxy}{--}{proxy.south |- editor.north}{HTTP}
     \umluses{browser}{--}{browser.south |- editor.north}{HTTP, JSON}
-    \umluses{users.south |- editor.north}{--}{users}{reads}
+    \umluses{users.south |- editor.north}{--}{users}{reads,\\writes}
     \umluses{agent}{--}{reqman}{JSON-RPC}
     \umluses{latex.north |- editor.south}{--}{latex}{starts}
     \umluses{python.north |- editor.south}{--}{python}{starts}
@@ -228,11 +230,13 @@ editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-02}).
   \label{fig:built-deployment}
 \end{figure}
 
-What reqman keeps lies in the repository, apart from two things:
-\texttt{users.toml}, the list of the people who may open a shared editor, in
-the user's data directory; and the edits that are not saved yet, in the
-storage of the browser, or in that of the desktop client's web view, under the
-user's data directory.
+What reqman keeps lies in the repository, apart from what concerns one user
+of one machine. Its directory of that user's data holds \texttt{users.toml},
+the list of the people who may open a shared editor; \texttt{trusted.toml}, the
+list of the specifications that LaTeX may draw where nothing holds it; and
+the desktop client's list of those opened lately. The edits that are not saved
+yet are in the storage of the browser, or in that of the desktop client's web
+view, which lies in the same directory.
 
 \section{The Core Library}
 \label{sec:built-core}
@@ -1007,11 +1011,13 @@ at the end, so that the next server of the same specification finds it free.
       \- at: SocketAddr \\
       \- port: Mutex<Option<TcpListener>> \\
       \- stop: Notify \\
+      \- consent: Option<Consent> \\
       \- examples: Examples \\
       \- easels: Semaphore \\
       \- files: Option<PathBuf> \\
       \umlops
       \+ new(session, port) \\
+      \+ with(session, port, consent, drawings) \\
       \+ shared(session, port, access, diary) \\
       \+ run() \\
       \+ stop() \\
@@ -1060,6 +1066,7 @@ at the end, so that the next server of the same specification finds it free.
       Help(String) \\
       Pdf \\
       Drawing \\
+      Allow \\
       Check \\
       Save \\
       Move \\
@@ -1492,6 +1499,7 @@ as the sources write it, whether its obligations are met, and its stereotype
       \- freed: Condvar \\
       \- stopping: AtomicBool \\
       \- strict: bool \\
+      \- unheld: bool \\
       \umlops
       \+ prepare(document) \\
       \+ draw(document, source) \\
@@ -1521,6 +1529,7 @@ as the sources write it, whether its obligations are met, and its stereotype
     \end{umlclass}
     \begin{umlclass}[yshift=-5mm]{failure}{drawing.south west}{enum}{editor::drawing}{Failure}
       Unable(String) \\
+      Asks(String) \\
       Stopped(String, Option<u32>) \\
       Preamble(String) \\
     \end{umlclass}
@@ -1528,6 +1537,7 @@ as the sources write it, whether its obligations are met, and its stereotype
       \+ preamble: String \\
       \+ directory: PathBuf \\
       \+ packages: Vec<PathBuf> \\
+      \+ trusted: bool \\
       \dots \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{over}{doc.south west}{struct}{editor::overview}{Overview}
@@ -1549,8 +1559,9 @@ as the sources write it, whether its obligations are met, and its stereotype
       \+ read: Vec<PathBuf> \\
       \+ write: Vec<PathBuf> \\
     \end{umlclass}
-    \begin{umlclass}{confine}{7.8, -8.6}{module}{editor}{confine}
+    \begin{umlclass}{confine}{7.8, -9.1}{module}{editor}{confine}
       \+ within(reach, f) \\
+      \+ holds() \\
     \end{umlclass}
     \umlhas{drawings}{right=19mm}{start}{start 0..1}
     \umlhas{drawings}{right=49mm}{drawing}{known *}
@@ -1607,6 +1618,101 @@ that is known already comes from memory.
   \end{adjustbox}
   \caption{Sequence: a diagram is drawn.}
   \label{fig:built-seq-draw}
+\end{figure}
+
+\paragraph{The user's word.} Where the system does not hold LaTeX,
+\texttt{run()} starts it only for a \texttt{Document} that is
+\texttt{trusted}, and answers for any other that the user has to agree first
+(\reqref{FDS-VIEW.CONSENT-01}). \hyperref[fig:built-consent]{\texttt{Consent}}
+is what the user says of one specification. The server asks it anew for each
+drawing, so that a line taken out of \texttt{trusted.toml} counts from the next
+one on, and \texttt{start()} gives it for what it has just written. The server
+of a shared editor has none, and refuses the word of whoever signed in.
+\texttt{data} keeps that file as it keeps \texttt{users.toml}: whole, and
+readable for its user alone.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{server}{0, 0}{struct}{editor::server}{Server}
+      \dots \\
+      \umlops
+      \- drawn\_in(s, key, source): Document \\
+      \- call(call, user, body): Response \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{consent}{7.6, 0}{struct}{editor::consent}{Consent}
+      \- file: Result<PathBuf, String> \\
+      \- main: PathBuf \\
+      \- meanwhile: AtomicBool \\
+      \umlops
+      \+ of(main): Consent \\
+      \+ at(file, main): Consent \\
+      \+ given(): bool \\
+      \+ give() \\
+    \end{umlclass}
+    \begin{umlclass}{data}{14, 0}{module}{editor}{data}
+      \+ file(name) \\
+      \+ read(file) \\
+      \+ write(file, comment, value) \\
+    \end{umlclass}
+    \begin{umlclass}{start}{0, -2.8}{module}{editor}{start}
+      \+ start(dir) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{allowed}{0, 2.4}{struct}{api}{Allowed}
+      \+ lost: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{users}{14, -3.6}{struct}{editor::access}{Users}
+      \dots \\
+    \end{umlclass}
+    \umluses{server}{up=9mm}{allowed}{call()}
+    \umlhas{server}{right=8mm}{consent}{consent 0..1}
+    \umluses{start}{right=5mm}{consent}{start()}
+    \umluses{consent}{right=8mm}{data}{keeps}
+    \umluses{users}{up=10mm}{data}{list()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: what the user lets LaTeX draw.}
+  \label{fig:built-consent}
+\end{figure}
+
+\hyperref[fig:built-seq-consent]{The sequence of the question} begins with a
+drawing that LaTeX is held back from. Its text says so, with the LaTeX and the
+way to the question. Once the user agrees, the page asks again for what shows.
+Where the list cannot take the word, it counts until the program ends, and
+\texttt{Allowed} says why.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{sequencediagram}
+    \umlsequence
+    \newinst{user}{the user}
+    \newinst[1.6]{page}{page::drawing}
+    \newinst[0.9]{store}{Store}
+    \newinst[1.7]{server}{Server}
+    \newinst[1.9]{consent}{Consent}
+    \newinst[1.1]{drawings}{Drawings}
+    \begin{call}{page}{answer(wanted, revision)}{server}{a question, and why}
+      \begin{call}{server}{given()}{consent}{not yet}
+      \end{call}
+      \begin{call}{server}{draw(document, source)}{drawings}{a question, and why}
+      \end{call}
+    \end{call}
+    \postlevel
+    \begin{call}{user}{agrees}{store}{the pictures}
+      \begin{call}{store}{allow\_drawings()}{server}{Allowed}
+        \begin{call}{server}{give()}{consent}{kept, or why not}
+        \end{call}
+      \end{call}
+      \postlevel
+      \begin{call}{store}{allow()}{page}{asks again}
+      \end{call}
+    \end{call}
+  \end{sequencediagram}
+  \end{adjustbox}
+  \caption{Sequence: the user lets LaTeX draw.}
+  \label{fig:built-seq-consent}
 \end{figure}
 
 \paragraph{The help.} \hyperref[fig:built-help]{The module \texttt{help}} holds
@@ -1947,6 +2053,7 @@ one that moves, is to stand: beside another, or at the end of a section's text.
       Picture \\
       Stopped \{ message: String, line: Option<u32> \} \\
       Unable(String) \\
+      Asks(String) \\
     \end{umlclass}
     \begin{umlclass}{picture}{10.2, -12}{struct}{api}{Picture}
       \+ svg: String \\
@@ -2466,14 +2573,18 @@ by their source, those of the help apart from those of the specification. A text
 the source changes, the last picture stays until the next one is there. The page
 asks for three at a time. Of one diagram it asks for a single state, and while
 that is being drawn, only the newest of the later ones waits
-(\hyperref[fig:built-states-drawing]{the states of a drawing}).
+(\hyperref[fig:built-states-drawing]{the states of a drawing}). Where the
+program answers that the user has to agree first, \texttt{allow()} has each of
+those drawings asked for again after that (\reqref{FDS-VIEW.CONSENT-01}).
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
   \begin{tikzpicture}[uml]
     \begin{umlclass}{drawings}{0, 0}{struct}{ui::page::drawing}{Drawings}
-      \- 0: StoredValue<Desk, LocalStorage> \\
+      \- desk: StoredValue<Desk, LocalStorage> \\
+      \- allowed: RwSignal<u32> \\
       \umlops
+      \+ allow() \\
       \- want(wanted, revision) \\
       \- ask() \\
       \- answer(wanted, revision) \\
@@ -2489,8 +2600,9 @@ that is being drawn, only the newest of the later ones waits
       \- old(): bool \\
       \- waits(): bool \\
       \- unable(): Option<String> \\
+      \- asks(): Option<String> \\
     \end{umlclass}
-    \begin{umlclass}{desk}{0, -5.2}{struct}{ui::page::drawing}{Desk}
+    \begin{umlclass}{desk}{0, -5.8}{struct}{ui::page::drawing}{Desk}
       \- revision: u64 \\
       \- used: u64 \\
       \- help: bool \\
@@ -2517,6 +2629,7 @@ that is being drawn, only the newest of the later ones waits
       Picture \\
       Stopped(String, Option<u32>) \\
       Unable(String) \\
+      Asks(String) \\
       \umlops
       \- says(other): bool \\
     \end{umlclass}
@@ -2550,13 +2663,14 @@ that is being drawn, only the newest of the later ones waits
     \umlstate{picture}{9.8, 0.5}{\textbf{Drawn}\\[1mm]its picture shows}
     \umlstate{stopped}{9.8, -1.5}{\textbf{Stopped}\\[1mm]the error and its line show}
     \umlstate{unable}{9.8, -3.7}{\textbf{Unable}\\[1mm]its LaTeX shows as code,\\with the reason}
-    \umlstates{known}{\textbf{Answered}}{(picture)(stopped)(unable)}
+    \umlstate{asks}{9.8, -6.1}{\textbf{Asks}\\[1mm]its LaTeX shows as code,\\with the way to the question}
+    \umlstates{known}{\textbf{Answered}}{(picture)(stopped)(unable)(asks)}
     \umlend{end}{-3.4, -3.4}
     \umlgoes{start}{--}{waiting}{want()}
     \umlgoes{waiting}{--}{asked}{ask(), once\\there is room}
     \umlgoes[swap]{waiting}{--}{end}{a newer state\\takes its place}
     \umlgoes{asked}{--}{known.west |- asked}{answer()}
-    \umlgoes{known.west |- waiting}{--}{waiting}{want(), if the files have\\changed, or it was unable}
+    \umlgoes{known.west |- waiting}{--}{waiting}{want(), if the files have\\changed, it was unable,\\or the user agreed}
   \end{tikzpicture}
   \end{adjustbox}
   \caption{States: a drawing, in the page.}
@@ -2746,7 +2860,7 @@ Design & What it says & What the program does \\
 \hline
 \endhead
 \reqref{ADR-ARCH.CLIENTS-01}, \reqref{SDS-ARCH.CLIENT-01} & The desktop client is a window of its own, in a Tauri shell, which reaches the service through the shell. & \texttt{reqman-desktop} opens the window with wry and tao, the crates of Tauri's window and web view, without the rest of Tauri. It serves the editor's page from its own process, over HTTP on the loopback interface, as \texttt{reqman-editor} does (\reqref{FDS-ARCH.WINDOW-01}). \\
-\reqref{SDS-ARCH.PLATFORMS-05} & Packages for Debian 13, Ubuntu from 24.04, Windows 11 and macOS 14. & The workflow \texttt{release.yml} builds the package of Debian and Ubuntu on each system, and installs it on fresh ones, where it finds every program that reqman runs. On Windows Server 2025, it runs reqman's tests, builds the installer of Windows from downloads that it checks first, installs it there, and runs its programs with nothing else on the \texttt{PATH}. On each system, it has the installed program start a specification, asks it for each picture of that and of the help, and builds the document. Nothing runs on Windows 11, or opens the client's window. No disk image is made for macOS. \\
+\reqref{SDS-ARCH.PLATFORMS-05} & Packages for Debian 13, Ubuntu from 24.04, Windows 11 and macOS 14. & The workflow \texttt{release.yml} builds the package of Debian and Ubuntu on each system, and installs it on fresh ones, where it finds every program that reqman runs. On Windows Server 2025, it runs reqman's tests, builds the installer of Windows from downloads that it checks first, installs it there, and runs its programs with nothing else on the \texttt{PATH}. On each system, it has the installed program start a specification, asks it for each picture of that and of the help, and builds the document. On Windows Server, it finds too that the program asks before it draws a clone. Nothing runs on Windows 11, or opens the client's window. No disk image is made for macOS. \\
 \reqref{ADR-ARCH.TIERS-01}, \reqref{SDS-ARCH.WORKSTATION-03} & A service keeps its work in a store, tells its clients of events, and runs jobs. & The editor is a program of its own for one specification, which it holds in memory. It has no store and no jobs, and its page asks every two seconds whether anything is new. \\
 \reqref{SDS-ARCH.CRATES-02} & Crates for the store, the service, the shell, the model of code and the build. The client of the API is generated from its description. & None of these crates exists. \texttt{reqman-import}, \texttt{reqman-ops} and \texttt{reqman-editor} do, and \texttt{reqman-api} is written by hand. \\
 \reqref{ADR-INTEROP.FORMAT-03} & Everything reads the LaTeX sources. & The editor does. The commands and the agents' server read \texttt{spec/}, a copy in Markdown that \texttt{reqman import} writes; with \texttt{-{}-force}, it takes away what the sources no longer hold. \\
@@ -2755,8 +2869,8 @@ Design & What it says & What the program does \\
 \reqref{ADR-EDIT.EDITOR-02}, \reqref{FDS-EDIT.VALIDATE-03} & The client checks an edit itself, with the core library, on the artifacts around it. & The program checks it, on the whole specification. \\
 \reqref{SDS-EDIT.CLIENTINDEX-03} & The index in the client holds no bodies. & It holds the text of each, to search in. \\
 \reqref{ADR-VIEW.GRAPH-01}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.DRAW-01} & WebGL2 draws the graph, and a web worker lays it out. & A two-dimensional canvas draws it, and the page lays it out itself. \\
-\reqref{FDS-VIEW.PICTURE-02} & LaTeX draws diagrams and formulas. & It draws the diagrams. The core library sets the formulas that it knows as MathML (\reqref{FDS-VIEW.FORMULA-01}), and the others show as they are written. \\
-\reqref{FDS-VIEW.PICTURE-02}, \reqref{REQ-INTEROP.SANDBOX-01} & The system holds LaTeX to the files of the specification, the TeX installation and the directory of its run, and gives it no network. & Linux does, and a shared editor draws there alone. On Windows, nothing does yet. LaTeX's own settings keep it from writing elsewhere and from running programs, but the one that kept it from reading elsewhere has no effect since TeX Live 2026, which the installer carries. A specification can therefore have it read any file of the user who opens it there. \\
+\reqref{FDS-VIEW.PICTURE-03} & LaTeX draws diagrams and formulas. & It draws the diagrams. The core library sets the formulas that it knows as MathML (\reqref{FDS-VIEW.FORMULA-01}), and the others show as they are written. \\
+\reqref{FDS-VIEW.PICTURE-03}, \reqref{REQ-INTEROP.SANDBOX-01} & The system holds LaTeX to the files of the specification, the TeX installation and the directory of its run, and gives it no network. & Linux does, and a shared editor draws there alone. On Windows, nothing does yet, so reqman asks before LaTeX draws a specification that its user did not start (\reqref{FDS-VIEW.CONSENT-01}). Once the user agrees, that specification can have LaTeX read any file of theirs. LaTeX's own settings still keep it from writing elsewhere and from running programs, but the one that kept it from reading elsewhere has no effect since TeX Live 2026, which the installer carries. \\
 \reqref{ADR-VIEW.PUBLISH-03}, \reqref{SDS-VIEW.DOCUMENT-03} & LaTeX sets the PDF, and draws the diagrams of the HTML. & \texttt{reqman publish} writes the HTML from the copy in Markdown, with its formulas as MathML and the diagrams of the bodies as code, and a Chromium prints it. The PDF of this document comes from the toolchain, and the editor offers that one to download. \\
 \reqref{FDS-CHECK.CICHECK-02} & The check of a change keeps the state of its base, and asks the code host for approvals. & It reads both states afresh, and knows nothing of approvals on the code host. \\
 \hline

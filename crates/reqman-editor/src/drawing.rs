@@ -7,8 +7,9 @@
 //! then holds to a format, from which each drawing starts. Its SyncTeX file
 //! says which line of the source each text of the picture comes from.
 
-// IMP-EDITOR.DRAWING-01: satisfy FDS-VIEW.PICTURE-02 partial: the diagrams, for the editor's preview; formulas stand as their LaTeX
+// IMP-EDITOR.DRAWING-01: satisfy FDS-VIEW.PICTURE-03 partial: the diagrams, for the editor's preview; formulas stand as their LaTeX
 // IMP-EDITOR.OWNSTY-01: satisfy FDS-ARCH.PROGRAMS-01 partial: step 4, the copies of reqman's LaTeX packages, after the specification's own
+// IMP-EDITOR.UNHELD-01: satisfy FDS-VIEW.CONSENT-01 partial: step 1, a machine without LaTeX, and that nothing asks where the system holds it
 
 use crate::confine::{self, Reach};
 use crate::overview::{self, Overview};
@@ -95,6 +96,10 @@ pub struct Document {
     /// What `\reqoverviewdiagram` and `\reqdomaindiagram` show, if the
     /// drawing has them.
     pub overview: Option<Overview>,
+    /// Whether the user of this machine answers for its macros, or reqman
+    /// wrote them. LaTeX draws no other where the system does not hold it to
+    /// the files.
+    pub trusted: bool,
 }
 
 /// What every drawing of a document starts from.
@@ -147,16 +152,34 @@ pub struct Drawings {
     stopping: AtomicBool,
     /// Whether it draws only where the system holds LaTeX to its files.
     strict: bool,
+    /// Whether it takes this system for one that does not.
+    unheld: bool,
 }
 
 /// Why LaTeX, or the program that turns its page into a picture, gave none.
 enum Failure {
     /// It is not on this machine, or the machine stopped it.
     Unable(String),
+    /// Nothing here holds it to its files, for this reason, and nobody
+    /// answers for the document.
+    Asks(String),
     /// It stopped at an error in the drawing.
     Stopped(String, Option<u32>),
     /// It stopped before the drawing.
     Preamble(String),
+}
+
+impl From<Failure> for Drawing {
+    fn from(failure: Failure) -> Drawing {
+        match failure {
+            Failure::Unable(why) => Drawing::Unable(why),
+            Failure::Asks(why) => Drawing::Asks(why),
+            Failure::Stopped(message, line) => Drawing::Stopped { message, line },
+            Failure::Preamble(m) => {
+                Drawing::Unable(format!("LaTeX stops in the document's preamble, before the drawing: {m}."))
+            }
+        }
+    }
 }
 
 fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -189,6 +212,7 @@ impl Drawings {
             freed: Condvar::new(),
             stopping: AtomicBool::new(false),
             strict: false,
+            unheld: false,
         }
     }
 
@@ -197,6 +221,12 @@ impl Drawings {
     /// drawn unless the system does.
     pub fn for_others() -> Drawings {
         Drawings { strict: true, ..Drawings::new() }
+    }
+
+    /// Draws as on a system that does not hold LaTeX to its files, so that a
+    /// test sees on any system what the user then does.
+    pub fn unheld() -> Drawings {
+        Drawings { unheld: true, ..Drawings::new() }
     }
 
     /// Ends what LaTeX is at, and draws no more.
@@ -226,7 +256,7 @@ impl Drawings {
         };
         let start = match self.start(bench, document) {
             Ok(s) => s,
-            Err(e) => return Drawing::Unable(e),
+            Err(e) => return e.into(),
         };
         let shown = document.overview.as_ref().map(|o| Sha256::digest(o.json()));
         let name = format!("{}\n{:?}\n{shown:?}\n{source}", start.number, document.names);
@@ -237,13 +267,9 @@ impl Drawings {
             let _turn = self.turn();
             match self.typeset(bench, &start, document, source) {
                 Ok(picture) => Drawing::Picture(picture),
-                Err(Failure::Stopped(message, line)) => Drawing::Stopped { message, line },
-                Err(Failure::Preamble(m)) => {
-                    return Drawing::Unable(format!(
-                        "LaTeX stops in the document's preamble, before the drawing: {m}."
-                    ));
-                }
-                Err(Failure::Unable(m)) => return Drawing::Unable(m),
+                Err(stopped @ Failure::Stopped(..)) => stopped.into(),
+                // What keeps it lies outside the drawing, and may change.
+                Err(other) => return other.into(),
             }
         };
         let mut known = held(&self.known);
@@ -272,14 +298,14 @@ impl Drawings {
 
     /// What the drawings of a document start from: what is there already, if
     /// the preamble still says the same.
-    fn start(&self, bench: &Path, document: &Document) -> Result<Arc<Start>, String> {
+    fn start(&self, bench: &Path, document: &Document) -> Result<Arc<Start>, Failure> {
         let mut held = held(&self.start);
         if let Some(start) = held.as_ref().filter(|s| s.holds(document)) {
             return Ok(start.clone());
         }
         let number = self.next();
         let dir = bench.join(format!("preamble-{number}"));
-        let wrong = |e: std::io::Error| format!("{}: {e}", dir.display());
+        let wrong = |e: std::io::Error| Failure::Unable(format!("{}: {e}", dir.display()));
         std::fs::create_dir(&dir).map_err(wrong)?;
         let text = format!("{}{PROLOGUE}{}\\dump\n", document.preamble, fonts().switch);
         std::fs::write(dir.join("preamble.tex"), text).map_err(wrong)?;
@@ -289,7 +315,10 @@ impl Drawings {
         // then reads the preamble itself.
         let wrote = match self.run("pdflatex", &args, &dir, document) {
             Ok(done) => done,
-            Err(Failure::Unable(e)) => return Err(e),
+            Err(e @ (Failure::Unable(_) | Failure::Asks(_))) => {
+                let _ = std::fs::remove_dir_all(&dir);
+                return Err(e);
+            }
             Err(_) => false,
         };
         let format = dir.join("preamble.fmt");
@@ -407,12 +436,19 @@ impl Drawings {
         if program == "python3" {
             return work();
         }
-        match confine::within(&self.reach(dir, document), work) {
+        let held = match self.unheld {
+            true => Err("reqman takes this system for one that does not".to_string()),
+            false => confine::within(&self.reach(dir, document), work),
+        };
+        match held {
             Ok(done) => done,
             Err(why) if self.strict => Err(Failure::Unable(format!(
                 "A shared editor draws only where the system holds LaTeX to the files of the specification: {why}."
             ))),
-            Err(_) => work(),
+            Err(_) if document.trusted => work(),
+            // Nobody has to answer for what does not run.
+            Err(_) if programs::find(program).is_none() => Err(Failure::Unable(missing(program))),
+            Err(why) => Err(Failure::Asks(why)),
         }
     }
 
@@ -471,14 +507,8 @@ impl Drawings {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| {
-                Failure::Unable(match (e.kind(), program) {
-                    (ErrorKind::NotFound, "pdftocairo") => {
-                        "Drawings need pdftocairo, of Poppler, which is not on this machine.".to_string()
-                    }
-                    (ErrorKind::NotFound, "python3") => {
-                        "The domain overview needs python3, which is not on this machine.".to_string()
-                    }
-                    (ErrorKind::NotFound, _) => format!("Drawings need LaTeX: {program} is not on this machine."),
+                Failure::Unable(match e.kind() {
+                    ErrorKind::NotFound => missing(program),
                     _ => format!("{program} does not run: {e}."),
                 })
             })?;
@@ -502,6 +532,15 @@ impl Drawings {
                 }
             }
         }
+    }
+}
+
+/// What a machine lacks that does not have a program.
+fn missing(program: &str) -> String {
+    match program {
+        "pdftocairo" => "Drawings need pdftocairo, of Poppler, which is not on this machine.".to_string(),
+        "python3" => "The domain overview needs python3, which is not on this machine.".to_string(),
+        _ => format!("Drawings need LaTeX: {program} is not on this machine."),
     }
 }
 

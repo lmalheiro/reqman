@@ -1,7 +1,7 @@
 //! Drawings as LaTeX itself draws them. Where a machine has no LaTeX, or no
 //! `pdftocairo`, these tests check nothing.
 
-// IMP-TEST.PICTURE-01: satisfy TC-VIEW.PICTURE-02 partial: steps 4 and 5 and the lines of step 3, on small documents; the limit of time and a service's accounts are left for later
+// IMP-TEST.PICTURE-01: satisfy TC-VIEW.PICTURE-03 partial: steps 4 and 5 and the lines of step 3, on small documents; the limit of time and a service's accounts are left for later
 // IMP-TEST.PREVIEW-01: satisfy TC-EDIT.PREVIEW-01 partial: step 3 with a macro that nothing defines, and the lines of step 4; step 2 is in drawing.rs of reqman-ui, and step 6 in session.rs beside this file
 // IMP-TEST.OWNSTY-01: satisfy TC-ARCH.PROGRAMS-01 partial: step 4, on a small document
 
@@ -9,13 +9,15 @@ mod common;
 
 use common::{Fixture, NEEDS};
 use reqman_api::{Drawing, Link, Picture, Save};
-use reqman_editor::confine::{self, Reach};
+use reqman_editor::confine;
 use reqman_editor::drawing::{Document, Drawings};
+use reqman_editor::session::Session;
+use reqman_git::programs;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The document that the drawings belong to, or none if this machine cannot
-/// draw.
+/// draw. Its user answers for it, since not every system holds LaTeX to it.
 fn document(preamble: &str) -> Option<(tempfile::TempDir, Document)> {
     for program in ["pdflatex", "pdftocairo"] {
         let runs = Command::new(program).arg("-v").stdout(Stdio::null()).stderr(Stdio::null()).status();
@@ -25,9 +27,13 @@ fn document(preamble: &str) -> Option<(tempfile::TempDir, Document)> {
         }
     }
     let dir = tempfile::tempdir().unwrap();
-    let document =
-        Document { preamble: preamble.to_string(), directory: dir.path().to_path_buf(), ..Default::default() };
-    Some((dir, document))
+    let (preamble, directory) = (preamble.to_string(), dir.path().to_path_buf());
+    Some((dir, Document { preamble, directory, trusted: true, ..Default::default() }))
+}
+
+/// The same for something of a session.
+fn drawn_in(s: &Session, key: Option<&str>, source: &str) -> Document {
+    Document { trusted: true, ..s.drawn_in(key, source) }
 }
 
 fn picture(drawing: Drawing) -> Picture {
@@ -35,11 +41,6 @@ fn picture(drawing: Drawing) -> Picture {
         Drawing::Picture(p) => p,
         other => panic!("{other:?}"),
     }
-}
-
-/// Whether this system can hold LaTeX to the files that it is given.
-fn confined() -> Result<(), String> {
-    confine::within(&Reach { programs: vec!["/".into()], ..Default::default() }, || ())
 }
 
 /// A file by its whole path, as TeX reads one: a backslash begins a macro
@@ -158,7 +159,7 @@ fn a_drawing_reads_and_writes_only_where_it_may() {
     // sees to that where it can. LaTeX's own setting did too, until TeX Live
     // 2026 gave it up: with that one, nothing does on Windows.
     let own = Command::new("kpsewhich").env("openin_any", "p").arg("-safe-in-name=../secret").status();
-    let held = confined().is_ok() || own.is_ok_and(|s| !s.success());
+    let held = confine::holds().is_ok() || own.is_ok_and(|s| !s.success());
     if !held {
         eprintln!("Not checked: here, a drawing may read any file of its user's.");
     }
@@ -178,11 +179,47 @@ fn a_drawing_reads_and_writes_only_where_it_may() {
     }
 }
 
+// IMP-TEST.UNHELD-01: satisfy TC-VIEW.CONSENT-01 partial: of steps 1, 2 and 5 that LaTeX runs at the user's word alone, step 8 on a machine without LaTeX, and of step 9 that nothing asks
+#[test]
+fn where_nothing_holds_latex_it_runs_at_its_user_s_word_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let directory = dir.path().to_path_buf();
+    let theirs = Document { preamble: PLAIN.to_string(), directory, ..Default::default() };
+    let source = "\\begin{picture}(90,20)\\put(0,5){\\mbox{Alpha}}\\end{picture}";
+    let drawings = Drawings::unheld();
+    if programs::find("pdflatex").is_none() {
+        // There is nothing to answer for.
+        let why = "Drawings need LaTeX: pdflatex is not on this machine.";
+        return assert_eq!(drawings.draw(&theirs, source), Drawing::Unable(why.to_string()));
+    }
+    let asks = |drawing: Drawing| assert!(matches!(drawing, Drawing::Asks(_)), "{drawing:?}");
+    asks(drawings.draw(&theirs, source));
+    // Nor does LaTeX read a preamble ahead. It would have said what is wrong
+    // with this one.
+    let wrong = Document { preamble: format!("{PLAIN}\\nothing\n"), ..theirs.clone() };
+    drawings.prepare(&wrong);
+    asks(drawings.draw(&wrong, source));
+    let ran = drawings.draw(&Document { trusted: true, ..wrong }, source);
+    assert!(matches!(&ran, Drawing::Unable(why) if why.contains("the document's preamble")), "{ran:?}");
+
+    // The user agrees, and takes that back.
+    let Some((_dir, ours)) = document(PLAIN) else { return };
+    picture(drawings.draw(&ours, source));
+    asks(drawings.draw(&Document { trusted: false, ..ours }, &source.replace("Alpha", "Beta")));
+
+    // This system itself asks where it does not hold LaTeX, and nowhere else.
+    let here = Drawings::new().draw(&theirs, source);
+    match confine::holds() {
+        Ok(()) => drop(picture(here)),
+        Err(why) => assert_eq!(here, Drawing::Asks(why)),
+    }
+}
+
 #[test]
 #[cfg(target_os = "linux")]
 fn the_system_closes_the_ways_that_latex_leaves_open() {
     let Some((dir, mut document)) = document(PLAIN) else { return };
-    if let Err(why) = confined() {
+    if let Err(why) = confine::holds() {
         return eprintln!("Not checked: {why}.");
     }
     document.directory = dir.path().join("doc");
@@ -228,7 +265,7 @@ fn a_font_without_outlines_is_made_on_the_way() {
     // At a size that nobody has it in. LaTeX runs other programs to make it,
     // and would keep it in the user's home.
     let source = "\\begin{picture}(90,40)\\font\\x=ecrm1000 at 23.7pt \\put(0,5){\\mbox{\\x Alpha}}\\end{picture}";
-    let drawings = if confined().is_ok() { Drawings::for_others() } else { Drawings::new() };
+    let drawings = if confine::holds().is_ok() { Drawings::for_others() } else { Drawings::new() };
     let p = picture(drawings.draw(&document, source));
     assert_eq!(p.svg.contains("<image"), !has("sfrm1000.pfb"));
 }
@@ -272,7 +309,7 @@ fn the_domain_overview_comes_from_the_toolchain() {
     let overview = "\\reqoverviewdiagram";
     // The toolchain needs more of a machine than LaTeX alone.
     let lacks = |why: &str| why.ends_with("which is not on this machine.") || why.contains("the document's preamble");
-    let apart = match drawings.draw(&s.drawn_in(None, overview), overview) {
+    let apart = match drawings.draw(&drawn_in(&s, None, overview), overview) {
         Drawing::Unable(why) if lacks(&why) => return eprintln!("Not checked: {why}"),
         drawing => picture(drawing),
     };
@@ -280,7 +317,7 @@ fn the_domain_overview_comes_from_the_toolchain() {
     assert!(apart.height > 40.0 && apart.width > 2.0 * apart.height, "{} by {}", apart.width, apart.height);
     // It sticks out of the box that the document has it in, and is whole.
     let placed = format!("\\begin{{figure}}\n\\makebox[1cm][c]{{{overview}}}\n\\caption{{Domains}}\n\\end{{figure}}");
-    let whole = picture(drawings.draw(&s.drawn_in(None, &placed), &placed));
+    let whole = picture(drawings.draw(&drawn_in(&s, None, &placed), &placed));
     assert_eq!((whole.width, whole.height), (apart.width, apart.height));
 
     // A design that satisfies a need of another domain puts its own below that.
@@ -288,14 +325,14 @@ fn the_domain_overview_comes_from_the_toolchain() {
     let link = Link { kind: "satisfy".into(), to: String::new(), id: "NEED-FIND.WORD-01".into() };
     doc.draft.relationships.push(link);
     s.save(&Save { draft: doc.draft, stamp: doc.stamp }).unwrap_or_else(|e| panic!("{}", e.message));
-    let joined = picture(drawings.draw(&s.drawn_in(None, overview), overview));
+    let joined = picture(drawings.draw(&drawn_in(&s, None, overview), overview));
     assert!(joined.height > 1.5 * apart.height, "{} by {}", joined.width, joined.height);
 
     // Nothing to show.
     let empty = Fixture::new();
     empty.write("doc/needs.tex", &NEEDS[..NEEDS.find("Everything").unwrap()]);
     empty.write("doc/designs.tex", "");
-    let none = drawings.draw(&empty.open().drawn_in(None, overview), overview);
+    let none = drawings.draw(&drawn_in(&empty.open(), None, overview), overview);
     let Drawing::Unable(why) = none else { panic!("{none:?}") };
     assert_eq!(why, "The specification has no artifacts yet, so there is no domain overview.");
 }
@@ -312,7 +349,7 @@ fn a_domain_comes_from_the_toolchain_without_its_figure() {
     let drawings = Drawings::new();
     let lacks = |why: &str| why.ends_with("which is not on this machine.") || why.contains("the document's preamble");
     let store = "\\reqdomaindiagram[\\linewidth]{STORE}{The store}";
-    let drawn = match drawings.draw(&s.drawn_in(None, store), store) {
+    let drawn = match drawings.draw(&drawn_in(&s, None, store), store) {
         Drawing::Unable(why) if lacks(&why) => return eprintln!("Not checked: {why}"),
         drawing => picture(drawing),
     };
@@ -322,7 +359,7 @@ fn a_domain_comes_from_the_toolchain_without_its_figure() {
 
     // A domain that no artifact belongs to is said so.
     let none = "\\reqdomaindiagram{NONE}{}";
-    let said = picture(drawings.draw(&s.drawn_in(None, none), none));
+    let said = picture(drawings.draw(&drawn_in(&s, None, none), none));
     assert!(said.width < drawn.width && said.height < drawn.height, "{} by {}", said.width, said.height);
 }
 
@@ -343,7 +380,7 @@ fn a_local_diagram_shows_its_artifacts_or_what_lies_around_them() {
         f.write("tools/reqman.sty", package);
         let s = f.open();
         let drawings = Drawings::new();
-        let draw = |key: Option<&str>, source: &str| match drawings.draw(&s.drawn_in(key, source), source) {
+        let draw = |key: Option<&str>, source: &str| match drawings.draw(&drawn_in(&s, key, source), source) {
             Drawing::Unable(why) if why.ends_with("which is not on this machine.") => {
                 eprintln!("Not checked: {why}");
                 None
@@ -360,7 +397,7 @@ fn a_local_diagram_shows_its_artifacts_or_what_lies_around_them() {
         assert!(both.width > alone.width, "{} and {}", both.width, alone.width);
         // What names no artifact is said so.
         let none = "\\localreqdiagram{none}{DES-STORE.GONE-01}{}";
-        match drawings.draw(&s.drawn_in(None, none), none) {
+        match drawings.draw(&drawn_in(&s, None, none), none) {
             Drawing::Unable(why) => assert!(why.contains("none") && why.contains("no artifact"), "{why}"),
             other => panic!("{other:?}"),
         }

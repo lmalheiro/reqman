@@ -27,7 +27,7 @@ coverage:
 **Alternatives:**
 
 - A build at each download: the PDF would always be as new as the sources, but reqman would run the programs that come with a specification because somebody reads it, outside the sandbox of [REQ-INTEROP.SANDBOX-01](../REQ/INTEROP.SANDBOX.md), and the reader would wait for them.
-- A build with what draws the pictures, confined and without the project's programs ([FDS-VIEW.PICTURE-02](../FDS/VIEW.PICTURE.md)): safe, but the diagrams and the reports that those programs write would be missing, so the document would differ from the one that the project builds.
+- A build with what draws the pictures, confined and without the project's programs ([FDS-VIEW.PICTURE-03](../FDS/VIEW.PICTURE.md)): safe, but the diagrams and the reports that those programs write would be missing, so the document would differ from the one that the project builds.
 - A plain link to the PDF: nothing for the page to do, but a link sends no header, so its address would have to hold the key of the service, which the browser would keep in its history and in its list of downloads.
 - The page printed by the browser: no PDF to look for, but a page displays one artifact or one section at a time.
 

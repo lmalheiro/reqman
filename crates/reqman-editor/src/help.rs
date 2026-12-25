@@ -244,6 +244,8 @@ impl Book {
             packages: Vec::new(),
             names: None,
             overview: Overview::drawn(source, None, st, &card),
+            // reqman's own, all of it.
+            trusted: true,
         }
     }
 }

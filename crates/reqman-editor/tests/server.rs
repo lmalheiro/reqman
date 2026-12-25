@@ -2,11 +2,15 @@
 
 mod common;
 
-use common::{Fixture, MAIN, NEEDS, Running, answer, bytes, read};
+use common::{Fixture, MAIN, NEEDS, Running, answer, bytes, copy, read};
 use reqman_api as api;
+use reqman_editor::consent::Consent;
+use reqman_editor::drawing::Drawings;
 use reqman_editor::server::Server;
+use reqman_editor::session::Session;
 use std::io::{Read, Write};
 use std::net::TcpStream;
+use std::path::Path;
 
 /// The editor of one user, over a specification of its own.
 struct Own {
@@ -16,8 +20,14 @@ struct Own {
 }
 
 impl Own {
+    /// What its user lets LaTeX draw is in a list of the fixture's.
     fn new(f: &Fixture) -> Own {
-        let server = Server::new(f.open(), 0).unwrap();
+        Own::with(f.open(), &f.path().join(".git/data/trusted.toml"), Drawings::new)
+    }
+
+    fn with(session: Session, list: &Path, drawings: fn() -> Drawings) -> Own {
+        let consent = Consent::at(list.to_path_buf(), &session.main_path());
+        let server = Server::with(session, 0, consent, drawings).unwrap();
         let address = server.address();
         let (host, key) = address.strip_prefix("http://").unwrap().split_once("/?key=").unwrap();
         Own { host: host.to_string(), key: key.to_string(), running: Running::start(server) }
@@ -124,6 +134,7 @@ fn a_drawing_that_cannot_be_had_says_why() {
     let without = MAIN.replace("\\usepackage{reqman}", "\\usepackage{reqman}\\usepackage{nothing-of-this-name}");
     f.write("doc/main.tex", &without);
     let s = Own::new(&f);
+    assert_eq!(s.post("/api/allow", &()).0, 200);
     let source = "\\begin{picture}(9,9)\\end{picture}".to_string();
     let (status, answer) =
         s.post("/api/drawing", &api::Draw { source, key: Some("NEED-STORE.KEEP".into()), help: false });
@@ -133,6 +144,66 @@ fn a_drawing_that_cannot_be_had_says_why() {
     assert!(known.iter().any(|k| reason.starts_with(k)), "{reason}");
     assert_eq!(s.ask("POST /api/drawing", Some(&s.key), "{}").0, 400);
     assert_eq!(s.ask("POST /api/drawing", None, "{}").0, 403);
+}
+
+// IMP-TEST.ALLOW-01: satisfy TC-VIEW.CONSENT-01 partial: steps 1 to 3, 5 and 6 as the page asks the server; the page itself has no automatic test yet
+#[test]
+fn latex_draws_what_nothing_holds_it_to_once_its_user_agrees() {
+    let f = Fixture::new();
+    // Its own package, of which no other has to be on this machine.
+    f.write("doc/reqman.sty", "\\ProvidesPackage{reqman}\n");
+    let list = f.path().join(".git/data/trusted.toml");
+    let open = |list: &Path| Own::with(f.open(), list, Drawings::unheld);
+    let draw = |s: &Own, word: &str| -> api::Drawing {
+        let source = format!("\\begin{{picture}}(90,20)\\put(0,5){{\\mbox{{{word}}}}}\\end{{picture}}");
+        read(&s.post("/api/drawing", &api::Draw { source, ..Default::default() }).1)
+    };
+    let asks = |drawing: api::Drawing| assert!(matches!(drawing, api::Drawing::Asks(_)), "{drawing:?}");
+    let allow = |s: &Own| {
+        let (status, answer) = s.post("/api/allow", &());
+        assert_eq!(status, 200, "{answer}");
+        read::<api::Allowed>(&answer).lost
+    };
+    let s = open(&list);
+    if let api::Drawing::Unable(why) = draw(&s, "Alpha") {
+        assert!(why.ends_with("is not on this machine."), "{why}");
+        return eprintln!("Not checked: {why}");
+    }
+    asks(draw(&s, "Alpha"));
+    // All the rest goes on without an answer.
+    let d: api::Document = read(&s.get("/api/artifact/NEED-FIND.WORD").1);
+    let draft = api::Draft { body: "The tool shall find every thing.".into(), ..d.draft };
+    assert_eq!(s.post("/api/check", &draft).0, 200);
+    assert_eq!(s.post("/api/save", &api::Save { draft, stamp: d.stamp }).0, 200);
+    // The answer is the user's, whom the key tells from a page elsewhere.
+    assert_eq!(s.ask("POST /api/allow", None, "null").0, 403);
+    asks(draw(&s, "Alpha"));
+    assert!(!list.exists());
+
+    let drawn = |s: &Own, word: &str| match draw(s, word) {
+        api::Drawing::Picture(_) => {}
+        api::Drawing::Unable(why) if why.ends_with("is not on this machine.") => eprintln!("Not checked: {why}"),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(allow(&s), None);
+    drawn(&s, "Alpha");
+    // It counts for the next start, and not for a copy elsewhere.
+    let next = open(&list);
+    drawn(&next, "Alpha");
+    let elsewhere = tempfile::tempdir().unwrap();
+    copy(f.path(), elsewhere.path());
+    let copied = Session::open(elsewhere.path(), None).unwrap();
+    asks(draw(&Own::with(copied, &list, Drawings::unheld), "Alpha"));
+
+    // The user takes it back while the editor runs.
+    std::fs::write(&list, "").unwrap();
+    asks(draw(&next, "Beta"));
+    // A list that cannot take it is said so, and it counts until the end.
+    std::fs::write(&list, "specifications = [").unwrap();
+    let why = allow(&next).unwrap();
+    assert!(why.contains("trusted.toml"), "{why}");
+    drawn(&next, "Beta");
+    asks(draw(&open(&list), "Beta"));
 }
 
 #[test]
@@ -233,7 +304,8 @@ fn a_server_that_ended_leaves_its_port() {
     drop(s);
     // Something holds the first server still, as a drawing at work does. The
     // next one of the same specification takes its port all the same.
-    let next = Server::new(f.open(), host.rsplit_once(':').unwrap().1.parse().unwrap()).unwrap();
+    let port = host.rsplit_once(':').unwrap().1.parse().unwrap();
+    let next = Server::new(f.open(), port).unwrap();
     assert_eq!(next.local(), format!("http://{host}"));
     assert_eq!(Running::start(next).ask("GET /", &[("Host", &host)], "").0, 200);
     assert!(server.run().is_err());

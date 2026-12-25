@@ -28,7 +28,7 @@ coverage:
 
 - The programs inside the package on every system: the same versions everywhere, but a Debian package of hundreds of megabytes that repeats the archive and misses its security updates, against the custom of the distribution.
 - LaTeX packages fetched when a document asks for them, as MiKTeX and Tectonic do: any package of CTAN, but the network at the first drawing, and drawings that depend on a server of others.
-- Tectonic, a TeX engine that a Rust program links: one program fewer, but it is XeTeX, which sets fonts otherwise than pdfTeX, with which specifications are built, and it keeps no format of a document's preamble, from which each drawing starts ([FDS-VIEW.PICTURE-02](../FDS/VIEW.PICTURE.md)).
+- Tectonic, a TeX engine that a Rust program links: one program fewer, but it is XeTeX, which sets fonts otherwise than pdfTeX, with which specifications are built, and it keeps no format of a document's preamble, from which each drawing starts ([FDS-VIEW.PICTURE-03](../FDS/VIEW.PICTURE.md)).
 - Git as a library, such as `gix`: no program to bring, but reqman would depend on how much of Git the library covers, where the program is Git itself.
 - The domain overview laid out by reqman, in Rust: neither Python nor Graphviz, but a picture that differs from the PDF's, which the predecessor's toolchain lays out with Graphviz.
 

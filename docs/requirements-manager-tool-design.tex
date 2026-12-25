@@ -587,7 +587,7 @@ its sandbox (\reqref{REQ-INTEROP.SANDBOX-01}).
 
 \satisfy{ADR-ARCH.INSTALL-01}
 \satisfy{REQ-ARCH.NOTHINGELSE-01}
-\trace{FDS-VIEW.PICTURE-02}
+\trace{FDS-VIEW.PICTURE-03}
 \trace{FDS-VIEW.DOCDOMAIN-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -917,7 +917,7 @@ running TeX (\reqref{ADR-INTEROP.FORMAT-03}).
   \item Keep each construct outside the text format with its original text,
     and report it with its artifact or section, its line, and what readers
     see in its stead: the picture that LaTeX draws
-    (\reqref{FDS-VIEW.PICTURE-02}), or the text that the construct holds.
+    (\reqref{FDS-VIEW.PICTURE-03}), or the text that the construct holds.
 \end{enumerate}
 
 \textbf{Failures:} an environment that does not end, an argument that is
@@ -1602,7 +1602,7 @@ checks each edit against an index of the whole project that it holds
     the text, and a preview that the core library renders, with its formulas
     set as MathML (\reqref{FDS-VIEW.FORMULA-01}), and the pictures that LaTeX
     draws of diagrams and of what the core library does not render
-    (\reqref{FDS-VIEW.PICTURE-02}).
+    (\reqref{FDS-VIEW.PICTURE-03}).
   \item The checker: the core library in a web worker, which holds a copy
     of the index.
 \end{itemize}
@@ -1870,7 +1870,7 @@ source (\reqref{ADR-EDIT.PREVIEW-01}).
     diagrams of the body: the source of each, without its comments, and the
     line of the body where it starts.
   \item When the cursor enters the lines of a diagram, the client asks for its
-    picture (\reqref{FDS-VIEW.PICTURE-02}) and shows it in the place of the
+    picture (\reqref{FDS-VIEW.PICTURE-03}) and shows it in the place of the
     graph. It asks again when the source has changed. It asks for up to three
     pictures at a time, and for one place in the text only for the latest
     source, so that what an author types quickly never queues up.
@@ -1898,7 +1898,7 @@ changes.
 
 \satisfy{ADR-EDIT.PREVIEW-01}
 \trace{FDS-EDIT.VALIDATE-03}
-\trace{FDS-VIEW.PICTURE-02}
+\trace{FDS-VIEW.PICTURE-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2155,6 +2155,9 @@ reqman starts a specification in a directory from the template of its release
     with the message ``Start the specification NAME''. Where Git cannot name
     the user, the commit names reqman as its author, at an address that
     reaches nobody.
+  \item On a system that does not hold LaTeX to the files of a specification,
+    reqman puts this one on the list of those that LaTeX may draw
+    (\reqref{FDS-VIEW.CONSENT-01}).
   \item The client opens the specification at its main file.
 \end{enumerate}
 
@@ -2401,7 +2404,7 @@ reqman shows its help from the pages that its release carries
     the graph, the graph shows, and the help after it. A narrow window brings
     the middle to the front. The panel, and an edit in it, stay as they were.
   \item The page asks for the drawing of each example as it asks for a body's
-    (\reqref{FDS-VIEW.PICTURE-02}), and says that the help holds it. The
+    (\reqref{FDS-VIEW.PICTURE-03}), and says that the help holds it. The
     service draws the examples of the help alone, with the preamble of the
     template's main file, whatever specification is open. The page shows the
     picture beside the source and, enlarged, over the page of help, to which
@@ -2420,7 +2423,7 @@ installed, and builds a document that holds them all. Another finds in the page
 on the clients each entry of the list of keys and of the menus.
 
 \satisfy{ADR-EDIT.HELP-01}
-\trace{FDS-VIEW.PICTURE-02}
+\trace{FDS-VIEW.PICTURE-03}
 \trace{FDS-VIEW.RETURN-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -2492,8 +2495,9 @@ the five texts with the packages of the template, where LaTeX is installed.
 These designs give the scene that a graph view draws, the parts of a
 client's page and the structure of a published document, then the flows that
 lay out and draw a graph, that go to an artifact and back, that publish a
-document, that download the PDF of the last build, that set a formula, and
-that have LaTeX draw a passage.
+document, that download the PDF of the last build, that set a formula, that
+have LaTeX draw a passage, and that ask the user first where the system does
+not hold LaTeX.
 
 \begin{requirement}{SDS-VIEW.SCENE-01}[draft][structuralRequirement]{Scene of a graph view}
 A graph view draws a scene on a canvas through WebGL2
@@ -2825,7 +2829,7 @@ set the PDF from the sources, and renders the HTML from the same state
     date of the state, each artifact's obligations, marked as met or not, the
     diagrams of the relationships, laid out by \texttt{reqman-layout}, each
     test case's latest result, and the reports of the checks.
-  \item Run LaTeX on the main file, confined as \reqref{FDS-VIEW.PICTURE-02}
+  \item Run LaTeX on the main file, confined as \reqref{FDS-VIEW.PICTURE-03}
     confines it, and again while the files that it reads back change. This is
     the published PDF, with an outline of its chapters and sections.
   \item Render, with the core library, the HTML of
@@ -2835,7 +2839,7 @@ set the PDF from the sources, and renders the HTML from the same state
     by \texttt{reqman-layout} and drawn as SVG, and each test case's latest
     result. Have LaTeX draw each diagram and each construct outside the text
     format, such as a formula that the core library does not know
-    (\reqref{FDS-VIEW.PICTURE-02}).
+    (\reqref{FDS-VIEW.PICTURE-03}).
 \end{enumerate}
 
 \textbf{Failures:} if LaTeX stops at an error, the job fails, and names the
@@ -2848,7 +2852,7 @@ that no passage of the sources is missing from either
 
 \satisfy{ADR-VIEW.PUBLISH-03}
 \trace{SDS-VIEW.DOCUMENT-03}
-\trace{FDS-VIEW.PICTURE-02}
+\trace{FDS-VIEW.PICTURE-03}
 \trace{FDS-VIEW.FORMULA-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -2888,7 +2892,7 @@ page.
   \item The package sets each part in a figure, the later ones continuing
     the first one's number and caption, no wider than the width given. A
     client that shows the text draws the parts one under another, without
-    the figure (\reqref{FDS-VIEW.PICTURE-02}).
+    the figure (\reqref{FDS-VIEW.PICTURE-03}).
 \end{enumerate}
 
 \textbf{Failures:} where no artifact belongs to the domain, the document
@@ -2896,7 +2900,7 @@ says so in the place of the diagram, and publishing warns.
 
 \satisfy{ADR-VIEW.PUBLISH-03}
 \trace{FDS-VIEW.PUBLISH-03}
-\trace{FDS-VIEW.PICTURE-02}
+\trace{FDS-VIEW.PICTURE-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -3058,13 +3062,13 @@ written, in the font of code, with a tip that names what it holds.
 \end{itemize}
 
 \satisfy{ADR-VIEW.FORMULA-01}
-\trace{FDS-VIEW.PICTURE-02}
+\trace{FDS-VIEW.PICTURE-03}
 \trace{FDS-INTEROP.READ-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-VIEW.PICTURE-02}[draft][functionalRequirement]{Drawing a passage with LaTeX}
+\begin{requirement}{FDS-VIEW.PICTURE-03}[draft][functionalRequirement]{Drawing a passage with LaTeX}
 LaTeX draws each passage that reqman does not render itself, such as a
 diagram or a formula, alone and as a picture, for the editor's preview and
 for the HTML of a published document (\reqref{ADR-INTEROP.FORMAT-03}).
@@ -3088,15 +3092,16 @@ for the HTML of a published document (\reqref{ADR-INTEROP.FORMAT-03}).
 
 \textbf{Confinement:} LaTeX works in a directory made for the run, which
 reqman removes afterwards. It is started so that no document has it run
-another program, or open a file by an absolute path or above the directories
-that it is given, and is stopped after 20 seconds. These settings leave ways to
-other files open, such as the primitive of pdfTeX that embeds a file in the
-PDF. So the operating system also holds the run, and the programs that make
+another program, or write outside that directory, and is stopped after 20
+seconds. What it reads, its own settings leave open: TeX Live 2026 gave up the
+one that refused other files, and pdfTeX could embed any file in the PDF
+before. So the operating system also holds the run, and the programs that make
 the picture, to the files of the one specification, the TeX installation, the
 system's programs and the run's own directory, and gives it no network
 (\reqref{REQ-INTEROP.SANDBOX-01}); on Linux, Landlock does this. Where the
-system cannot, reqman draws nothing for anybody but the user at whose own
-workstation it runs.
+system cannot, reqman draws for the user at whose own workstation it runs and
+for nobody else, and only what that user allowed
+(\reqref{FDS-VIEW.CONSENT-01}).
 
 \textbf{Failures:} where LaTeX stops at an error, reqman shows its message,
 with the line of the passage, and the passage's source in the place of the
@@ -3108,6 +3113,54 @@ the source, and names what is missing; everything else works.
 \satisfy{ADR-VIEW.PUBLISH-03}
 \satisfy{REQ-INTEROP.SANDBOX-01}
 \trace{FDS-INTEROP.READ-01}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-VIEW.CONSENT-01}[draft][functionalRequirement]{Asking before LaTeX draws}
+Where the system does not hold LaTeX as \reqref{FDS-VIEW.PICTURE-03} has it,
+the user of the workstation settles whether LaTeX draws a specification
+(\reqref{ADR-VIEW.CONSENT-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item reqman starts each run of LaTeX within the confinement, also the one
+    that reads the preamble ahead of the first drawing. Where the system
+    cannot hold the run, reqman starts it all the same only if the
+    specification is on the list of those that the user allowed. Otherwise
+    LaTeX does not start, and the client learns that the drawing waits for the
+    user, and what the system lacks.
+  \item In the place of the picture, the client shows that reqman asks first,
+    with a button, and the source of the drawing. The button opens the
+    question. It says that LaTeX runs the macros of the specification, that
+    nothing on this system keeps them from reading any file of the user's, and
+    why; and it advises to agree only to a specification of people whom the
+    user trusts.
+  \item When the user agrees, reqman puts the main file on the list, by its
+    full path. The list is \texttt{trusted.toml}, in the user's data
+    directory. The client asks again for each drawing on display, and for the
+    others once they show.
+  \item reqman reads the list for each drawing. Once the user has taken a line
+    out of it, the question comes back.
+  \item A specification that reqman starts on such a system goes on the list at
+    once (\reqref{FDS-EDIT.NEWSPEC-02}).
+\end{enumerate}
+
+\textbf{Failures:} where the list cannot be read or written, the answer counts
+until reqman ends, and the client says so. Where the machine lacks LaTeX,
+reqman names what is missing, and asks nothing.
+
+\textbf{Invariants:} only the user of the workstation puts a specification on
+the list. The request of a person who signed in
+(\reqref{FDS-TENANT.ENTRY-02}) is refused, and nothing is drawn for them on
+such a system. The examples of the help take no answer, since reqman wrote
+them. Where the system holds LaTeX, reqman asks nothing, and writes no list.
+
+\satisfy{ADR-VIEW.CONSENT-01}
+\satisfy{REQ-VIEW.CONSENT-01}
+\trace{FDS-VIEW.PICTURE-03}
+\trace{FDS-EDIT.NEWSPEC-02}
+\trace{FDS-TENANT.ENTRY-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -4076,7 +4129,7 @@ specification and for the people whom they name
     have a time and a size, small ones as long as the sender has not signed
     in. Up to 512 connections are open at a time, and drawings take up to 8
     of the 32 requests that the service works on at once. LaTeX draws only
-    within the confinement of \reqref{FDS-VIEW.PICTURE-02}, and for a reader
+    within the confinement of \reqref{FDS-VIEW.PICTURE-03}, and for a reader
     only what the specification holds.
   \item The page: it says who is signed in, and offers them only the
     operations of their role (\reqref{FRE-TENANT.OFFERED-01}), which it asks

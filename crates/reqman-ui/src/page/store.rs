@@ -18,8 +18,8 @@ use crate::view::{self, Domains, Filter, View};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use reqman_api::{
-    Checked, Delete, Document, Draft, Field, Link, Move, Now, Pdf, Problem, Refusal, Save, Saved, SectionText, Spec,
-    User,
+    Allowed, Checked, Delete, Document, Draft, Field, Link, Move, Now, Pdf, Problem, Refusal, Save, Saved, SectionText,
+    Spec, User,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -283,6 +283,9 @@ pub enum Dialog {
         current: Box<Document>,
     },
     Discard(Shown),
+    /// Whether LaTeX may draw, though nothing holds it to its files, for this
+    /// reason.
+    Draw(String),
     /// Edits are not saved, and their user signs out.
     Leave,
     Keys,
@@ -1586,6 +1589,23 @@ impl Store {
             self.set_shown(p.shown);
         }
         true
+    }
+
+    /// Lets LaTeX draw this specification: its user answers for the macros.
+    pub fn allow_drawings(self) {
+        spawn_local(async move {
+            match net::post::<_, Allowed>("allow", &()).await {
+                Ok(allowed) => {
+                    self.drawings.allow();
+                    if let Some(why) = allowed.lost {
+                        let text =
+                            format!("The next start of the editor asks again, since it cannot keep that: {why}.");
+                        self.say(text, true, false);
+                    }
+                }
+                Err(e) => self.failed(&e),
+            }
+        });
     }
 
     // What the page tells the user.

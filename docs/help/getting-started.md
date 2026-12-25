@@ -48,9 +48,15 @@ main `.tex` file. On the command line, name the file or a folder of its project:
 `reqman.sty`, whatever its types are called.
 
 LaTeX draws the diagrams of a specification, and runs its macros for that. On
-Linux, they can read the files of that specification and no others of yours. On
-Windows they can read any: open there only a specification from people whom you
-trust.
+Linux, the system keeps those macros to the files of the specification. Windows
+does not: there they could read any file of yours. So on Windows reqman asks you
+before it draws a specification that you did not start with it. Until you agree,
+the diagrams show as their LaTeX, and everything else works. Agree only if you
+trust the people who wrote the specification.
+
+reqman asks once for each specification. It lists those that you agreed to in
+the file `trusted.toml`, in the folder `%LOCALAPPDATA%\reqman`. Take one out of
+the list, and reqman asks again.
 
 A specification in no Git repository opens for reading alone. Run `git init` in
 its folder, and the edits come without a restart.

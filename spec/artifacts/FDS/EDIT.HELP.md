@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-EDIT.HELP-01
   trace:
-  - FDS-VIEW.PICTURE-02
+  - FDS-VIEW.PICTURE-03
   - FDS-VIEW.RETURN-01
 coverage:
   satisfy:
@@ -24,7 +24,7 @@ reqman shows its help from the pages that its release carries ([ADR-EDIT.HELP-01
 3. Choosing a page, the page asks the service for it. The service renders its Markdown as it renders a section's text. Beside the source of each example, it gives what the document makes of that: a text; an artifact, with its relationships and its obligations; a table of types; or a drawing. It answers any user that it admits, a reader included.
 4. The examples stand in a specification of their own, which the service reads in memory: the sample ([FDS-EDIT.SAMPLE-01](EDIT.SAMPLE.md)), with a chapter for each example. So an example may name the artifacts of another. The names lead nowhere, since that specification is not the one on display.
 5. The middle of the page shows the page of help in place of the graph, with the list of pages beside it, and in it the headings of the open one. A link to another page opens that one there. Close, or Esc, brings back the graph, and the focus to where it was. While the user chooses an artifact on the graph, the graph shows, and the help after it. A narrow window brings the middle to the front. The panel, and an edit in it, stay as they were.
-6. The page asks for the drawing of each example as it asks for a body's ([FDS-VIEW.PICTURE-02](VIEW.PICTURE.md)), and says that the help holds it. The service draws the examples of the help alone, with the preamble of the template's main file, whatever specification is open. The page shows the picture beside the source and, enlarged, over the page of help, to which Esc leads back.
+6. The page asks for the drawing of each example as it asks for a body's ([FDS-VIEW.PICTURE-03](VIEW.PICTURE.md)), and says that the help holds it. The service draws the examples of the help alone, with the preamble of the template's main file, whatever specification is open. The page shows the picture beside the source and, enlarged, over the page of help, to which Esc leads back.
 7. The page's address names the page of help, so that the browser's back and forward go through it ([FDS-VIEW.RETURN-01](VIEW.RETURN.md)).
 
 **Failures:** without LaTeX, an example shows its source alone, and says why. A page that the release does not hold is not found, and the page says so.

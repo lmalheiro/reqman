@@ -7,7 +7,7 @@ relationships:
   - ADR-ARCH.INSTALL-01
   - REQ-ARCH.NOTHINGELSE-01
   trace:
-  - FDS-VIEW.PICTURE-02
+  - FDS-VIEW.PICTURE-03
   - FDS-VIEW.DOCDOMAIN-01
 coverage:
   satisfy:

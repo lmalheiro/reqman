@@ -3,6 +3,7 @@
 
 // IMP-TEST.SHARE-01: satisfy TC-TENANT.ENTRY-01 partial: steps 1 to 9 on a small specification, with the tests in access.rs and drawing.rs; the pages themselves have no automatic test yet
 // IMP-TEST.KEEPSHARED-01: satisfy TC-EDIT.KEEP-01 partial: step 6
+// IMP-TEST.ALLOWSHARED-01: satisfy TC-VIEW.CONSENT-01 partial: step 7
 
 mod common;
 
@@ -243,6 +244,20 @@ fn each_does_what_their_role_allows() {
     assert_eq!(pages.len(), 6);
     assert_eq!(reader.ask("GET /api/help/nothing", "").0, 404);
     assert_eq!(author.ask("POST /api/drawing", &no_example).0, 404);
+
+    // What LaTeX may read on this machine is for its own user to settle, whom
+    // no drawing asks here.
+    let refused = |b: &Browser| {
+        let (status, answer) = b.post("allow", &());
+        assert_eq!(status, 403, "{answer}");
+        read::<api::Refusal>(&answer).message
+    };
+    assert_eq!(refused(&author), "Only the user of the editor's own machine lets LaTeX draw there.");
+    assert!(refused(&reader).starts_with("To edit this specification takes"));
+    for (who, source) in [(&reader, &held), (&author, &own)] {
+        let drawing: api::Drawing = read(&who.ask("POST /api/drawing", source).1);
+        assert!(!matches!(drawing, api::Drawing::Asks(_)), "{drawing:?}");
+    }
 
     // What the list says counts from the next request on, and the page, which
     // asks every other second, learns it.

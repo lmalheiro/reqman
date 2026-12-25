@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-VIEW.FORMULA-01
   trace:
-  - FDS-VIEW.PICTURE-02
+  - FDS-VIEW.PICTURE-03
   - FDS-INTEROP.READ-01
 coverage:
   satisfy:

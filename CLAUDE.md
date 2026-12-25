@@ -109,6 +109,9 @@ packaging/debian/build.sh            # target/debian/reqman_VERSION_ARCH.deb; CA
 cargo run --release -p reqman-editor               # or [PATH] [--port N] [--no-browser]
 cargo run --release -p reqman-editor -- new DIR    # starts a specification in DIR/docs, then opens it
 cargo run --release -p reqman-editor -- users --help    # who may sign in to a shared one (--share)
+# The editor as on a system that does not hold LaTeX, such as Windows: it asks before it draws.
+systemd-run --user --pty --same-dir -p 'SystemCallFilter=~landlock_create_ruleset' \
+  -p SystemCallErrorNumber=ENOSYS "$PWD/target/debug/reqman-editor" PATH --no-browser
 cargo test -p reqman-editor -p reqman-import -p reqman-ui -p reqman-layout
 cargo test -p reqman-editor --lib -- help:: start::   # the help, the template and the inserted diagrams
 cargo clippy -p reqman-ui --target wasm32-unknown-unknown   # src/page/ compiles for this target only
@@ -332,13 +335,22 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   alone settles: `openin_any` has no effect since TeX Live 2026, which the Windows installer carries,
   and pdfTeX's `\pdfobj file` never heeded it. On Linux, Landlock holds LaTeX to what
   `Drawings::reach` lists (`confine.rs`), and a shared editor draws only where this works. On Windows
-  nothing holds it yet, which the help and the README tell.
+  nothing holds it yet, so there the user answers for a specification first, as the help and the
+  README tell (FDS-VIEW.CONSENT-01).
   It finds the project's files before the editor's own, whose names
   therefore start with `./`. A specification that holds no `reqman.sty` or `reqman-uml.sty` draws
   with the copies that `drawing.rs` takes in with `include_str!` from `docs/tools/`, after the
   project's own packages on `TEXINPUTS`. A machine without LaTeX keeps everything else of the editor
   (`Drawing::Unable`), and one without Python, `jinja2` or `dot` every drawing but the overview. The
   tests that run these programs check nothing where one is missing, as on CI.
+- Where the system does not hold LaTeX, `Drawings::run` starts it only for a `Document` that is
+  `trusted`, and answers `Drawing::Asks` for any other. That is the only gate, so whatever else is to
+  read a specification's LaTeX as a program must go through `run`. `Session::drawn_in` trusts nothing.
+  `Server::drawn_in` asks the `Consent` (`consent.rs`) for each drawing, from the list `trusted.toml`,
+  which `data.rs` keeps beside `users.toml` in the user's data. A shared server has no `Consent`, and
+  refuses `POST /api/allow` to everyone. `start()` puts what it wrote on the list. A test must never
+  write that list of whoever runs it: give `Server::with` a `Consent::at` a file of the test's own, and
+  take `Drawings::unheld()` to see on Linux what the user of Windows does.
 - The page goes back and forth along the browser's own history (`places.rs`, FDS-VIEW.RETURN-01). Every
   change of the address goes through `Store::go` or `Store::replace`, which number the entry for the
   `Trail`, and the browser's `popstate` reaches `Store::follow_address`: a `pushState` anywhere else
@@ -386,10 +398,12 @@ tag `v*`, and installs the packages: the `.deb` in bare Debian and Ubuntu contai
 installer on GitHub's Windows Server 2025, where it runs each carried program with only Windows on
 the `PATH`. On each, `packaging/pictures.py` asks the installed editor for every picture of a new
 specification and of the help, as the page does: try a change to the drawings with it, on a running
-editor's address. The job for Windows runs reqman's tests as soon as it is built, and those that draw
-again with the installed programs. Nothing has run on Windows 11 yet. Building the `.deb` here, give
-it a `CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in release. Windows builds from files
-that Git ends with `\r\n` there, so a text that a program takes in with `include_str!` may hold them.
+editor's address. With `--asks` it expects each picture of the specification to wait for the user's
+word, and gives it: the job for Windows does so on a clone. That job also runs reqman's tests as soon
+as it is built, and those that draw again with the installed programs. Nothing has run on Windows 11
+yet. Building the `.deb` here, give it a `CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in
+release. Windows builds from files that Git ends with `\r\n` there, so a text that a program takes in
+with `include_str!` may hold them.
 
 From Linux, the tests can run as Windows programs: `cargo test --no-run --target
 x86_64-pc-windows-gnu` builds them, and Wine runs them, with the directories of `programs::CARRIED`

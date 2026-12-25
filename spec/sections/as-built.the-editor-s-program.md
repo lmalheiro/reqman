@@ -17,11 +17,13 @@ title: The Editor's Program
       \- at: SocketAddr \\
       \- port: Mutex<Option<TcpListener>> \\
       \- stop: Notify \\
+      \- consent: Option<Consent> \\
       \- examples: Examples \\
       \- easels: Semaphore \\
       \- files: Option<PathBuf> \\
       \umlops
       \+ new(session, port) \\
+      \+ with(session, port, consent, drawings) \\
       \+ shared(session, port, access, diary) \\
       \+ run() \\
       \+ stop() \\
@@ -70,6 +72,7 @@ title: The Editor's Program
       Help(String) \\
       Pdf \\
       Drawing \\
+      Allow \\
       Check \\
       Save \\
       Move \\
@@ -479,6 +482,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
       \- freed: Condvar \\
       \- stopping: AtomicBool \\
       \- strict: bool \\
+      \- unheld: bool \\
       \umlops
       \+ prepare(document) \\
       \+ draw(document, source) \\
@@ -508,6 +512,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
     \end{umlclass}
     \begin{umlclass}[yshift=-5mm]{failure}{drawing.south west}{enum}{editor::drawing}{Failure}
       Unable(String) \\
+      Asks(String) \\
       Stopped(String, Option<u32>) \\
       Preamble(String) \\
     \end{umlclass}
@@ -515,6 +520,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
       \+ preamble: String \\
       \+ directory: PathBuf \\
       \+ packages: Vec<PathBuf> \\
+      \+ trusted: bool \\
       \dots \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{over}{doc.south west}{struct}{editor::overview}{Overview}
@@ -536,8 +542,9 @@ The files stay the master. Whenever the page asks whether anything is new, and b
       \+ read: Vec<PathBuf> \\
       \+ write: Vec<PathBuf> \\
     \end{umlclass}
-    \begin{umlclass}{confine}{7.8, -8.6}{module}{editor}{confine}
+    \begin{umlclass}{confine}{7.8, -9.1}{module}{editor}{confine}
       \+ within(reach, f) \\
+      \+ holds() \\
     \end{umlclass}
     \umlhas{drawings}{right=19mm}{start}{start 0..1}
     \umlhas{drawings}{right=49mm}{drawing}{known *}
@@ -599,6 +606,96 @@ The files stay the master. Whenever the page asks whether anything is new, and b
 ```
 
 *Figure: Sequence: a diagram is drawn.*
+
+**The user's word.** Where the system does not hold LaTeX, `run()` starts it only for a `Document` that is `trusted`, and answers for any other that the user has to agree first ([FDS-VIEW.CONSENT-01](../artifacts/FDS/VIEW.CONSENT.md)). [`Consent`](as-built.the-editor-s-program.md) is what the user says of one specification. The server asks it anew for each drawing, so that a line taken out of `trusted.toml` counts from the next one on, and `start()` gives it for what it has just written. The server of a shared editor has none, and refuses the word of whoever signed in. `data` keeps that file as it keeps `users.toml`: whole, and readable for its user alone.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{server}{0, 0}{struct}{editor::server}{Server}
+      \dots \\
+      \umlops
+      \- drawn\_in(s, key, source): Document \\
+      \- call(call, user, body): Response \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{consent}{7.6, 0}{struct}{editor::consent}{Consent}
+      \- file: Result<PathBuf, String> \\
+      \- main: PathBuf \\
+      \- meanwhile: AtomicBool \\
+      \umlops
+      \+ of(main): Consent \\
+      \+ at(file, main): Consent \\
+      \+ given(): bool \\
+      \+ give() \\
+    \end{umlclass}
+    \begin{umlclass}{data}{14, 0}{module}{editor}{data}
+      \+ file(name) \\
+      \+ read(file) \\
+      \+ write(file, comment, value) \\
+    \end{umlclass}
+    \begin{umlclass}{start}{0, -2.8}{module}{editor}{start}
+      \+ start(dir) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{allowed}{0, 2.4}{struct}{api}{Allowed}
+      \+ lost: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}{users}{14, -3.6}{struct}{editor::access}{Users}
+      \dots \\
+    \end{umlclass}
+    \umluses{server}{up=9mm}{allowed}{call()}
+    \umlhas{server}{right=8mm}{consent}{consent 0..1}
+    \umluses{start}{right=5mm}{consent}{start()}
+    \umluses{consent}{right=8mm}{data}{keeps}
+    \umluses{users}{up=10mm}{data}{list()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: what the user lets LaTeX draw.}
+  \label{fig:built-consent}
+\end{figure}
+```
+
+*Figure: Classes: what the user lets LaTeX draw.*
+
+[The sequence of the question](as-built.the-editor-s-program.md) begins with a drawing that LaTeX is held back from. Its text says so, with the LaTeX and the way to the question. Once the user agrees, the page asks again for what shows. Where the list cannot take the word, it counts until the program ends, and `Allowed` says why.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{sequencediagram}
+    \umlsequence
+    \newinst{user}{the user}
+    \newinst[1.6]{page}{page::drawing}
+    \newinst[0.9]{store}{Store}
+    \newinst[1.7]{server}{Server}
+    \newinst[1.9]{consent}{Consent}
+    \newinst[1.1]{drawings}{Drawings}
+    \begin{call}{page}{answer(wanted, revision)}{server}{a question, and why}
+      \begin{call}{server}{given()}{consent}{not yet}
+      \end{call}
+      \begin{call}{server}{draw(document, source)}{drawings}{a question, and why}
+      \end{call}
+    \end{call}
+    \postlevel
+    \begin{call}{user}{agrees}{store}{the pictures}
+      \begin{call}{store}{allow\_drawings()}{server}{Allowed}
+        \begin{call}{server}{give()}{consent}{kept, or why not}
+        \end{call}
+      \end{call}
+      \postlevel
+      \begin{call}{store}{allow()}{page}{asks again}
+      \end{call}
+    \end{call}
+  \end{sequencediagram}
+  \end{adjustbox}
+  \caption{Sequence: the user lets LaTeX draw.}
+  \label{fig:built-seq-consent}
+\end{figure}
+```
+
+*Figure: Sequence: the user lets LaTeX draw.*
 
 **The help.** [The module `help`](as-built.the-editor-s-program.md) holds the pages of `docs/help`, which it takes in when the program is built ([FDS-EDIT.HELP-01](../artifacts/FDS/EDIT.HELP.md)). `contents()` lists them for the page's menu, with the version of the release, and `page()` gives one as HTML. Whoever asks first has the `Book` made, which stays. It takes the examples out of all pages, puts each in a chapter of its own at the end of the template's sample, and imports that specification from memory, as any other. So what stands beside an example, a text, a table of types, or an artifact with its relationships, is what reqman makes of it, and an example that names an artifact finds it. `Examples` draws the diagrams among them, in `Drawings` of its own, with the preamble of that specification.
 

@@ -14,7 +14,7 @@ A developer starts a specification in an empty directory, and writes its first a
 
 **Actor:** a developer, a human user.
 
-**Preconditions:** reqman is installed on the developer's machine ([UC-ARCH.SETUP-01](ARCH.SETUP.md)). The directory is empty, and lies in no Git repository.
+**Preconditions:** reqman is installed on the developer's machine ([UC-ARCH.SETUP-02](ARCH.SETUP.md)). The directory is empty, and lies in no Git repository.
 
 **Main flow:**
 

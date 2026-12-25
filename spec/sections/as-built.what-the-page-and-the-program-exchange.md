@@ -250,6 +250,7 @@ It asks for a [`Document`](as-built.what-the-page-and-the-program-exchange.md) w
       Picture \\
       Stopped \{ message: String, line: Option<u32> \} \\
       Unable(String) \\
+      Asks(String) \\
     \end{umlclass}
     \begin{umlclass}{picture}{10.2, -12}{struct}{api}{Picture}
       \+ svg: String \\

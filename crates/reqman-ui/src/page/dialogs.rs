@@ -1,6 +1,8 @@
 //! Questions that the page asks over everything else, and the notices that
 //! say what happened.
 
+// IMP-UI.QUESTION-01: satisfy FDS-VIEW.CONSENT-01 partial: the question of step 2, and the notice of the first failure through store.rs
+
 use super::icons::{Icon, MarkIcon};
 use super::outline::PlaceFields;
 use super::store::{Dialog, store};
@@ -153,6 +155,29 @@ fn Modal(dialog: Dialog) -> impl IntoView {
             }
             .into_any()
         }
+        Dialog::Draw(why) => view! {
+            <h2>"Draw the diagrams of this specification?"</h2>
+            <p>
+                "LaTeX draws them, and runs the macros of the specification for that. Nothing on this machine keeps \
+                those from reading any file of yours: " {phrase(&why)} "."
+            </p>
+            <p>"Let it draw only if you trust the people who wrote the specification. You are asked once for each."</p>
+            <div class="line end">
+                <button class="button" autofocus on:click=move |_| close()>
+                    "Not now"
+                </button>
+                <button
+                    class="button main"
+                    on:click=move |_| {
+                        close();
+                        store.allow_drawings();
+                    }
+                >
+                    "Draw them"
+                </button>
+            </div>
+        }
+        .into_any(),
         Dialog::Leave => {
             let n = store.unsaved().len();
             let out = move |keep: bool| {

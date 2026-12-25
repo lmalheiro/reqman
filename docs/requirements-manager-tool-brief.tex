@@ -90,8 +90,9 @@ its source project; on a web client with fewer operations than the desktop
 client; and on formal models and proofs in a specification. On 19 December
 2026, having worked with specifications in reqman's editor, the stakeholder
 answered the question on the text format, and settled which roles a refine
-relationship joins. The answers are listed below with the requirements,
-decisions and appendices that now reflect them.
+relationship joins. On 25 December 2026, the stakeholder settled what comes
+before LaTeX draws on Windows. The answers are listed below with the
+requirements, decisions and appendices that now reflect them.
 The questions still open are in the Introduction
 (\hyperref[sec:open-questions]{Open Questions}).
 
@@ -114,5 +115,6 @@ The web client may offer fewer operations than the desktop client & \reqref{HLR-
 reqman holds formal models and proofs among the artifacts of a specification, links their properties and theorems to the requirements they formalise, checks them in continuous integration, and draws state diagrams from the models; not in the bootstrap release. On the stakeholder's approval, reqman also reports the proofs that rest on axioms nobody accepted & \reqref{HLR-FORMAL.ARTIFACT-01}, \reqref{HLR-FORMAL.TRACE-01}, \reqref{HLR-FORMAL.CHECK-01}, \reqref{HLR-FORMAL.DIAGRAM-01}, \reqref{HLR-FORMAL.AXIOMS-01}; \hyperref[app:tla]{the TLA+ appendix}, \hyperref[app:aeneas]{the Charon and Aeneas appendix} \\
 A specification is written in LaTeX rather than in Markdown, for its diagrams, its PDF document and its rendering in the editor; reqman edits the LaTeX in place & \reqref{ADR-INTEROP.FORMAT-03}, \reqref{FRE-EDIT.INPLACE-01}, \reqref{ADR-EDIT.INPLACE-01}, \reqref{ADR-VIEW.PUBLISH-03} \\
 A decision may refine a broader decision, and a design the decision or the design that it works out, unless the project sets other roles for the relationship kinds & \hyperref[tab:relationships]{the table of relationship kinds}, \reqref{FRE-CHECK.SETTINGS-01}, \reqref{SDS-INTEROP.PROJECTFILE-02} \\
+On Windows, where nothing keeps the macros of a specification from the user's files yet, reqman asks before it draws a specification that its user did not start & \reqref{REQ-VIEW.CONSENT-01}, \reqref{ADR-VIEW.CONSENT-01}, \reqref{FDS-VIEW.CONSENT-01} \\
 \hline
 \end{xltabular}

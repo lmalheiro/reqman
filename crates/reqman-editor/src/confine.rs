@@ -6,7 +6,8 @@
 //! picture made of that, and since TeX Live 2026 even `\input` takes one. Where
 //! the system can, it therefore closes everything else to the program. On
 //! Linux that is Landlock, from version 5.13 on. It binds one thread, and what
-//! that thread starts. Windows has nothing of the kind here yet.
+//! that thread starts. Windows has nothing of the kind here yet, so there the
+//! user answers for what LaTeX draws (`consent`).
 
 // IMP-EDITOR.CONFINE-01: satisfy REQ-INTEROP.SANDBOX-01 partial: on Linux, the files, and the network as far as the kernel holds it; on other systems LaTeX's own settings alone keep it from writing elsewhere and from running programs, and a shared editor draws nothing
 
@@ -70,6 +71,11 @@ fn bind(reach: &Reach) -> Result<(), String> {
 #[cfg(not(target_os = "linux"))]
 pub fn within<T: Send>(_: &Reach, _: impl FnOnce() -> T + Send) -> Result<T, String> {
     Err("reqman knows how to hold LaTeX to its files on Linux only".to_string())
+}
+
+/// Whether the system can hold a program to a reach, or why it cannot.
+pub fn holds() -> Result<(), String> {
+    within(&Reach { programs: vec!["/".into()], ..Reach::default() }, || ())
 }
 
 #[cfg(all(test, target_os = "linux"))]

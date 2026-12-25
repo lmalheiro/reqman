@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Start on a bare machine
 relationships:
@@ -29,6 +29,7 @@ A developer installs reqman on a machine that has nothing else for it, and works
 - At step 2, the developer chooses a specification that lies outside a Git repository. reqman displays it, offers no edit, and says that edits need a Git repository.
 - At step 2, the developer has no specification yet. reqman offers to start one, in a directory that the developer chooses, and opens it ([UC-EDIT.NEWSPEC-02](EDIT.NEWSPEC.md)).
 - At step 3, a diagram uses a LaTeX package that neither reqman's installation nor the specification holds. In the diagram's place, reqman shows its source and names the file that LaTeX did not find. Once the developer has added the package's files to the specification's, reqman draws the diagram.
+- At step 3, the system does not hold LaTeX to the files of the specification, as Windows does not yet. In the place of each diagram, reqman shows its source, and asks whether LaTeX may draw. The developer trusts the people who wrote the specification, and agrees. reqman draws the diagrams, and does not ask again ([REQ-VIEW.CONSENT-01](../REQ/VIEW.CONSENT.md)).
 - At step 3, the developer follows a link to a web page in an artifact's text. The system's web browser opens it, and reqman's window stays as it was.
 - After step 4, the developer has a coding agent of their choice review the edited artifact against the writing rules. reqman keeps the agent's findings with the artifact ([REQ-AGENT.ANYAGENT-01](../REQ/AGENT.ANYAGENT.md)).
 

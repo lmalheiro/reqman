@@ -429,7 +429,7 @@ artifact.
 \textbf{Actor:} a developer, a human user.
 
 \textbf{Preconditions:} reqman is installed on the developer's machine
-(\reqref{UC-ARCH.SETUP-01}). The directory is empty, and lies in no Git
+(\reqref{UC-ARCH.SETUP-02}). The directory is empty, and lies in no Git
 repository.
 
 \textbf{Main flow:}
@@ -1790,7 +1790,7 @@ same review as any other.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{UC-ARCH.SETUP-01}[draft][useCase]{Start on a bare machine}
+\begin{requirement}{UC-ARCH.SETUP-02}[draft][useCase]{Start on a bare machine}
 A developer installs reqman on a machine that has nothing else for it, and
 works there on a specification.
 
@@ -1828,6 +1828,11 @@ for reqman: no LaTeX, no Git and no Python.
     shows its source and names the file that LaTeX did not find. Once the
     developer has added the package's files to the specification's, reqman
     draws the diagram.
+  \item At step 3, the system does not hold LaTeX to the files of the
+    specification, as Windows does not yet. In the place of each diagram,
+    reqman shows its source, and asks whether LaTeX may draw. The developer
+    trusts the people who wrote the specification, and agrees. reqman draws the
+    diagrams, and does not ask again (\reqref{REQ-VIEW.CONSENT-01}).
   \item At step 3, the developer follows a link to a web page in an
     artifact's text. The system's web browser opens it, and reqman's window
     stays as it was.

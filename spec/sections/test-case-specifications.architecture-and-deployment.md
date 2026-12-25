@@ -28,7 +28,7 @@ These test cases verify the structure of reqman and where it runs: its crates, i
 
 [TC-ARCH.PLATFORMS-03](../artifacts/TC/ARCH.PLATFORMS.md)
 
-[TC-ARCH.STANDALONE-01](../artifacts/TC/ARCH.STANDALONE.md)
+[TC-ARCH.STANDALONE-02](../artifacts/TC/ARCH.STANDALONE.md)
 
 [TC-ARCH.PROGRAMS-01](../artifacts/TC/ARCH.PROGRAMS.md)
 

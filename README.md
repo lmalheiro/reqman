@@ -190,9 +190,18 @@ document loads, and `pdftocairo` (in `poppler-utils`). The overview of the
 domains, the diagram of a domain and a local diagram also take Graphviz and
 `python3` with `jinja2`, as they do in the PDF. Where
 one of them is missing, the editor shows a diagram's code and says what is
-missing; everything else works. LaTeX runs so that a document cannot start
-other programs through it, nor open files outside the project and the TeX
-installation. On Linux, the system itself holds it to those.
+missing; everything else works.
+
+LaTeX runs the macros of the document while it draws. It runs so that they
+cannot start other programs, nor write outside a temporary directory. On
+Linux, the system also keeps them from reading anything but the project and
+the TeX installation. Where the system does not, as on Windows, they could
+read any file of yours. The editor therefore asks you there before it draws a
+specification that you did not start with reqman: agree only if you trust the
+people who wrote it. It asks once for each, and lists those that you agreed to
+in `trusted.toml`, in `%LOCALAPPDATA%\reqman` on Windows and in
+`~/.local/share/reqman` on a Linux without Landlock. Take one out of that list,
+and it asks again.
 
 The server behind the page answers only this machine, and only a page that
 holds the key in the address that the program prints, unless you
@@ -237,14 +246,14 @@ install:
   Live, Poppler, Python and Graphviz beside reqman's programs. It carries what
   the editor draws diagrams with, but not `latexmk`: to build the PDF there,
   install TeX Live. The workflow installs it on Windows Server 2025; it has not
-  run on Windows 11 yet. The macros of a specification run while LaTeX draws its
-  diagrams. Linux holds them to the files of that specification, and Windows
-  does not yet: open there only what comes from people whom you trust.
+  run on Windows 11 yet. Windows does not hold LaTeX to the files of a
+  specification, so reqman asks there before it draws one that you did not start.
 
 The workflow [`release.yml`](.github/workflows/release.yml) builds the three
 when it is run by hand, or for a tag that starts with `v`, and installs each
 on a system with nothing else installed. There it starts a specification, has
-the editor draw every diagram of it and of the help, and builds it. Every
+the editor draw every diagram of it and of the help, and builds it. On Windows,
+it also sees that the editor asks before it draws a clone of that. Every
 download that goes into the installer is checked first: against a SHA-256
 written in [`fetch.ps1`](packaging/windows/fetch.ps1), or, for TeX Live, against
 TeX Live's signature.

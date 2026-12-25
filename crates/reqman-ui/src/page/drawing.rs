@@ -4,11 +4,12 @@
 
 // IMP-UI.DRAWING-01: satisfy ADR-EDIT.EDITOR-02 partial: the drawings of the preview, as the document has them, and the one that the cursor is in beside its code, as it is typed
 // IMP-UI.PREVIEW-01: satisfy FDS-EDIT.PREVIEW-01 steps 2 to 5, the reading and the failures; step 1 is the check of the session of reqman-editor
+// IMP-UI.CONSENT-01: satisfy FDS-VIEW.CONSENT-01 partial: step 2, and of step 3 that what shows is asked for again; the question itself is in dialogs.rs
 
 use super::icons::{Icon, MarkIcon};
 use super::net;
 use super::phrase;
-use super::store::{Editing, Store, Viewing, narrow, store};
+use super::store::{Dialog, Editing, Store, Viewing, narrow, store};
 use crate::drawing::{self, CLOSEST, Queue, Wanted};
 use crate::marks::Mark;
 use crate::route;
@@ -36,6 +37,8 @@ enum Outcome {
     /// LaTeX stopped at an error, on this line of it.
     Stopped(String, Option<u32>),
     Unable(String),
+    /// It waits for the user to let LaTeX draw, for this reason.
+    Asks(String),
 }
 
 /// Two are the same only if they came with the same answer.
@@ -51,7 +54,7 @@ impl Outcome {
         match (self, other) {
             (Outcome::Picture(a), Outcome::Picture(b)) => a.digest == b.digest,
             (Outcome::Stopped(a, n), Outcome::Stopped(b, m)) => (a, n) == (b, m),
-            (Outcome::Unable(a), Outcome::Unable(b)) => a == b,
+            (Outcome::Unable(a), Outcome::Unable(b)) | (Outcome::Asks(a), Outcome::Asks(b)) => a == b,
             _ => false,
         }
     }
@@ -125,26 +128,42 @@ impl Desk {
 
 /// The drawings that the page has asked for, by their LaTeX.
 #[derive(Clone, Copy)]
-pub struct Drawings(StoredValue<Desk, LocalStorage>);
+pub struct Drawings {
+    desk: StoredValue<Desk, LocalStorage>,
+    /// How often the user has let LaTeX draw.
+    allowed: RwSignal<u32>,
+}
 
 impl Drawings {
     /// Those of the specification, or else of the help.
     pub fn new(help: bool) -> Drawings {
-        Drawings(StoredValue::new_local(Desk { help, ..Desk::default() }))
+        Drawings { desk: StoredValue::new_local(Desk { help, ..Desk::default() }), allowed: RwSignal::new(0) }
     }
 
     /// What became of a drawing, once the server has said.
     fn of(self, source: &str) -> Answer {
-        self.0.try_update_value(|d| d.of(source).answer.clone()).unwrap_or_else(|| ArcRwSignal::new(None))
+        self.desk.try_update_value(|d| d.of(source).answer.clone()).unwrap_or_else(|| ArcRwSignal::new(None))
     }
 
+    /// Whether there is nothing to look at, whatever its source says.
     fn unable(self, source: &str) -> bool {
-        self.of(source).with(|o| matches!(o.as_deref(), Some(Outcome::Unable(_))))
+        self.of(source).with(|o| matches!(o.as_deref(), Some(Outcome::Unable(_) | Outcome::Asks(_))))
+    }
+
+    /// Asks again for what is on display, now that the user lets LaTeX draw.
+    pub fn allow(self) {
+        let answers = self.desk.with_value(|d| d.known.values().map(|k| k.answer.clone()).collect::<Vec<_>>());
+        for answer in answers {
+            if answer.with_untracked(|a| matches!(a.as_deref(), Some(Outcome::Asks(_)))) {
+                answer.set(None);
+            }
+        }
+        self.allowed.update(|n| *n += 1);
     }
 
     /// Asks for a drawing, unless the page has it as the files are now.
     fn want(self, wanted: Wanted, revision: u64) {
-        self.0.update_value(|d| {
+        self.desk.update_value(|d| {
             d.revision = revision;
             if d.of(&wanted.source).revision != Some(revision) {
                 d.queue.want(wanted);
@@ -154,14 +173,15 @@ impl Drawings {
     }
 
     fn ask(self) {
-        while let Some((wanted, revision)) = self.0.try_update_value(|d| Some((d.queue.ask()?, d.revision))).flatten() {
+        let next = |d: &mut Desk| Some((d.queue.ask()?, d.revision));
+        while let Some((wanted, revision)) = self.desk.try_update_value(next).flatten() {
             spawn_local(self.answer(wanted, revision));
         }
     }
 
     async fn answer(self, wanted: Wanted, revision: u64) {
         let source = wanted.source;
-        let help = self.0.with_value(|d| d.help);
+        let help = self.desk.with_value(|d| d.help);
         let (outcome, known) =
             match net::post::<_, Drawing>("drawing", &Draw { source: source.clone(), key: wanted.key, help }).await {
                 Ok(Drawing::Picture(p)) => match Shown::new(source.clone(), p) {
@@ -172,9 +192,10 @@ impl Drawings {
                 // It may do better the next time: LaTeX is there by then, or
                 // what a package lacked.
                 Ok(Drawing::Unable(why)) => (Outcome::Unable(why), false),
+                Ok(Drawing::Asks(why)) => (Outcome::Asks(why), false),
                 Err(e) => (Outcome::Unable(e.message()), false),
             };
-        let answer = self.0.try_update_value(|d| {
+        let answer = self.desk.try_update_value(|d| {
             d.queue.done(&source);
             let k = d.of(&source);
             k.revision = known.then_some(revision);
@@ -202,13 +223,14 @@ struct Followed {
 }
 
 impl Followed {
-    /// Asks for the drawing, again when its source or the files change. No
-    /// file changes one of the help.
+    /// Asks for the drawing, again when its source or the files change, or
+    /// when the user lets LaTeX draw. No file changes one of the help.
     fn new(source: Signal<String>, key: Signal<Option<String>>, help: bool) -> Followed {
         let store = store();
         let place = store.number();
         let drawings = if help { store.examples } else { store.drawings };
         Effect::new(move || {
+            drawings.allowed.track();
             let revision = if help { 0 } else { store.index.with(|ix| ix.spec.revision) };
             drawings.want(Wanted { source: source.get(), key: key.get(), place }, revision);
         });
@@ -249,6 +271,14 @@ impl Followed {
     fn unable(self) -> Option<String> {
         self.now.with(|n| match n.as_deref() {
             Some(Outcome::Unable(why)) => Some(why.clone()),
+            _ => None,
+        })
+    }
+
+    /// Why it waits for the user's word, if it does.
+    fn asks(self) -> Option<String> {
+        self.now.with(|n| match n.as_deref() {
+            Some(Outcome::Asks(why)) => Some(why.clone()),
             _ => None,
         })
     }
@@ -450,11 +480,34 @@ fn Figure(drawn: Drawn) -> impl IntoView {
         </Show>
         {move || f.trouble.get().map(|(message, _)| view! { <Trouble message /> })}
         {move || f.unable().map(|why| view! { <p class="note">{phrase(&why)}</p> })}
+        {move || {
+            f.asks()
+                .map(|why| {
+                    view! {
+                        <p class="note">
+                            <Asks why />
+                        </p>
+                    }
+                })
+        }}
         <Show when=move || !any.get() && !f.waits()>
             <pre>
                 <code>{move || source.get()}</code>
             </pre>
         </Show>
+    }
+}
+
+/// Leads from a drawing that waits for the user's word to the question.
+#[component]
+fn Asks(why: String) -> impl IntoView {
+    let store = store();
+    let ask = move |_| store.dialog.set(Some(Dialog::Draw(why.clone())));
+    view! {
+        "Not drawn yet: reqman asks you first. "
+        <button type="button" class="link" on:click=ask>
+            "Draw the diagrams…"
+        </button>
     }
 }
 
@@ -1013,6 +1066,16 @@ fn Large() -> impl IntoView {
                     })
             }}
             {move || f.unable().map(|why| view! { <p class="stops note">{phrase(&why)}</p> })}
+            {move || {
+                f.asks()
+                    .map(|why| {
+                        view! {
+                            <p class="stops note">
+                                <Asks why />
+                            </p>
+                        }
+                    })
+            }}
             {move || cited.get().map(|at| view! { <p class="stops caption">{phrase(&at.caption)}</p> })}
         </section>
     }

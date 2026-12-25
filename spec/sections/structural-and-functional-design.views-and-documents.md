@@ -2,7 +2,7 @@
 title: Views and Documents
 ---
 
-These designs give the scene that a graph view draws, the parts of a client's page and the structure of a published document, then the flows that lay out and draw a graph, that go to an artifact and back, that publish a document, that download the PDF of the last build, that set a formula, and that have LaTeX draw a passage.
+These designs give the scene that a graph view draws, the parts of a client's page and the structure of a published document, then the flows that lay out and draw a graph, that go to an artifact and back, that publish a document, that download the PDF of the last build, that set a formula, that have LaTeX draw a passage, and that ask the user first where the system does not hold LaTeX.
 
 [SDS-VIEW.SCENE-01](../artifacts/SDS/VIEW.SCENE.md)
 
@@ -26,4 +26,6 @@ These designs give the scene that a graph view draws, the parts of a client's pa
 
 [FDS-VIEW.FORMULA-01](../artifacts/FDS/VIEW.FORMULA.md)
 
-[FDS-VIEW.PICTURE-02](../artifacts/FDS/VIEW.PICTURE.md)
+[FDS-VIEW.PICTURE-03](../artifacts/FDS/VIEW.PICTURE.md)
+
+[FDS-VIEW.CONSENT-01](../artifacts/FDS/VIEW.CONSENT.md)

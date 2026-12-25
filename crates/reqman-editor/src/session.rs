@@ -1109,6 +1109,8 @@ impl Session {
             packages: self.now.packages.clone(),
             names: found.map(|(_, f)| (f.parts.id.clone(), f.parts.title.clone())),
             overview: self.pictures(source, found.map(|(_, f)| f.parts.id.as_str())),
+            // Whose word counts, the server knows.
+            trusted: false,
         }
     }
 

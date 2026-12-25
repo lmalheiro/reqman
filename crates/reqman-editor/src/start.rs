@@ -3,9 +3,11 @@
 //! that the user chooses, and, where that one lies in no Git repository, a
 //! repository whose first commit holds them.
 
-// IMP-EDITOR.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-02 partial: steps 2 to 5, the failures and the invariants; the clients do the rest
+// IMP-EDITOR.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-02 partial: steps 2 to 6, the failures and the invariants; the clients do the rest
 // IMP-EDITOR.SAMPLE-01: satisfy FDS-EDIT.SAMPLE-01 the texts of the template are under docs/template
 
+use crate::confine;
+use crate::consent::Consent;
 use crate::drawing::PACKAGES;
 use crate::overview::REPORT;
 use reqman_git::{Repo, programs};
@@ -91,7 +93,13 @@ pub struct Started {
 /// the files, unless one of them exists already, and makes `dir` a
 /// repository if it lies in none.
 pub fn start(dir: &Path) -> Result<Started, String> {
-    start_with(dir, &[])
+    let started = start_with(dir, &[])?;
+    // Nobody has to ask its user whether they trust it. Where that cannot be
+    // noted, the editor asks all the same.
+    if confine::holds().is_err() {
+        let _ = Consent::of(&started.main).give();
+    }
+    Ok(started)
 }
 
 /// As `start`, with these variables in Git's environment besides.
@@ -191,6 +199,7 @@ fn commit_first(dir: &Path, written: &[&str], name: &str, env: &[(&str, &str)]) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::drawing::{Document, Drawings};
     use crate::session::Session;
     use reqman_api::{self as api, Change, Place};
 
@@ -386,11 +395,11 @@ mod tests {
             (None, of_code(include_str!("../../reqman-ui/src/snippets/package.tex"))),
             (None, of_code(include_str!("../../reqman-ui/src/snippets/sequence.tex"))),
         ];
-        let drawings = crate::drawing::Drawings::new();
+        let drawings = Drawings::new();
         let mut sizes = Vec::new();
         for (key, text) in texts {
             let source = &reqman_import::convert::drawings(&text)[0].source;
-            match drawings.draw(&s.drawn_in(key, source), source) {
+            match drawings.draw(&Document { trusted: true, ..s.drawn_in(key, source) }, source) {
                 api::Drawing::Picture(p) => sizes.push((p.width, p.height)),
                 api::Drawing::Unable(why) if why.contains("not on this machine") => {
                     return eprintln!("Not checked: {why}");
@@ -488,9 +497,9 @@ mod tests {
             assert!(found.iter().any(|(_, source)| source.contains(word)), "{word}: {found:?}");
         }
         assert_eq!(found.len(), 6, "{found:?}");
-        let drawings = crate::drawing::Drawings::new();
+        let drawings = Drawings::new();
         for (key, source) in found {
-            match drawings.draw(&s.drawn_in(key.as_deref(), &source), &source) {
+            match drawings.draw(&Document { trusted: true, ..s.drawn_in(key.as_deref(), &source) }, &source) {
                 api::Drawing::Picture(p) => assert!(p.width > 100.0 && p.height > 40.0, "{source}"),
                 api::Drawing::Unable(why) if why.contains("not on this machine") => eprintln!("Not checked: {why}"),
                 other => panic!("{source}: {other:?}"),

@@ -4,7 +4,7 @@ status: draft
 title: A stand-alone product
 coverage:
   refine:
-  - UC-ARCH.SETUP-01: Show a developer installing reqman on a machine that has nothing else for it, then reading, drawing and editing a specification from a clone of its repository.
+  - UC-ARCH.SETUP-02: Show a developer installing reqman on a machine that has nothing else for it, then reading, drawing and editing a specification from a clone of its repository.
   deriveReqt:
   - REQ-ARCH.ONEINSTALL-01: "The single install: for each system, one package that installs reqman with every program that reqman runs."
   - REQ-ARCH.NOTHINGELSE-01: All the LaTeX of a specification read, displayed and drawn with the files of reqman's installation and of the specification alone.

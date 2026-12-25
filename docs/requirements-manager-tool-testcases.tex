@@ -2068,8 +2068,9 @@ be met.
 
 These test cases verify the graph views, from the graph of domains down to
 one artifact, their drawing and its pace, the documents that reqman
-publishes, the PDF that a client offers, the formulas that it sets, and the
-passages that LaTeX draws.
+publishes, the PDF that a client offers, the formulas that it sets, the
+passages that LaTeX draws, and the question that comes before them where
+nothing holds LaTeX.
 The client tests read a graph from the description that the view keeps for
 accessibility (\reqref{SDS-VIEW.SCENE-01}).
 
@@ -2644,22 +2645,22 @@ for the display, in Firefox and in Chromium.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-VIEW.PICTURE-02}[draft][verify]{Passages drawn by LaTeX}
+\begin{requirement}{TC-VIEW.PICTURE-03}[draft][verify]{Passages drawn by LaTeX}
 \textbf{Method:} API; client, for the display; on a machine with LaTeX, and
 on one without it.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item Draw each diagram and each formula of this specification. Expect
-    each drawn as the published PDF shows it (\reqref{FDS-VIEW.PICTURE-02}).
+    each drawn as the published PDF shows it (\reqref{FDS-VIEW.PICTURE-03}).
   \item Draw a diagram again, then once a comment in its source has changed,
     then once the preamble has. Expect LaTeX run for the last alone
-    (\reqref{FDS-VIEW.PICTURE-02}).
+    (\reqref{FDS-VIEW.PICTURE-03}).
   \item Pick a text of a sequence diagram. Expect the line of the source
-    that writes it shown (\reqref{FDS-VIEW.PICTURE-02}).
+    that writes it shown (\reqref{FDS-VIEW.PICTURE-03}).
   \item Draw a diagram whose third line uses a macro that nothing defines.
     Expect LaTeX's message with line 3, and the diagram's source in the
-    place of the picture (\reqref{FDS-VIEW.PICTURE-02}).
+    place of the picture (\reqref{FDS-VIEW.PICTURE-03}).
   \item Draw, in turn, a passage that reads a file outside the
     specification, one that has pdfTeX embed such a file in the PDF, one that
     writes a file outside the directory of its run, one that starts a
@@ -2672,15 +2673,56 @@ on one without it.
   \item On the machine without LaTeX, open the specification. Expect each
     diagram as its source, with the name of what is missing, and all else
     displayed, edited and checked as on the other machine
-    (\reqref{FDS-VIEW.PICTURE-02}).
+    (\reqref{FDS-VIEW.PICTURE-03}).
   \item On a system that cannot confine LaTeX, draw a diagram for the user
-    of the workstation, and for a person whom that user let in. Expect the
-    first drawn, and the second refused, with the reason
-    (\reqref{FDS-VIEW.PICTURE-02}).
+    of the workstation, who allowed it (\reqref{FDS-VIEW.CONSENT-01}), and for
+    a person whom that user let in. Expect the first drawn, and the second
+    refused, with the reason
+    (\reqref{FDS-VIEW.PICTURE-03}).
 \end{enumerate}
 
-\verify{FDS-VIEW.PICTURE-02}
+\verify{FDS-VIEW.PICTURE-03}
 \verify{REQ-INTEROP.SANDBOX-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-VIEW.CONSENT-01}[draft][verify]{The question before LaTeX draws}
+\textbf{Method:} automated tests of the editor; client, on Windows 11, and on
+Debian 13 for the last step.
+
+\textbf{Setup:} a clone of a specification that somebody else wrote, with a
+diagram in an artifact and another in a section.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item On a system that does not hold LaTeX, open the clone, and show the
+    artifact. Expect the diagram's source with a note that reqman asks first,
+    and LaTeX not started (\reqref{REQ-VIEW.CONSENT-01}). Check an edit of the
+    artifact, and save it. Expect no question.
+  \item Open the question. Expect it to say what the macros can read, and why.
+    Leave it, and expect nothing drawn. Open it again, and agree. Expect the
+    diagram on display drawn, and that of the section once it shows
+    (\reqref{FDS-VIEW.CONSENT-01}).
+  \item End reqman, and open the clone again. Expect its diagrams drawn, and no
+    question. Open a copy of it in another directory. Expect the question.
+  \item Start a specification with reqman. Expect its diagrams drawn, and no
+    question (\reqref{REQ-VIEW.CONSENT-01}, \reqref{FDS-EDIT.NEWSPEC-02}).
+  \item Take the clone's line out of the list, and alter its diagram. Expect
+    the question.
+  \item Make the list a file that reqman can neither read nor write, and agree.
+    Expect the diagrams drawn, and a notice that the answer counts until reqman
+    ends.
+  \item Share the editor, and sign in as an author. Expect no picture and no
+    question, and the request that allows the drawings refused.
+  \item On such a system without LaTeX, open the clone. Expect the name of what
+    is missing, and no question.
+  \item On a system that holds LaTeX, open the clone. Expect its diagrams drawn,
+    no question, and no list written.
+\end{enumerate}
+
+\verify{REQ-VIEW.CONSENT-01}
+\verify{FDS-VIEW.CONSENT-01}
+\verify{FDS-EDIT.NEWSPEC-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -4762,7 +4804,7 @@ release; client.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-ARCH.STANDALONE-01}[draft][verify]{reqman alone on a bare machine}
+\begin{requirement}{TC-ARCH.STANDALONE-02}[draft][verify]{reqman alone on a bare machine}
 \textbf{Method:} client, on fresh systems of Debian 13, Ubuntu 24.04 and
 Windows 11, each with nothing installed beyond the operating system, and with
 a copy of a clone of this specification's repository.
@@ -4778,15 +4820,16 @@ a copy of a clone of this specification's repository.
     clone. Expect the specification in a window of reqman's own, and no web
     browser started (\reqref{REQ-ARCH.OWNWINDOW-01}).
   \item Open the domain overview, an artifact with a sequence diagram, and a
-    figure of a domain. Expect each drawn (\reqref{REQ-ARCH.NOTHINGELSE-01}).
-  \item Carry out the main flow of \reqref{UC-ARCH.SETUP-01}. Expect its
+    figure of a domain. Expect each drawn (\reqref{REQ-ARCH.NOTHINGELSE-01});
+    on Windows, once the user has agreed to it (\reqref{REQ-VIEW.CONSENT-01}).
+  \item Carry out the main flow of \reqref{UC-ARCH.SETUP-02}. Expect its
     outcome.
   \item Copy the specification's directory out of the repository, and open
     the copy. Expect it displayed, no edit offered, and a notice that edits
     need a Git repository (\reqref{REQ-ARCH.GITREPO-01}).
 \end{enumerate}
 
-\verify{UC-ARCH.SETUP-01}
+\verify{UC-ARCH.SETUP-02}
 \verify{REQ-ARCH.ONEINSTALL-01}
 \verify{REQ-ARCH.NOTHINGELSE-01}
 \verify{REQ-ARCH.OWNWINDOW-01}

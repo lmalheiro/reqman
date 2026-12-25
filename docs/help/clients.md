@@ -36,6 +36,9 @@ come back with their specification.
 - `[` and `]` open the artifact before and after, in the order of the document.
 - A click on a diagram enlarges it, in place of the graph. Drag it, and zoom with
   the wheel or two fingers. `Esc` brings the graph back.
+- A diagram that says “Not drawn yet” waits for your answer, as it can on Windows.
+  “Draw the diagrams…” opens the question, and [Getting started](getting-started.md)
+  says what it is about.
 - The button with the sun or the moon turns the page light or dark.
 
 ## Searching

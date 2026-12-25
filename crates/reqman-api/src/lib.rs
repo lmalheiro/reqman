@@ -570,6 +570,16 @@ pub enum Drawing {
     /// No drawing can be had, for a reason that lies outside this one, such
     /// as a machine without LaTeX.
     Unable(String),
+    /// It waits for the user of this machine to allow it, for this reason:
+    /// nothing here holds LaTeX to the files of the specification.
+    Asks(String),
+}
+
+/// Answers the user who lets LaTeX draw the specification.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Allowed {
+    /// Why their word counts only until the editor ends, if it does.
+    pub lost: Option<String>,
 }
 
 /// A drawing as LaTeX draws it. Its sizes and places are in pixels of CSS.

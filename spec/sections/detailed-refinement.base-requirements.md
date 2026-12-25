@@ -14,6 +14,8 @@ The base requirements below derive from the high-level requirements that expect 
 
 [REQ-INTEROP.SANDBOX-01](../artifacts/REQ/INTEROP.SANDBOX.md)
 
+[REQ-VIEW.CONSENT-01](../artifacts/REQ/VIEW.CONSENT.md)
+
 [REQ-TEST.OPCOVER-01](../artifacts/REQ/TEST.OPCOVER.md)
 
 [REQ-TEST.GUIOS-01](../artifacts/REQ/TEST.GUIOS.md)

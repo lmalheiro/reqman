@@ -56,7 +56,7 @@ jobs:
   # Each package on a system with nothing else installed: one step, from the
   # system's archive alone, brings every program and LaTeX package that
   # reqman runs.
-  # IMP-PACKAGE.INSTALLTEST-01: satisfy TC-ARCH.STANDALONE-01 partial: step 1 on Debian 13 and Ubuntu 24.04, in bare containers, and that what reqman runs comes with the package; the steps with a window have no automatic test yet
+  # IMP-PACKAGE.INSTALLTEST-01: satisfy TC-ARCH.STANDALONE-02 partial: step 1 on Debian 13 and Ubuntu 24.04, in bare containers, and that what reqman runs comes with the package; the steps with a window have no automatic test yet
   # IMP-PACKAGE.RELEASETEST-01: satisfy TC-ARCH.PLATFORMS-03 partial: step 1, of step 2 the install on a bare Debian 13 from its archive alone, and of step 3 the install on Windows Server 2025, in the job windows; the client's window, the PDF and the other steps have no automatic test yet
   installs:
     name: Installs on bare ${{ matrix.image }}
@@ -164,7 +164,7 @@ jobs:
       # The installer on this machine, which has nothing of reqman's: the
       # programs that reqman runs must come with it, and run from where it
       # puts them. GitHub has no Windows 11 to run it on.
-      # IMP-PACKAGE.WININSTALL-01: satisfy TC-ARCH.STANDALONE-01 partial: step 1 on Windows Server 2025, by an administrator, and that what reqman runs comes with the installer and runs from where it puts it; Windows 11 and the steps with a window have no automatic test yet
+      # IMP-PACKAGE.WININSTALL-01: satisfy TC-ARCH.STANDALONE-02 partial: step 1 on Windows Server 2025, by an administrator, and that what reqman runs comes with the installer and runs from where it puts it; Windows 11 and the steps with a window have no automatic test yet
       - name: Install it, and nothing else
         shell: pwsh
         run: |
@@ -239,6 +239,7 @@ jobs:
           cargo test --release --locked -p reqman-editor
       # IMP-PACKAGE.NEWSPECWIN-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on Windows Server 2025 with the Git and the TeX Live that the installer carries
       # IMP-PACKAGE.SAMPLEWIN-01: satisfy TC-EDIT.SAMPLE-01 partial: of step 4 the build with pdflatex, on Windows Server 2025, with the report made by the installer's own Python and Graphviz; the installer carries no latexmk
+      # IMP-PACKAGE.ASKSWIN-01: satisfy TC-VIEW.CONSENT-01 partial: of steps 1, 2 and 4 what the installed editor answers, on Windows Server 2025; the page has no automatic test yet
       - name: Start a specification, and build it
         timeout-minutes: 15
         shell: pwsh
@@ -247,19 +248,29 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $started = Join-Path $env:RUNNER_TEMP 'started'
           $log = Join-Path $env:RUNNER_TEMP 'started.log'
-          $editor = Start-Process -FilePath (Join-Path $dir 'reqman-editor.exe') `
-            -ArgumentList 'new', $started, '--no-browser', '--port', '0' `
-            -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError "$log.err"
-          for ($i = 0; $i -lt 60 -and -not $editor.HasExited; $i++) {
-            if (Select-String -Quiet -Pattern 'It runs until' -Path $log) { break }
-            Start-Sleep -Seconds 1
+          # Has the editor give its pictures while it runs with these arguments.
+          function Test-Pictures([string]$Log, [string[]]$Arguments, [string[]]$Asks = @()) {
+            $editor = Start-Process -FilePath (Join-Path $dir 'reqman-editor.exe') `
+              -ArgumentList ($Arguments + @('--no-browser', '--port', '0')) `
+              -PassThru -NoNewWindow -RedirectStandardOutput $Log -RedirectStandardError "$Log.err"
+            for ($i = 0; $i -lt 60 -and -not $editor.HasExited; $i++) {
+              if (Select-String -Quiet -Pattern 'It runs until' -Path $Log) { break }
+              Start-Sleep -Seconds 1
+            }
+            Get-Content $Log, "$Log.err"
+            if ($editor.HasExited) { throw "reqman-editor $Arguments ended with $($editor.ExitCode)" }
+            $address = (Select-String -Path $Log -Pattern '^The editor is at (\S+)').Matches[0].Groups[1].Value
+            & (Join-Path $dir 'python\python.exe') packaging\pictures.py $address @Asks
+            if ($LASTEXITCODE -ne 0) { throw "a picture is missing: pictures.py ended with $LASTEXITCODE" }
+            Stop-Process -Id $editor.Id
           }
-          Get-Content $log, "$log.err"
-          if ($editor.HasExited) { throw "reqman-editor new ended with $($editor.ExitCode)" }
-          $address = (Select-String -Path $log -Pattern '^The editor is at (\S+)').Matches[0].Groups[1].Value
-          & (Join-Path $dir 'python\python.exe') packaging\pictures.py $address
-          if ($LASTEXITCODE -ne 0) { throw "a picture is missing: pictures.py ended with $LASTEXITCODE" }
-          Stop-Process -Id $editor.Id
+          Test-Pictures $log @('new', $started)
+          # To this user, a clone is the work of somebody else.
+          $clone = Join-Path $env:RUNNER_TEMP 'clone'
+          & (Join-Path $dir 'git\cmd\git.exe') clone --quiet $started $clone
+          if ($LASTEXITCODE -ne 0) { throw "git clone ended with $LASTEXITCODE" }
+          Test-Pictures (Join-Path $env:RUNNER_TEMP 'clone.log') @($clone) @('--asks')
+          Get-Content (Join-Path $env:LOCALAPPDATA 'reqman\trusted.toml')
           if (Select-String -Quiet -SimpleMatch -Pattern '\\?\' -Path $log) { throw 'reqman-editor named a path in the form \\?\...' }
           if (Select-String -Quiet -Pattern '[A-Za-z]:\\\S*/' -Path $log) { throw 'reqman-editor named a path that mixes \ and /' }
           $subject = & (Join-Path $dir 'git\cmd\git.exe') -C $started log --format=%s

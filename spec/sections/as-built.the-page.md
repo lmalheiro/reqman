@@ -424,15 +424,17 @@ title: The Page
 
 *Figure: Classes: the graph on its canvas.*
 
-**Drawings in the page.** [The `Drawings` of the page](as-built.the-page.md) are known by their source, those of the help apart from those of the specification. A text that shows one follows it (`Followed`): while the source changes, the last picture stays until the next one is there. The page asks for three at a time. Of one diagram it asks for a single state, and while that is being drawn, only the newest of the later ones waits ([the states of a drawing](as-built.the-page.md)).
+**Drawings in the page.** [The `Drawings` of the page](as-built.the-page.md) are known by their source, those of the help apart from those of the specification. A text that shows one follows it (`Followed`): while the source changes, the last picture stays until the next one is there. The page asks for three at a time. Of one diagram it asks for a single state, and while that is being drawn, only the newest of the later ones waits ([the states of a drawing](as-built.the-page.md)). Where the program answers that the user has to agree first, `allow()` has each of those drawings asked for again after that ([FDS-VIEW.CONSENT-01](../artifacts/FDS/VIEW.CONSENT.md)).
 
 ```latex
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
   \begin{tikzpicture}[uml]
     \begin{umlclass}{drawings}{0, 0}{struct}{ui::page::drawing}{Drawings}
-      \- 0: StoredValue<Desk, LocalStorage> \\
+      \- desk: StoredValue<Desk, LocalStorage> \\
+      \- allowed: RwSignal<u32> \\
       \umlops
+      \+ allow() \\
       \- want(wanted, revision) \\
       \- ask() \\
       \- answer(wanted, revision) \\
@@ -448,8 +450,9 @@ title: The Page
       \- old(): bool \\
       \- waits(): bool \\
       \- unable(): Option<String> \\
+      \- asks(): Option<String> \\
     \end{umlclass}
-    \begin{umlclass}{desk}{0, -5.2}{struct}{ui::page::drawing}{Desk}
+    \begin{umlclass}{desk}{0, -5.8}{struct}{ui::page::drawing}{Desk}
       \- revision: u64 \\
       \- used: u64 \\
       \- help: bool \\
@@ -476,6 +479,7 @@ title: The Page
       Picture \\
       Stopped(String, Option<u32>) \\
       Unable(String) \\
+      Asks(String) \\
       \umlops
       \- says(other): bool \\
     \end{umlclass}
@@ -513,13 +517,14 @@ title: The Page
     \umlstate{picture}{9.8, 0.5}{\textbf{Drawn}\\[1mm]its picture shows}
     \umlstate{stopped}{9.8, -1.5}{\textbf{Stopped}\\[1mm]the error and its line show}
     \umlstate{unable}{9.8, -3.7}{\textbf{Unable}\\[1mm]its LaTeX shows as code,\\with the reason}
-    \umlstates{known}{\textbf{Answered}}{(picture)(stopped)(unable)}
+    \umlstate{asks}{9.8, -6.1}{\textbf{Asks}\\[1mm]its LaTeX shows as code,\\with the way to the question}
+    \umlstates{known}{\textbf{Answered}}{(picture)(stopped)(unable)(asks)}
     \umlend{end}{-3.4, -3.4}
     \umlgoes{start}{--}{waiting}{want()}
     \umlgoes{waiting}{--}{asked}{ask(), once\\there is room}
     \umlgoes[swap]{waiting}{--}{end}{a newer state\\takes its place}
     \umlgoes{asked}{--}{known.west |- asked}{answer()}
-    \umlgoes{known.west |- waiting}{--}{waiting}{want(), if the files have\\changed, or it was unable}
+    \umlgoes{known.west |- waiting}{--}{waiting}{want(), if the files have\\changed, it was unable,\\or the user agreed}
   \end{tikzpicture}
   \end{adjustbox}
   \caption{States: a drawing, in the page.}
