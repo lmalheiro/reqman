@@ -49,10 +49,10 @@ impl List {
         self.keep();
     }
 
-    /// What the page offers: the list without the specification on display.
-    pub fn offered(&self, shown: &Path) -> Desktop {
-        let shown = shown.display().to_string();
-        Desktop { recent: self.entries.iter().filter(|e| e.path != shown).cloned().collect() }
+    /// What a page offers: the list without the specification on display.
+    pub fn offered(&self, shown: Option<&Path>) -> Desktop {
+        let shown = shown.map(|s| s.display().to_string());
+        Desktop { recent: self.entries.iter().filter(|e| Some(&e.path) != shown.as_ref()).cloned().collect() }
     }
 
     fn put(&mut self, entry: Recent) {
@@ -85,7 +85,7 @@ mod tests {
         list.entries.iter().map(|e| e.path.as_str()).collect()
     }
 
-    // IMP-TEST.RECENT-01: satisfy TC-EDIT.SWITCH-01 partial: steps 1 and 2, the list that the client keeps and offers
+    // IMP-TEST.RECENT-01: satisfy TC-EDIT.SWITCH-02 partial: steps 1 and 2, the list that the client keeps and offers
     #[test]
     fn the_latest_come_first_once_and_ten_at_most() {
         let mut list = List::load(None);
@@ -93,9 +93,10 @@ mod tests {
             list.remember(Path::new(&format!("/specs/{name}/docs/{name}.tex")), &name.to_uppercase());
         }
         assert_eq!(paths(&list), ["/specs/a/docs/a.tex", "/specs/b/docs/b.tex", "/specs/c/docs/c.tex"]);
-        // The page lists all but the one on display.
-        let offered = list.offered(Path::new("/specs/a/docs/a.tex"));
-        assert_eq!(offered.recent.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), ["B", "C"]);
+        // A page lists all but the one on display.
+        let offered = |shown| list.offered(shown).recent.into_iter().map(|r| r.title).collect::<Vec<_>>();
+        assert_eq!(offered(Some(Path::new("/specs/a/docs/a.tex"))), ["B", "C"]);
+        assert_eq!(offered(None), ["A", "B", "C"]);
         // Opened again, a specification moves to the front, once.
         list.remember(Path::new("/specs/c/docs/c.tex"), "C");
         assert_eq!(paths(&list)[..2], ["/specs/c/docs/c.tex", "/specs/a/docs/a.tex"]);
@@ -107,7 +108,7 @@ mod tests {
         assert!(!paths(&list).contains(&"/specs/0/main.tex"));
     }
 
-    // IMP-TEST.RECENT-02: satisfy TC-EDIT.SWITCH-01 partial: step 4, the list without the specification that failed, as the next start finds it
+    // IMP-TEST.RECENT-02: satisfy TC-EDIT.SWITCH-02 partial: step 4, the list without the specification that failed, as the next start finds it
     #[test]
     fn the_file_keeps_the_list_and_forgets_what_failed() {
         let dir = tempfile::tempdir().unwrap();

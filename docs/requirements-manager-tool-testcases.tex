@@ -1171,7 +1171,7 @@ that \reqref{REQ-EDIT.DELAY-01} names.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-EDIT.NEWSPEC-03}[draft][verify]{Starting a specification}
+\begin{requirement}{TC-EDIT.NEWSPEC-04}[draft][verify]{Starting a specification}
 \textbf{Method:} automated tests of the editor; client, on Debian 13 and on
 Windows 11.
 
@@ -1183,7 +1183,7 @@ Windows 11.
     post-processor and its \texttt{latexmkrc}, and the two files of ignored
     paths; a repository whose one commit holds those files and no other; and
     the specification open, with the nine types and the sample
-    (\reqref{FDS-EDIT.NEWSPEC-03}, \reqref{FRE-EDIT.NEWREPO-01},
+    (\reqref{FDS-EDIT.NEWSPEC-04}, \reqref{FRE-EDIT.NEWREPO-01},
     \reqref{TC-EDIT.SAMPLE-01}).
   \item Add a high-level requirement at the end of the chapter of high-level
     requirements, and save it. Expect it in that chapter's file, as a change
@@ -1200,27 +1200,63 @@ Windows 11.
     and no repository made (\reqref{FRE-EDIT.NEWCLASH-01}). Do the same in a
     directory that holds a \texttt{.git} which is no repository. Expect it
     refused, naming that one, which stays as it was
-    (\reqref{FDS-EDIT.NEWSPEC-03}).
-  \item With the desktop client, open a directory that holds no
+    (\reqref{FDS-EDIT.NEWSPEC-04}).
+  \item Start the desktop client with the path of a directory that holds no
     specification. Expect the offer to start one there. Accept it, and expect
-    the specification started and open. Start the client again without a
-    path, choose no main file, and decline the offer. Expect the client ended
-    (\reqref{FRE-EDIT.NEWOFFER-01}).
+    the specification started and open. Start the client again with the path of
+    another such directory, and decline the offer. Expect the welcome page, and
+    nothing written (\reqref{FRE-EDIT.NEWOFFER-01}).
   \item Start the editor's program on a directory that holds no
     specification. Expect it to end with a message that names its command
     \texttt{new}.
 \end{enumerate}
 
-\verify{UC-EDIT.NEWSPEC-02}
+\verify{UC-EDIT.NEWSPEC-03}
 \verify{FRE-EDIT.NEWOFFER-01}
 \verify{FRE-EDIT.NEWFILES-02}
 \verify{FRE-EDIT.NEWREPO-01}
 \verify{FRE-EDIT.NEWCLASH-01}
-\verify{FDS-EDIT.NEWSPEC-03}
+\verify{FDS-EDIT.NEWSPEC-04}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-EDIT.SWITCH-01}[draft][verify]{Switching specifications}
+\begin{requirement}{TC-EDIT.WELCOME-01}[draft][verify]{The welcome page}
+\textbf{Method:} automated tests of the desktop client; client, on Debian 13 and
+on Windows 11.
+
+\textbf{Setup:} two small specifications, A and B, each in a repository of its
+own, and a user who has opened none in the client yet. The title of B is
+\texttt{B <i>and</i> "C"}.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Start the desktop client without a path. Expect a window with a page that
+    offers New specification\ldots{} and Open specification\ldots{} side by side,
+    with no list below them, and no dialog (\reqref{FRE-EDIT.NEWCHOICE-01}).
+  \item Choose each of the two in turn, and leave its dialog without an answer.
+    Expect the page as it was, each time.
+  \item Choose Open specification\ldots{} and A's main file. Expect A in the same
+    window, which takes its title.
+  \item Choose Close in the menu of the project. Expect the page again, with A
+    below the two choices, under its title and the path of its main file
+    (\reqref{FDS-EDIT.WELCOME-01}). Go back in the web view's history, and expect
+    the page to stay. Load the page again, and expect it as it was.
+  \item Choose New specification\ldots{} and an empty directory. Expect a
+    specification started there, and displayed in the same window.
+  \item Open B, move A's directory, and close B. On the page, choose A. Expect a
+    dialog that says why A cannot be opened, and then the page without A.
+  \item Press Open specification\ldots{} twice, before its dialog shows, and
+    leave the dialog. Expect no second one.
+  \item Expect the page to show the title of B as it is written, and nothing in
+    italics. Choose B. Expect B on display.
+\end{enumerate}
+
+\verify{FRE-EDIT.NEWCHOICE-01}
+\verify{FDS-EDIT.WELCOME-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-EDIT.SWITCH-02}[draft][verify]{Switching specifications}
 \textbf{Method:} automated tests of the desktop client, of the editor and of
 the page; client, on Debian 13 and on Windows 11.
 
@@ -1243,21 +1279,21 @@ of its own.
   \item Choose Open specification\ldots{} and B's main file in its new place;
     then New specification\ldots{} and an empty directory. Expect each
     displayed in the window in turn (\reqref{FRE-EDIT.SWITCHIN-01}).
-  \item Choose Close. Expect the dialog of the client's start. Choose A. Expect
-    A on display. Choose Close again, and then neither a main file nor a new
-    specification. Expect the client ended
-    (\reqref{FRE-EDIT.SWITCHCLOSE-01}).
+  \item Choose Close. Expect the page that the client starts with, with A among
+    those opened lately. Choose A there. Expect A on display. Choose Close again,
+    and close the window. Expect the client ended
+    (\reqref{FRE-EDIT.SWITCHCLOSE-02}).
   \item Open A's page in a web browser, and as a user signed in to a shared
     editor. Expect the menu to offer the PDF alone, and the index to hold no
     list. Post a choice to the client from an address other than its page's.
     Expect it ignored (\reqref{FDS-EDIT.SWITCH-02}).
 \end{enumerate}
 
-\verify{UC-EDIT.SWITCH-01}
+\verify{UC-EDIT.SWITCH-02}
 \verify{FRE-EDIT.SWITCHIN-01}
 \verify{FRE-EDIT.SWITCHLAST-01}
 \verify{FRE-EDIT.SWITCHGONE-01}
-\verify{FRE-EDIT.SWITCHCLOSE-01}
+\verify{FRE-EDIT.SWITCHCLOSE-02}
 \verify{FDS-EDIT.SWITCH-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
@@ -2808,7 +2844,7 @@ diagram in an artifact and another in a section.
   \item End reqman, and open the clone again. Expect its diagrams drawn, and no
     question. Open a copy of it in another directory. Expect the question.
   \item Start a specification with reqman. Expect its diagrams drawn, and no
-    question (\reqref{REQ-VIEW.CONSENT-01}, \reqref{FDS-EDIT.NEWSPEC-03}).
+    question (\reqref{REQ-VIEW.CONSENT-01}, \reqref{FDS-EDIT.NEWSPEC-04}).
   \item Take the clone's line out of the list, and alter its diagram. Expect
     the question.
   \item Make the list a file that reqman can neither read nor write, and agree.
@@ -2824,7 +2860,7 @@ diagram in an artifact and another in a section.
 
 \verify{REQ-VIEW.CONSENT-01}
 \verify{FDS-VIEW.CONSENT-01}
-\verify{FDS-EDIT.NEWSPEC-03}
+\verify{FDS-EDIT.NEWSPEC-04}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -5239,14 +5275,16 @@ for the last step.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-ARCH.WINDOW-01}[draft][verify]{The desktop client's window}
+\begin{requirement}{TC-ARCH.WINDOW-02}[draft][verify]{The desktop client's window}
 \textbf{Method:} client, on Debian 13 and on Windows 11.
 
 \textbf{Steps:}
 \begin{enumerate}
-  \item Start the desktop client without a path. Expect a dialog that asks
-    for a main file. Choose one. Expect a window named after the
-    specification, which displays it (\reqref{FDS-ARCH.WINDOW-01}).
+  \item Start the desktop client without a path. Expect a window with the
+    welcome page (\reqref{FDS-EDIT.WELCOME-01}). Choose to open a specification,
+    and its main file. Expect the window named after the specification, which it
+    displays (\reqref{FDS-ARCH.WINDOW-02}). Start the client with the path of
+    that main file. Expect the same, without the welcome page.
   \item List the programs that run. Expect no web browser among them, and
     the page served on the loopback interface alone
     (\reqref{REQ-ARCH.OWNWINDOW-01}).
@@ -5261,12 +5299,12 @@ for the last step.
   \item Close the window. Expect the client ended, and nothing answering on
     the port.
   \item Start the client with a LaTeX file that is no specification. Expect a
-    dialog that says why.
-  \item Start the client without a path, and choose no main file. Expect it
-    to offer to start a specification. Decline, and expect the client ended.
+    dialog that says why, and then the welcome page.
+  \item Close the window while it shows the welcome page. Expect the client
+    ended.
 \end{enumerate}
 
-\verify{FDS-ARCH.WINDOW-01}
+\verify{FDS-ARCH.WINDOW-02}
 \verify{REQ-ARCH.OWNWINDOW-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}

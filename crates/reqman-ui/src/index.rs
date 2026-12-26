@@ -351,7 +351,7 @@ pub enum Entry {
     Open,
     /// The specification at that position among those opened last.
     Recent(usize),
-    /// None: the client asks as at its start.
+    /// None: the client shows the page that it starts with.
     Close,
     /// The PDF, to download.
     Pdf,
@@ -661,7 +661,7 @@ pub(crate) mod tests {
         assert_eq!(ix.code_link("a.rs", 1).unwrap(), "vscode://file/home/user/50%25 %232%3F/a.rs:1");
     }
 
-    // IMP-TEST.PROJECT-01: satisfy TC-EDIT.SWITCH-01 partial: steps 1 and 7, the entries of the menu with and without the desktop client
+    // IMP-TEST.PROJECT-01: satisfy TC-EDIT.SWITCH-02 partial: steps 1 and 7, the entries of the menu with and without the desktop client
     #[test]
     fn the_menu_switches_specifications_in_the_desktop_client_alone() {
         let mut ix = sample();

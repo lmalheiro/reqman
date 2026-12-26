@@ -1140,16 +1140,16 @@ changed a file, an edit of that file is undone with Git or by hand.
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-EDIT.NEWSPEC-02}[draft][designConstraint]{New specifications from a template}
+\begin{requirement}{ADR-EDIT.NEWSPEC-03}[draft][designConstraint]{New specifications from a template}
 \textbf{Decision:} reqman starts a specification from a template that each of
 its releases holds, as \reqref{SDS-INTEROP.LAYOUT-03} foresees for a new
 project.
 \begin{itemize}
   \item The clients offer it where a user opens a directory that holds no
     specification (\reqref{FRE-EDIT.NEWOFFER-01}). The desktop client offers
-    it in a dialog, which it also shows to a user who chooses no main file.
-    The editor's program offers it in the message that it ends with, which
-    names its command \texttt{new}.
+    it in a dialog, and also where it has none to display, beside opening one
+    (\reqref{ADR-EDIT.WELCOME-01}). The editor's program offers it in the
+    message that it ends with, which names its command \texttt{new}.
   \item The files go into a directory \texttt{docs} in the chosen one, which
     leaves the rest to the project's code. The main file takes the chosen
     directory's name, in lower case, with a hyphen for each run of other
@@ -1218,6 +1218,59 @@ editor shows all the same.
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
+\begin{requirement}{ADR-EDIT.WELCOME-01}[draft][designConstraint]{A page before any specification}
+\textbf{Decision:} while the desktop client has no specification to display,
+its window shows a welcome page, where the user chooses one.
+\begin{itemize}
+  \item The page offers to start a specification, to open one, and to open one
+    of those opened lately (\reqref{FRE-EDIT.SWITCHLAST-01}), in the words and
+    in the order of the menu of the project (\reqref{ADR-EDIT.SWITCH-02}).
+  \item It comes before every dialog of the system. The client asks for a file
+    or a directory only after the user's choice, and a dialog left without an
+    answer leads back to the page (\reqref{FRE-EDIT.NEWCHOICE-01}).
+  \item The client shows it at a start without a path, after the user has closed
+    a specification (\reqref{FRE-EDIT.SWITCHCLOSE-02}), and where the
+    specification that the client starts with cannot be opened. The client ends
+    only with its window.
+  \item The page is the client's own. Its process hands the page to the web
+    view, and no server runs meanwhile.
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-EDIT.NEWSPEC-02}, and the stakeholder's request
+for both choices at the beginning. The client's window hosts a web view
+(\reqref{ADR-ARCH.CLIENTS-01}). The editor's server serves one specification,
+which it takes when it starts.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A dialog that asks for a main file, then the offer of a new specification
+    to whoever leaves it without an answer, as up to version 0.3 of reqman:
+    nothing to build, but the second choice hides behind a refusal of the first.
+  \item A dialog with a button for each choice, before those of the system: less
+    to build than a page, but it has no room for the specifications opened
+    lately, and comes up again after each dialog that the user leaves. On
+    Windows, a plain dialog names its own buttons, such as Yes and No.
+  \item The editor's page, with nothing in it but its menu of the project: one
+    page to maintain, but its server, its outline and its graph each take a
+    specification for granted.
+  \item The specification opened last, displayed at once: no choice for whoever
+    works on one alone, but none for the others either, and a wait before they
+    can turn away from it.
+\end{itemize}
+
+\textbf{Consequences:} whoever opens a specification takes one step more than
+before, but a single one for each of those opened lately. The client no longer
+ends when a dialog is left without an answer. The page repeats the look and the
+words of the editor's, so a change of these must reach it too.
+
+\satisfy{FRE-EDIT.NEWCHOICE-01}
+\satisfy{FRE-EDIT.SWITCHCLOSE-02}
+\trace{ADR-ARCH.CLIENTS-01}
+\trace{ADR-EDIT.NEWSPEC-03}
+\trace{ADR-EDIT.SWITCH-02}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
 \begin{requirement}{ADR-EDIT.SWITCH-02}[draft][designConstraint]{Specifications switched in a window}
 \textbf{Decision:} the desktop client turns its window from one specification
 to another when its page asks, from a menu of the project in the bar at the
@@ -1235,7 +1288,7 @@ top of the page.
     opens no specification that a request names.
   \item The client opens the other specification, stops serving the one on
     display, and serves the other in the same web view, on the port that
-    follows from its main file's path (\reqref{FDS-ARCH.WINDOW-01}). Each
+    follows from its main file's path (\reqref{FDS-ARCH.WINDOW-02}). Each
     page keeps its unsaved edits under its own origin
     (\reqref{ADR-EDIT.KEEP-01}), so the client asks nothing about them
     (\reqref{FRE-EDIT.SWITCHIN-01}).
@@ -1243,8 +1296,8 @@ top of the page.
     in reqman's directory of the user's data, and gives it to the page with
     the index (\reqref{FRE-EDIT.SWITCHLAST-01}). It takes off the list one that
     fails to open (\reqref{FRE-EDIT.SWITCHGONE-01}).
-  \item Closing a specification leads to the dialogs of the client's start
-    (\reqref{FRE-EDIT.SWITCHCLOSE-01}).
+  \item Closing a specification leads to the page that the client starts with
+    (\reqref{FRE-EDIT.SWITCHCLOSE-02}, \reqref{ADR-EDIT.WELCOME-01}).
 \end{itemize}
 
 \textbf{Context:} \reqref{HLR-EDIT.SWITCH-01}. The desktop client is a window
@@ -1281,10 +1334,10 @@ answering at that moment fails.
 \satisfy{FRE-EDIT.SWITCHIN-01}
 \satisfy{FRE-EDIT.SWITCHLAST-01}
 \satisfy{FRE-EDIT.SWITCHGONE-01}
-\satisfy{FRE-EDIT.SWITCHCLOSE-01}
+\satisfy{FRE-EDIT.SWITCHCLOSE-02}
 \trace{ADR-ARCH.CLIENTS-01}
 \trace{ADR-EDIT.KEEP-01}
-\trace{ADR-EDIT.NEWSPEC-02}
+\trace{ADR-EDIT.NEWSPEC-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -1357,7 +1410,7 @@ its pins and its unsaved edits follow; references to its label do not change.
 
 \begin{requirement}{ADR-EDIT.SAMPLE-01}[draft][designConstraint]{Sample of a small notes program}
 \textbf{Decision:} the template of a new specification
-(\reqref{ADR-EDIT.NEWSPEC-02}) holds the specification of a small program
+(\reqref{ADR-EDIT.NEWSPEC-03}) holds the specification of a small program
 that keeps notes, in one domain, \texttt{NOTES}.
 \begin{itemize}
   \item One artifact of each type that the template declares but the
@@ -1389,7 +1442,7 @@ that keeps notes, in one domain, \texttt{NOTES}.
 \end{itemize}
 
 \textbf{Context:} \reqref{HLR-EDIT.SAMPLE-01}. A new specification declares the
-nine types of this one (\reqref{ADR-EDIT.NEWSPEC-02}). Its author may know
+nine types of this one (\reqref{ADR-EDIT.NEWSPEC-03}). Its author may know
 neither reqman nor its LaTeX.
 
 \textbf{Alternatives:}
@@ -1420,7 +1473,7 @@ them.
 \satisfy{FRE-EDIT.SAMPLEDRAW-01}
 \satisfy{FRE-EDIT.SAMPLEMODEL-01}
 \satisfy{FRE-EDIT.SAMPLECLEAN-01}
-\trace{ADR-EDIT.NEWSPEC-02}
+\trace{ADR-EDIT.NEWSPEC-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -3479,7 +3532,7 @@ the repository, and with commands that only read.
   \item reqman asks nobody whether they trust a repository, and alters none
     of its settings.
   \item reqman commits only in a repository that it made, where no settings
-    and no hooks count but the user's (\reqref{FDS-EDIT.NEWSPEC-03}).
+    and no hooks count but the user's (\reqref{FDS-EDIT.NEWSPEC-04}).
 \end{itemize}
 
 \textbf{Context:} \reqref{REQ-INTEROP.GITREAD-01}. reqman reads the history of

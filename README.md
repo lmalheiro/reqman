@@ -235,9 +235,10 @@ specification then opens for reading alone, and the notice names the setting.
 ### The desktop client
 
 `reqman-desktop` is the same editor in a window of its own, and no browser
-runs for it. Name a specification's main file or a folder of its project, or
-start it without either and choose the main file in a dialog. Choose none,
-and it offers to [start a specification](#starting-a-specification):
+runs for it. Started without a path, its window offers a choice: a new
+specification, one that exists, or one of those that it opened lately. Name a
+specification's main file or a folder of its project, and it opens that one at
+once:
 
 ```bash
 cargo run --release -p reqman-desktop -- docs/requirements-manager-tool.tex
@@ -252,7 +253,8 @@ saved stays in the window's own storage, from one start to the next.
 Its menu “Project” turns the window to another specification: one that you
 open or start, or one of the last ten that it opened, without asking about
 unsaved edits, which come back with their specification. Close leads back to
-the choice of the start. The editor in a browser offers the PDF alone there.
+the choice that the client starts with. The editor in a browser offers the PDF
+alone there.
 
 The packages install it with everything that it runs, and nothing else to
 install:
@@ -318,9 +320,9 @@ main files of the others. To have two open at once, start it twice.
 
 ### Starting a specification
 
-In a folder that holds no specification, the desktop client and the editor
-offer to start one. The client asks when you open such a folder, and when you
-choose no main file; the editor names its command:
+The desktop client offers a new specification as it starts, and in its menu
+“Project”: choose a folder for it. Where you name a folder that holds none, the
+client asks whether to start one there, and the editor names its command:
 
 ```bash
 cargo run --release -p reqman-editor -- new /path/to/project

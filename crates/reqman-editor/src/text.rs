@@ -7,7 +7,8 @@
 
 use reqman_core::format;
 use reqman_core::model::ArtifactType;
-use reqman_core::render::{escape_html, markdown_to_html, markdown_to_text};
+pub use reqman_core::render::escape_html;
+use reqman_core::render::{markdown_to_html, markdown_to_text};
 use reqman_import::label::{self, Home, Labels};
 use reqman_import::{Imported, convert};
 use std::collections::BTreeMap;

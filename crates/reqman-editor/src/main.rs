@@ -141,7 +141,7 @@ fn users(path: Option<&Path>, change: Option<&Change>) -> Result<(), String> {
     Ok(())
 }
 
-// IMP-EDITOR.NEWCMD-01: satisfy FDS-EDIT.NEWSPEC-03 partial: steps 1 and 7 in the editor's program
+// IMP-EDITOR.NEWCMD-01: satisfy FDS-EDIT.NEWSPEC-04 partial: steps 1 and 7 in the editor's program
 fn open(args: &Open) -> Result<(), String> {
     let (start, main) = place(args.path.as_deref())?;
     let session = Session::open(&start, main.as_deref()).map_err(|e| {

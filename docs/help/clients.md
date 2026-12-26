@@ -6,6 +6,10 @@ page says so.
 
 ## Specifications
 
+The desktop client starts with a page that offers a new specification, one that
+exists, and those that you opened lately. Started with a path, or from a `.tex`
+file in your file manager, it opens that one at once.
+
 The menu “Project” stands at the start of the bar at the top. In the desktop
 client it holds:
 
@@ -13,7 +17,7 @@ client it holds:
   sample there.
 - **Open specification…** asks for a main `.tex` file.
 - **Opened lately** lists the last ten. A click turns the window to one.
-- **Close** leads back to the choice of the start.
+- **Close** leads back to the page that the client starts with.
 - **Download the PDF** saves the document that LaTeX last built. The desktop
   client puts it into your folder of downloads, and opens it.
 

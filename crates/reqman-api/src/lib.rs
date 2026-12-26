@@ -160,7 +160,7 @@ pub enum Ask {
     Open,
     /// One of those opened lately, by the path of its main file.
     Recent(String),
-    /// None: the client asks as at its start.
+    /// None: the client shows the page that it starts with.
     Close,
 }
 

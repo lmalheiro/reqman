@@ -18,10 +18,11 @@ three parts shows one at a time, and the bar at its foot switches between them.
 
 ## A first specification
 
-In the desktop client, choose “New specification…” in the menu “Project”, and a
-folder. On the command line, `reqman-editor new FOLDER` does the same. reqman
-writes the files under `docs` in that folder, and makes the folder a Git
-repository where it is in none.
+The desktop client starts with a page that offers a new specification and one
+that exists. Choose “New specification…”, and a folder. The menu “Project” has
+the same choice later, and on the command line `reqman-editor new FOLDER` does
+the same. reqman writes the files under `docs` in that folder, and makes the
+folder a Git repository where it is in none.
 
 The new specification holds a sample about a program that keeps notes. Each
 chapter shows what belongs in it: the need of a stakeholder, a use case, two
@@ -42,10 +43,10 @@ Make it yours in three steps:
 
 ## A specification that exists
 
-Choose “Open specification…” in the menu “Project” of the desktop client, and its
-main `.tex` file. On the command line, name the file or a folder of its project:
-`reqman-editor FOLDER`. reqman opens any specification that is written with
-`reqman.sty`, whatever its types are called.
+Choose “Open specification…” as the desktop client starts, or in its menu
+“Project”, and the main `.tex` file. On the command line, name the file or a
+folder of its project: `reqman-editor FOLDER`. reqman opens any specification that
+is written with `reqman.sty`, whatever its types are called.
 
 LaTeX draws the diagrams of a specification, and runs its macros for that. On
 Linux, the system keeps those macros to the files of the specification. Windows
