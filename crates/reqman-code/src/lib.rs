@@ -1,17 +1,17 @@
 //! The citation scan: every text file of the governed system's repository,
-//! outside the specification's directory, the directories named `.claude`
+//! outside the specification's directory, the directories of coding agents
 //! and the paths the project excludes, read line by line for citations
 //! (ADR-CODE.CITATIONS-04, FDS-CODE.SCAN-04).
 
 // IMP-CODE.SCAN-01: satisfy FDS-CODE.SCAN-04 steps 1 to 4: the files listed, those left out, and each line matched; steps 5 and 6 are the checks and the links of reqman-core
-// IMP-CODE.CITEFILES-01: satisfy ADR-CODE.CITATIONS-04 the text scan of every file whatever its language, the specification's own directory, the directories named .claude and the excluded paths left out
+// IMP-CODE.CITEFILES-01: satisfy ADR-CODE.CITATIONS-04 the text scan of every file whatever its language, the specification's own directory, the directories named .agents or .claude and the excluded paths left out
 
 use reqman_core::cite::{self, Citation, TestNames};
 use reqman_core::{glob_match, State};
 
-/// The directory of a coding agent's settings and skills, wherever it lies:
-/// the examples of the skills cite another project's artifacts.
-const AGENT: &str = ".claude";
+/// The directories of the settings and the skills of coding agents, wherever
+/// they lie: the examples of the skills cite another project's artifacts.
+const AGENTS: [&str; 2] = [".agents", ".claude"];
 
 /// Whether the scan leaves out a path, relative to the repository's root.
 pub fn excluded(path: &str, spec_dir: &str, state: &State) -> bool {
@@ -19,7 +19,7 @@ pub fn excluded(path: &str, spec_dir: &str, state: &State) -> bool {
     if !spec.is_empty() && spec != "." && (path == spec || path.starts_with(&format!("{spec}/"))) {
         return true;
     }
-    if path.split('/').any(|part| part == AGENT) {
+    if path.split('/').any(|part| AGENTS.contains(&part)) {
         return true;
     }
     state.project.source.exclude.iter().any(|p| glob_match(p, path))
@@ -70,11 +70,11 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     #[test]
-    fn the_directories_of_a_coding_agent_are_left_out() {
+    fn the_directories_of_coding_agents_are_left_out() {
         let project = "[[type]]\nprefix = \"NEED\"\nrole = \"requirement\"\n\n[source]\nexclude = [\"vendor/\"]\n";
         let project = reqman_core::format::parse_project(project).unwrap();
         let state = State::new(project, BTreeMap::new(), BTreeMap::new(), Vec::new());
-        let files: [(&str, &[u8]); 11] = [
+        let files: [(&str, &[u8]); 13] = [
             ("src/main.rs", b"// The cell of NEED-POWER.CELL-01.\n"),
             ("build/run.yml", b"# NEED-POWER.CELL-01\n"),
             ("README", b"See NEED-POWER.CELL-01.\n"),
@@ -83,6 +83,8 @@ mod tests {
             (".claude/skills/writing/SKILL.md", b"An example: NEED-HAZOP.ALARM-01.\n"),
             ("tools/.claude/settings.json", b"{\"note\": \"NEED-HAZOP.ALARM-01\"}\n"),
             ("tools/.claude", b"NEED-HAZOP.ALARM-01\n"),
+            (".agents/skills/writing/SKILL.md", b"An example: NEED-HAZOP.ALARM-01.\n"),
+            ("tools/.agents/notes.md", b"NEED-HAZOP.ALARM-01\n"),
             ("vendor/lib.rs", b"// NEED-HAZOP.ALARM-01\n"),
             ("spec/artifacts/NEED/POWER.CELL.md", b"NEED-POWER.CELL-01\n"),
             ("logo.png", b"\x89PNG\0NEED-HAZOP.ALARM-01"),
@@ -91,7 +93,7 @@ mod tests {
         let read = ["src/main.rs", "build/run.yml", "README", ".github/workflows/ci.yml", "CLAUDE.md"];
         assert_eq!(found, read.iter().map(|f| f.to_string()).collect());
 
-        for name in ["src/claude.rs", ".claudex/notes.md", "docs/.claude.md", "claude/a.md"] {
+        for name in ["src/claude.rs", ".claudex/notes.md", "docs/.claude.md", "claude/a.md", "agents/a.md", "a.agents"] {
             assert!(!excluded(name, "spec", &state), "{name}");
         }
     }

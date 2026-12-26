@@ -2198,8 +2198,8 @@ def build_source_index(source_root, skip_dirs=()):
 # every text file that git lists, as a comment alone on its line behind one of
 # COMMENT_LEADERS, with an identifier of an implementation type. It leaves out
 # the directory of the document, the specification's directory, every
-# directory named .claude, and what the project file's `[source] exclude`
-# names. The IMP id is a real, citable identifier, authored deliberately at
+# directory named .agents or .claude, and what the project file's `[source]
+# exclude` names. The IMP id is a real, citable identifier, authored deliberately at
 # the implementation site, not derived from file/line -- file/line is only
 # used for the display text and source link. extract_imp_links() turns every
 # such comment into a row shaped exactly like an externals.csv row (Source_ID
@@ -2213,8 +2213,9 @@ COMMENT_LEADERS = ("//", "#", "--", ";", "%")
 # What a walk passes over, where git lists no files: besides these, every
 # name that starts with a dot.
 SOURCE_SKIP_DIRS = {"target", "node_modules"}
-# The directory of a coding agent's settings and skills, wherever it lies.
-AGENT_DIR = ".claude"
+# The directories of the settings and the skills of coding agents, wherever
+# they lie.
+AGENT_DIRS = {".agents", ".claude"}
 # What LaTeX and this toolchain write beside a main file at the root.
 _WRITTEN = ("-*.csv", "-*.json", ".html", ".aux", ".fdb_latexmk", ".fls", ".log", ".out", ".toc")
 
@@ -2430,7 +2431,7 @@ def extract_imp_links(repo_root, jobname, outdir, type_rows):
     doc_dir, out_dir = here("."), here(outdir)
 
     def excluded(relpath):
-        if AGENT_DIR in relpath.split("/"):
+        if AGENT_DIRS.intersection(relpath.split("/")):
             return True
         for d in (doc_dir, spec_dir):
             if d not in ("", ".") and (relpath == d or relpath.startswith(d + "/")):

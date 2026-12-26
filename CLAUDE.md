@@ -150,10 +150,10 @@ These rules are easy to break:
   own scan read them, and they meet the `satisfy IMP` obligations. Write `partial:` in the note
   when the code covers part of the target, and keep IMP identifiers unique.
 - reqman's citation scan reads every text file outside `docs/`, `skills/`, `spec/`,
-  `crates/*/tests/data/` and any `.claude` directory. An identifier of a declared prefix (HLR, UC, REQ, FRE, ADR, SDS, FDS, TC)
-  that names no artifact is reported. Test fixtures therefore use prefixes this specification does
-  not declare (ABC, NEED, DES...), and test data with real-looking identifiers goes under
-  `tests/data/`.
+  `crates/*/tests/data/` and any `.claude` or `.agents` directory. An identifier of a declared prefix
+  (HLR, UC, REQ, FRE, ADR, SDS, FDS, TC) that names no artifact is reported. Test fixtures therefore
+  use prefixes this specification does not declare (ABC, NEED, DES...), and test data with real-looking
+  identifiers goes under `tests/data/`.
 - When a cited artifact takes a new version, update the markers that cite it: a stale citation
   blocks `reqman check`.
 - The chapter As Built (`docs/requirements-manager-tool-built.tex`) draws the workspace, and
@@ -538,7 +538,7 @@ These rules are easy to break:
 - The post-processor scans for implementation (IMP) markers as reqman's citation scan does
   (`extract_imp_links`): every text file that git lists in the repository that holds the script, in
   `docs/tools/` or beside the document, but the document's directory, the specification's (that of the shallowest
-  `reqman.toml`), any `.claude` directory and what that file's `[source] exclude` names. It matches
+  `reqman.toml`), any `.claude` or `.agents` directory and what that file's `[source] exclude` names. It matches
   comments alone on their line behind `//`, `#`, `--`, `;` or `%`, of the form
   `IMP-<SLUG>-NN: <relation> <TARGET-ID> [note]`, whose prefix is an implementation type. It adds
   those links to the rows from the hand-written `docs/<job>-externals.csv`. Link URLs come from `REQMAN_SOURCE_URL`, a template with
