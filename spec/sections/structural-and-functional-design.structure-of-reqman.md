@@ -28,6 +28,6 @@ These designs give the parts of reqman and where they run: the crates of its cod
 
 [FDS-ARCH.PROGRAMS-02](../artifacts/FDS/ARCH.PROGRAMS.md)
 
-[FDS-ARCH.WINDOW-01](../artifacts/FDS/ARCH.WINDOW.md)
+[FDS-ARCH.WINDOW-02](../artifacts/FDS/ARCH.WINDOW.md)
 
 [FDS-ARCH.NOREPO-02](../artifacts/FDS/ARCH.NOREPO.md)

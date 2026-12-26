@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Specification closed
 relationships:
@@ -12,8 +12,8 @@ coverage:
   - TC
 ---
 
-WHEN a human user closes the specification that reqman's desktop client displays, the client shall offer to open a specification or to start one, as at its start.
+WHEN a human user closes the specification that reqman's desktop client displays, the client shall offer the choice between opening a specification and starting one, as at its start ([FRE-EDIT.NEWCHOICE-01](EDIT.NEWCHOICE.md)).
 
-Where the user chooses neither, the client ends.
+A user who wants neither closes the window, which ends the client.
 
-*Rationale:* a user who is done with a specification either turns to one that the list does not hold, or has nothing more to do in the client.
+*Rationale:* a user who is done with a specification either turns to another, or has nothing more to do in the client.

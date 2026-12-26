@@ -1,9 +1,9 @@
 //! A new specification, from the template of this release
-//! (ADR-EDIT.NEWSPEC-02): its LaTeX files in a directory `docs` of the one
+//! (ADR-EDIT.NEWSPEC-03): its LaTeX files in a directory `docs` of the one
 //! that the user chooses, and, where that one lies in no Git repository, a
 //! repository whose first commit holds them.
 
-// IMP-EDITOR.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-03 partial: steps 2 to 6, the failures and the invariants; the clients do the rest
+// IMP-EDITOR.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-04 partial: steps 2 to 6, the failures and the invariants; the clients do the rest
 // IMP-EDITOR.SAMPLE-01: satisfy FDS-EDIT.SAMPLE-01 the texts of the template are under docs/template
 
 use crate::bench::PACKAGES;
@@ -309,7 +309,7 @@ mod tests {
         lacks.inspect(|p| eprintln!("Not checked: no {p}")).is_none()
     }
 
-    // IMP-TEST.NEWSPEC-01: satisfy TC-EDIT.NEWSPEC-03 partial: steps 1 to 5; step 6 needs a person at the desktop client, and tests/start.rs holds step 7
+    // IMP-TEST.NEWSPEC-01: satisfy TC-EDIT.NEWSPEC-04 partial: steps 1 to 5; step 6 needs a person at the desktop client, and tests/start.rs holds step 7
     #[test]
     fn a_specification_starts_in_an_empty_directory() {
         let git = Git::nobody();

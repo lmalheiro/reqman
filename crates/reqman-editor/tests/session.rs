@@ -14,7 +14,7 @@
 // IMP-TEST.EXTERNALSEDIT-01: satisfy TC-INTEROP.EXTERNALS-01 partial: steps 1 to 4, on what the session answers and writes; the page itself has no automatic test yet
 // IMP-TEST.NOREPO-01: satisfy TC-ARCH.NOREPO-02 partial: steps 1 to 4, on what the session answers and writes; that the page offers no edit is in index.rs of reqman-ui
 // IMP-TEST.GITREADEDIT-01: satisfy TC-INTEROP.GITREAD-02 partial: steps 1 and 6, on what the session does and says
-// IMP-TEST.WINDOWED-01: satisfy TC-EDIT.SWITCH-01 partial: step 7, the list of the desktop client reaches neither a browser nor somebody signed in
+// IMP-TEST.WINDOWED-01: satisfy TC-EDIT.SWITCH-02 partial: step 7, the list of the desktop client reaches neither a browser nor somebody signed in
 // IMP-TEST.ELSEWHERE-05: satisfy TC-INTEROP.ELSEWHERE-01 partial: steps 1 to 3 in the editor, as it opens a project and while it has one open; the PDF as a file is in server.rs
 
 mod common;

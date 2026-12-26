@@ -21,7 +21,7 @@ coverage:
 - While reqman reads, Git fetches nothing. A partial clone leaves objects at its origin until somebody reads them, and its settings name the program that fetches them. reqman says instead which object is missing, and how to fetch them all.
 - reqman itself compares the files as they stand with a revision, since Git would pass them through the filters first.
 - reqman asks nobody whether they trust a repository, and alters none of its settings.
-- reqman commits only in a repository that it made, where no settings and no hooks count but the user's ([FDS-EDIT.NEWSPEC-03](../FDS/EDIT.NEWSPEC.md)).
+- reqman commits only in a repository that it made, where no settings and no hooks count but the user's ([FDS-EDIT.NEWSPEC-04](../FDS/EDIT.NEWSPEC.md)).
 
 **Context:** [REQ-INTEROP.GITREAD-01](../REQ/INTEROP.GITREAD.md). reqman reads the history of a specification, and the base of its changes, with the program Git ([ADR-ARCH.INSTALL-02](ARCH.INSTALL.md)), which trusts the settings and the hooks of the repository that it works in. Git's own manual calls it unsafe to run Git in a directory `.git` that comes from an untrusted source.
 

@@ -4,12 +4,12 @@ status: draft
 title: Another specification opened
 coverage:
   refine:
-  - UC-EDIT.SWITCH-01: Show an author going from one specification to another and back, without losing an unsaved edit.
+  - UC-EDIT.SWITCH-02: Show an author going from one specification to another and back, without losing an unsaved edit.
   deriveReqt:
   - FRE-EDIT.SWITCHIN-01: Settle where the other specification shows, and in which clients.
   - FRE-EDIT.SWITCHLAST-01: Offer the specifications that the user opened last.
   - FRE-EDIT.SWITCHGONE-01: Settle what happens where one opened last cannot be opened any more.
-  - FRE-EDIT.SWITCHCLOSE-01: Settle what closing the specification on display leads to.
+  - FRE-EDIT.SWITCHCLOSE-02: Settle what closing the specification on display leads to.
 ---
 
 WHILE a client displays a specification, reqman shall let a human user turn that client to another specification without starting the client again.

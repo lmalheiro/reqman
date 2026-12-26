@@ -9,13 +9,13 @@ relationships:
   - FRE-EDIT.SAMPLEMODEL-01
   - FRE-EDIT.SAMPLECLEAN-01
   trace:
-  - ADR-EDIT.NEWSPEC-02
+  - ADR-EDIT.NEWSPEC-03
 coverage:
   satisfy:
   - FDS
 ---
 
-**Decision:** the template of a new specification ([ADR-EDIT.NEWSPEC-02](EDIT.NEWSPEC.md)) holds the specification of a small program that keeps notes, in one domain, `NOTES`.
+**Decision:** the template of a new specification ([ADR-EDIT.NEWSPEC-03](EDIT.NEWSPEC.md)) holds the specification of a small program that keeps notes, in one domain, `NOTES`.
 
 - One artifact of each type that the template declares but the implementation, each in the chapter of its level: a high-level requirement, a use case that refines it, a base and a functional requirement that derive from it, a decision that satisfies them, a structural and a functional design that satisfy the decision, and a test case that verifies them. Each declares the obligations of its type ([FRE-EDIT.SAMPLETYPES-01](../FRE/EDIT.SAMPLETYPES.md)).
 - The structural design holds a class diagram, and the functional design a sequence diagram with an asynchronous call. The chapter of high-level requirements holds the diagram of the domain, and that of the high-level refinement the local diagram of the high-level requirement. A seventh chapter, As Built, describes the program in a package diagram and a class diagram ([FRE-EDIT.SAMPLEDRAW-01](../FRE/EDIT.SAMPLEDRAW.md)).
@@ -24,7 +24,7 @@ coverage:
 - The template carries a copy of the post-processor, and a `latexmkrc` that runs it, so that a build with `latexmk` draws the diagram of the domain and the local diagram too.
 - The template's sources are files of their own in reqman's repository, under `docs/template`, which reqman's own checks of its code do not read. The program takes them in when it is built. A test starts a specification, checks it, and finds no breach ([FRE-EDIT.SAMPLECLEAN-01](../FRE/EDIT.SAMPLECLEAN.md)).
 
-**Context:** [HLR-EDIT.SAMPLE-01](../HLR/EDIT.SAMPLE.md). A new specification declares the nine types of this one ([ADR-EDIT.NEWSPEC-02](EDIT.NEWSPEC.md)). Its author may know neither reqman nor its LaTeX.
+**Context:** [HLR-EDIT.SAMPLE-01](../HLR/EDIT.SAMPLE.md). A new specification declares the nine types of this one ([ADR-EDIT.NEWSPEC-03](EDIT.NEWSPEC.md)). Its author may know neither reqman nor its LaTeX.
 
 **Alternatives:**
 

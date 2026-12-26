@@ -13,7 +13,7 @@
 # CARGO_TARGET_DIR, if that is set. REQMAN_VERSION and REQMAN_MAINTAINER set
 # the fields of the same names.
 
-# IMP-PACKAGE.DEBIAN-01: satisfy SDS-ARCH.PLATFORMS-06 partial: the package of Debian and Ubuntu, and the menu entry of FDS-ARCH.WINDOW-01; Windows's is in packaging/windows
+# IMP-PACKAGE.DEBIAN-01: satisfy SDS-ARCH.PLATFORMS-06 partial: the package of Debian and Ubuntu, and the menu entry of FDS-ARCH.WINDOW-02; Windows's is in packaging/windows
 set -eu
 
 root=$(cd "$(dirname "$0")/../.." && pwd)

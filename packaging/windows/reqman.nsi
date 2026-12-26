@@ -8,7 +8,7 @@
 ; directories that fetch.ps1 lays out beside them, and in one of these,
 ; licenses, the licences of everything.
 
-; IMP-PACKAGE.INSTALLER-01: satisfy SDS-ARCH.PLATFORMS-06 partial: the installer for Windows 11, with the entries of FDS-ARCH.WINDOW-01 in the menu and among the applications for LaTeX files; built by release.yml, which installs it on Windows Server 2025; not yet tried on Windows 11
+; IMP-PACKAGE.INSTALLER-01: satisfy SDS-ARCH.PLATFORMS-06 partial: the installer for Windows 11, with the entries of FDS-ARCH.WINDOW-02 in the menu and among the applications for LaTeX files; built by release.yml, which installs it on Windows Server 2025; not yet tried on Windows 11
 
 Unicode true
 ManifestDPIAware true

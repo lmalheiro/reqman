@@ -22,7 +22,9 @@ These decisions settle how reqman compares versions, holds parameters, lets a hu
 
 [ADR-EDIT.KEEP-01](../artifacts/ADR/EDIT.KEEP.md)
 
-[ADR-EDIT.NEWSPEC-02](../artifacts/ADR/EDIT.NEWSPEC.md)
+[ADR-EDIT.NEWSPEC-03](../artifacts/ADR/EDIT.NEWSPEC.md)
+
+[ADR-EDIT.WELCOME-01](../artifacts/ADR/EDIT.WELCOME.md)
 
 [ADR-EDIT.SWITCH-02](../artifacts/ADR/EDIT.SWITCH.md)
 

@@ -354,7 +354,7 @@ fn nobody_holds_it_up_or_brings_it_down() {
     assert_eq!(f.read("doc/needs.tex"), NEEDS);
 }
 
-// IMP-TEST.SAMEPORT-01: satisfy TC-EDIT.SWITCH-01 partial: of step 3, that a specification opened again has its earlier address, under which the web view keeps its unsaved edits
+// IMP-TEST.SAMEPORT-01: satisfy TC-EDIT.SWITCH-02 partial: of step 3, that a specification opened again has its earlier address, under which the web view keeps its unsaved edits
 #[test]
 fn a_server_that_ended_leaves_its_port() {
     let f = Fixture::new();

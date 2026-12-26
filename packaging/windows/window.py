@@ -10,6 +10,10 @@ LaTeX draws a diagram, and draw it then. No console may open over the window
 meanwhile, and closing the window must end the client. SCREEN.png takes what
 the screen shows at the end, or when something fails.
 
+Then the client starts again, without a path. Its window must offer a new
+specification and one that exists, and lead to the one of before and back.
+SCREEN-welcome.png takes what the screen shows of that.
+
 What drives reqman-editor sees nothing of this: the client has a web view in
 the place of a browser, and no console. The page is reached through the
 debugging port of WebView2, which this opens for the one client. That takes the
@@ -17,7 +21,8 @@ port from its environment, or, where it runs as an administrator, as on the
 machines of GitHub, from the policy of the machine alone.
 """
 
-# IMP-PACKAGE.WINDOWWIN-01: satisfy TC-ARCH.WINDOW-01 partial: of step 1 the window that is named after the specification and displays it, and step 7, on Windows Server 2025
+# IMP-PACKAGE.WINDOWWIN-01: satisfy TC-ARCH.WINDOW-02 partial: of step 1 the window that is named after the specification and displays it, and step 7, on Windows Server 2025
+# IMP-PACKAGE.WELCOMEWIN-01: satisfy TC-EDIT.WELCOME-01 partial: step 1 with a list of one below the choices, and of step 4 the way back with Close, on Windows Server 2025
 # IMP-PACKAGE.NOCONSOLE-01: satisfy TC-ARCH.PROGRAMS-02 partial: step 5 with a diagram of a section, on Windows Server 2025
 # IMP-PACKAGE.ASKSPAGE-01: satisfy TC-VIEW.CONSENT-01 partial: of steps 1 and 2 the note, the question and the answer in the client's page, with a diagram of a section, on Windows Server 2025
 
@@ -43,6 +48,8 @@ from ctypes import wintypes
 CONSOLES = {"ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS"}
 # The section of the template's sample that shows its diagram of packages.
 SECTION = "as-built.packages"
+# Where the client's own page stands in WebView2 (crates/reqman-desktop/src/welcome.rs).
+WELCOME = "http://reqman.localhost/"
 # Where WebView2 finds what an administrator's machine has it start with.
 POLICY = r"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
 
@@ -188,16 +195,24 @@ def debugged(program, port):
                 winreg.DeleteValue(key, os.path.basename(program))
 
 
+def names_itself(page):
+    """The page of a specification: it does so once its server has answered."""
+    return page["title"].endswith(" · reqman")
+
+
+def is_welcome(page):
+    return page["url"] == WELCOME
+
+
 class Page:
     """The page, over the protocol of the debugging port: JSON in the frames
     of a WebSocket."""
 
-    def __init__(self, port):
+    def __init__(self, port, what="The window shows no specification", wanted=names_itself):
         self.count = 0
         self.web = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        # The page names itself once its server has given it the specification.
         try:
-            self.title, address = until("The window shows no specification", lambda: self.find(port), 120)
+            self.title, address = until(what, lambda: self.find(port, wanted), 120)
         except Failed as e:
             raise Failed(f"{e}: WebView2 has {self.listed}") from None
         at = urllib.parse.urlsplit(address)
@@ -214,7 +229,7 @@ class Page:
         while self.answers.readline().strip():
             pass
 
-    def find(self, port):
+    def find(self, port, wanted):
         try:
             with self.web.open(f"http://127.0.0.1:{port}/json/list", timeout=10) as listed:
                 self.listed = json.load(listed)
@@ -222,7 +237,7 @@ class Page:
             self.listed = f"{e}"
             return None
         for page in self.listed:
-            if page["title"].endswith(" · reqman"):
+            if wanted(page):
                 return page["title"], page["webSocketDebuggerUrl"]
         return None
 
@@ -275,15 +290,35 @@ def close(client):
     print("Closing the window ended the client.")
 
 
-def test(client, watch, port, file):
+def answers(port):
+    """Whether something on this machine answers on a port."""
+    with socket.socket() as asked:
+        return asked.connect_ex(("127.0.0.1", int(port))) == 0
+
+
+def named(client, title):
+    """The client's one window, which must have this title."""
+    shown = [w for w in windows() if w.program == client.pid and w.title]
+    if [w.title for w in shown] != [title]:
+        raise Failed(f"The client shows {[w.title for w in shown]}, not {title}")
+    return shown[0]
+
+
+def looked_at(file, window):
+    """Keeps the picture of the screen, on which the window must not be blank."""
+    colours = screen(file, window)
+    if colours < 50:
+        raise Failed(f"The screen shows {colours} colours where the window is")
+    print(f"The screen shows {colours} colours where the window is.")
+
+
+def shows(client, port, file):
+    """A specification that the client is started with."""
     begun = time.monotonic()
     page = Page(port)
     name = page.title.removesuffix(" · reqman")
     print(f"The page names itself {page.title}, {time.monotonic() - begun:.1f} seconds after the client began.")
-    shown = [w for w in windows() if w.program == client.pid and w.title == f"{name} — reqman"]
-    if len(shown) != 1:
-        raise Failed(f"The client's window is not named after {name}")
-    [window] = shown
+    window = named(client, f"{name} — reqman")
 
     page.run(f"location.hash = '#section={SECTION}'")
     print("Pressed:", page.press("p.note button.link"))
@@ -294,20 +329,38 @@ def test(client, watch, port, file):
     print(f"The page shows {page.run(drawn)} picture.")
 
     # The page may be whole and the window blank all the same.
-    colours = screen(file, window)
-    if colours < 50:
-        raise Failed(f"The screen shows {colours} colours where the window is")
-    print(f"The screen shows {colours} colours where the window is.")
+    looked_at(file, window)
 
-    port = page.run("location.port")
+    served = page.run("location.port")
     close(client)
-    with socket.socket() as again:
-        if again.connect_ex(("127.0.0.1", int(port))) == 0:
-            raise Failed(f"Something still answers on the port {port} of the client that ended")
+    if answers(served):
+        raise Failed(f"Something still answers on the port {served} of the client that ended")
 
-    consoles = [w for w in list(watch.opened.values()) if w.kind in CONSOLES]
-    if consoles:
-        raise Failed(f"{len(consoles)} consoles opened over the window")
+
+def offers(client, port, file):
+    """The page that the client starts with, where nobody names a
+    specification: it leads to the one of before, and Close leads back."""
+
+    def welcome():
+        page = Page(port, "The window shows no page with the choice of a specification", is_welcome)
+        until("The page has no button", lambda: page.run("document.querySelectorAll('button').length"))
+        words = page.run("[...document.querySelectorAll('button')].map(b => b.innerText)")
+        print("The client offers:", *words, sep="\n")
+        for choice in ("New specification…", "Open specification…"):
+            if not any(choice in w for w in words):
+                raise Failed(f"The page does not offer {choice}")
+        return page, named(client, "reqman")
+
+    page, window = welcome()
+    looked_at(os.path.splitext(file)[0] + "-welcome.png", window)
+    print("Pressed:", page.press("li button"))
+    page = Page(port)
+    named(client, f"{page.title.removesuffix(' · reqman')} — reqman")
+    entry = "[...document.querySelectorAll('.menu.project .choice')].find(b => b.textContent.trim() == 'Close')"
+    until("The menu of the project has no Close", lambda: page.run(f"!!{entry}"))
+    page.run(f"{entry}.click()")
+    welcome()
+    close(client)
 
 
 def main(program, specification, file):
@@ -318,21 +371,27 @@ def main(program, specification, file):
     watch = Watch()
     watch.start()
     with debugged(program, port) as environment:
-        client = subprocess.Popen([program, specification], env=environment)
-        try:
-            test(client, watch, port, file)
-            return 0
-        except (Failed, OSError) as e:
-            print(f"{e}.")
-            for window in list(watch.opened.values()):
-                print(f"Opened meanwhile: {window.kind} of the process {window.program}: {window.title}")
-            if client.poll() is None:
-                screen(file)
-                close(client)
-            return 1
-        finally:
-            if client.poll() is None:
-                client.kill()
+        for arguments, test in ([specification], shows), ([], offers):
+            # The WebView2 of a client that ended may take a while to end too.
+            until("The debugging port still answers", lambda: not answers(port))
+            client = subprocess.Popen([program, *arguments], env=environment)
+            try:
+                test(client, port, file)
+                consoles = [w for w in list(watch.opened.values()) if w.kind in CONSOLES]
+                if consoles:
+                    raise Failed(f"{len(consoles)} consoles opened over the window")
+            except (Failed, OSError) as e:
+                print(f"{e}.")
+                for window in list(watch.opened.values()):
+                    print(f"Opened meanwhile: {window.kind} of the process {window.program}: {window.title}")
+                if client.poll() is None:
+                    screen(file)
+                    close(client)
+                return 1
+            finally:
+                if client.poll() is None:
+                    client.kill()
+    return 0
 
 
 if __name__ == "__main__":

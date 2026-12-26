@@ -7,11 +7,11 @@ relationships:
   - FRE-EDIT.SWITCHIN-01
   - FRE-EDIT.SWITCHLAST-01
   - FRE-EDIT.SWITCHGONE-01
-  - FRE-EDIT.SWITCHCLOSE-01
+  - FRE-EDIT.SWITCHCLOSE-02
   trace:
   - ADR-ARCH.CLIENTS-01
   - ADR-EDIT.KEEP-01
-  - ADR-EDIT.NEWSPEC-02
+  - ADR-EDIT.NEWSPEC-03
 coverage:
   satisfy:
   - FDS
@@ -21,9 +21,9 @@ coverage:
 
 - The menu of the project stands first in the bar, in every client. In each, it offers the PDF of the last build ([ADR-VIEW.DOWNLOAD-03](VIEW.DOWNLOAD.md)) and, to whoever may edit the specification, a build of the next ([ADR-VIEW.BUILD-01](VIEW.BUILD.md)). In the desktop client, it also offers to start a specification, to open one, to open one of those opened lately, and to close the one on display.
 - The page asks its window, not the service: the web view carries the request to the client's process, which takes it only from the page that it serves. The service, which a shared editor opens to other people, opens no specification that a request names.
-- The client opens the other specification, stops serving the one on display, and serves the other in the same web view, on the port that follows from its main file's path ([FDS-ARCH.WINDOW-01](../FDS/ARCH.WINDOW.md)). Each page keeps its unsaved edits under its own origin ([ADR-EDIT.KEEP-01](EDIT.KEEP.md)), so the client asks nothing about them ([FRE-EDIT.SWITCHIN-01](../FRE/EDIT.SWITCHIN.md)).
+- The client opens the other specification, stops serving the one on display, and serves the other in the same web view, on the port that follows from its main file's path ([FDS-ARCH.WINDOW-02](../FDS/ARCH.WINDOW.md)). Each page keeps its unsaved edits under its own origin ([ADR-EDIT.KEEP-01](EDIT.KEEP.md)), so the client asks nothing about them ([FRE-EDIT.SWITCHIN-01](../FRE/EDIT.SWITCHIN.md)).
 - The client keeps the list of those opened lately in a file of its own, in reqman's directory of the user's data, and gives it to the page with the index ([FRE-EDIT.SWITCHLAST-01](../FRE/EDIT.SWITCHLAST.md)). It takes off the list one that fails to open ([FRE-EDIT.SWITCHGONE-01](../FRE/EDIT.SWITCHGONE.md)).
-- Closing a specification leads to the dialogs of the client's start ([FRE-EDIT.SWITCHCLOSE-01](../FRE/EDIT.SWITCHCLOSE.md)).
+- Closing a specification leads to the page that the client starts with ([FRE-EDIT.SWITCHCLOSE-02](../FRE/EDIT.SWITCHCLOSE.md), [ADR-EDIT.WELCOME-01](EDIT.WELCOME.md)).
 
 **Context:** [HLR-EDIT.SWITCH-01](../HLR/EDIT.SWITCH.md). The desktop client is a window whose web view shows the editor's page ([ADR-ARCH.CLIENTS-01](ARCH.CLIENTS.md)). The web client and a shared editor serve one specification, chosen where the service starts, to users who may not reach the machine's other files.
 

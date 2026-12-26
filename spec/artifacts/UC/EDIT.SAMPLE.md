@@ -14,7 +14,7 @@ A developer learns from the sample of a specification that reqman has just start
 
 **Actor:** a developer, a human user new to reqman.
 
-**Preconditions:** reqman has started a specification in an empty directory ([UC-EDIT.NEWSPEC-02](EDIT.NEWSPEC.md)), and the desktop client displays it.
+**Preconditions:** reqman has started a specification in an empty directory ([UC-EDIT.NEWSPEC-03](EDIT.NEWSPEC.md)), and the desktop client displays it.
 
 **Main flow:**
 

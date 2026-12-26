@@ -89,7 +89,7 @@ cargo test -p reqman-code --test as_built   # the chapter "As Built" against the
 cargo build -p reqman-core --target wasm32-unknown-unknown   # the core must stay WebAssembly-clean
 
 # The desktop client, which default-members leaves out: it needs WebKitGTK's development files.
-cargo run -p reqman-desktop -- docs/requirements-manager-tool.tex   # or no path: a dialog asks
+cargo run -p reqman-desktop -- docs/requirements-manager-tool.tex   # or no path: its window asks
 cargo check -p reqman-desktop --target x86_64-pc-windows-gnu      # its code for Windows, from Linux
 packaging/debian/build.sh            # target/debian/reqman_VERSION_ARCH.deb; CARGO_TARGET_DIR is honoured
 python3 packaging/licenses.py target/licences    # what every package says of the libraries compiled in
@@ -139,7 +139,7 @@ crates are `reqman-import` (LaTeX to Markdown), `reqman-git` (runs the `git` pro
 `reqman-code` (the citation scan), `reqman-publish` (HTML, and PDF through a Chromium if one is
 installed), `reqman-ops` (the operations that both the commands and the MCP server call),
 `reqman-mcp` and `reqman-cli` (the `reqman` binary). There is no service or store yet, and the editor
-is the first client. `reqman-desktop` (FDS-ARCH.WINDOW-01) runs the editor's `Server` in its own
+is the first client. `reqman-desktop` (FDS-ARCH.WINDOW-02) runs the editor's `Server` in its own
 process and shows the page in a wry web view in a tao window: Tauri's crates, without the rest of
 Tauri.
 
@@ -245,7 +245,7 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   after `refresh`, which finds a repository made since, as with `git init`), and `Index::writes`
   offers no edit while `Spec::read_only` is set. A new kind of edit must pass `ready` or `writable`
   too. Never advise `git init` where a `.git` lies already: it keeps the settings that are in there.
-- A new specification comes from `docs/template/`, which `start.rs` takes in (FDS-EDIT.NEWSPEC-03,
+- A new specification comes from `docs/template/`, which `start.rs` takes in (FDS-EDIT.NEWSPEC-04,
   FDS-EDIT.SAMPLE-01) and the clients offer where `session::holds_none` finds no main file. `NAME`
   and `TITLE` are all that `start()` replaces in it. The rest is a specification as any other: the
   tests of `start.rs` open it, allow it no problem but the code that it lacks, draw its diagrams,
@@ -421,9 +421,18 @@ user's brings the TLS. The server listens on the loopback interface in any case.
 - The menu of the project (`Project` in `navigator.rs`, its entries from `Index::project`) opens, starts
   and closes specifications in the desktop client alone (FDS-EDIT.SWITCH-02). The page asks the window
   through the web view's `window.ipc` with an `api::Ask`, never the server: no request of the server may
-  open a file that it names. The client takes a message only from the page that it serves (`from_page`
-  in `reqman-desktop`), and `Spec::desktop`, the list that `recent.rs` keeps, goes to the machine's own
-  user alone (`Session::in_window`), never to somebody signed in.
+  open a file that it names. The client takes a message only from the page on display, and one at a time
+  (`Stage::takes` in `reqman-desktop`), and `Spec::desktop`, the list that `recent.rs` keeps, goes to the
+  machine's own user alone (`Session::in_window`), never to somebody signed in.
+- While no specification is open, the window of the desktop client shows a page of its own
+  (`welcome.html` in `reqman-desktop`, FDS-EDIT.WELCOME-01): a new one, one that exists, or one of those
+  opened lately. No server runs then: `welcome.rs` answers the web view under the scheme `reqman`, for
+  which wry has an address of `http` on Windows, so take it from `welcome::ORIGIN`. Each of its buttons
+  holds the `api::Ask` that it posts, and its words are those of the menu. What it lists comes from
+  specifications, so nothing of it may become markup, and no script runs but `welcome.js`. A dialog of
+  the client goes over its window (`dialogs`, `over`): beside one, the user could ask for a second. What
+  the window has shown stays in `Stage::seen`, since the web view's history leads back there: an address
+  that is gone opens neither in the window nor in a browser.
 - `assets/codemirror.js` is generated from `codemirror/`. Do not edit it.
 
 ### The packages
@@ -454,9 +463,10 @@ as it is built, and those that draw or read repositories again with the installe
 bare containers, the tests of `reqman-git` read repositories with the Git of that system, which may
 be older than any other that they meet. Last, `packaging/windows/window.py`
 opens the installed client's window on another clone, and works in its page through WebView2's
-debugging port: a picture of the screen is among the run's artifacts. It alone sees the window, and it
-finds the page's elements by their classes (`p.note button.link`, `dialog button.main`,
-`button.picture img`). GitHub has no Windows 11. Building the `.deb` here, give it a
+debugging port. Then it starts the client without a path, and goes from its welcome page to that clone
+and back. Pictures of the screen are among the run's artifacts. It alone sees the window, and it
+finds the pages' elements by their classes and words (`p.note button.link`, `dialog button.main`,
+`button.picture img`, `li button`, “Close” in `.menu.project`). GitHub has no Windows 11. Building the `.deb` here, give it a
 `CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in release. Windows builds from files that
 Git ends with `\r\n` there, so a text that a program takes in with `include_str!` may hold them.
 

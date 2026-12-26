@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 status: draft
 title: Go from one specification to another
 relationships:
@@ -27,8 +27,8 @@ An author goes from one specification to another in the desktop client, and back
 
 - At step 2, the specification chosen has been moved or deleted since. reqman says why it cannot be opened, and takes it off the list. The first specification stays on display.
 - At step 1, the author chooses to open a specification that the list does not hold. A dialog of the system asks for its main file, and the flow goes on at step 2 with that specification.
-- At step 1, the author chooses to start a specification. A dialog asks for the directory, and [UC-EDIT.NEWSPEC-02](EDIT.NEWSPEC.md) goes on from its step 3, in the same window.
-- After step 4, the author closes the specification. The client asks, as at its start, for a main file, or else for a directory to start one in. The author chooses neither, and the client ends.
+- At step 1, the author chooses to start a specification. A dialog asks for the directory, and [UC-EDIT.NEWSPEC-03](EDIT.NEWSPEC.md) goes on from its step 3, in the same window.
+- After step 4, the author closes the specification. The client offers, as at its start, to start a specification, to open one, or to open one of those that it opened lately, the one just closed among them. The author wants none, and closes the window, which ends the client.
 - The author reads a specification in a web browser, or signed in to a shared editor. The menu of the project offers its PDF alone.
 
 **Outcome:** the author works on two specifications in turn in one window, and loses no edit on the way.

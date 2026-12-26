@@ -22,9 +22,9 @@ Each use case names its actors and goal, then gives a main flow, the alternative
 
 [UC-EDIT.RECOVER-01](../artifacts/UC/EDIT.RECOVER.md)
 
-[UC-EDIT.NEWSPEC-02](../artifacts/UC/EDIT.NEWSPEC.md)
+[UC-EDIT.NEWSPEC-03](../artifacts/UC/EDIT.NEWSPEC.md)
 
-[UC-EDIT.SWITCH-01](../artifacts/UC/EDIT.SWITCH.md)
+[UC-EDIT.SWITCH-02](../artifacts/UC/EDIT.SWITCH.md)
 
 [UC-EDIT.NARRATIVE-01](../artifacts/UC/EDIT.NARRATIVE.md)
 

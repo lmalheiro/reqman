@@ -422,7 +422,7 @@ they regret is left.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{UC-EDIT.NEWSPEC-02}[draft][useCase]{Start a specification}
+\begin{requirement}{UC-EDIT.NEWSPEC-03}[draft][useCase]{Start a specification}
 A developer starts a specification in an empty directory, and writes its first
 artifact.
 
@@ -435,9 +435,9 @@ repository.
 \textbf{Main flow:}
 \begin{enumerate}
   \item The developer starts reqman's desktop client from the system's menu of
-    applications, and chooses no main file. reqman offers to start a
-    specification.
-  \item The developer accepts, and chooses the empty directory.
+    applications. reqman offers the choice between starting a specification and
+    opening one.
+  \item The developer chooses to start one, and then the empty directory.
   \item reqman writes there the files of a specification named after the
     directory, which declares its types of artifact and holds a sample of
     each (\reqref{UC-EDIT.SAMPLE-01}). It makes the directory a Git repository
@@ -454,6 +454,8 @@ repository.
   \item At step 1, the developer starts reqman with the path of the directory,
     from a terminal. reqman finds no specification there, and offers to start
     one. The flow goes on at step 3.
+  \item At step 2, the developer is asked for the directory, and names none.
+    reqman offers the choice of step 1 again.
   \item At step 2, the directory lies in a Git repository, such as that of the
     project's code. reqman writes the files and makes no commit: the developer
     commits them with their other work.
@@ -471,7 +473,7 @@ repository, and neither copied nor wrote its frame by hand.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{UC-EDIT.SWITCH-01}[draft][useCase]{Go from one specification to another}
+\begin{requirement}{UC-EDIT.SWITCH-02}[draft][useCase]{Go from one specification to another}
 An author goes from one specification to another in the desktop client, and
 back, without losing an unsaved edit.
 
@@ -504,11 +506,12 @@ another specification in the client before.
     does not hold. A dialog of the system asks for its main file, and the flow
     goes on at step 2 with that specification.
   \item At step 1, the author chooses to start a specification. A dialog asks
-    for the directory, and \reqref{UC-EDIT.NEWSPEC-02} goes on from its step 3,
+    for the directory, and \reqref{UC-EDIT.NEWSPEC-03} goes on from its step 3,
     in the same window.
-  \item After step 4, the author closes the specification. The client asks, as
-    at its start, for a main file, or else for a directory to start one in. The
-    author chooses neither, and the client ends.
+  \item After step 4, the author closes the specification. The client offers, as
+    at its start, to start a specification, to open one, or to open one of those
+    that it opened lately, the one just closed among them. The author wants
+    none, and closes the window, which ends the client.
   \item The author reads a specification in a web browser, or signed in to a
     shared editor. The menu of the project offers its PDF alone.
 \end{itemize}
@@ -576,7 +579,7 @@ started how to write their own, and then replaces the sample with it.
 \textbf{Actor:} a developer, a human user new to reqman.
 
 \textbf{Preconditions:} reqman has started a specification in an empty
-directory (\reqref{UC-EDIT.NEWSPEC-02}), and the desktop client displays it.
+directory (\reqref{UC-EDIT.NEWSPEC-03}), and the desktop client displays it.
 
 \textbf{Main flow:}
 \begin{enumerate}
@@ -1923,7 +1926,7 @@ for reqman: no LaTeX, no Git and no Python.
     need a Git repository.
   \item At step 2, the developer has no specification yet. reqman offers to
     start one, in a directory that the developer chooses, and opens it
-    (\reqref{UC-EDIT.NEWSPEC-02}).
+    (\reqref{UC-EDIT.NEWSPEC-03}).
   \item At step 3, a diagram uses a LaTeX package that neither reqman's
     installation nor the specification holds. In the diagram's place, reqman
     shows its source and names the file that LaTeX did not find. Once the
@@ -2899,6 +2902,23 @@ at the moment they look for one.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FRE-EDIT.NEWCHOICE-01}[draft][functionalRequirement]{Choice at the client's start}
+WHEN a human user starts reqman's desktop client without naming a
+specification, the client shall offer the choice between opening a
+specification and starting one.
+
+Both are offered together, before the client asks for a file or a directory.
+
+\emph{Rationale:} the stakeholder's request of 26 December 2026, for version
+0.4 of reqman. Where the client first asks for a specification that exists, a
+user who has none must refuse that question before they learn that reqman
+starts one.
+
+\deriveReqt{HLR-EDIT.NEWSPEC-02}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{FRE-EDIT.NEWFILES-02}[draft][functionalRequirement]{Files of a new specification}
 WHEN a human user starts a specification in a directory, reqman shall write in
 that directory the files of a specification that LaTeX builds without any file
@@ -3000,15 +3020,15 @@ user wondering where it went.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-EDIT.SWITCHCLOSE-01}[draft][functionalRequirement]{Specification closed}
+\begin{requirement}{FRE-EDIT.SWITCHCLOSE-02}[draft][functionalRequirement]{Specification closed}
 WHEN a human user closes the specification that reqman's desktop client
-displays, the client shall offer to open a specification or to start one, as
-at its start.
+displays, the client shall offer the choice between opening a specification
+and starting one, as at its start (\reqref{FRE-EDIT.NEWCHOICE-01}).
 
-Where the user chooses neither, the client ends.
+A user who wants neither closes the window, which ends the client.
 
-\emph{Rationale:} a user who is done with a specification either turns to one
-that the list does not hold, or has nothing more to do in the client.
+\emph{Rationale:} a user who is done with a specification either turns to
+another, or has nothing more to do in the client.
 
 \deriveReqt{HLR-EDIT.SWITCH-01}
 \reqcover{satisfy}{ADR}

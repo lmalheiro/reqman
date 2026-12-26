@@ -11,7 +11,7 @@ reviewer can check that none was dropped.
 
 \section{Items of the Brief}
 
-The twenty-six rows before the last were added to the brief later: the goal
+The twenty-seven rows before the last were added to the brief later: the goal
 on 1 December 2026; on 4 December 2026, the specification as a module of its
 source project, automated tests of reqman from its bootstrap release on, and
 test results for every project; as the stakeholder worked with reqman's
@@ -29,9 +29,10 @@ the project that opens, starts and closes specifications; on 25 December
 specification in the template of a new one, with the sections of its
 refinement model and of its conventions, shortcuts that insert diagrams while
 editing, and a menu of help; and on 26 December 2026, for version 0.4 of
-reqman, the PDF built from the menu of the project, and skills for coding
-agents, installed and updated in the repository of a project. The last row
-lists the requirements this document adds beyond the brief.
+reqman, the PDF built from the menu of the project, skills for coding
+agents, installed and updated in the repository of a project, and the choice
+between opening a specification and starting one as the desktop client starts.
+The last row lists the requirements this document adds beyond the brief.
 
 \begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}X}
 \hline
@@ -70,7 +71,7 @@ Cards on the graph whose indicators cover nothing else, the status before the in
 Problems of citations that leave out the files under \texttt{.claude} and its subdirectories & \reqref{HLR-CODE.CITATIONS-01}, \reqref{FRE-CODE.CITEFILES-04} \\
 A way to rename the identifiers of requirements, and renames that do not count as changes of the requirements & \reqref{HLR-EDIT.RENAME-01}, \reqref{FRE-MODEL.RENAMED-01} \\
 reqman as a stand-alone product: a single install; all the LaTeX of a specification processed and displayed with no other package to install, its LaTeX files being all it needs; editing in a Git repository; no web browser needed; versions for Debian 13, Ubuntu and Microsoft Windows. The checks of what is edited and of its adherence to EARS may rely on Claude Code, Codex or an equivalent tool, also with an open-weight model such as DeepSeek, Kimi or Qwen & \reqref{HLR-ARCH.STANDALONE-01}, \reqref{REQ-ARCH.ONEINSTALL-01}, \reqref{REQ-ARCH.NOTHINGELSE-01}, \reqref{REQ-ARCH.GITREPO-01}, \reqref{REQ-ARCH.OWNWINDOW-01}, \reqref{REQ-ARCH.OSLIST-01}, \reqref{REQ-AGENT.ANYAGENT-01} \\
-A stand-alone reqman that deals with an empty project directory: it offers to start a specification there, writes its files from a template, with copies of the packages that LaTeX needs to build it, and makes the repository and its first commit & \reqref{HLR-EDIT.NEWSPEC-02}, \reqref{ADR-EDIT.NEWSPEC-02} \\
+A stand-alone reqman that deals with an empty project directory: it offers to start a specification there, writes its files from a template, with copies of the packages that LaTeX needs to build it, and makes the repository and its first commit & \reqref{HLR-EDIT.NEWSPEC-02}, \reqref{ADR-EDIT.NEWSPEC-03} \\
 A menu of the project that closes, opens and starts specifications, with a list of those opened lately, and offers the PDF to download, whose state stays under the list on the left & \reqref{HLR-EDIT.SWITCH-01}, \reqref{FRE-EDIT.SWITCHLAST-01}, \reqref{ADR-EDIT.SWITCH-02}, \reqref{ADR-VIEW.DOWNLOAD-03} \\
 The editing of the sections that are not requirements, which the editor shows but does not edit & \reqref{HLR-EDIT.NARRATIVE-01} \\
 A small sample specification, with all its sections filled, in the template of a new one: examples of every type of requirement, class and sequence diagrams in the structural and functional designs, diagrams of domains, local diagrams of requirements, and sections as built & \reqref{HLR-EDIT.SAMPLE-01}, \reqref{HLR-EDIT.NEWSPEC-02} \\
@@ -79,6 +80,7 @@ A menu of help, with the documentation of reqman, the LaTeX that a user writes i
 The sections ``The Refinement Model'' and ``Conventions'', on the use of EARS, in the template of a new specification & \reqref{HLR-EDIT.SAMPLE-01} \\
 The generation of the PDF started from the menu of the project, on Microsoft Windows and on Linux & \reqref{HLR-VIEW.BUILD-01} \\
 Skills with which LLMs write, edit and check requirements, installed and updated in the repository of a project; a standard for skills that several LLMs share, or asking for the target LLM at each installation and update & \reqref{HLR-AGENT.SKILLS-01}, \reqref{HLR-AGENT.SKILLUPDATE-01}, \reqref{HLR-AGENT.SKILLAGENTS-01}; \hyperref[app:skills]{the appendix on skills} \\
+The choice between opening a specification and creating a new one right at the beginning, in place of the offer of a new one to whoever refuses to open one & \reqref{HLR-EDIT.NEWSPEC-02}, \reqref{FRE-EDIT.NEWCHOICE-01}, \reqref{ADR-EDIT.WELCOME-01} \\
 Added beyond the brief & \reqref{HLR-MODEL.VERSION-01}, \reqref{HLR-MODEL.HISTORY-01}, \reqref{HLR-MODEL.NARRATIVE-01}, \reqref{HLR-COLLAB.CHANGESET-01}, \reqref{HLR-COLLAB.REVIEW-01}, \reqref{HLR-INTEROP.VCS-01}, \reqref{HLR-VIEW.DOCUMENT-01} \\
 \hline
 \end{xltabular}

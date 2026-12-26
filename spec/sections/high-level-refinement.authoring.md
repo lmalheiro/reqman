@@ -66,6 +66,8 @@ title: Authoring
 
 [FRE-EDIT.NEWOFFER-01](../artifacts/FRE/EDIT.NEWOFFER.md)
 
+[FRE-EDIT.NEWCHOICE-01](../artifacts/FRE/EDIT.NEWCHOICE.md)
+
 [FRE-EDIT.NEWFILES-02](../artifacts/FRE/EDIT.NEWFILES.md)
 
 [FRE-EDIT.NEWREPO-01](../artifacts/FRE/EDIT.NEWREPO.md)
@@ -78,7 +80,7 @@ title: Authoring
 
 [FRE-EDIT.SWITCHGONE-01](../artifacts/FRE/EDIT.SWITCHGONE.md)
 
-[FRE-EDIT.SWITCHCLOSE-01](../artifacts/FRE/EDIT.SWITCHCLOSE.md)
+[FRE-EDIT.SWITCHCLOSE-02](../artifacts/FRE/EDIT.SWITCHCLOSE.md)
 
 [FRE-EDIT.PASSAGE-01](../artifacts/FRE/EDIT.PASSAGE.md)
 
