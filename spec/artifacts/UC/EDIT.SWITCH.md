@@ -29,6 +29,6 @@ An author goes from one specification to another in the desktop client, and back
 - At step 1, the author chooses to open a specification that the list does not hold. A dialog of the system asks for its main file, and the flow goes on at step 2 with that specification.
 - At step 1, the author chooses to start a specification. A dialog asks for the directory, and [UC-EDIT.NEWSPEC-03](EDIT.NEWSPEC.md) goes on from its step 3, in the same window.
 - After step 4, the author closes the specification. The client offers, as at its start, to start a specification, to open one, or to open one of those that it opened lately, the one just closed among them. The author wants none, and closes the window, which ends the client.
-- The author reads a specification in a web browser, or signed in to a shared editor. The menu of the project offers its PDF alone.
+- The author reads a specification in a web browser, or signed in to a shared editor. The menu of the project offers its PDF, and no other specification.
 
 **Outcome:** the author works on two specifications in turn in one window, and loses no edit on the way.

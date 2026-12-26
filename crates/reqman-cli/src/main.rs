@@ -21,7 +21,7 @@ use reqman_ops::reqman_core::rules::RULES;
 use reqman_ops::reqman_core::{State, RELEASE};
 use reqman_ops::reqman_git::{destination, programs, real, within, Repo};
 use reqman_ops::skills::{agent, Plan, Skills};
-use reqman_ops::{new_record_id, now_iso, sources, text, Form, Reading, Workspace};
+use reqman_ops::{new_record_id, now_iso, text, Form, Reading, Workspace};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -596,9 +596,7 @@ fn skills(ws: &Workspace, start: &Path, what: Option<SkillsCmd>) -> Res {
             }
             let start = real(start)?;
             for place in &places {
-                let named = sources::under(&start.join(place), &repo.root);
-                let outside = || format!("{} is not in the repository at {}", place.display(), repo.root.display());
-                dirs.push(named.ok_or_else(outside)?);
+                dirs.push(skills.named(&start, place)?);
             }
             skills.install(&if dirs.is_empty() { skills.suggested() } else { dirs })?
         }

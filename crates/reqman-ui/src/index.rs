@@ -331,8 +331,8 @@ impl Index {
 
     // IMP-UI.PROJECT-01: satisfy FDS-EDIT.SWITCH-02 partial: step 2, the entries of the menu of the project; page/navigator.rs shows them, and page/store.rs posts the choice
     /// The entries of the menu of the project, in order: those that switch
-    /// the specification where the desktop client shows the page, and the
-    /// PDF in every client.
+    /// the specification where the desktop client shows the page, the PDF in
+    /// every client, and the skills for whoever has the repository at hand.
     pub fn project(&self) -> Vec<Entry> {
         let switches = self.spec.desktop.as_ref().map(|d| {
             let recent = (0..d.recent.len()).map(Entry::Recent);
@@ -341,7 +341,8 @@ impl Index {
         // Their role counts alone: a build changes no source, and so it takes
         // no Git repository.
         let builds = self.spec.user.as_ref().is_none_or(|u| u.writes).then_some(Entry::Build);
-        switches.into_iter().flatten().chain(builds).chain([Entry::Pdf]).collect()
+        let skills = self.spec.skills.is_some().then_some(Entry::Skills);
+        switches.into_iter().flatten().chain(builds).chain([Entry::Pdf]).chain(skills).collect()
     }
 }
 
@@ -360,6 +361,8 @@ pub enum Entry {
     Build,
     /// The PDF, to download.
     Pdf,
+    /// The skills for coding agents, to install and update.
+    Skills,
 }
 
 impl Entry {
@@ -372,6 +375,7 @@ impl Entry {
             Entry::Close => "Close",
             Entry::Build => "Build the PDF",
             Entry::Pdf => "Download the PDF",
+            Entry::Skills => "Skills for coding agents…",
         }
     }
 }
@@ -677,6 +681,10 @@ pub(crate) mod tests {
         let mut ix = sample();
         // In a web browser, or for somebody signed in to a shared editor.
         assert_eq!(ix.project(), [Entry::Build, Entry::Pdf]);
+        // The server offers the skills in a repository, to its own user alone.
+        ix.spec.skills = Some(vec![]);
+        assert_eq!(ix.project(), [Entry::Build, Entry::Pdf, Entry::Skills]);
+        ix.spec.skills = None;
         ix.spec.user = Some(User { writes: true, ..Default::default() });
         // No repository keeps an author from edits, and not from a build.
         ix.spec.read_only = Some("It lies in none.".into());

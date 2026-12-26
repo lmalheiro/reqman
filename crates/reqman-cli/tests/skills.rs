@@ -94,7 +94,7 @@ fn the_skills_go_where_the_user_says() {
     let refused = [
         (&["--agent", "nobody"][..], 2, "knows no agent nobody, but claude-code, codex, "),
         (&["--dir", "../elsewhere"], 3, "leads out of the project's directory"),
-        (&["--dir", "."], 3, "name one below the repository's"),
+        (&["--dir", "."], 3, "a directory of their own, below the repository's"),
         (&["--dir", "docs/notes.tex"], 3, "is a file"),
     ];
     for (args, code, why) in refused {

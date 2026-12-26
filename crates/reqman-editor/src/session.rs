@@ -33,6 +33,7 @@ use reqman_import::label::Home;
 use reqman_import::narrative::Own;
 use reqman_import::source::{self, Found, Layout, Parts, Statement, Within};
 use reqman_import::{Imported, arrange, convert, latex};
+use reqman_ops::skills::{Installed, Skills};
 use reqman_ops::sources::{Config, Files, Revision, Site, list, native, put, repo_of, text_of, under};
 use sha2::{Digest, Sha256};
 use std::cell::{OnceCell, RefCell};
@@ -68,6 +69,8 @@ struct Sources {
     report: Vec<Diagnostic>,
     /// The directories that hold LaTeX packages.
     packages: Vec<PathBuf>,
+    /// The skills for coding agents in the repository.
+    skills: Vec<Installed>,
 }
 
 impl Sources {
@@ -335,6 +338,11 @@ impl Session {
         &self.root
     }
 
+    /// The repository that holds it, if one does.
+    pub fn repo(&self) -> Option<&Repo> {
+        self.repo.as_ref()
+    }
+
     /// The main file's path, as this system writes it.
     pub fn main_path(&self) -> PathBuf {
         self.root.join(native(&self.main))
@@ -433,6 +441,7 @@ impl Session {
         if self.repo.is_some() {
             out.push(".git/logs/HEAD".to_string());
             out.extend(self.main_lines().iter().map(|(branch, _)| format!(".git/logs/{branch}")));
+            out.extend(Skills::new(&self.root).files(&self.now.skills));
         }
         if self.lacking.is_some() {
             // The first changes with each `git fetch`, and the second once
@@ -528,6 +537,7 @@ impl Session {
             Ok((config, now)) => {
                 let same = now.files == self.now.files
                     && now.citations == self.now.citations
+                    && now.skills == self.now.skills
                     && config.text == self.config.text;
                 let base = self.base.as_ref().map(|b| b.shown.clone());
                 self.now = now;
@@ -566,6 +576,17 @@ impl Session {
     fn pdf(&self) -> Option<api::Pdf> {
         let written = |f: &String| self.seen.get(f).copied().flatten().map(|(at, _)| at);
         pdf::look(&self.main_path(), self.now.files.keys().filter_map(written).max())
+    }
+
+    // IMP-EDITOR.SKILLSAGED-01: satisfy FDS-AGENT.SKILLINSTALL-01 partial: of step 7, the releases compared as the client opens a specification, and again when a skill changes
+    /// The other releases of reqman that the skills in the repository come
+    /// from, for the user of this machine alone.
+    fn skills(&self) -> Option<Vec<String>> {
+        if self.repo.is_none() || self.user.is_some() {
+            return None;
+        }
+        let aged = Skills::new(&self.root).aged(&self.now.skills);
+        Some(aged.into_iter().map(|a| a.release).collect())
     }
 
     pub fn trouble(&self) -> Option<&str> {
@@ -733,6 +754,7 @@ impl Session {
             pdf: self.pdf(),
             build: self.build.clone(),
             desktop: self.desktop.clone().filter(|_| self.user.is_none()),
+            skills: self.skills(),
             help: help::contents(),
         }
     }
@@ -1568,6 +1590,7 @@ fn read(root: &Path, main: &str, repo: Option<&Repo>) -> Result<(Config, Sources
         .filter(|f| [".sty", ".cls", ".def", ".tikz"].iter().any(|end| f.ends_with(end)))
         .filter_map(|f| Some(root.join(f).parent()?.to_path_buf()))
         .collect();
+    let skills = repo.map(|repo| Skills::new(&repo.root).installed(&listed)).unwrap_or_default();
     let mut code: Vec<(String, Vec<u8>)> = Vec::new();
     for f in listed {
         if !reqman_code::excluded(&f, &config.converted, state)
@@ -1588,6 +1611,7 @@ fn read(root: &Path, main: &str, repo: Option<&Repo>) -> Result<(Config, Sources
         citations,
         report: Vec::new(),
         packages: packages.into_iter().collect(),
+        skills,
     };
     Ok((config, sources))
 }

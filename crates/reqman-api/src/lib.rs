@@ -62,6 +62,11 @@ pub struct Spec {
     /// What the desktop client around the page offers: none in a web browser,
     /// and none to somebody signed in to a shared editor.
     pub desktop: Option<Desktop>,
+    /// The other releases of reqman that the skills for coding agents in the
+    /// repository come from. None where the page offers no skills: outside of
+    /// a repository, and to somebody signed in to a shared editor.
+    #[serde(default)]
+    pub skills: Option<Vec<String>>,
     #[serde(default)]
     pub help: Help,
 }
@@ -167,6 +172,78 @@ pub enum Ask {
     Recent(String),
     /// None: the client shows the page that it starts with.
     Close,
+}
+
+/// A directory of the repository where agents look for skills, or where some
+/// of reqman's lie (FDS-AGENT.SKILLINSTALL-01).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SkillPlace {
+    /// Its path from the root.
+    pub dir: String,
+    /// The agents that look there, as far as reqman knows.
+    pub agents: Vec<SkillAgent>,
+    pub state: SkillState,
+}
+
+/// A coding agent that reqman knows.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SkillAgent {
+    pub title: String,
+    /// Whether the repository holds files of it.
+    pub used: bool,
+}
+
+/// What a directory holds of reqman's skills.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub enum SkillState {
+    #[default]
+    None,
+    /// Those of the release that runs.
+    Current,
+    /// The same, without these.
+    Lacks(Vec<String>),
+    /// Those of this earlier release.
+    Behind(String),
+    /// Those of this later one.
+    Ahead(String),
+}
+
+/// Has the skills put into a directory, or those there brought to the release
+/// that runs.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PutSkills {
+    /// Its path, from the root of the repository.
+    pub dir: String,
+    pub update: bool,
+}
+
+/// What came of that. Files go by their paths from the root.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SkillsPut {
+    pub wrote: Vec<String>,
+    pub removed: Vec<String>,
+    /// The skills and files that stay as they are, each with what it does
+    /// that they do, such as “comes from reqman 0.5.0, …”.
+    pub left: Vec<(String, String)>,
+    pub kept: Vec<KeptLines>,
+    /// Whether Git ignores some of what was written.
+    pub ignored: bool,
+    /// The file that could not be written, with the reason, if one could not.
+    pub stopped: Option<String>,
+    /// What lies in the directories now.
+    pub now: Vec<SkillPlace>,
+}
+
+/// Lines of a skill that stay as the project has them, though the release has
+/// others.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct KeptLines {
+    pub file: String,
+    /// The number of the first one, and how many they are.
+    pub line: usize,
+    pub lines: usize,
+    /// What the release has there.
+    pub theirs: String,
 }
 
 /// The PDF of a specification: the one that a build of the editor's made, or

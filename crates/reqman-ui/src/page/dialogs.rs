@@ -5,6 +5,7 @@
 
 use super::icons::{Icon, MarkIcon};
 use super::outline::PlaceFields;
+use super::skills::SkillsSheet;
 use super::store::{Dialog, store};
 use super::{count, phrase};
 use crate::keys::{GROUPS, Group, Way};
@@ -210,6 +211,7 @@ fn Modal(dialog: Dialog) -> impl IntoView {
             }
             .into_any()
         }
+        Dialog::Skills => view! { <SkillsSheet close=Callback::new(move |()| close()) /> }.into_any(),
         Dialog::Keys => {
             let writes = store.now().writes();
             let entry = |w: &Way| {

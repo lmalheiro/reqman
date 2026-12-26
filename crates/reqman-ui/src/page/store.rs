@@ -298,6 +298,8 @@ pub enum Dialog {
     },
     /// Edits are not saved, and their user signs out.
     Leave,
+    /// The skills for coding agents.
+    Skills,
     Keys,
 }
 

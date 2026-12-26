@@ -20,6 +20,7 @@ use crate::keys::choice;
 use crate::marks::{self, Mark};
 use crate::places::Place;
 use crate::route::Shown;
+use crate::skills;
 use leptos::ev;
 use leptos::html;
 use leptos::prelude::*;
@@ -138,13 +139,17 @@ fn PdfStanding() -> impl IntoView {
 
 /// The menu of the project, at the start of the bar at the top: where the
 /// desktop client shows the page, the specifications that it turns to; for
-/// whoever may edit, the PDF to build; and for everybody, the PDF to download.
+/// whoever may edit, the PDF to build; for everybody, the PDF to download; and
+/// for the user of the editor's machine, the skills for their coding agents.
 #[component]
 fn Project() -> impl IntoView {
     let store = store();
     let entries = Memo::new(move |_| store.index.with(|ix| ix.project()));
     let ready = move || store.pdf.with(|p| p.as_ref().is_some_and(|p| p.state != PdfState::Unfinished));
     let coming = Memo::new(move |_| store.build.with(|b| b.as_ref().and_then(|b| builds::progress(&b.stage))));
+    let aged = Memo::new(move |_| {
+        store.index.with(|ix| skills::aged(ix.spec.skills.as_deref().unwrap_or_default(), &ix.spec.help.release))
+    });
     // LaTeX reads the files, and not what is only in this page.
     let lacks = move || {
         store.drafts.track();
@@ -228,6 +233,22 @@ fn Project() -> impl IntoView {
             </button>
         }
         .into_any(),
+        Entry::Skills => view! {
+            <button
+                class="choice"
+                on:click=move |_| {
+                    close_menus(store, None);
+                    store.dialog.set(Some(Dialog::Skills));
+                }
+            >
+                <Icon name="agent" />
+                <span class="grow">
+                    <span class="title">{e.words()}</span>
+                    {move || aged.get().map(|says| view! { <span class="second">{says}</span> })}
+                </span>
+            </button>
+        }
+        .into_any(),
     };
     // A rule between the groups, and a heading over those opened last.
     let group = |e: &Entry| match e {
@@ -235,12 +256,13 @@ fn Project() -> impl IntoView {
         Entry::Recent(_) => 1,
         Entry::Close => 2,
         Entry::Build | Entry::Pdf => 3,
+        Entry::Skills => 4,
     };
     view! {
         <details class="menu project">
             <summary
                 class="button"
-                title="The project: open another specification, start one, close it, or build and download its PDF"
+                title="The project: its specifications, its PDF, and the skills for its coding agents"
             >
                 <Icon name="file" />
                 <span class="word">"Project"</span>

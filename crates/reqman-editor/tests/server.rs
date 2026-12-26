@@ -8,6 +8,7 @@ use reqman_editor::consent::Consent;
 use reqman_editor::drawing::Drawings;
 use reqman_editor::server::Server;
 use reqman_editor::session::Session;
+use reqman_ops::skills::carried;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
@@ -127,6 +128,84 @@ fn what_is_no_request_changes_nothing() {
     assert_eq!(s.get("/api/artifact/..%2F..%2Fsecret").0, 409);
     assert_eq!(s.get("/api/section/nothing").0, 409);
     assert_eq!(f.read("doc/needs.tex"), NEEDS);
+}
+
+// IMP-TEST.SKILLSASKED-01: satisfy TC-AGENT.SKILLINSTALL-01 partial: step 9 as the page asks the server; shared.rs has the shared editor, and the page itself has no automatic test yet
+#[test]
+fn skills_come_into_the_repository_at_the_word_of_its_user() {
+    let f = Fixture::new();
+    f.write("CLAUDE.md", "Be brief.\n");
+    let s = Own::new(&f);
+    let releases = || read::<api::Spec>(&s.get("/api/spec").1).skills;
+    let places: Vec<api::SkillPlace> = read(&s.get("/api/skills").1);
+    let [claude, shared] = places.as_slice() else { panic!("{places:?}") };
+    assert_eq!((claude.dir.as_str(), shared.dir.as_str()), (".claude/skills", ".agents/skills"));
+    let used = |p: &api::SkillPlace| p.agents.iter().map(|a| a.used).collect::<Vec<_>>();
+    assert_eq!((used(claude), used(shared)), (vec![true], vec![false; 8]));
+    assert!([claude, shared].iter().all(|p| p.state == api::SkillState::None));
+    assert_eq!(releases(), Some(vec![]));
+
+    // The files are those that the command writes, and nothing else changes.
+    let put = |dir: &str, update: bool| {
+        let (status, answer) = s.post("/api/skills", &api::PutSkills { dir: dir.into(), update });
+        assert_eq!(status, 200, "{answer}");
+        read::<api::SkillsPut>(&answer)
+    };
+    let done = put(".claude/skills", false);
+    let release = carried().pop().unwrap();
+    let texts =
+        release.skills.iter().flat_map(|(name, texts)| texts.iter().map(move |(file, text)| (name, file, text)));
+    let mut written = Vec::new();
+    for (name, file, text) in texts {
+        let path = format!(".claude/skills/{name}/{file}");
+        assert_eq!(f.read(&path), *text);
+        written.push(path);
+    }
+    let mut wrote = done.wrote.clone();
+    wrote.sort();
+    written.sort();
+    assert_eq!(wrote, written);
+    assert!(done.left.is_empty() && done.kept.is_empty() && done.stopped.is_none() && !done.ignored, "{done:?}");
+    assert_eq!((&done.now[0].state, &done.now[1].state), (&api::SkillState::Current, &api::SkillState::None));
+    assert!(!f.path().join(".agents").exists());
+    assert_eq!(put(".claude/skills", false), api::SkillsPut { now: done.now, ..Default::default() });
+
+    // A skill that the project took out stays away, until its user asks.
+    let first = release.skills.keys().next().unwrap();
+    std::fs::remove_dir_all(f.path().join(".claude/skills").join(first)).unwrap();
+    let state = |done: &api::SkillsPut| done.now[0].state.clone();
+    let updated = put(".claude/skills", true);
+    assert_eq!((updated.wrote.len(), state(&updated)), (0, api::SkillState::Lacks(vec![first.clone()])));
+    assert_eq!(state(&put(".claude/skills", false)), api::SkillState::Current);
+
+    // The page learns of a skill from another release as of any change.
+    let skill = format!(".claude/skills/{first}/SKILL.md");
+    let note = |release: &str| format!("reqman-release: \"{release}\"");
+    let ours = f.read(&skill);
+    f.write(&skill, &ours.replace(&note(&release.version), &note("99.0.0")));
+    let now = |s: &Own| read::<api::Now>(&s.get("/api/revision").1).revision;
+    assert_eq!((now(&s), releases()), (2, Some(vec!["99.0.0".to_string()])));
+    let left = put(".claude/skills", true);
+    assert_eq!((left.wrote.len(), state(&left)), (0, api::SkillState::Ahead("99.0.0".into())));
+    assert!(left.left[0].1.starts_with("comes from reqman 99.0.0"), "{:?}", left.left);
+    f.write(&skill, &ours);
+    assert_eq!((now(&s), releases()), (3, Some(vec![])));
+
+    // Where they may not go, and where there is no repository for them.
+    for (dir, why) in [
+        ("../skills", "leads out of the project's directory"),
+        ("/", "is not in the repository"),
+        ("", "in a directory of their own"),
+    ] {
+        let (status, answer) = s.post("/api/skills", &api::PutSkills { dir: dir.into(), update: false });
+        assert!(status == 409 && read::<api::Refusal>(&answer).message.contains(why), "{answer}");
+    }
+    let outside = Fixture::bare();
+    let s = Own::with(outside.open(), &outside.path().join("trusted.toml"), Drawings::new);
+    assert_eq!(read::<api::Spec>(&s.get("/api/spec").1).skills, None);
+    for (status, answer) in [s.get("/api/skills"), s.post("/api/skills", &api::PutSkills::default())] {
+        assert!(status == 409 && read::<api::Refusal>(&answer).message.contains("this one lies in none"), "{answer}");
+    }
 }
 
 #[test]

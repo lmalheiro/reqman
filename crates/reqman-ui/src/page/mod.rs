@@ -19,6 +19,7 @@ mod passage;
 mod picker;
 mod pins;
 mod reader;
+mod skills;
 mod store;
 
 use crate::index::Index;

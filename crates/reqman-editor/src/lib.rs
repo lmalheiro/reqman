@@ -22,5 +22,6 @@ pub mod pdf;
 pub mod problems;
 pub mod server;
 pub mod session;
+pub mod skills;
 pub mod start;
 pub mod text;

@@ -12,6 +12,7 @@
 // IMP-EDITOR.SHARE-01: satisfy FDS-TENANT.ENTRY-02 steps 2 to 6, the failures and the last invariant: the page for strangers, and what each request needs
 // IMP-EDITOR.ALLOW-01: satisfy FDS-VIEW.CONSENT-01 partial: steps 3 and 4 and the first invariant, whose word counts for a drawing
 // IMP-EDITOR.REQUESTED-01: satisfy FDS-VIEW.BUILD-01 partial: of step 1, who may request a build; its state in each answer; the question where the system does not hold LaTeX, and the refusal in a shared editor; its end with the service
+// IMP-EDITOR.SKILLSASKED-01: satisfy FDS-AGENT.SKILLINSTALL-01 partial: the last invariant, that nobody who signed in has a skill written
 
 use crate::access::{Access, Permission, Role, User, is_this_machine};
 use crate::builds::{self, Builds};
@@ -21,12 +22,13 @@ use crate::help::{self, Examples};
 use crate::http::{self, Request, Response};
 use crate::pdf;
 use crate::session::{Answer, Session};
+use crate::skills;
 use hyper::body::Bytes;
 use hyper::header::{self, HeaderValue};
 use hyper::http::request::Parts;
 use hyper::{Method, StatusCode};
 use reqman_api as api;
-use reqman_git::programs;
+use reqman_git::{Repo, programs};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
@@ -175,6 +177,10 @@ enum Call {
     Drawing,
     /// To let LaTeX draw the specification.
     Allow,
+    /// Where agents look for skills in the repository, and what lies there.
+    Skills,
+    /// To put skills into a directory, or to update them there.
+    PutSkills,
     Check,
     Save,
     Delete,
@@ -193,6 +199,8 @@ impl Call {
             ("GET", "section") => Call::Section(rest.to_string()),
             ("GET", "pdf") => Call::Pdf,
             ("GET", "help") => Call::Help(rest.to_string()),
+            ("GET", "skills") => Call::Skills,
+            ("POST", "skills") => Call::PutSkills,
             ("POST", "drawing") => Call::Drawing,
             ("POST", "allow") => Call::Allow,
             ("POST", "build") if rest.is_empty() => Call::Build,
@@ -217,8 +225,8 @@ impl Call {
             Call::Check | Call::Save | Call::Delete | Call::Move | Call::Undo | Call::Redo => Permission::Write,
             // It keeps this machine at work, and writes a file there.
             Call::Build | Call::Stop => Permission::Write,
-            // And more than any role gives: `call` refuses it to whoever signed in.
-            Call::Allow => Permission::Write,
+            // And more than any role gives: `call` refuses them to whoever signed in.
+            Call::Allow | Call::Skills | Call::PutSkills => Permission::Write,
         }
     }
 }
@@ -493,6 +501,8 @@ impl Server {
                 Some(consent) => json(&api::Allowed { lost: consent.give().err() }),
                 None => refusal(403, "Only the user of the editor's own machine lets LaTeX draw there."),
             },
+            Call::Skills => self.skills(user, skills::there),
+            Call::PutSkills => with(body, |wish| self.skills(user, |repo| skills::put(repo, &wish))),
             Call::Check => with(body, |d| reply(self.session(user).check(&d))),
             Call::Save => with(body, |d| self.wrote(user, self.session(user).save(&d))),
             Call::Delete => with(body, |d| self.wrote(user, self.session(user).delete(&d))),
@@ -554,6 +564,21 @@ impl Server {
     /// specification.
     fn trusted(&self) -> bool {
         self.consent.as_ref().is_some_and(Consent::given)
+    }
+
+    /// Looks after the skills in the repository for the user of this machine,
+    /// whose agents do what they say. Nobody signed in has any written there.
+    fn skills<T: Serialize>(&self, user: Option<&User>, work: impl FnOnce(&Repo) -> Result<T, String>) -> Response {
+        if user.is_some() {
+            return refusal(403, "Only the user of the editor's own machine puts skills for coding agents there.");
+        }
+        // The session is free while files are read and written.
+        let repo = self.session(user).repo().cloned();
+        let outside = || "skills go into the repository of a specification, and this one lies in none".to_string();
+        match repo.ok_or_else(outside).and_then(|repo| work(&repo)) {
+            Ok(value) => json(&value),
+            Err(why) => refusal(409, &why),
+        }
     }
 
     /// Answers an edit, and notes it where several people make them.

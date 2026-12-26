@@ -25,13 +25,14 @@ use std::sync::OnceLock;
 
 /// The pages in their order, by the names of their files. The first line of
 /// each is its title.
-const PAGES: [(&str, &str); 6] = [
+const PAGES: [(&str, &str); 7] = [
     ("getting-started", include_str!("../../../docs/help/getting-started.md")),
     ("clients", include_str!("../../../docs/help/clients.md")),
     ("model", include_str!("../../../docs/help/model.md")),
     ("artifacts", include_str!("../../../docs/help/artifacts.md")),
     ("text", include_str!("../../../docs/help/text.md")),
     ("diagrams", include_str!("../../../docs/help/diagrams.md")),
+    ("agents", include_str!("../../../docs/help/agents.md")),
 ];
 
 /// What the menu of help lists.
@@ -300,6 +301,7 @@ mod tests {
                 "Artifacts and relationships",
                 "Text, formulas and references",
                 "Diagrams",
+                "Working with coding agents",
             ]
         );
         assert_eq!(help.release, env!("CARGO_PKG_VERSION"));

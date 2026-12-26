@@ -118,3 +118,5 @@ unless you chose another.
 - [Artifacts and relationships](artifacts.md): their LaTeX.
 - [Text, formulas and references](text.md): the LaTeX of a body.
 - [Diagrams](diagrams.md): the LaTeX of each kind.
+- [Working with coding agents](agents.md): the skills with which yours works on
+  the specification.

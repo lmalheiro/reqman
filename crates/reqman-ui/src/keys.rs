@@ -144,7 +144,8 @@ mod tests {
             assert!(HELP.contains(g.title));
         }
         assert_eq!(parts.next(), None);
-        let project = [Entry::Start, Entry::Open, Entry::Recent(0), Entry::Close, Entry::Build, Entry::Pdf];
+        let project =
+            [Entry::Start, Entry::Open, Entry::Recent(0), Entry::Close, Entry::Build, Entry::Pdf, Entry::Skills];
         let project = project.map(Entry::words).into_iter().chain([STOP]);
         let diagrams = include_str!("../../../docs/help/diagrams.md");
         for words in project.chain(choice::ALL) {

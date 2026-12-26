@@ -454,6 +454,14 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   open a file that it names. The client takes a message only from the page on display, and one at a time
   (`Stage::takes` in `reqman-desktop`), and `Spec::desktop`, the list that `recent.rs` keeps, goes to the
   machine's own user alone (`Session::in_window`), never to somebody signed in.
+- The skills for coding agents have a dialog there too (`Entry::Skills`, `page/skills.rs`, its words in
+  `reqman-ui/src/skills.rs`, FDS-AGENT.SKILLINSTALL-01). What an installation or an update does belongs to
+  `Skills` in `reqman-ops`, for the command as for the page: `reqman-editor/src/skills.rs` only puts it into
+  the types of `reqman-api`. A skill tells an agent on this machine what to do, so the server answers
+  `GET` and `POST skills` to the machine's own user alone. `Spec::skills`, the other releases for the menu,
+  is `None` for whoever signed in, and outside of a repository. The session reads the skills with the other
+  sources, and watches each `SKILL.md` that may lie where agents look (`Skills::files`), so the menu follows
+  what the command does.
 - While no specification is open, the window of the desktop client shows a page of its own
   (`welcome.html` in `reqman-desktop`, FDS-EDIT.WELCOME-01): a new one, one that exists, or one of those
   opened lately. No server runs then: `welcome.rs` answers the web view under the scheme `reqman`, for

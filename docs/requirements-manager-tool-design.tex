@@ -2454,10 +2454,11 @@ asks (\reqref{ADR-EDIT.SWITCH-02}).
   \item The menu of the project, first in the bar at the top, offers: New
     specification\ldots, Open specification\ldots, the specifications opened
     lately, under their title and the path of their main file, Close, the PDF
-    (\reqref{FDS-VIEW.DOWNLOAD-03}), and its build (\reqref{FDS-VIEW.BUILD-01}).
-    Without the list from the client, it offers the last two alone. While an edit
-    is being saved, the others are disabled.
-  \item When the user selects one of these others, the page keeps its
+    (\reqref{FDS-VIEW.DOWNLOAD-03}), its build (\reqref{FDS-VIEW.BUILD-01}), and
+    the skills for coding agents (\reqref{FDS-AGENT.SKILLINSTALL-01}). Without the
+    list from the client, it offers none that concerns another specification, nor
+    Close. While an edit is being saved, these are disabled.
+  \item When the user selects one of these, the page keeps its
     unsaved edits (\reqref{FDS-EDIT.KEEP-01}), and posts the choice, as JSON,
     to the window through the channel of the web view: \texttt{start},
     \texttt{open}, \texttt{\{"recent": PATH\}} or \texttt{close}. The client

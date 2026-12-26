@@ -35,6 +35,7 @@ title: The Editor's Program
       \- call(call, user, body): Response \\
       \- draw(user, d): Response \\
       \- build(user): Response \\
+      \- skills(user, work): Response \\
       \- wrote(user, answer): Response \\
       \dots \\
     \end{umlclass}
@@ -66,7 +67,7 @@ title: The Editor's Program
       \umlops
       \- takes(): (usize, Duration) \\
     \end{umlclass}
-    \begin{umlclass}{call}{7, 0 |- errand.north west}{enum}{editor::server}{Call}
+    \begin{umlclass}[yshift=15mm]{call}{7, 0 |- errand.north west}{enum}{editor::server}{Call}
       Spec \{ fresh: bool \} \\
       Revision \\
       Artifact(String) \\
@@ -77,6 +78,8 @@ title: The Editor's Program
       Stop \\
       Drawing \\
       Allow \\
+      Skills \\
+      PutSkills \\
       Check \\
       Save \\
       Move \\
@@ -87,7 +90,7 @@ title: The Editor's Program
       \- parse(method, path) \\
       \- takes(): Permission \\
     \end{umlclass}
-    \begin{umlclass}{perm}{12.4, 0 |- errand.north west}{enum}{editor::access}{Permission}
+    \begin{umlclass}[yshift=15mm]{perm}{12.4, 0 |- errand.north west}{enum}{editor::access}{Permission}
       Read \\
       Write \\
     \end{umlclass}

@@ -13,6 +13,7 @@ pub mod marks;
 pub mod places;
 pub mod route;
 pub mod scene;
+pub mod skills;
 pub mod snippets;
 pub mod starts;
 pub mod view;

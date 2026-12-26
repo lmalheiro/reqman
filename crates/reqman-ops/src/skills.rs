@@ -261,6 +261,13 @@ impl<'r> Skills<'r> {
         dirs.into_iter().map(String::from).collect()
     }
 
+    /// The path from the root of a directory that a user names, as seen from
+    /// `start`.
+    pub fn named(&self, start: &Path, place: &Path) -> Result<String, String> {
+        let outside = || format!("{} is not in the repository at {}", place.display(), self.root.display());
+        under(&start.join(place), self.root).ok_or_else(outside)
+    }
+
     /// These directories, each once, also where one is a link to another.
     /// None may lead out of the repository, or be the repository itself.
     fn each_once(&self, dirs: impl IntoIterator<Item = String>) -> Result<Vec<String>, String> {
@@ -269,7 +276,7 @@ impl<'r> Skills<'r> {
         for dir in dirs {
             let at = within(self.root, &dir)?;
             if at == self.root {
-                return Err("agents look for skills in a directory of their own: name one below the repository's".into());
+                return Err("agents look for skills in a directory of their own, below the repository's".into());
             }
             if at.exists() && !at.is_dir() {
                 return Err(format!("{dir} is a file, and no directory for skills"));
@@ -323,6 +330,13 @@ impl<'r> Skills<'r> {
             out.push(Place { dir: dir.to_string(), agents, holds: holds.into_values().collect() });
         }
         out
+    }
+
+    /// The files that settle what `installed` finds, also those that are not
+    /// there yet.
+    pub fn files(&self, installed: &[Installed]) -> Vec<String> {
+        let homes = self.places(installed).into_iter().map(|place| place.dir);
+        homes.flat_map(|dir| self.names().into_iter().map(move |name| joined(&joined(&dir, name), SKILL))).collect()
     }
 
     /// Those of the installed skills that come from another release than the

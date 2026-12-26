@@ -38,6 +38,7 @@ pub fn Icon(name: &'static str) -> impl IntoView {
         "folder" => "M2 4.5V12.5h12V6H7.5L6 4.5Z",
         "run" => "M5 3l8 5l-8 5Z",
         "stop" => "M4.5 4.5h7v7h-7Z",
+        "agent" => "M3 5.5h10v7H3ZM8 5.5V3M6 8.2v1M10 8.2v1M1.5 8v2M14.5 8v2",
         "download" => "M8 2v8M4.8 7L8 10.2L11.2 7M3 13.5h10",
         "code" => "M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5",
         "link" => {

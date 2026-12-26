@@ -2,7 +2,7 @@
 title: What the Page and the Program Exchange
 ---
 
-The types of `reqman-api` are what the two say to each other, as JSON. Only the PDF goes to the page as the file that it is. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed. Both name the `Pdf`, since that comes, grows old and goes without a new revision, and the [`Build`](as-built.the-editor-s-program.md) of it that somebody requested last. The `Base` of the specification names the two sides of the changes: the main line at the commit where the work left it, and the branch or the commit checked out, with the commits of each since then. Where the specification lies in no Git repository, or Git lacks files of its base, `read_only` says so and what to do about it, and the page offers no edit ([FDS-ARCH.NOREPO-02](../artifacts/FDS/ARCH.NOREPO.md)). In the desktop client, `desktop` lists the specifications opened lately, each by its title and the path of its main file, for the menu of the project; the page answers with an `Ask`, which goes to the window and not to the server. A browser, and anybody signed in, receive none ([FDS-EDIT.SWITCH-02](../artifacts/FDS/EDIT.SWITCH.md)). `packages` names those that the main file loads, from which the page knows the diagrams that an author can insert ([FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)), and `help` lists the pages of the help.
+The types of `reqman-api` are what the two say to each other, as JSON. Only the PDF goes to the page as the file that it is. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed. Both name the `Pdf`, since that comes, grows old and goes without a new revision, and the [`Build`](as-built.the-editor-s-program.md) of it that somebody requested last. The `Base` of the specification names the two sides of the changes: the main line at the commit where the work left it, and the branch or the commit checked out, with the commits of each since then. Where the specification lies in no Git repository, or Git lacks files of its base, `read_only` says so and what to do about it, and the page offers no edit ([FDS-ARCH.NOREPO-02](../artifacts/FDS/ARCH.NOREPO.md)). In the desktop client, `desktop` lists the specifications opened lately, each by its title and the path of its main file, for the menu of the project; the page answers with an `Ask`, which goes to the window and not to the server. A browser, and anybody signed in, receive none ([FDS-EDIT.SWITCH-02](../artifacts/FDS/EDIT.SWITCH.md)). `skills` lists the other releases of reqman that the skills for agents in the repository come from, for the same menu, and is there for the machine's own user alone ([FDS-AGENT.SKILLINSTALL-01](../artifacts/FDS/AGENT.SKILLINSTALL.md)). `packages` names those that the main file loads, from which the page knows the diagrams that an author can insert ([FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)), and `help` lists the pages of the help.
 
 ```latex
 \begin{figure}[H]
@@ -26,6 +26,7 @@ The types of `reqman-api` are what the two say to each other, as JSON. Only the 
       \+ redo: Option<String> \\
       \+ build: Option<Build> \\
       \+ desktop: Option<Desktop> \\
+      \+ skills: Option<Vec<String>> \\
       \+ help: Help \\
     \end{umlclass}
     \begin{umlclass}{pdf}{5.8, 2.7}{struct}{api}{Pdf}
@@ -326,3 +327,61 @@ A [`SectionText`](as-built.what-the-page-and-the-program-exchange.md) is what a 
 ```
 
 *Figure: Classes: a section's own text, between the page and the program.*
+
+For the skills for coding agents, the page asks for [each `SkillPlace`](as-built.what-the-page-and-the-program-exchange.md): a directory of the repository where agents look for them, or where some of reqman's lie. A `PutSkills` has the skills installed or updated in one, and `SkillsPut` tells what came of that, as the command does. The module `skills` of the editor puts both into words of [`Skills`](as-built.the-commands-and-the-agents-server.md), which does the work. The server answers neither to anybody signed in ([FDS-AGENT.SKILLINSTALL-01](../artifacts/FDS/AGENT.SKILLINSTALL.md)).
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{skills}{0, 0}{module}{editor}{skills}
+      \+ there(repo) \\
+      \+ put(repo, wish) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{wish}{skills.south west}{struct}{api}{PutSkills}
+      \+ dir: String \\
+      \+ update: bool \\
+    \end{umlclass}
+    \begin{umlclass}{place}{5.2, 0.7}{struct}{api}{SkillPlace}
+      \+ dir: String \\
+    \end{umlclass}
+    \begin{umlclass}[anchor=south west]{agent}{3.9, 1.6}{struct}{api}{SkillAgent}
+      \+ title: String \\
+      \+ used: bool \\
+    \end{umlclass}
+    \begin{umlclass}[anchor=south west]{state}{6.4, 1.6}{enum}{api}{SkillState}
+      None \\
+      Current \\
+      Lacks(Vec<String>) \\
+      Behind(String) \\
+      Ahead(String) \\
+    \end{umlclass}
+    \begin{umlclass}{done}{10.2, 0.7}{struct}{api}{SkillsPut}
+      \+ wrote: Vec<String> \\
+      \+ removed: Vec<String> \\
+      \+ left: Vec<(String, String)> \\
+      \+ ignored: bool \\
+      \+ stopped: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{kept}{done.south west}{struct}{api}{KeptLines}
+      \+ file: String \\
+      \+ line: usize \\
+      \+ lines: usize \\
+      \+ theirs: String \\
+    \end{umlclass}
+    \umluses{skills}{right=4mm}{place}{there()}
+    \umluses{skills}{right=13mm}{done}{put()}
+    \umluses{skills}{down=8mm}{wish}{put()}
+    \umlhas{place}{up=5mm}{agent}{agents *}
+    \umlhas[swap]{place}{up=15mm}{state}{state}
+    \umlhas{done}{left=7mm}{place}{now *}
+    \umlhas{done}{down=8mm}{kept}{kept *}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the skills for coding agents, between the page and the
+  program.}
+  \label{fig:built-api-skills}
+\end{figure}
+```
+
+*Figure: Classes: the skills for coding agents, between the page and the program.*

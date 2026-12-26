@@ -23,9 +23,12 @@ client it holds:
   has come.
 - **Download the PDF** saves the document that was last built. The desktop client
   puts it into your folder of downloads, and opens it.
+- **Skills for coding agents…** puts texts into the repository from which your
+  coding agent learns to work on the specification, and updates them:
+  [Working with coding agents](agents.md) says how.
 
-A web browser offers the PDF alone, since the program that serves the page has
-one specification open. Start `reqman-editor` for another, or
+A web browser offers the last three alone, since the program that serves the page
+has one specification open. Start `reqman-editor` for another, or
 `reqman-editor new FOLDER` to begin one.
 
 reqman never asks about unsaved edits on the way. They stay in the client, and

@@ -180,6 +180,9 @@ are counted from.*
   whether the files are newer. The PDF lies beside the main file, where your own
   `latexmk` or the LaTeX extension of your code editor leaves it, too: the page
   notices a new one by itself.
+- **Skills for coding agents.** The same menu puts them into the repository, and
+  says when they come from another release of reqman: see
+  [Skills for coding agents](#skills-for-coding-agents).
 - **The help** is in the menu “Help”, and F1 opens it: how to use the editor,
   the types and the relationships, and the LaTeX of artifacts, texts and
   diagrams, with examples beside what they give. What you were editing stays as
@@ -261,8 +264,8 @@ saved stays in the window's own storage, from one start to the next.
 Its menu “Project” turns the window to another specification: one that you
 open or start, or one of the last ten that it opened, without asking about
 unsaved edits, which come back with their specification. Close leads back to
-the choice that the client starts with. The editor in a browser offers the PDF
-alone there.
+the choice that the client starts with. In a browser, the menu has only what
+concerns the open specification: its PDF, and the skills for coding agents.
 
 The packages install it with everything that it runs, and nothing else to
 install:
@@ -527,6 +530,10 @@ reqman skills                              # which skills lie in the repository,
 reqman skills update                       # brings them to the release of reqman that you run
 ```
 
+The editor does the same: “Skills for coding agents…”, in its menu “Project”,
+shows the directories of the repository where agents look for skills, and what
+lies there.
+
 They are texts in the open format [Agent Skills](https://agentskills.io), and go
 where the agents look for them: to `.claude/skills` for Claude Code, and to
 `.agents/skills` for Codex, GitHub Copilot, Cursor, Gemini CLI, OpenCode, Deep
@@ -537,7 +544,8 @@ that is running may have to be started again before it finds them.
 An update keeps every line that you have changed, and names those where the new
 release has something else. A skill that did not come from reqman stays as it is,
 and so does one from a later release than yours. `reqman check` tells you, after
-its result, when the skills come from another release than the one that runs.
+its result, when the skills come from another release than the one that runs, and
+so does the menu “Project”.
 
 The skills have the agent ask `reqman` for the rules of the project and for the
 checks. For a machine without reqman, they hold its default rules, and have the

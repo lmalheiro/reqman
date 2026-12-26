@@ -367,8 +367,8 @@ fn nothing_is_written_before_all_is_settled() {
     assert!(project.with(from_ref(&new)).install(&dirs).is_err());
     assert_eq!(project.names(), [".agents/skills/look/SKILL.md/x"]);
     for (dir, why) in [
-        ("", "name one below the repository's"),
-        (".", "name one below the repository's"),
+        ("", "a directory of their own, below the repository's"),
+        (".", "a directory of their own, below the repository's"),
         ("../elsewhere", "leads out of the project's directory"),
         (".git/skills", "what Git keeps"),
         (".agents/skills/look/SKILL.md/x", "is a file"),

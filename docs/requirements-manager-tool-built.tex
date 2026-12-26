@@ -128,9 +128,9 @@ Crate & Modules & What it holds \\
 \endhead
 \texttt{reqman-core} & \texttt{model}, \texttt{ident}, \texttt{state}, \texttt{format}, \texttt{rules}, \texttt{check}, \texttt{marks}, \texttt{impact}, \texttt{edits}, \texttt{cite}, \texttt{records}, \texttt{diff}, \texttt{render}, \texttt{math} & The model, its files and its rules, and every computation over them, down to the HTML of a text and its formulas (\reqref{SDS-MODEL.CORE-02}, \reqref{SDS-CHECK.REGISTRY-02}, \reqref{SDS-CHECK.DIAGNOSTIC-01}, \reqref{FDS-IMPACT.MARKS-01}, \reqref{FDS-IMPACT.TRAVERSE-01}, \reqref{FDS-VIEW.FORMULA-01}). \\
 \texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source}, \texttt{arrange}, \texttt{narrative} & The LaTeX sources, read as data and edited in place: the artifacts, and what a section has of its own (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-04}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-EDIT.NARRATIVE-01}). \\
-\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{bench}, \texttt{log}, \texttt{drawing}, \texttt{overview}, \texttt{builds}, \texttt{confine}, \texttt{consent}, \texttt{data}, \texttt{pdf}, \texttt{start}, \texttt{help} & The editor's program: its server, the specification that it has open, the drawings and the PDF that LaTeX makes and the user's word on that, a new specification with its sample, and the help (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-03}, \reqref{FDS-VIEW.BUILD-01}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-VIEW.DOWNLOAD-03}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-ARCH.PROGRAMS-02}, \reqref{FDS-INTEROP.GITREAD-02}, \reqref{FDS-EDIT.NEWSPEC-04}, \reqref{FDS-EDIT.SAMPLE-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
+\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{bench}, \texttt{log}, \texttt{drawing}, \texttt{overview}, \texttt{builds}, \texttt{confine}, \texttt{consent}, \texttt{data}, \texttt{pdf}, \texttt{skills}, \texttt{start}, \texttt{help} & The editor's program: its server, the specification that it has open, the drawings and the PDF that LaTeX makes and the user's word on that, the skills for agents as the page shows them, a new specification with its sample, and the help (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-03}, \reqref{FDS-VIEW.BUILD-01}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-VIEW.DOWNLOAD-03}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-ARCH.PROGRAMS-02}, \reqref{FDS-INTEROP.GITREAD-02}, \reqref{FDS-EDIT.NEWSPEC-04}, \reqref{FDS-EDIT.SAMPLE-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}, \reqref{FDS-AGENT.SKILLINSTALL-01}). \\
 \texttt{reqman-desktop} & \texttt{recent}, \texttt{welcome} & The desktop client: the editor's server and page in one process, the page in a window of its own, the specifications that it opened lately, and the page that it shows while none is open (\reqref{FDS-ARCH.WINDOW-02}, \reqref{FDS-EDIT.NEWSPEC-04}, \reqref{FDS-EDIT.SWITCH-02}, \reqref{FDS-EDIT.WELCOME-01}). \\
-\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{builds}, \texttt{keys}, \texttt{snippets}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-06}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.BUILD-01}, \reqref{FDS-VIEW.DOWNLOAD-03}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-EDIT.SWITCH-02}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
+\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{builds}, \texttt{keys}, \texttt{snippets}, \texttt{skills}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-06}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.BUILD-01}, \reqref{FDS-VIEW.DOWNLOAD-03}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-EDIT.SWITCH-02}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}, \reqref{FDS-AGENT.SKILLINSTALL-01}). \\
 \texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
 \texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
 \texttt{reqman-git} & \texttt{names}, \texttt{programs}, \texttt{merge} & The history of a repository, read with the program \texttt{git} so that no program of the repository's starts, where the names in a project lead, where each program that reqman runs is found, and the merge of three texts (\reqref{FDS-INTEROP.GITREAD-02}, \reqref{FDS-INTEROP.ELSEWHERE-01}, \reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-ARCH.PROGRAMS-02}, \reqref{FDS-AGENT.SKILLINSTALL-01}). \\
@@ -1094,6 +1094,7 @@ at the end, so that the next server of the same specification finds it free.
       \- call(call, user, body): Response \\
       \- draw(user, d): Response \\
       \- build(user): Response \\
+      \- skills(user, work): Response \\
       \- wrote(user, answer): Response \\
       \dots \\
     \end{umlclass}
@@ -1125,7 +1126,7 @@ at the end, so that the next server of the same specification finds it free.
       \umlops
       \- takes(): (usize, Duration) \\
     \end{umlclass}
-    \begin{umlclass}{call}{7, 0 |- errand.north west}{enum}{editor::server}{Call}
+    \begin{umlclass}[yshift=15mm]{call}{7, 0 |- errand.north west}{enum}{editor::server}{Call}
       Spec \{ fresh: bool \} \\
       Revision \\
       Artifact(String) \\
@@ -1136,6 +1137,8 @@ at the end, so that the next server of the same specification finds it free.
       Stop \\
       Drawing \\
       Allow \\
+      Skills \\
+      PutSkills \\
       Check \\
       Save \\
       Move \\
@@ -1146,7 +1149,7 @@ at the end, so that the next server of the same specification finds it free.
       \- parse(method, path) \\
       \- takes(): Permission \\
     \end{umlclass}
-    \begin{umlclass}{perm}{12.4, 0 |- errand.north west}{enum}{editor::access}{Permission}
+    \begin{umlclass}[yshift=15mm]{perm}{12.4, 0 |- errand.north west}{enum}{editor::access}{Permission}
       Read \\
       Write \\
     \end{umlclass}
@@ -2138,7 +2141,10 @@ what to do about it, and the page offers no edit
 the specifications opened lately, each by its title and the path of its main
 file, for the menu of the project; the page answers with an \texttt{Ask},
 which goes to the window and not to the server. A browser, and anybody signed
-in, receive none (\reqref{FDS-EDIT.SWITCH-02}). \texttt{packages} names
+in, receive none (\reqref{FDS-EDIT.SWITCH-02}). \texttt{skills} lists the other
+releases of reqman that the skills for agents in the repository come from, for
+the same menu, and is there for the machine's own user alone
+(\reqref{FDS-AGENT.SKILLINSTALL-01}). \texttt{packages} names
 those that the main file loads, from which the page knows the diagrams that an
 author can insert (\reqref{FDS-EDIT.INSERT-01}), and \texttt{help} lists the
 pages of the help.
@@ -2164,6 +2170,7 @@ pages of the help.
       \+ redo: Option<String> \\
       \+ build: Option<Build> \\
       \+ desktop: Option<Desktop> \\
+      \+ skills: Option<Vec<String>> \\
       \+ help: Help \\
     \end{umlclass}
     \begin{umlclass}{pdf}{5.8, 2.7}{struct}{api}{Pdf}
@@ -2466,6 +2473,67 @@ have another name since, for a section is known by its title.
   \label{fig:built-api-section}
 \end{figure}
 
+For the skills for coding agents, the page asks for
+\hyperref[fig:built-api-skills]{each \texttt{SkillPlace}}: a directory of the
+repository where agents look for them, or where some of reqman's lie. A
+\texttt{PutSkills} has the skills installed or updated in one, and
+\texttt{SkillsPut} tells what came of that, as the command does. The module
+\texttt{skills} of the editor puts both into words of
+\hyperref[fig:built-skills]{\texttt{Skills}}, which does the work. The server
+answers neither to anybody signed in (\reqref{FDS-AGENT.SKILLINSTALL-01}).
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{skills}{0, 0}{module}{editor}{skills}
+      \+ there(repo) \\
+      \+ put(repo, wish) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{wish}{skills.south west}{struct}{api}{PutSkills}
+      \+ dir: String \\
+      \+ update: bool \\
+    \end{umlclass}
+    \begin{umlclass}{place}{5.2, 0.7}{struct}{api}{SkillPlace}
+      \+ dir: String \\
+    \end{umlclass}
+    \begin{umlclass}[anchor=south west]{agent}{3.9, 1.6}{struct}{api}{SkillAgent}
+      \+ title: String \\
+      \+ used: bool \\
+    \end{umlclass}
+    \begin{umlclass}[anchor=south west]{state}{6.4, 1.6}{enum}{api}{SkillState}
+      None \\
+      Current \\
+      Lacks(Vec<String>) \\
+      Behind(String) \\
+      Ahead(String) \\
+    \end{umlclass}
+    \begin{umlclass}{done}{10.2, 0.7}{struct}{api}{SkillsPut}
+      \+ wrote: Vec<String> \\
+      \+ removed: Vec<String> \\
+      \+ left: Vec<(String, String)> \\
+      \+ ignored: bool \\
+      \+ stopped: Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{kept}{done.south west}{struct}{api}{KeptLines}
+      \+ file: String \\
+      \+ line: usize \\
+      \+ lines: usize \\
+      \+ theirs: String \\
+    \end{umlclass}
+    \umluses{skills}{right=4mm}{place}{there()}
+    \umluses{skills}{right=13mm}{done}{put()}
+    \umluses{skills}{down=8mm}{wish}{put()}
+    \umlhas{place}{up=5mm}{agent}{agents *}
+    \umlhas[swap]{place}{up=15mm}{state}{state}
+    \umlhas{done}{left=7mm}{place}{now *}
+    \umlhas{done}{down=8mm}{kept}{kept *}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the skills for coding agents, between the page and the
+  program.}
+  \label{fig:built-api-skills}
+\end{figure}
+
 \section{The Page}
 \label{sec:built-page}
 
@@ -2475,14 +2543,15 @@ run as those of any other crate: looking things up, choosing what a graph
 shows, finding what lies at a point. \texttt{snippets} holds the LaTeX of the
 diagrams that the text editor inserts (\reqref{FDS-EDIT.INSERT-01}),
 \texttt{keys} the keys and the gestures, as the list of them and the help name
-them, and \texttt{builds} the words for a build of the PDF. The modules under
+them, \texttt{builds} the words for a build of the PDF, and \texttt{skills} those
+for the skills for coding agents. The modules under
 \texttt{page} draw, listen to the user, and talk to the program.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
   \begin{tikzpicture}[uml]
-    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{outline}, \texttt{pins}, \texttt{dialogs}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over it\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices}, \texttt{help} & the graph: its canvas, its drawing, and what lies over it or takes its place\\\texttt{reader}, \texttt{editor}, \texttt{passage}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
-    \umlpackage[minimum width=24mm, minimum height=84mm]{api}{0, -5.6}{reqman-api}{}
+    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{outline}, \texttt{pins}, \texttt{dialogs}, \texttt{skills}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over it\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices}, \texttt{help} & the graph: its canvas, its drawing, and what lies over it or takes its place\\\texttt{reader}, \texttt{editor}, \texttt{passage}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
+    \umlpackage[minimum width=24mm, minimum height=118mm]{api}{0, -5.6}{reqman-api}{}
     \umlpackage[minimum width=24mm, minimum height=28mm]{layout}{14.6, -5.6}{reqman-layout}{}
     \umlpackage[minimum width=42mm, minimum height=10mm]{drawing}{6.9, -5.6}{drawing}{what is asked for next}
     \umlpackage[minimum width=42mm, minimum height=10mm]{scene}{6.9, -7.4}{scene}{where everything lies}
@@ -2495,7 +2564,8 @@ them, and \texttt{builds} the words for a build of the PDF. The modules under
     \umlpackage[minimum width=24mm, minimum height=10mm]{places}{11.2, -12.8}{places}{the way back, pins}
     \umlpackage[minimum width=42mm, minimum height=10mm]{keys}{3.5, -14.6}{keys}{the keys, for their list}
     \umlpackage[minimum width=50mm, minimum height=10mm]{snippets}{8.6, -14.6}{snippets}{the diagrams to insert}
-    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(builds)(starts)(view)(index)(route)(marks)(places)(keys)(snippets)}
+    \umlpackage[minimum width=42mm, minimum height=10mm]{skills}{3.5, -16.4}{skills}{the skills, in words}
+    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(builds)(starts)(view)(index)(route)(marks)(places)(keys)(snippets)(skills)}
     \umluses{drawing}{down=20mm}{scene}{}
     \umluses{scene}{down=8mm}{index}{}
     \umluses{scene}{down=25mm}{view}{}
@@ -2512,6 +2582,7 @@ them, and \texttt{builds} the words for a build of the PDF. The modules under
     \umluses{starts}{left=5mm}{api}{}
     \umluses{index}{left=5mm}{api}{}
     \umluses{marks}{left=5mm}{api}{}
+    \umluses{skills}{left=5mm}{api}{}
     \umluses{page}{down=12mm}{api}{}
     \umluses{page}{down=158mm}{layout}{}
     \umluses{[xshift=80mm]page.south west}{--}{[xshift=80mm]page.south west |- plain.north}{}
@@ -3318,7 +3389,8 @@ from which release. An installation and an update both answer with a
 first is written. \texttt{carry\_out()} does so, and gives the
 \texttt{Outcome}, which \texttt{reqman skills} prints: the files, what stayed as
 it was and why, and the lines that the project keeps although the release has
-others (\texttt{Kept}). Where the project, the release that a skill names and the
+others (\texttt{Kept}). The page of the editor shows the same to the user of
+the machine. Where the project, the release that a skill names and the
 new one have three different texts, \texttt{merge()} has Git merge them, in a
 directory outside of every repository (\reqref{FDS-AGENT.SKILLINSTALL-01}).
 
@@ -3342,6 +3414,7 @@ directory outside of every repository (\reqref{FDS-AGENT.SKILLINSTALL-01}).
       \+ latest(): Release \\
       \+ agents(): Vec<Agent> \\
       \+ suggested(): Vec<String> \\
+      \+ named(start, place) \\
       \+ installed(listed): Vec<Installed> \\
       \+ places(installed): Vec<Place> \\
       \+ aged(installed): Vec<Aged> \\

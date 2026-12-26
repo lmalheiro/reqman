@@ -2,14 +2,14 @@
 title: The Page
 ---
 
-**Modules.** What needs no browser stands apart in [the modules of the page](as-built.the-page.md), so that its tests run as those of any other crate: looking things up, choosing what a graph shows, finding what lies at a point. `snippets` holds the LaTeX of the diagrams that the text editor inserts ([FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)), `keys` the keys and the gestures, as the list of them and the help name them, and `builds` the words for a build of the PDF. The modules under `page` draw, listen to the user, and talk to the program.
+**Modules.** What needs no browser stands apart in [the modules of the page](as-built.the-page.md), so that its tests run as those of any other crate: looking things up, choosing what a graph shows, finding what lies at a point. `snippets` holds the LaTeX of the diagrams that the text editor inserts ([FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)), `keys` the keys and the gestures, as the list of them and the help name them, `builds` the words for a build of the PDF, and `skills` those for the skills for coding agents. The modules under `page` draw, listen to the user, and talk to the program.
 
 ```latex
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
   \begin{tikzpicture}[uml]
-    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{outline}, \texttt{pins}, \texttt{dialogs}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over it\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices}, \texttt{help} & the graph: its canvas, its drawing, and what lies over it or takes its place\\\texttt{reader}, \texttt{editor}, \texttt{passage}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
-    \umlpackage[minimum width=24mm, minimum height=84mm]{api}{0, -5.6}{reqman-api}{}
+    \umlpackage[minimum width=164mm, minimum height=32mm]{page}{0, 0}{reqman-ui::page}{compiled for the browser alone; the modules use each other freely, and nearly all of them \texttt{store}\\[1.5mm]\begin{tabular}{@{}l@{\quad}l@{}}\texttt{page}, \texttt{navigator}, \texttt{outline}, \texttt{pins}, \texttt{dialogs}, \texttt{skills}, \texttt{icons} & the window, its bar at the top and its left pane, and what shows over it\\\texttt{graph}, \texttt{draw}, \texttt{overlay}, \texttt{choices}, \texttt{help} & the graph: its canvas, its drawing, and what lies over it or takes its place\\\texttt{reader}, \texttt{editor}, \texttt{passage}, \texttt{body}, \texttt{picker} & the right pane, to read and to edit\\\texttt{store}, \texttt{net}, \texttt{drawing} & what the page knows, its requests, and its drawings\end{tabular}}
+    \umlpackage[minimum width=24mm, minimum height=118mm]{api}{0, -5.6}{reqman-api}{}
     \umlpackage[minimum width=24mm, minimum height=28mm]{layout}{14.6, -5.6}{reqman-layout}{}
     \umlpackage[minimum width=42mm, minimum height=10mm]{drawing}{6.9, -5.6}{drawing}{what is asked for next}
     \umlpackage[minimum width=42mm, minimum height=10mm]{scene}{6.9, -7.4}{scene}{where everything lies}
@@ -22,7 +22,8 @@ title: The Page
     \umlpackage[minimum width=24mm, minimum height=10mm]{places}{11.2, -12.8}{places}{the way back, pins}
     \umlpackage[minimum width=42mm, minimum height=10mm]{keys}{3.5, -14.6}{keys}{the keys, for their list}
     \umlpackage[minimum width=50mm, minimum height=10mm]{snippets}{8.6, -14.6}{snippets}{the diagrams to insert}
-    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(builds)(starts)(view)(index)(route)(marks)(places)(keys)(snippets)}
+    \umlpackage[minimum width=42mm, minimum height=10mm]{skills}{3.5, -16.4}{skills}{the skills, in words}
+    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(builds)(starts)(view)(index)(route)(marks)(places)(keys)(snippets)(skills)}
     \umluses{drawing}{down=20mm}{scene}{}
     \umluses{scene}{down=8mm}{index}{}
     \umluses{scene}{down=25mm}{view}{}
@@ -39,6 +40,7 @@ title: The Page
     \umluses{starts}{left=5mm}{api}{}
     \umluses{index}{left=5mm}{api}{}
     \umluses{marks}{left=5mm}{api}{}
+    \umluses{skills}{left=5mm}{api}{}
     \umluses{page}{down=12mm}{api}{}
     \umluses{page}{down=158mm}{layout}{}
     \umluses{[xshift=80mm]page.south west}{--}{[xshift=80mm]page.south west |- plain.north}{}

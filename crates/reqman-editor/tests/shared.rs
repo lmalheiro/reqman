@@ -4,6 +4,7 @@
 // IMP-TEST.SHARE-01: satisfy TC-TENANT.ENTRY-01 partial: steps 1 to 9 on a small specification, with the tests in access.rs and drawing.rs; the pages themselves have no automatic test yet
 // IMP-TEST.KEEPSHARED-01: satisfy TC-EDIT.KEEP-01 partial: step 6
 // IMP-TEST.ALLOWSHARED-01: satisfy TC-VIEW.CONSENT-01 partial: step 7
+// IMP-TEST.SKILLSSHARED-01: satisfy TC-AGENT.SKILLINSTALL-01 partial: of step 9, the refusal in a shared editor
 
 mod common;
 
@@ -244,7 +245,7 @@ fn each_does_what_their_role_allows() {
         assert_eq!((to_reader.title.as_str(), to_reader.html.is_empty()), (page.title.as_str(), false));
         assert_eq!(to_author.html, to_reader.html);
     }
-    assert_eq!(pages.len(), 6);
+    assert_eq!(pages.len(), 7);
     assert_eq!(reader.ask("GET /api/help/nothing", "").0, 404);
     assert_eq!(author.ask("POST /api/drawing", &no_example).0, 404);
 
@@ -261,6 +262,17 @@ fn each_does_what_their_role_allows() {
         let drawing: api::Drawing = read(&who.ask("POST /api/drawing", source).1);
         assert!(!matches!(drawing, api::Drawing::Asks(_)), "{drawing:?}");
     }
+
+    // A skill tells an agent on this machine what to do. So no role is enough
+    // to have one written, or to learn of those that lie there.
+    let wish = serde_json::to_string(&api::PutSkills { dir: ".claude/skills".into(), update: false }).unwrap();
+    for what in ["GET /api/skills", "POST /api/skills"] {
+        let (status, answer) = author.ask(what, &wish);
+        let why = read::<api::Refusal>(&answer).message;
+        assert!(status == 403 && why.starts_with("Only the user of the editor's own machine puts skills"), "{answer}");
+        assert_eq!(reader.ask(what, &wish).0, 403);
+    }
+    assert_eq!((author.spec().skills, s.f.path().join(".claude").exists()), (None, false));
 
     // What the list says counts from the next request on, and the page, which
     // asks every other second, learns it.

@@ -271,7 +271,7 @@ For the commands, one reading of a specification is a `Reading`: its state, and 
 
 *Figure: Sequence: continuous integration checks a change.*
 
-**The skills for agents.** [A `Release`](as-built.the-commands-and-the-agents-server.md) holds the skills that one release of reqman brought, whose texts the program takes in when it is built ([SDS-AGENT.SKILLS-01](../artifacts/SDS/AGENT.SKILLS.md)). `Skills` holds them against a repository: which of them lie there, and from which release. An installation and an update both answer with a `Plan`, in which every file to write or to take away is settled before the first is written. `carry_out()` does so, and gives the `Outcome`, which `reqman skills` prints: the files, what stayed as it was and why, and the lines that the project keeps although the release has others (`Kept`). Where the project, the release that a skill names and the new one have three different texts, `merge()` has Git merge them, in a directory outside of every repository ([FDS-AGENT.SKILLINSTALL-01](../artifacts/FDS/AGENT.SKILLINSTALL.md)).
+**The skills for agents.** [A `Release`](as-built.the-commands-and-the-agents-server.md) holds the skills that one release of reqman brought, whose texts the program takes in when it is built ([SDS-AGENT.SKILLS-01](../artifacts/SDS/AGENT.SKILLS.md)). `Skills` holds them against a repository: which of them lie there, and from which release. An installation and an update both answer with a `Plan`, in which every file to write or to take away is settled before the first is written. `carry_out()` does so, and gives the `Outcome`, which `reqman skills` prints: the files, what stayed as it was and why, and the lines that the project keeps although the release has others (`Kept`). The page of the editor shows the same to the user of the machine. Where the project, the release that a skill names and the new one have three different texts, `merge()` has Git merge them, in a directory outside of every repository ([FDS-AGENT.SKILLINSTALL-01](../artifacts/FDS/AGENT.SKILLINSTALL.md)).
 
 ```latex
 \begin{figure}[H]
@@ -294,6 +294,7 @@ For the commands, one reading of a specification is a `Reading`: its state, and 
       \+ latest(): Release \\
       \+ agents(): Vec<Agent> \\
       \+ suggested(): Vec<String> \\
+      \+ named(start, place) \\
       \+ installed(listed): Vec<Installed> \\
       \+ places(installed): Vec<Place> \\
       \+ aged(installed): Vec<Aged> \\
