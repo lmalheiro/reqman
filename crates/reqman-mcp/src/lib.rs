@@ -13,7 +13,7 @@
 use reqman_ops::reqman_core::ident::{Ident, Key};
 use reqman_ops::reqman_core::impact::impact;
 use reqman_ops::reqman_core::render::{context, ContextRequest, Direction};
-use reqman_ops::{new_record_id, now_iso, text, Workspace};
+use reqman_ops::{held, key_of, new_record_id, now_iso, text, Workspace};
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 
@@ -68,7 +68,7 @@ const TOOLS: &[Tool] = &[
     Tool {
         name: "impact_get",
         group: "impact",
-        description: "The dependents that altering the given artifacts reaches, each with a shortest chain, and their citations in the code.",
+        description: "The dependents that altering the given artifacts reaches, each with a shortest chain, and the citations of these artifacts and of the dependents in the code.",
         schema: || obj(json!({
             "ids": { "type": "array", "items": { "type": "string" } },
             "depth": { "type": "integer", "minimum": 0, "default": 0 }
@@ -110,13 +110,6 @@ const TOOLS: &[Tool] = &[
         schema: || obj(json!({}), &[]),
     },
 ];
-
-fn key_of(id: &str) -> Result<Key, String> {
-    Ident::parse(id)
-        .map(|i| i.key)
-        .or_else(|_| Key::parse(id))
-        .map_err(|e| format!("{id}: {e}"))
-}
 
 fn str_arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, String> {
     args.get(name).and_then(Value::as_str).ok_or_else(|| format!("the argument `{name}` is required"))
@@ -176,19 +169,18 @@ pub fn call(ws: &Workspace, name: &str, args: &Value) -> Result<String, String> 
                 .ok_or("the argument `ids` is required")?
                 .iter()
                 .filter_map(Value::as_str)
-                .map(|id| Ok(state.current(&key_of(id)?)))
+                .map(|id| held(state, id).map(|a| a.key().clone()))
                 .collect::<Result<Vec<Key>, String>>()?;
             let depth = args.get("depth").and_then(Value::as_u64).unwrap_or(0) as u32;
             let cites = ws.citations(&now, None)?;
-            Ok(text::impact(state, &keys, &impact(state, &keys, depth, &cites)))
+            Ok(text::impact(&impact(state, &keys, depth, &cites)))
         }
         "impact_suspects" => {
             let (open, waiting) = ws.marks(&now)?;
             Ok(text::suspects(state, &open, &waiting))
         }
         "impact_review" => {
-            let dependent = key_of(str_arg(args, "dependent")?)?;
-            let dep = state.holder(&dependent).ok_or_else(|| format!("the specification holds no {dependent}"))?;
+            let dep = held(state, str_arg(args, "dependent")?)?;
             let answers = Ident::parse(str_arg(args, "answers")?).map_err(|e| e.to_string())?;
             let verdict = str_arg(args, "verdict")?;
             if verdict != "holds" && verdict != "revised" {

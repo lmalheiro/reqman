@@ -29,8 +29,8 @@ main file: `reqman --spec docs/main.tex check`.
 - `reqman show FUNC-FIND.LIST-01` gives the present text, with the text of its
   neighbours.
 - `reqman impact FUNC-FIND.LIST-01 --depth 1` lists what rests on it directly,
-  with the lines of code that cite each. Without `--depth`, it follows the chain
-  to its end, which can take in most of the specification.
+  and the lines of code that cite it or any of these. Without `--depth`, it
+  follows the chain to its end, which can take in most of the specification.
 - `reqman rules` prints the rules that this project has adopted. The new text
   has to keep them.
 

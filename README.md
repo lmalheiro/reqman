@@ -78,8 +78,8 @@ cargo run --release -p reqman-editor
 ```
 
 It needs `git` and the Rust toolchain that `rust-toolchain.toml` pins, and not
-Node. LaTeX is needed only to show diagrams. The first build takes a few
-minutes.
+Node. LaTeX is needed only to show diagrams and to build the PDF. The first
+build of the editor takes a few minutes.
 
 ![The graph of the domain TENANT, with one of its requirements open beside it](docs/screenshots/graph.png)
 

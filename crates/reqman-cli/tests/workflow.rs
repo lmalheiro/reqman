@@ -5,11 +5,11 @@
 //! fixture's types use prefixes that reqman's own specification does not
 //! declare, so that its citation scan finds nothing here.
 
-// IMP-TEST.CICHECK-01: satisfy TC-CHECK.CICHECK-02 partial: steps 2, 3 and 7 on fixture repositories; the cache, SARIF validation and the workstation comparison are left for later
+// IMP-TEST.CICHECK-01: satisfy TC-CHECK.CICHECK-03 partial: steps 2, 3 and 7 on fixture repositories; the cache, SARIF validation and the workstation comparison are left for later
 // IMP-TEST.OUTSIDE-01: satisfy TC-INTEROP.OUTSIDE-02 the four changes of step 1, and `reqman fix` of step 2
 // IMP-TEST.MARKS-01: satisfy TC-IMPACT.MARKS-02 partial: steps 1, 2, 5 and 6 with marks derived from the main line; attached change sets are left for later
 // IMP-TEST.RELATIONS-01: satisfy TC-MODEL.RELATIONS-02 partial: steps 1 and 2 on a removed artifact, through the check of a change
-// IMP-TEST.TRAVERSE-01: satisfy TC-IMPACT.TRAVERSE-02 partial: depths, chains and citations of the dependents reached
+// IMP-TEST.TRAVERSE-01: satisfy TC-IMPACT.TRAVERSE-03 partial: depths, chains and citations, through the command and the MCP tool; the shortest chain is in the core's tests
 // IMP-TEST.LATEX-01: satisfy TC-INTEROP.LATEX-03 partial: step 1 on this specification, through the copy in Markdown that the command writes; step 3 is a run of `reqman import --compare` after a build
 // IMP-TEST.RENAMECLI-01: satisfy TC-EDIT.RENAMES-02 partial: step 5, the stale reference of step 7, and the history, the context and the impact of step 8, through the commands
 // IMP-TEST.GITREADCLI-01: satisfy TC-INTEROP.GITREAD-02 partial: step 1, through the commands
@@ -257,6 +257,9 @@ fn citations_of_earlier_versions_fail_the_check() {
     assert_eq!(out.code, 1);
     assert_has(&out, "code.stale-citation");
     assert_has(&out, "the current version is DES-STORE-02");
+    // The impact finds the code that cites the design at whatever version.
+    let out = f.reqman(&["impact", "DES-STORE-02"]);
+    assert_has(&out, "- DES-STORE-02 — Writing a thing\n  cited: src/lib.rs:1 (marker IMPL-STORE-01 satisfy DES-STORE-01)\n");
     f.edit("src/lib.rs", "DES-STORE-01", "DES-STORE-02");
     f.commit_all("Cite the design's new version", None);
     let out = f.reqman(&["check", "--base", "main"]);
@@ -353,6 +356,20 @@ fn impact_reaches_dependents_and_code() {
     assert_has(&out, "src/lib.rs:1 (marker IMPL-STORE-01 satisfy DES-STORE-01)");
     let out = f.reqman(&["impact", "NEED-STORE-01", "--depth", "1"]);
     assert_has(&out, "2 dependents reached");
+    // The code may cite the very artifact that a change would alter.
+    let out = f.reqman(&["impact", "DES-STORE", "--depth", "1"]);
+    let altered = "- DES-STORE-01 — Writing a thing\n  cited: src/lib.rs:1 (marker IMPL-STORE-01 satisfy DES-STORE-01)\n";
+    let reached = "- CHK-STORE-01 — Write and read back\n  chain: CHK-STORE-01 verifies DES-STORE-01\n";
+    let expected = format!("Impact of altering DES-STORE-01: 1 dependent reached.\n\n## Altered\n\n{altered}\n## Depth 1\n\n{reached}");
+    assert_eq!(out.stdout, expected, "{}", out.stderr);
+    // That nothing depends on an artifact says nothing of one that is not there.
+    let out = f.reqman(&["impact", "DES-GONE-01"]);
+    assert_eq!((out.code, out.stdout.as_str()), (3, ""));
+    assert!(out.stderr.contains("the specification holds no DES-GONE"), "{}", out.stderr);
+    // A change is given by what it alters, or by the revision that it starts from.
+    assert_eq!(f.reqman(&["impact"]).code, 2);
+    assert_eq!(f.reqman(&["impact", "DES-STORE-01", "--base", "main"]).code, 2);
+    assert_has(&f.reqman(&["impact", "--base", "main"]), "No artifact is altered.");
 }
 
 #[test]
@@ -376,6 +393,8 @@ fn agents_reach_the_specification_through_mcp() {
             r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"artifacts_get","arguments":{"id":"NEED-STORE-01","depth":1,"direction":"down"}}}"#,
             r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"artifacts_get","arguments":{"id":"NEED-GONE-01"}}}"#,
             r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"artifacts_get","arguments":{"id":"not an identifier"}}}"#,
+            r#"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"impact_get","arguments":{"ids":["DES-STORE"],"depth":1}}}"#,
+            r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"impact_get","arguments":{"ids":["DES-GONE-01"]}}}"#,
         ] {
             writeln!(stdin, "{m}").unwrap();
         }
@@ -385,7 +404,7 @@ fn agents_reach_the_specification_through_mcp() {
         .lines()
         .map(|l| serde_json::from_str(l).unwrap())
         .collect();
-    assert_eq!(lines.len(), 5, "one answer per request, none to the notification");
+    assert_eq!(lines.len(), 7, "one answer per request, none to the notification");
     assert_eq!(lines[0]["result"]["serverInfo"]["name"], "reqman");
     assert!(lines[1]["result"]["tools"].as_array().unwrap().len() >= 10);
     let text = lines[2]["result"]["content"][0]["text"].as_str().unwrap();
@@ -398,6 +417,13 @@ fn agents_reach_the_specification_through_mcp() {
     assert!(lines[3]["result"]["content"][0]["text"].as_str().unwrap().contains("does not hold NEED-GONE-01"));
     assert_eq!(lines[4]["result"]["isError"], true);
     assert!(lines[4]["result"]["content"][0]["text"].as_str().unwrap().contains("is no identifier"));
+    // What a change reaches starts with the code that cites the altered
+    // artifact. One that is not there is refused: no dependents would say
+    // that nothing rests on it.
+    let text = lines[5]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("  cited: src/lib.rs:1 (marker IMPL-STORE-01 satisfy DES-STORE-01)\n\n## Depth 1\n"), "{text}");
+    assert_eq!(lines[6]["result"]["isError"], true);
+    assert!(lines[6]["result"]["content"][0]["text"].as_str().unwrap().contains("holds no DES-GONE"));
 }
 
 fn repo_root() -> PathBuf {

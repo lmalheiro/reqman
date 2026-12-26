@@ -10,8 +10,9 @@ metadata:
 # Checking requirements
 
 The program `reqman` finds what a program can find: a reference that leads
-nowhere, a missing obligation, a vague word. It does not know what the sentences
-mean. So run it first, and spend your own attention on the rest.
+nowhere, a missing obligation, a word on the project's list of vague ones. It
+does not know what the sentences mean. So run it first, and spend your own
+attention on the rest.
 
 A check reports, and changes nothing. Mend something only if you were asked to.
 
@@ -56,8 +57,12 @@ only between two artifacts.
 
 ### Is the statement clear?
 
-- Could two readers build different things from it? Which word lets them?
-- Does it hold one thought, or two that can succeed and fail apart?
+- Could two readers build different things from it? Which word lets them? reqman
+  knows only the vague words that `reqman rules` names at its end, and passes
+  over any other, such as “quickly”.
+- Does it hold one thought, or two that can succeed and fail apart? Does a
+  “should” or a “must” ask for more, beside its “shall”? reqman counts “shall”
+  alone.
 - Do “it”, “this” and “the data” each lead to one thing?
 - Does the pattern fit the condition? WHEN is for an event, WHILE for a state
   that lasts, IF … THEN for what goes wrong, and WHERE for a part that only some
@@ -106,8 +111,10 @@ Put the gravest first, and group by artifact:
 ```markdown
 ### FUNC-FIND.LIST-01 — Notes listed by a word (docs/find.tex:120)
 
-- **Major**, `writing.vague`: “quickly” has no measure. Write: “within 200 ms, in
-  a notebook of up to 10 000 notes”, if the pilot group confirms the two numbers.
+- **Major**, `writing.vague`: “in a robust way” asks for nothing that a test
+  could see. Strike it.
+- **Major**, no measure: “quickly”. Write: “within 200 ms, in a notebook of up to
+  10 000 notes”, if the pilot group confirms the two numbers.
 - **Major**, contradiction: CHOICE-FIND.SCAN-01 has the program read each note at
   every search, which takes 2 s for 10 000 notes.
 ```

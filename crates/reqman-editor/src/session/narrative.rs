@@ -7,7 +7,7 @@
 use super::{About, Answer, Files, Placed, Session, brought_in, in_latex, refuse, sketches_of, stamp, words};
 use crate::{problems, text};
 use reqman_api as api;
-use reqman_core::check::{Diagnostic, Place};
+use reqman_core::check::{self, Diagnostic, Place};
 use reqman_core::{State, format, render};
 use reqman_import::label::Home;
 use reqman_import::narrative::{self, Own};
@@ -201,7 +201,7 @@ impl Session {
                 name.clone_from(&done.name);
             }
         }
-        let (new, settled) = problems::compare(&before, &done.report);
+        let (new, settled) = check::brought_in((self.now.state(), &before), (st, &done.report));
         let (mut here, mut elsewhere) = (done.warnings, Vec::new());
         for (d, new) in done.report.iter().zip(new) {
             let own = matches!(&d.place, Place::Section { name, .. } if *name == done.name);

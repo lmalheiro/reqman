@@ -10,7 +10,7 @@
 //! through the service's HTTP API (ADR-AGENT.PROTOCOL-01). This release has
 //! no service: both call this library, which calls the core library.
 
-// IMP-OPS.CICHECK-01: satisfy FDS-CHECK.CICHECK-02 steps 1 to 4, 6 and 7: the pinned release, the base and the head, the rules that compare them, the breaches brought in and the report; the formal checks and the digest's posting are left for later
+// IMP-OPS.CICHECK-01: satisfy FDS-CHECK.CICHECK-03 steps 1 to 4, 6 and 7: the pinned release, the base and the head, the rules that compare them, the breaches brought in and the report; the formal checks and the digest's posting are left for later
 // IMP-OPS.MARKS-01: trace FDS-IMPACT.MARKS-01 the log walked on the main line, with the reviews of the current state
 // IMP-OPS.PAST-01: trace FRE-MODEL.PAST-01 earlier versions read from the commits that produced them
 // IMP-OPS.FORMER-01: satisfy FDS-EDIT.RENAME-02 partial: step 7, the history followed through former keys; the commands take them through State::current
@@ -22,6 +22,7 @@ use reqman_core::edits::{self, GeneratedEdit, Successors};
 use reqman_core::format::{self, FileKind};
 use reqman_core::ident::{Ident, Key};
 use reqman_core::marks::{self, ChangeSetRef, Mark, Waiting};
+use reqman_core::model::Artifact;
 use reqman_core::records::{write_record, Approval, Review};
 use reqman_core::state::State;
 use reqman_git::{real, within, Commit, Repo};
@@ -474,7 +475,7 @@ impl Workspace {
     }
 
     /// The check of a change from `base` to `head`, or to the working copy
-    /// (ADR-CHECK.CI-02, FDS-CHECK.CICHECK-02).
+    /// (ADR-CHECK.CI-02, FDS-CHECK.CICHECK-03).
     pub fn check_change(&self, base: &str, head: Option<&str>, any_release: bool) -> Result<ChangeCheck, String> {
         let after = self.compared(head)?;
         // A project file may leave it out, and then any release does.
@@ -499,8 +500,9 @@ impl Workspace {
         let facts = self.facts(base, head, &after)?;
         let mut compared = check::compare(&before.state, &after.state, &facts);
         after.settle(&mut compared);
-        let mut brought_in = check::brought_in(&base_report.diagnostics, &head_report.diagnostics);
-        brought_in.extend(compared.iter().cloned());
+        let now = &head_report.diagnostics;
+        let (new, _) = check::brought_in((&before.state, &base_report.diagnostics), (&after.state, now));
+        let brought_in = now.iter().zip(new).filter(|(_, new)| *new).map(|(d, _)| d).chain(&compared).cloned().collect();
         Ok(ChangeCheck { base: Some(base_report), head: head_report, compared, brought_in })
     }
 
@@ -646,6 +648,19 @@ pub fn new_record_id() -> String {
         random = (random << 64) | h.finish() as u128;
     }
     reqman_core::records::ulid(ms, random)
+}
+
+/// The key in what a user or an agent names an artifact by: its identifier,
+/// at any version, or the key alone.
+pub fn key_of(id: &str) -> Result<Key, String> {
+    Ident::parse(id).map(|i| i.key).or_else(|_| Key::parse(id)).map_err(|e| format!("{id}: {e}"))
+}
+
+/// The artifact that they name so, also by a key that it had before a rename
+/// (FRE-MODEL.FORMERFOUND-01).
+pub fn held<'a>(state: &'a State, id: &str) -> Result<&'a Artifact, String> {
+    let key = key_of(id)?;
+    state.holder(&key).ok_or_else(|| format!("the specification holds no {key}"))
 }
 
 /// The current time in UTC, as ISO 8601.

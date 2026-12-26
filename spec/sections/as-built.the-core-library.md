@@ -234,7 +234,7 @@ title: The Core Library
 
 *Figure: Classes: the project file and the registry of rules.*
 
-**The checks.** [The function `check()`](as-built.the-core-library.md) takes a state with the citations of the code and the open suspect marks, and gives a `Report`. Each breach is a `Diagnostic`. Its fingerprint stays the same while the breach does, in whatever words the message puts it: by fingerprints, `brought_in()` tells the breaches of a change from those that were there before.
+**The checks.** [The function `check()`](as-built.the-core-library.md) takes a state with the citations of the code and the open suspect marks, and gives a `Report`. Each breach is a `Diagnostic`. Its fingerprint tells which breach it is, in whatever words the message puts it. By fingerprints, `brought_in()` tells the breaches of a change from those that were there before, which it looks for also under the versions and the keys that the change gives to artifacts ([FDS-CHECK.CICHECK-03](../artifacts/FDS/CHECK.CICHECK.md)).
 
 ```latex
 \begin{figure}[H]

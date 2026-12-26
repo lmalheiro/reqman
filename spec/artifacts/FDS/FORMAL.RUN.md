@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-FORMAL.CHECKS-02
   trace:
-  - FDS-CHECK.CICHECK-02
+  - FDS-CHECK.CICHECK-03
   - SDS-CODE.EXTENSIONS-01
 coverage:
   satisfy:

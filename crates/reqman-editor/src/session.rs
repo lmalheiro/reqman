@@ -886,7 +886,7 @@ impl Session {
         };
         let st = &applied.imported.state;
         let html = applied.html();
-        let (new, settled) = problems::compare(&self.now.report, &applied.report);
+        let (new, settled) = check::brought_in((self.now.state(), &self.now.report), (st, &applied.report));
         let (mut here, mut elsewhere): (Vec<_>, Vec<_>) =
             applied.warnings.into_iter().partition(|p| p.spot == api::Spot::Here);
         let parts = self.parts_of(draft, old.map(|(_, f)| &f.parts)).0;
@@ -1369,7 +1369,7 @@ impl Session {
         let files = Files::from([(path.clone(), text)]);
         let imported = self.import(&files)?;
         let report = self.diagnose(&imported.state, &self.now.citations);
-        let (new, _) = problems::compare(&self.now.report, &report);
+        let (new, _) = check::brought_in((self.now.state(), &self.now.report), (&imported.state, &report));
         let mut users: Vec<String> = report
             .iter()
             .zip(new)

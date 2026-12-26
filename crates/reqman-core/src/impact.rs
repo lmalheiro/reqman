@@ -1,8 +1,8 @@
 //! The impact of a change: a breadth-first traversal from the artifacts it
-//! alters to their dependents, with a shortest chain to each
-//! (ADR-IMPACT.GRAPH-01, FDS-IMPACT.TRAVERSE-01).
+//! alters to their dependents, with a shortest chain to each, and the code
+//! that cites any of them (ADR-IMPACT.GRAPH-01, FDS-IMPACT.TRAVERSE-02).
 
-// IMP-CORE.IMPACT-01: satisfy FDS-IMPACT.TRAVERSE-01 breadth-first traversal in order of depth then identifier, with the relationship that first reached each artifact and the citations of those reached
+// IMP-CORE.IMPACT-01: satisfy FDS-IMPACT.TRAVERSE-02 breadth-first traversal in order of depth then identifier, with the relationship that first reached each artifact, and the citations of those altered and reached
 
 use crate::cite::Citation;
 use crate::ident::Key;
@@ -11,22 +11,25 @@ use crate::state::State;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// A dependent that a change reaches.
+/// An artifact that a change alters, or a dependent that it reaches.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Reached {
     pub id: String,
     pub title: String,
+    /// 0 for an artifact that the change alters.
     pub depth: u32,
     /// The chain back to an altered artifact, as identifiers and the
     /// relationships between them, the reached artifact first.
     pub chain: Vec<String>,
-    /// The citations of the reached artifact in the governed system's code
-    /// (FRE-IMPACT.CODEREACH-01).
+    /// The citations of the artifact in the governed system's code, of any of
+    /// its versions and also by a key that it had before a rename
+    /// (HLR-IMPACT.SOURCE-01, FRE-IMPACT.CODEREACH-01).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub citations: Vec<Citation>,
 }
 
-/// The impact of altering `altered`, to `depth` steps (0 for no limit).
+/// The impact of altering `altered`, to `depth` steps (0 for no limit): these
+/// first, then the dependents, by depth and then by identifier.
 pub fn impact(state: &State, altered: &[Key], depth: u32, citations: &[Citation]) -> Vec<Reached> {
     let mut parent: BTreeMap<Key, Option<(Key, RelKind)>> = BTreeMap::new();
     let mut level: BTreeMap<Key, u32> = BTreeMap::new();
@@ -53,7 +56,7 @@ pub fn impact(state: &State, altered: &[Key], depth: u32, citations: &[Citation]
     }
     let mut by_key: BTreeMap<Key, Vec<Citation>> = BTreeMap::new();
     for c in citations {
-        by_key.entry(c.cited.key.clone()).or_default().push(c.clone());
+        by_key.entry(state.current(&c.cited.key)).or_default().push(c.clone());
     }
     let label = |k: &Key| {
         state
@@ -63,7 +66,6 @@ pub fn impact(state: &State, altered: &[Key], depth: u32, citations: &[Citation]
     };
     let mut out: Vec<Reached> = level
         .iter()
-        .filter(|(_, d)| **d > 0)
         .map(|(k, d)| {
             let mut chain = vec![label(k)];
             let mut cur = k.clone();

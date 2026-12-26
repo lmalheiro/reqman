@@ -12,7 +12,7 @@ These designs follow a change set through its life: its draft and its review, th
 
 [FDS-MODEL.WORDDIFF-02](../artifacts/FDS/MODEL.WORDDIFF.md)
 
-[FDS-IMPACT.TRAVERSE-01](../artifacts/FDS/IMPACT.TRAVERSE.md)
+[FDS-IMPACT.TRAVERSE-02](../artifacts/FDS/IMPACT.TRAVERSE.md)
 
 [FDS-IMPACT.MARKS-01](../artifacts/FDS/IMPACT.MARKS.md)
 

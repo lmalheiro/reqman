@@ -5,7 +5,7 @@
 //! specification declares, so that its citation scan finds nothing here.
 
 // IMP-TEST.OUTSIDE-02: satisfy TC-INTEROP.OUTSIDE-02 both steps, on LaTeX sources
-// IMP-TEST.CICHECK-02: satisfy TC-CHECK.CICHECK-02 partial: steps 2 and 6 on LaTeX sources, with the file and the line of each breach, also in the SARIF
+// IMP-TEST.CICHECK-02: satisfy TC-CHECK.CICHECK-03 partial: steps 2, 3 and 6 on LaTeX sources, with the file and the line of each breach, also in the SARIF
 // IMP-TEST.MARKS-02: satisfy TC-IMPACT.MARKS-02 partial: steps 1, 2 and 5 on LaTeX sources, with marks derived from the main line
 // IMP-TEST.LATEX-02: satisfy TC-INTEROP.LATEX-03 partial: step 5, through the commands
 // IMP-TEST.RENAMECLI-02: satisfy TC-EDIT.RENAMES-02 partial: step 5, the edits of step 7, and the history and the context of step 8, through the commands on LaTeX sources
@@ -432,6 +432,43 @@ fn the_history_goes_along_the_main_line() {
     let out = f.reqman(&["check", "--base", "before"]);
     assert_has(&out, "1 breach brought in, 0 blocking.");
     assert_has(&out, "coverage.unmet  NEED-KEEP-02 (docs/spec-wishes.tex:3): ");
+}
+
+#[test]
+fn a_breach_of_the_main_line_fails_no_change_that_versions_or_renames_what_it_names() {
+    let f = specification();
+    // A test case satisfies a decision, which none may.
+    let old = "\\verify{USE-STORE-01}\n";
+    let breach = "\\verify{USE-STORE-01}\n\\satisfy{DEC-STORE-01}\n";
+    f.edit("docs/spec-design.tex", old, breach);
+    f.commit_all("A breach on the main line", None);
+    let held = f.reqman(&["check"]);
+    assert_eq!(held.code, 1, "{}{}", held.stdout, held.stderr);
+    assert_has(&held, "[blocking] structure.roles  CHK-USE-01 (docs/spec-design.tex:");
+    f.git(&["checkout", "-q", "-b", "change"]);
+    let design = f.read("docs/spec-design.tex");
+    let edits: [&[(&str, &str)]; 4] = [
+        &[("\\section{Files}\n", "\\section{Files}\nHow things are kept.\n\n")],
+        &[("things are files.", "each thing is a file.")],
+        &[("{DEC-STORE-01}[accepted][designConstraint]{Things in files}\n", "{DEC-FILES-01}[accepted][designConstraint]{Things in files}\n% formerly DEC-STORE\n")],
+        &[("Store a thing; expect to find it.", "Store each thing; expect to find it."), ("{CHK-USE-01}[draft][verify]{Store and find}\n", "{CHK-FIND-01}[draft][verify]{Store and find}\n% formerly CHK-USE\n")],
+    ];
+    for changed in edits {
+        for (from, to) in changed {
+            f.edit("docs/spec-design.tex", from, to);
+        }
+        let fixed = f.reqman(&["fix"]);
+        assert_eq!(fixed.code, 0, "{changed:?}: {}", fixed.stderr);
+        let out = f.reqman(&["check", "--base"]);
+        assert_eq!(out.code, 0, "{changed:?}: {}{}", out.stdout, out.stderr);
+        assert_has(&out, ": 0 breaches brought in, 0 blocking.");
+        f.write("docs/spec-design.tex", &design);
+    }
+    // One more with the same words is new.
+    f.edit("docs/spec-design.tex", breach, "\\verify{USE-STORE-01}\n\\satisfy{DEC-STORE-01}\n\\satisfy{DEC-STORE-01}\n");
+    let out = f.reqman(&["check", "--base"]);
+    assert_eq!(out.code, 1, "{}{}", out.stdout, out.stderr);
+    assert_has(&out, ": 1 breach brought in, 1 blocking.");
 }
 
 #[test]

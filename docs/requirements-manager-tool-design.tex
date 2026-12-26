@@ -862,7 +862,7 @@ default, and so has a specification without a project file.
     commits name agents as their co-authors
     (\reqref{FDS-INTEROP.MAINLINE-02}).
   \item \texttt{approvers}: the users of the code host who may approve an
-    agent's change in the repository (\reqref{FDS-CHECK.CICHECK-02}).
+    agent's change in the repository (\reqref{FDS-CHECK.CICHECK-03}).
   \item \texttt{release}: the pattern from which a release's label makes
     the name of its tag (\reqref{FDS-MODULE.RELEASE-01}).
   \item \texttt{formal}: for each formal language, the command that checks
@@ -1216,7 +1216,7 @@ repository's origin as one accepted change set (\reqref{ADR-ARCH.STORAGE-03},
     change set, so a change set is accepted only once the repository holds
     it (\reqref{REQ-ARCH.COMMIT-01}).
   \item The code host must protect the main line from rewriting, and from
-    any change whose check has not passed (\reqref{FDS-CHECK.CICHECK-02}),
+    any change whose check has not passed (\reqref{FDS-CHECK.CICHECK-03}),
     so that the main line holds only change sets that reqman accepted as a
     whole. IF the last commit that the service took is no longer on the
     main line, THEN the service builds its index again from the main line,
@@ -1559,7 +1559,7 @@ yields the later one.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-IMPACT.TRAVERSE-01}[draft][functionalRequirement]{Traversing to the dependents}
+\begin{requirement}{FDS-IMPACT.TRAVERSE-02}[draft][functionalRequirement]{Traversing to the dependents}
 The impact of a change set is a breadth-first traversal, in the core
 library, from the artifacts that it alters to their dependents
 (\reqref{ADR-IMPACT.GRAPH-01}).
@@ -1578,7 +1578,9 @@ library, from the artifacts that it alters to their dependents
     was first reached.
   \item Give each artifact reached its depth, and the chain back to an
     altered artifact through the kept relationships: a shortest chain.
-  \item From the citation index, list the citations of each artifact
+  \item From the citation index, list the citations of each altered
+    artifact, at any of its versions and by any key that it had before a
+    rename (\reqref{HLR-IMPACT.SOURCE-01}), and those of each artifact
     reached (\reqref{FRE-IMPACT.CODEREACH-01}).
 \end{enumerate}
 
@@ -1642,7 +1644,7 @@ the CI check posts it on the pull request (\reqref{ADR-COLLAB.DIGEST-01}).
   \item Take the artifacts that the change set adds, alters or removes,
     each with its differences (\reqref{FDS-MODEL.WORDDIFF-02}), the
     breaches it brings in, and the dependents it would make suspect
-    (\reqref{FDS-IMPACT.TRAVERSE-01}, at depth 1).
+    (\reqref{FDS-IMPACT.TRAVERSE-02}, at depth 1).
   \item Order them: take, again and again, among the artifacts left, those
     whose relationships target none of the artifacts left, the smallest
     identifier first. When each artifact left targets another, a cycle
@@ -1664,7 +1666,7 @@ the run of continuous integration.
 
 \satisfy{ADR-COLLAB.DIGEST-01}
 \trace{FDS-MODEL.WORDDIFF-02}
-\trace{FDS-CHECK.CICHECK-02}
+\trace{FDS-CHECK.CICHECK-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1858,7 +1860,7 @@ ends.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-CHECK.CICHECK-02}[draft][functionalRequirement]{The CI check, base and head}
+\begin{requirement}{FDS-CHECK.CICHECK-03}[draft][functionalRequirement]{The CI check, base and head}
 Continuous integration runs \texttt{reqman check} with the revisions of a
 change's base and head (\reqref{ADR-CHECK.CI-02}). The command needs no
 service.
@@ -1888,7 +1890,11 @@ service.
   \item Run the formal checks that the change touches
     (\reqref{FDS-FORMAL.RUN-02}).
   \item Count as brought in the breaches of the head whose fingerprint the
-    base's breaches do not hold, or hold fewer times.
+    base's breaches do not hold, or hold fewer times. Where a breach of the
+    base names an artifact to which the change gives its next version, or
+    another key (\reqref{FDS-EDIT.RENAME-02}), compare it under the
+    identifier that the artifact has in the head: the change has not made
+    that breach.
   \item Write the breaches brought in, with their places, as text and as
     SARIF; post the digest (\reqref{FDS-COLLAB.DIGEST-01}); and exit with a
     failure if one of the breaches is blocking
@@ -3954,7 +3960,7 @@ touches (\reqref{ADR-FORMAL.CHECKS-02}).
 \end{enumerate}
 
 \satisfy{ADR-FORMAL.CHECKS-02}
-\trace{FDS-CHECK.CICHECK-02}
+\trace{FDS-CHECK.CICHECK-03}
 \trace{SDS-CODE.EXTENSIONS-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -4027,7 +4033,7 @@ of \reqref{SDS-INTEROP.LAYOUT-03}.
 in a use declaration, so that the compiler refuses a citation of an
 artifact that the specification does not hold, and warns where code cites
 a superseded or deprecated one. A breach of the specification never fails
-the build; only the CI check fails on it (\reqref{FDS-CHECK.CICHECK-02}).
+the build; only the CI check fails on it (\reqref{FDS-CHECK.CICHECK-03}).
 
 \satisfy{ADR-MODULE.PACKAGING-01}
 \trace{SDS-INTEROP.LAYOUT-03}

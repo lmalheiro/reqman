@@ -6,14 +6,13 @@ use reqman_api::{Field, Problem, Severity, Spot};
 use reqman_core::State;
 use reqman_core::check::{Diagnostic, Place};
 use reqman_core::diff::{Passage, passages};
-use reqman_core::ident::{Ident, Key, without_versions};
+use reqman_core::ident::{Ident, Key};
 use reqman_core::model::Artifact;
 use reqman_core::render::{escape_html, markdown_to_text};
 use reqman_core::rules::{self, ReportSection};
 use reqman_import::convert::first_paragraph;
 use reqman_import::label::Home;
 use reqman_import::source::{Parts, Statement};
-use std::collections::HashMap;
 use std::ops::Range;
 
 /// Where a diagnostic is shown.
@@ -274,28 +273,6 @@ fn find_words(text: &str, words: &str) -> Option<Range<usize>> {
         return Some(at..end);
     }
     None
-}
-
-/// For each diagnostic of `after`, whether `before` lacks it, and how many of
-/// `before` are gone. Versions are left out of the comparison, since an
-/// edit moves them.
-pub fn compare(before: &[Diagnostic], after: &[Diagnostic]) -> (Vec<bool>, usize) {
-    let name = |d: &Diagnostic| (d.rule.clone(), d.place.anchor(), without_versions(&d.words));
-    let mut left: HashMap<(String, String, String), usize> = HashMap::new();
-    for d in before {
-        *left.entry(name(d)).or_default() += 1;
-    }
-    let new = after
-        .iter()
-        .map(|d| match left.get_mut(&name(d)) {
-            Some(n) if *n > 0 => {
-                *n -= 1;
-                false
-            }
-            _ => true,
-        })
-        .collect();
-    (new, left.values().sum())
 }
 
 /// Two texts merged, as HTML with removed passages in `del` and added ones in

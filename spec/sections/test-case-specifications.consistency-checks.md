@@ -26,4 +26,4 @@ These test cases verify the checks of a specification: the report and its sectio
 
 [TC-CHECK.PIPELINE-02](../artifacts/TC/CHECK.PIPELINE.md)
 
-[TC-CHECK.CICHECK-02](../artifacts/TC/CHECK.CICHECK.md)
+[TC-CHECK.CICHECK-03](../artifacts/TC/CHECK.CICHECK.md)

@@ -2,9 +2,10 @@
 //! and leaves the earlier key to the artifact (FDS-EDIT.RENAME-02).
 
 // IMP-TEST.RENAMECORE-01: satisfy TC-EDIT.RENAMES-02 partial: steps 2, 3 and 5 to 8 in the core library, on states in Markdown; the editor's part is in the tests of reqman-editor
+// IMP-TEST.BASELINE-01: satisfy TC-CHECK.CICHECK-03 partial: step 3 in the core library, on breaches that name artifacts which a change versions or renames
 
 use reqman_core::State;
-use reqman_core::check::{ChangeFacts, Diagnostic, Input, check, compare};
+use reqman_core::check::{ChangeFacts, Diagnostic, Input, brought_in, check, compare};
 use reqman_core::cite::{CiteKind, Citation};
 use reqman_core::edits::{self, GeneratedEdit, Renames};
 use reqman_core::format;
@@ -201,6 +202,60 @@ fn a_former_key_in_a_reference_or_in_code_is_stale_and_names_the_current_one() {
     assert_eq!(generated.len(), 2, "{generated:?}");
     let found = the_checks(&fixed, &[]);
     assert!(found.iter().all(|d| d.rule != "history.stale-reference"), "{found:?}");
+}
+
+/// Two needs that satisfy others, which no requirement may, and each refines
+/// what the other one does, so that the two are a cycle.
+fn breached(a: (&str, u32, &str), b: (&str, u32, &str), more: &[(&str, u32, &str, &str)]) -> State {
+    let front = |former: &str, other: &str| format!("{former}relationships:\n  refine:\n  - {other}\n  satisfy:\n  - {other}\n");
+    let (to_a, to_b) = (format!("{}-{:02}", a.0, a.1), format!("{}-{:02}", b.0, b.1));
+    let (of_a, of_b) = (front(a.2, &to_b), front(b.2, &to_a));
+    let mut all = vec![(a.0, a.1, of_a.as_str(), KEEP), (b.0, b.1, of_b.as_str(), KEEP)];
+    all.extend(more);
+    state(&all)
+}
+
+/// The rules of the breaches that a change brings in, and how many are gone.
+fn brought(base: (&State, &[Citation]), head: (&State, &[Citation])) -> (Vec<String>, usize) {
+    let (before, after) = (the_checks(base.0, base.1), the_checks(head.0, head.1));
+    let (new, gone) = brought_in((base.0, &before), (head.0, &after));
+    (after.iter().zip(new).filter(|(_, new)| *new).map(|(d, _)| d.rule.clone()).collect(), gone)
+}
+
+#[test]
+fn a_breach_stays_the_bases_under_the_versions_and_the_names_that_a_change_gives() {
+    let base = breached(("NEED-A", 1, ""), ("NEED-B", 1, ""), &[]);
+    let rules: Vec<String> = the_checks(&base, &[]).into_iter().map(|d| d.rule).collect();
+    let held = |rule: &str| rules.iter().filter(|r| *r == rule).count();
+    assert_eq!((held("structure.roles"), held("structure.cycle")), (2, 1), "{rules:?}");
+    let nothing = (Vec::<String>::new(), 0);
+    let none: &[Citation] = &[];
+    // One end takes its next version, another key, or both; and both ends do.
+    for (a, b) in [
+        (("NEED-A", 2, ""), ("NEED-B", 1, "")),
+        (("NEED-C", 1, FORMERLY_A), ("NEED-B", 1, "")),
+        (("NEED-C", 2, FORMERLY_A), ("NEED-B", 1, "")),
+        (("NEED-C", 1, FORMERLY_A), ("NEED-B", 2, "")),
+    ] {
+        assert_eq!(brought((&base, none), (&breached(a, b, &[]), none)), nothing, "{a:?} {b:?}");
+    }
+    // One more of a kind is new, whatever the others are called.
+    let more = ("NEED-D", 1, "relationships:\n  satisfy:\n  - NEED-A-02\n", KEEP);
+    let head = breached(("NEED-A", 2, ""), ("NEED-B", 1, ""), &[more]);
+    let (new, gone) = brought((&base, none), (&head, none));
+    assert_eq!((new.iter().filter(|r| *r == "structure.roles").count(), gone), (1, 0), "{new:?}");
+}
+
+#[test]
+fn a_citation_that_a_change_leaves_behind_is_new_beside_one_that_it_mends() {
+    let cite = |line: u32, id: &str| Citation { file: "src/lib.rs".into(), line, kind: CiteKind::Mention, cited: ident(id), marker: None };
+    let (base, head) = (state(&[("NEED-A", 2, "", KEEP)]), state(&[("NEED-A", 3, "", "The tool shall keep every thing.")]));
+    // The first citation was stale already.
+    let before = [cite(1, "NEED-A-01"), cite(9, "NEED-A-02")];
+    let stale = |head_cites: &[Citation]| brought((&base, &before), (&head, head_cites));
+    assert_eq!(stale(&before), (vec!["code.stale-citation".to_string()], 0));
+    assert_eq!(stale(&[cite(1, "NEED-A-03"), cite(9, "NEED-A-02")]), (vec!["code.stale-citation".to_string()], 1));
+    assert_eq!(stale(&[cite(1, "NEED-A-01"), cite(9, "NEED-A-03")]), (vec![], 0));
 }
 
 #[test]

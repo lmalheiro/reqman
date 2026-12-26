@@ -1019,24 +1019,50 @@ pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnosti
     ds
 }
 
-/// The diagnostics of the head that the base does not hold: a fingerprint
-/// counts as brought in when the base holds it fewer times than the head
-/// (FRE-CHECK.BASELINE-01).
-pub fn brought_in(base: &[Diagnostic], head: &[Diagnostic]) -> Vec<Diagnostic> {
-    let mut counts: HashMap<&str, usize> = HashMap::new();
-    for d in base {
-        *counts.entry(d.fingerprint.as_str()).or_default() += 1;
+/// For each diagnostic of the head, whether the change from the base brings it
+/// in, and how many of the base's are gone. One is brought in when the base
+/// holds it fewer times than the head (FRE-CHECK.BASELINE-01).
+///
+/// A change gives an artifact that it alters its next version, and one that it
+/// renames another key. Neither makes a new breach of one that the base holds:
+/// those whose fingerprint the head lacks are looked for again, under the names
+/// that the head has for their artifacts.
+pub fn brought_in(base: (&State, &[Diagnostic]), head: (&State, &[Diagnostic])) -> (Vec<bool>, usize) {
+    let mut held: HashMap<&str, Vec<&Diagnostic>> = HashMap::new();
+    for d in base.1 {
+        held.entry(&d.fingerprint).or_default().push(d);
     }
-    head.iter()
-        .filter(|d| match counts.get_mut(d.fingerprint.as_str()) {
-            Some(n) if *n > 0 => {
-                *n -= 1;
-                false
-            }
-            _ => true,
-        })
-        .cloned()
-        .collect()
+    let lacks = |d: &Diagnostic| held.get_mut(d.fingerprint.as_str()).and_then(Vec::pop).is_none();
+    let mut new: Vec<bool> = head.1.iter().map(lacks).collect();
+
+    let renames = crate::edits::Renames::between(base.0, head.0);
+    // A word that names an artifact of the base, as the head names that one. An
+    // earlier version, such as a stale reference has, is no name that changes.
+    let called = |word: &str| {
+        let now = match Ident::parse(word) {
+            Ok(id) => base.0.get_ident(&id).and_then(|a| head.0.get(renames.of(a.key()))).map(|a| a.id.to_string()),
+            Err(_) => Key::parse(word).ok().and_then(|key| renames.get(&key).map(Key::to_string)),
+        };
+        now.unwrap_or_else(|| word.to_string())
+    };
+    // The words in any order: a cycle starts at another of its artifacts once
+    // one of them has another key.
+    let named = |d: &Diagnostic, called: &dyn Fn(&str) -> String| {
+        let anchor = d.place.anchor();
+        let words: BTreeSet<String> = std::iter::once(anchor.as_str()).chain(d.words.split(' ')).map(called).collect();
+        (d.rule.clone(), words)
+    };
+    let mut left: HashMap<(String, BTreeSet<String>), usize> = HashMap::new();
+    for d in held.into_values().flatten() {
+        *left.entry(named(d, &called)).or_default() += 1;
+    }
+    for (d, new) in head.1.iter().zip(&mut new).filter(|(_, new)| **new) {
+        if let Some(n) = left.get_mut(&named(d, &str::to_string)).filter(|n| **n > 0) {
+            *n -= 1;
+            *new = false;
+        }
+    }
+    (new, left.values().sum())
 }
 
 impl Report {
@@ -1267,9 +1293,9 @@ mod tests {
             related: vec![],
             fingerprint: fp.into(),
         };
-        let base = vec![d("a")];
-        let head = vec![d("a"), d("a"), d("b")];
-        let new = brought_in(&base, &head);
-        assert_eq!(new.len(), 2);
+        let st = State::load(&BTreeMap::from([("reqman.toml".to_string(), String::new())])).unwrap().state;
+        let of = |base: &[Diagnostic], head: &[Diagnostic]| brought_in((&st, base), (&st, head));
+        assert_eq!(of(&[d("a")], &[d("a"), d("a"), d("b")]), (vec![false, true, true], 0));
+        assert_eq!(of(&[d("a"), d("a"), d("b")], &[d("a")]), (vec![false], 2));
     }
 }

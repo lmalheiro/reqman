@@ -28,7 +28,7 @@ The project file is a TOML file that holds what applies to the whole specificati
 - `dependency`: one entry per specification that the project depends on, under the name that its identifiers carry before a colon, with the other project's lasting identifier, its repository or its project in the service, and the release ([FDS-MODULE.RESOLVE-02](../FDS/MODULE.RESOLVE.md)).
 - `source`: the paths that the citation scan leaves out, the form in which a test's name cites an artifact, and the template of a link to a file and line in the repository's web view, with the placeholders `path`, `line` and `revision` ([FDS-CODE.SCAN-04](../FDS/CODE.SCAN.md)).
 - `agents`: the e-mail addresses, or their patterns, by which commits name agents as their co-authors ([FDS-INTEROP.MAINLINE-02](../FDS/INTEROP.MAINLINE.md)).
-- `approvers`: the users of the code host who may approve an agent's change in the repository ([FDS-CHECK.CICHECK-02](../FDS/CHECK.CICHECK.md)).
+- `approvers`: the users of the code host who may approve an agent's change in the repository ([FDS-CHECK.CICHECK-03](../FDS/CHECK.CICHECK.md)).
 - `release`: the pattern from which a release's label makes the name of its tag ([FDS-MODULE.RELEASE-01](../FDS/MODULE.RELEASE.md)).
 - `formal`: for each formal language, the command that checks a model or a proof and its time limit, and the number of states up to which a state diagram is drawn ([FDS-FORMAL.RUN-02](../FDS/FORMAL.RUN.md)).
 - `exchange`: for each tool of the list *T*, its adjustments to the mapping of ReqIF attributes ([FDS-INTEROP.REQIF-02](../FDS/INTEROP.REQIF.md)).

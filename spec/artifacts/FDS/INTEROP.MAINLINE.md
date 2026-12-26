@@ -29,7 +29,7 @@ In the bootstrap release, the repository's main line is the log: the service on 
 **Invariants:**
 
 - A commit that has not reached the main line of the origin is not a change set, so a change set is accepted only once the repository holds it ([REQ-ARCH.COMMIT-01](../REQ/ARCH.COMMIT.md)).
-- The code host must protect the main line from rewriting, and from any change whose check has not passed ([FDS-CHECK.CICHECK-02](CHECK.CICHECK.md)), so that the main line holds only change sets that reqman accepted as a whole. IF the last commit that the service took is no longer on the main line, THEN the service builds its index again from the main line, and tells the user.
+- The code host must protect the main line from rewriting, and from any change whose check has not passed ([FDS-CHECK.CICHECK-03](CHECK.CICHECK.md)), so that the main line holds only change sets that reqman accepted as a whole. IF the last commit that the service took is no longer on the main line, THEN the service builds its index again from the main line, and tells the user.
 - A change set that its check rejects never reaches the main line. Its record is its pull request on the code host: its author, its description and the time it was opened, with the failed run of the check and the time of that run.
 - An earlier version of an artifact is read from the commit that produced it, which the store's index names ([FRE-MODEL.PAST-01](../FRE/MODEL.PAST.md)).
 - The index of change sets can be built again from the history of the main line alone.

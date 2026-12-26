@@ -377,7 +377,9 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   `reqman-editor/src/text.rs` puts the names into the HTML and the plain text.
 - A check's message names every artifact that has a part in the problem, by its full identifier: the
   page makes links of them (`Index::named`). Its `words` identify it, in fingerprints and from one
-  draft to the next, so reword messages freely and leave `words` alone. `Field::Relationship(i)` is
+  draft to the next, so reword messages freely and leave `words` alone. An identifier in them stands
+  apart by spaces: `check::brought_in`, which tells what a change or a draft brings in, finds the
+  breaches of the base again under the versions and the keys that it gives. `Field::Relationship(i)` is
   the artifact's i-th relationship in the order of the source, and `Spot` says where a problem lies
   that shows apart from there.
 - The n-th `pre.drawing` in a text's HTML is the n-th entry of `Checked::sketches`. What the

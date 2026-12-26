@@ -86,28 +86,27 @@ pub fn overview(state: &State) -> String {
     out
 }
 
-/// The dependents a change reaches, each with a shortest chain, and their
-/// citations in code (HLR-IMPACT.ANALYSIS-01, HLR-IMPACT.SOURCE-01).
-pub fn impact(state: &State, altered: &[Key], reached: &[Reached]) -> String {
-    let names: Vec<String> = altered
-        .iter()
-        .map(|k| state.get(k).map(|a| a.id.to_string()).unwrap_or_else(|| k.to_string()))
-        .collect();
-    let mut out = format!(
-        "Impact of altering {}: {} dependents reached.\n\n",
-        names.join(", "),
-        reached.len()
-    );
-    let mut depth = 0;
+/// The artifacts that a change alters and the dependents that it reaches, each
+/// of these with a shortest chain, and the citations of them all in the code
+/// (HLR-IMPACT.ANALYSIS-01, HLR-IMPACT.SOURCE-01).
+pub fn impact(reached: &[Reached]) -> String {
+    let altered: Vec<&str> = reached.iter().filter(|r| r.depth == 0).map(|r| r.id.as_str()).collect();
+    if altered.is_empty() {
+        return "No artifact is altered.\n".to_string();
+    }
+    let dependents = counted(reached.len() - altered.len(), "dependent", "dependents");
+    let mut out = format!("Impact of altering {}: {dependents} reached.\n", altered.join(", "));
+    let mut depth = None;
     for r in reached {
-        if r.depth != depth {
-            depth = r.depth;
-            if !out.ends_with("\n\n") {
-                out.push('\n');
-            }
-            out.push_str(&format!("## Depth {depth}\n\n"));
+        if depth != Some(r.depth) {
+            depth = Some(r.depth);
+            let part = if r.depth == 0 { "Altered".to_string() } else { format!("Depth {}", r.depth) };
+            out.push_str(&format!("\n## {part}\n\n"));
         }
-        out.push_str(&format!("- {} — {}\n  chain: {}\n", r.id, r.title, r.chain.join(" ")));
+        out.push_str(&format!("- {} — {}\n", r.id, r.title));
+        if r.depth > 0 {
+            out.push_str(&format!("  chain: {}\n", r.chain.join(" ")));
+        }
         for c in &r.citations {
             out.push_str(&format!("  cited: {}:{} ({})\n", c.file, c.line, cite_kind(c)));
         }

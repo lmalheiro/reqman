@@ -12,7 +12,7 @@ These designs give the registry of rules, the diagnostics that the rules yield, 
 
 [FDS-CHECK.PIPELINE-02](../artifacts/FDS/CHECK.PIPELINE.md)
 
-[FDS-CHECK.CICHECK-02](../artifacts/FDS/CHECK.CICHECK.md)
+[FDS-CHECK.CICHECK-03](../artifacts/FDS/CHECK.CICHECK.md)
 
 [FDS-MODEL.RANGES-01](../artifacts/FDS/MODEL.RANGES.md)
 

@@ -1158,6 +1158,13 @@ fn a_renamed_artifact_keeps_its_version_and_its_earlier_key() {
     let f = Fixture::new();
     let mut s = f.open();
     let before = breached(&s.spec()).len();
+    // An obligation that nothing met is neither brought in nor settled by a new name.
+    let mut unmet = s.document("NEED-FIND.WORD").unwrap().draft;
+    unmet.subid = "FIND.TERM".into();
+    let checked = s.check(&unmet).unwrap();
+    let found: Vec<(&str, bool)> = checked.problems.iter().map(|p| (p.rule.as_str(), p.new)).collect();
+    assert_eq!((found, checked.elsewhere.len(), checked.settled), (vec![("coverage.unmet", false)], 0, 0));
+
     let doc = s.document("NEED-STORE.KEEP").unwrap();
     let mut draft = doc.draft.clone();
     draft.subid = "STORE.HOLD".into();

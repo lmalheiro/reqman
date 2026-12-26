@@ -8,7 +8,7 @@ These test cases verify the impact of a change set, in the specification and in 
 
 [TC-IMPACT.REVIEW-02](../artifacts/TC/IMPACT.REVIEW.md)
 
-[TC-IMPACT.TRAVERSE-02](../artifacts/TC/IMPACT.TRAVERSE.md)
+[TC-IMPACT.TRAVERSE-03](../artifacts/TC/IMPACT.TRAVERSE.md)
 
 [TC-IMPACT.MARKS-02](../artifacts/TC/IMPACT.MARKS.md)
 

@@ -1770,7 +1770,7 @@ than one artifact, or an artifact and something that it names.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-CHECK.CICHECK-02}[draft][verify]{The CI check, base and head}
+\begin{requirement}{TC-CHECK.CICHECK-03}[draft][verify]{The CI check, base and head}
 \textbf{Method:} surfaces, for \texttt{reqman check}, with a repository in
 the fixtures.
 
@@ -1778,21 +1778,23 @@ the fixtures.
 \begin{enumerate}
   \item Run the command at a release other than the one that the project
     file pins. Expect it stopped, naming both releases
-    (\reqref{FDS-CHECK.CICHECK-02}).
+    (\reqref{FDS-CHECK.CICHECK-03}).
   \item On a base that holds one breach, check a change that brings in two
     others, one of them blocking. Expect the two reported, with the
     artifact or the source location of each, the base's breach not
     reported, and the command failed (\reqref{FRE-CHECK.CIREPORT-01},
     \reqref{FRE-CHECK.BASELINE-01}).
   \item Check a change that moves the lines of the base's breach without
-    altering it, and one that brings in a second breach with the same rule,
-    artifact and words as the base's. Expect nothing brought in by the
-    first, and one breach by the second (\reqref{FRE-CHECK.BASELINE-01}).
+    altering it, one that gives an artifact that the breach names its next
+    version, one that renames such an artifact, and one that brings in a
+    second breach with the same rule, artifact and words as the base's.
+    Expect nothing brought in by the first three, and one breach by the
+    last (\reqref{FRE-CHECK.BASELINE-01}, \reqref{FDS-CHECK.CICHECK-03}).
   \item Check the same change twice. Expect the second run to take the
     base from the cache, and to read only the files that the change alters
-    (\reqref{FDS-CHECK.CICHECK-02}).
+    (\reqref{FDS-CHECK.CICHECK-03}).
   \item Validate the SARIF output against the schema of SARIF 2.1.0.
-    Expect it valid (\reqref{FDS-CHECK.CICHECK-02}).
+    Expect it valid (\reqref{FDS-CHECK.CICHECK-03}).
     \item Check a change whose commits name an agent as co-author and that
     adds the resolution of a conflict, and the same change without the
     agent. Expect the first failed, naming the record, and the second
@@ -1807,7 +1809,7 @@ the fixtures.
 \verify{FRE-CHECK.CIREPORT-01}
 \verify{FRE-CHECK.LOCAL-01}
 \verify{FRE-CONFLICT.HUMAN-01}
-\verify{FDS-CHECK.CICHECK-02}
+\verify{FDS-CHECK.CICHECK-03}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -1885,48 +1887,49 @@ three accepted ones, each with dependents of its own.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-IMPACT.TRAVERSE-02}[draft][verify]{Traversing to the dependents}
+\begin{requirement}{TC-IMPACT.TRAVERSE-03}[draft][verify]{Traversing to the dependents}
 \textbf{Method:} crate tests of the core library; API.
 
 \textbf{Setup:} artifacts A to E and X, where D derives from C, C from B
 and B from A; E is in conflict with A; and X is reached from A by two
 chains, of three and of four relationships, through artifacts of their
-own; and source code that cites A in a comment, B by a test name, and C
-by a marker.
+own; and source code that cites A in two comments, at an earlier version
+and by a key that it had before a rename, B by a test name, and C by a
+marker.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item Request, to a depth of two, the impact of a change set still being
-    written that alters A. Expect B and E at depth one, C at depth two, and
-    neither D, nor X, nor the artifacts of X's chains
-    (\reqref{FRE-IMPACT.PENDING-01},
-    \reqref{FDS-IMPACT.TRAVERSE-01}).
+    written that alters A. Expect B, E and the first artifact of each of
+    X's chains at depth one, C and the second of each at depth two, and
+    neither D nor X (\reqref{FRE-IMPACT.PENDING-01},
+    \reqref{FDS-IMPACT.TRAVERSE-02}).
   \item Request it to the depth of X. Expect X with the shorter of its two
     chains, and the same chains in each of ten runs
-    (\reqref{FDS-IMPACT.TRAVERSE-01}).
+    (\reqref{FDS-IMPACT.TRAVERSE-02}).
   \item Expect the citations of A, B and C, each with its file and line,
     its kind and the version it cites (\reqref{FRE-IMPACT.CODEREACH-01},
-    \reqref{FRE-IMPACT.CITEDETAIL-01}).
+    \reqref{FRE-IMPACT.CITEDETAIL-01}, \reqref{FDS-IMPACT.TRAVERSE-02}).
   \item Request the impact of a change set that removes A, and of one that
     deprecates it. Expect the dependents of step 1
     (\reqref{FRE-IMPACT.REMOVAL-02}).
   \item Request the impact of a change set that alters one artifact of a
     specification of 100,000 artifacts. Expect only the artifacts reached
-    and their relationships read (\reqref{FDS-IMPACT.TRAVERSE-01}).
+    and their relationships read (\reqref{FDS-IMPACT.TRAVERSE-02}).
 \end{enumerate}
 
 \verify{FRE-IMPACT.PENDING-01}
 \verify{FRE-IMPACT.REMOVAL-02}
 \verify{FRE-IMPACT.CODEREACH-01}
 \verify{FRE-IMPACT.CITEDETAIL-01}
-\verify{FDS-IMPACT.TRAVERSE-01}
+\verify{FDS-IMPACT.TRAVERSE-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
 \begin{requirement}{TC-IMPACT.MARKS-02}[draft][verify]{Suspect marks and their reviews}
 \textbf{Method:} API; crate tests of the core library.
 
-\textbf{Setup:} the artifacts of \reqref{TC-IMPACT.TRAVERSE-02}, all
+\textbf{Setup:} the artifacts of \reqref{TC-IMPACT.TRAVERSE-03}, all
 accepted.
 
 \textbf{Steps:}

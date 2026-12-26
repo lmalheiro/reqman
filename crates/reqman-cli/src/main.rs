@@ -13,7 +13,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use reqman_ops::reqman_core::check::{self, Diagnostic, Report};
 use reqman_ops::reqman_core::diff::word_diff;
 use reqman_ops::reqman_core::format;
-use reqman_ops::reqman_core::ident::{Ident, Key};
+use reqman_ops::reqman_core::ident::Ident;
 use reqman_ops::reqman_core::impact::impact;
 use reqman_ops::reqman_core::marks;
 use reqman_ops::reqman_core::render::{context, ContextRequest, Direction};
@@ -21,7 +21,7 @@ use reqman_ops::reqman_core::rules::RULES;
 use reqman_ops::reqman_core::{State, RELEASE};
 use reqman_ops::reqman_git::{destination, programs, real, within, Repo};
 use reqman_ops::skills::{agent, Plan, Skills};
-use reqman_ops::{new_record_id, now_iso, text, Form, Reading, Workspace};
+use reqman_ops::{held, key_of, new_record_id, now_iso, text, Form, Reading, Workspace};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -151,8 +151,10 @@ enum Cmd {
     /// The specification in figures.
     Overview,
     /// The dependents that altering artifacts reaches, or that a change
-    /// from a base revision reaches.
+    /// from a base revision reaches, and the code that cites any of them.
     Impact {
+        /// The artifacts that a change would alter.
+        #[arg(required_unless_present = "base", conflicts_with = "base")]
         ids: Vec<String>,
         #[arg(long, default_value_t = 0)]
         depth: u32,
@@ -265,10 +267,6 @@ impl From<&str> for Failed {
 }
 
 type Res = Result<(), Failed>;
-
-fn key_of(id: &str) -> Result<Key, String> {
-    Ident::parse(id).map(|i| i.key).or_else(|_| Key::parse(id)).map_err(|e| format!("{id}: {e}"))
-}
 
 /// The user, as Git knows them in the repository, or else outside of any: one
 /// that reqman does not read could lead Git to another machine.
@@ -411,12 +409,13 @@ fn run(cli: Cli) -> Res {
                 }
                 None => {
                     let now = ws.load()?;
-                    let keys = ids.iter().map(|i| Ok(now.state.current(&key_of(i)?))).collect::<Result<Vec<_>, String>>()?;
+                    let key = |id: &String| held(&now.state, id).map(|a| a.key().clone());
+                    let keys = ids.iter().map(key).collect::<Result<Vec<_>, _>>()?;
                     (now, keys)
                 }
             };
             let cites = ws.citations(&read, None)?;
-            print!("{}", text::impact(&read.state, &keys, &impact(&read.state, &keys, depth, &cites)));
+            print!("{}", text::impact(&impact(&read.state, &keys, depth, &cites)));
             Ok(())
         }
         Cmd::Suspects => {
@@ -427,8 +426,7 @@ fn run(cli: Cli) -> Res {
         }
         Cmd::Review { dependent, answers, verdict, reviewer, agent } => {
             let now = ws.load()?;
-            let key = key_of(&dependent)?;
-            let dep = now.state.holder(&key).ok_or_else(|| format!("the specification holds no {key}"))?;
+            let dep = held(&now.state, &dependent)?;
             let answers = Ident::parse(&answers).map_err(|e| format!("{answers}: {e}"))?;
             if verdict != "holds" && verdict != "revised" {
                 return Err(Failed(2, "the verdict is `holds` or `revised`".to_string()));
@@ -494,9 +492,8 @@ fn run(cli: Cli) -> Res {
         }
         Cmd::Diff { id, from, to } => {
             let now = ws.load()?;
-            let key = key_of(&id)?;
-            let versions = ws.history(&key, &now)?;
-            let current = now.state.holder(&key).ok_or_else(|| format!("the specification holds no {key}"))?;
+            let versions = ws.history(&key_of(&id)?, &now)?;
+            let current = held(&now.state, &id)?;
             let pick = |v: Option<u32>, default_last: bool| -> Option<(String, String)> {
                 match v {
                     Some(n) if n == current.id.version => Some((current.title.clone(), current.body.clone())),

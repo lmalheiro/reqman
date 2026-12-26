@@ -17,7 +17,7 @@ coverage:
 
 **Method:** API; crate tests of the core library.
 
-**Setup:** the artifacts of [TC-IMPACT.TRAVERSE-02](IMPACT.TRAVERSE.md), all accepted.
+**Setup:** the artifacts of [TC-IMPACT.TRAVERSE-03](IMPACT.TRAVERSE.md), all accepted.
 
 **Steps:**
 
