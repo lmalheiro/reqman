@@ -214,6 +214,10 @@ fn App() -> impl IntoView {
     window_event_listener(ev::keydown, move |e| shortcut(store, &e));
     // A menu closes when the pointer goes down elsewhere.
     window_event_listener(ev::pointerdown, move |e| close_menus(store, e.target()));
+    // The event does not rise from the menu, but the window sees it on its way down.
+    let toggled = Closure::<dyn FnMut(web_sys::Event)>::new(|e: web_sys::Event| title_closed(&e));
+    let _ = window().add_event_listener_with_callback_and_bool("toggle", toggled.as_ref().unchecked_ref(), true);
+    toggled.forget();
     window_event_listener(ev::blur, move |_| store.menu.set(None));
     window_event_listener(ev::beforeunload, move |e| {
         store.keep_drafts();
@@ -382,6 +386,20 @@ fn close_menus(store: Store, target: Option<web_sys::EventTarget>) {
         if let Some(menu) = open.get(i).filter(|m| !m.contains(inside.as_ref())) {
             let _ = menu.unchecked_into::<web_sys::Element>().remove_attribute("open");
         }
+    }
+}
+
+/// Gives the button of a menu its title only while the menu is closed. GTK's
+/// web view shows the title again once the pointer moves on the button, and
+/// would cover the first entries with it.
+fn title_closed(toggled: &web_sys::Event) {
+    let menu = toggled.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok());
+    let Some(menu) = menu.filter(|m| m.matches("details.menu").unwrap_or(false)) else { return };
+    let Some(button) = menu.query_selector("summary").ok().flatten() else { return };
+    let (from, to) = if menu.has_attribute("open") { ("title", "data-title") } else { ("data-title", "title") };
+    if let Some(words) = button.get_attribute(from) {
+        let _ = button.set_attribute(to, &words);
+        let _ = button.remove_attribute(from);
     }
 }
 
