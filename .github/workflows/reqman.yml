@@ -40,7 +40,6 @@ jobs:
           grep 'is not of this version' target/elsewhere.log
           rm packaging/windows/elsewhere.ps1
       - name: Check the specification
-        if: hashFiles('spec/reqman.toml') != ''
         run: |
           cargo build --release -p reqman-cli --locked
           if [ "${{ github.event_name }}" = pull_request ]; then

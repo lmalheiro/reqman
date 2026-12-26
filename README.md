@@ -21,9 +21,8 @@ specification of the tool that is to succeed it.
   implementation of reqman in Rust: the `reqman` program, which checks this
   specification as continuous integration would, traces it to code, analyses
   the impact of a change, serves agents through an MCP server, and publishes
-  it as HTML. reqman's own format for a specification is LaTeX, but this
-  program does not read it directly yet: it works on a copy converted to
-  Markdown, in [`spec/`](spec/), which `reqman import` writes.
+  it as HTML. It reads the LaTeX sources themselves, as you have them or as
+  any commit does, without running LaTeX.
   [`docs/bootstrap-implementation-2026-12-06.md`](docs/bootstrap-implementation-2026-12-06.md)
   evaluates it against the bootstrap release. The specification's chapter
   *As Built* draws the program in UML, and a test compares the drawings
@@ -48,15 +47,16 @@ specification of the tool that is to succeed it.
 | `docs/requirements-manager-tool*.tex` | The specification of reqman: the main file and one file per chapter. |
 | `docs/template/` | The specification that reqman starts in an empty folder, with its sample. |
 | `docs/help/` | The pages of the help that the editor shows. |
+| `docs/skills/` | The skills for coding agents that `reqman skills` installs, by the release that brought them. |
 | `docs/hlr-audit-2026-12-01.md` | An audit of the first draft's high-level requirements, since applied. |
 | `docs/bootstrap-audit-2026-12-04.md` | An audit of the bootstrap release's artifacts below its high-level requirements, since applied. |
 | `docs/bootstrap-implementation-2026-12-06.md` | An evaluation of the initial implementation against the bootstrap release. |
 | `crates/` | The Rust workspace of reqman: `reqman-core` (the model and its rules, without input or output), `reqman-import`, `reqman-git`, `reqman-code`, `reqman-publish`, `reqman-ops`, `reqman-mcp` and `reqman-cli` (the `reqman` program). The editor is `reqman-editor` (the program and its local server), `reqman-ui` (its page, in WebAssembly), `reqman-layout` (the layout of the graph) and `reqman-api` (what the page and the server exchange). `reqman-desktop` is the desktop client, the editor in a window of its own. |
 | `packaging/` | The packages: `debian/build.sh` for Debian and Ubuntu, `windows/` for the installer of Windows, and `linux/reqman.desktop`, the menu entry. `licenses.py` writes the licences of the libraries compiled in, and `pictures.py` asks an installed editor for each of its pictures. |
-| `spec/` | This specification converted to Markdown by `reqman import`, for the commands of `reqman`, which do not read LaTeX yet. |
+| `spec/` | A copy of this specification in Markdown, which `reqman import` writes, and the settings of the project, `reqman.toml`. |
 | `.github/workflows/reqman.yml` | Continuous integration: the tests, the core built for WebAssembly, and `reqman check`. |
 | `.github/workflows/release.yml` | The packages for Debian 13, Ubuntu 24.04 and Windows 11, built by hand or for a tag. |
-| `skills/` | Three agent skills for requirements: `req-writing`, `req-checking` and `reqman-context`. |
+| `skills/` | Three agent skills for the LaTeX toolchain alone: `req-writing`, `req-checking` and `reqman-context`. |
 | `CLAUDE.md` | Guidance for coding agents: the build pipeline and the rules that the tooling enforces. |
 
 ## Prerequisites
@@ -140,8 +140,8 @@ are counted from.*
   `% formerly FRE-MODEL.KEYFIXED`, so that its history, its marks and old links
   still find it. A rename is no change: it gives no new version, and nothing
   that relies on the artifact becomes suspect. Renaming by hand, write that
-  line yourself: `reqman check --base` refuses a renamed file of `spec/`
-  whose artifact does not keep its earlier key.
+  line yourself, and `reqman fix` has the references follow: without the line,
+  `reqman check --base` refuses the change.
 - **Diagrams** show in the text as LaTeX draws them in the PDF, sequence
   diagrams and other TikZ pictures among them. Click one to see it large.
   While you edit, the diagram at the cursor stays beside its code and follows
@@ -185,7 +185,7 @@ are counted from.*
   diagrams, with examples beside what they give. What you were editing stays as
   it was.
 
-The editor does not regenerate `spec/`.
+The editor does not regenerate `spec/`, the copy in Markdown.
 
 To draw diagrams and to build the PDF, the editor runs `pdflatex`, with the
 packages that the document loads. A diagram also takes `pdftocairo` (in
@@ -271,7 +271,7 @@ install:
   `target/debian/reqman_VERSION_ARCH.deb`, with `reqman-desktop`, `reqman`,
   `reqman-editor` and a menu entry. Git, TeX Live, Poppler, Python with
   Jinja2 and Graphviz come from the system's archive as its dependencies:
-  `sudo apt install ./reqman_0.3.2_amd64.deb`. `latexmk`, for the builds that
+  `sudo apt install ./reqman_0.4.0_amd64.deb`. `latexmk`, for the builds that
   you run yourself, comes with it as a recommendation.
 - **Windows 11**: an installer for the user alone, which carries Git, TeX
   Live, Poppler, Python and Graphviz beside reqman's programs. The editor draws
@@ -302,7 +302,7 @@ judgement, such as whether a requirement keeps to EARS in its sense as well as
 in its form, come from a coding agent that you run yourself: Claude Code,
 Codex, or a tool of their kind with an open-weight model such as DeepSeek,
 Kimi or Qwen. Any of them reaches the specification through `reqman mcp` or
-the commands.
+the commands, and [skills](#skills-for-coding-agents) tell it how to go about it.
 
 ### Opening another project's specification
 
@@ -436,6 +436,11 @@ test-case = []                  # no test case refines anything
 [rules.override."code.stale-citation"]
 blocking = false
 
+# The release of reqman whose default rules the project takes. A rule that came
+# with a later one is off until you name that one here.
+[rules]
+defaults = "0.4.0"
+
 # The role of a type, where its \reqmantype does not tell it.
 [[type]]
 prefix = "DSE"
@@ -462,9 +467,9 @@ The roles are `requirement`, `use-case`, `decision`, `design`,
 | `verify` | a test case | any artifact |
 | `trace`, `copies`, `conflictsWith` | any artifact | any artifact |
 
-The editor reads the file when it starts, and again when it changes.
-`reqman rules` lists the rules by their names, with the relationships that the
-project allows.
+The editor reads the file when it starts, and again when it changes, and the
+commands of `reqman` read it each time. `reqman rules` lists the rules by their
+names, with the relationships that the project allows.
 
 ## Building and running reqman
 
@@ -473,19 +478,70 @@ The workspace needs the Rust toolchain that `rust-toolchain.toml` pins, and
 
 ```bash
 cargo build --release && cargo test
-./target/release/reqman check                      # the checks of spec/
+./target/release/reqman check                      # the checks of the specification
 ./target/release/reqman check --base origin/main   # only what a change brings in, as CI does
 ./target/release/reqman show FRE-MODEL.GRAMMAR-02  # an artifact and its neighbourhood, for agents
 ./target/release/reqman impact HLR-MODEL.IDENTIFIER-01 --depth 2
 ./target/release/reqman suspects                   # artifacts to review after a change
-./target/release/reqman fix                        # next versions and reference updates
+./target/release/reqman fix                        # next versions and references, in the .tex files
 ./target/release/reqman publish --out target/specification.html
 ./target/release/reqman mcp                        # the MCP server, for an agent's host
 ```
 
-`reqman --help` lists every command. `spec/` is generated: the LaTeX
-sources in `docs/` are the only master copy of the specification, and
-CLAUDE.md gives the command that regenerates `spec/`.
+`reqman --help` lists every command. Each takes the specification whose main
+`.tex` file, the one that declares the types, lies nearest to the root of the
+repository, or the one that you name: `--spec docs/requirements-manager-tool.tex`,
+or `--spec docs`. What they find wrong, they name by its file and its line.
+
+`fix` is for edits made outside the editor. It gives each artifact that you
+altered since the main line its next version, once, and has every reference
+follow, in the `.tex` files alone: what cites the earlier version in the code is
+listed by `check`, for you to look at.
+
+After somebody altered an artifact, those that rely on it are suspect until
+someone has looked at them: `suspects` lists them, and `review` records that
+look in a file, under `records/` beside `reqman.toml` or beside the main `.tex`
+file. From the first of these on, `check` lists the suspect artifacts too.
+
+`spec/` is generated: the LaTeX sources in `docs/` are the only master copy of
+the specification. CLAUDE.md gives the command that regenerates it.
+
+### Skills for coding agents
+
+`reqman skills install` puts four skills into the repository of your project.
+With them, a coding agent knows how to work on its specification without being
+told each time:
+
+| Skill | What the agent does with it |
+|---|---|
+| `reqman-read-requirements` | Finds an artifact, with what it rests on, what rests on it, and the code that cites it. |
+| `reqman-write-requirements` | Writes new artifacts by the project's own rules, and has reqman check them. |
+| `reqman-edit-requirements` | Changes an artifact, and carries the change through: the version, the references, and what no longer holds. |
+| `reqman-check-requirements` | Checks artifacts, for what `reqman check` finds and for what takes judgement. |
+
+```bash
+reqman skills install                      # for the agents of which the repository holds files, or else for all
+reqman skills install --agent codex        # for the ones that you name, such as claude-code, codex or qwen-code
+reqman skills install --dir .tools/skills  # for an agent that reqman does not know
+reqman skills                              # which skills lie in the repository, and from which release
+reqman skills update                       # brings them to the release of reqman that you run
+```
+
+They are texts in the open format [Agent Skills](https://agentskills.io), and go
+where the agents look for them: to `.claude/skills` for Claude Code, and to
+`.agents/skills` for Codex, GitHub Copilot, Cursor, Gemini CLI, OpenCode, Deep
+Code, Kimi Code CLI and Qwen Code. reqman commits nothing. Review the files and
+commit them, and everyone who clones the repository has the same ones. An agent
+that is running may have to be started again before it finds them.
+
+An update keeps every line that you have changed, and names those where the new
+release has something else. A skill that did not come from reqman stays as it is,
+and so does one from a later release than yours. `reqman check` tells you, after
+its result, when the skills come from another release than the one that runs.
+
+The skills have the agent ask `reqman` for the rules of the project and for the
+checks. For a machine without reqman, they hold its default rules, and have the
+agent say that nothing has checked its text.
 
 ## Building the specification
 
@@ -566,11 +622,12 @@ does (load the package, set the output directory, declare the artifact
 types and include the tracing report), and build it with
 `latexmk -pdf <jobname>` from `docs/`.
 
-To give coding agents the skills, copy the three directories under
-`skills/` into your project's `.claude/skills/`. Their worked examples come
-from the project from which the toolchain was extracted. The search for
-citations leaves every `.claude` and `.agents` directory out, so it does not
-report their identifiers.
+Coding agents get their skills [from the program `reqman`](#skills-for-coding-agents).
+In a project that uses the toolchain without it, copy the three directories
+under `skills/` into its `.claude/skills/` instead: these read the JSON export of
+the last build. Their worked examples come from the project from which the
+toolchain was extracted. The search for citations leaves every `.claude` and
+`.agents` directory out, so it does not report their identifiers.
 
 ## License
 

@@ -246,7 +246,7 @@ title: The Editor's Program
 
 *Figure: States: a person, as a shared editor knows them.*
 
-**The open specification.** [A `Session`](as-built.the-editor-s-program.md) holds the sources as they were read last, with what they say (`Sources`), the project file (`Config`), and the state of the main line that the working copy started from (`Base`), from which the next versions are counted, with what the page says of it. An edit that is applied but not written yet is an `Applied`; one that is written becomes a `Step`, which can be undone until the program ends. It is `About` an artifact or a section, to which undoing it leads back.
+**The open specification.** [A `Session`](as-built.the-editor-s-program.md) holds the sources as they were read last, with what they say (`Sources`), the project file (`Config`, which the commands have [in common](as-built.the-commands-and-the-agents-server.md) with the editor), and the state of the main line that the working copy started from (`Base`), from which the next versions are counted, with what the page says of it. An edit that is applied but not written yet is an `Applied`; one that is written becomes a `Step`, which can be undone until the program ends. It is `About` an artifact or a section, to which undoing it leads back.
 
 ```latex
 \begin{figure}[H]
@@ -283,7 +283,6 @@ title: The Editor's Program
       \+ save(save): Answer<Saved> \\
       \~ save\_own(save, at) \\
       \+ arrange(to): Answer<Saved> \\
-      \- put(from, to) \\
       \- keep(step) \\
       \- read\_back(): Answer<()> \\
       \+ delete(delete): Answer<Saved> \\
@@ -300,14 +299,8 @@ title: The Editor's Program
       \umlops
       \- state(): State \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-6mm]{config}{sources.south west}{struct}{editor::session}{Config}
-      \- file: PathBuf \\
-      \- roles: BTreeMap<String, Role> \\
-      \- rules: RulesConfig \\
-      \- main\_branches: Vec<String> \\
+    \begin{umlclass}[yshift=-6mm]{config}{sources.south west}{struct}{ops::sources}{Config}
       \dots \\
-      \umlops
-      \- import(main, read) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{base}{config.south west}{struct}{editor::session}{Base}
       \- shown: Base \\
@@ -342,10 +335,10 @@ title: The Editor's Program
       Section \{ \dots \} \\
     \end{umlclass}
     \umlhas{session}{right=18mm}{sources}{now}
-    \umlhas{session}{right=57mm}{config}{config}
-    \umlhas{session}{right=86mm}{base}{base 0..1}
-    \umlhas{session}{right=104mm}{step}{undo *}
-    \umlhas{session}{right=110mm}{step}{redo *}
+    \umlhas{session}{right=51mm}{config}{config}
+    \umlhas{session}{right=66mm}{base}{base 0..1}
+    \umlhas{session}{right=84mm}{step}{undo *}
+    \umlhas{session}{right=90mm}{step}{redo *}
     \umlhas{step}{right=8mm}{about}{about}
     \umluses{session}{down=19mm}{applied}{apply()}
     \umlhas{sources}{right=6mm}{layout}{layout}
@@ -428,7 +421,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
 
 *Figure: Sequence: a draft is checked.*
 
-[Saving](as-built.the-editor-s-program.md) does the same once more, and then writes. It refuses if the artifact is no longer what the edit started from, and gives the page the text that the file holds now. `put()` compares each file with the text that it is about to replace, and replaces all of them or none. In the memory of the session, each line ends with a line feed alone; a file whose lines end as on Windows gets them back so (`unified()`, `ends_as_on_windows()`). The answer is the specification as the files have it, read back from the disk. A move takes no draft and no check, since it alters nothing: the page sends a `Move`, and `arrange()` finds the place in the files as they are, moves the artifact's lines there, and writes the files in the same way.
+[Saving](as-built.the-editor-s-program.md) does the same once more, and then writes. It refuses if the artifact is no longer what the edit started from, and gives the page the text that the file holds now. `put()`, with which `reqman fix` writes too, compares each file with the text that it is about to replace, and replaces all of them or none. In the memory of the session, each line ends with a line feed alone; a file whose lines end as on Windows gets them back so (`unified()`, `ends_as_on_windows()`). The answer is the specification as the files have it, read back from the disk. A move takes no draft and no check, since it alters nothing: the page sends a `Move`, and `arrange()` finds the place in the files as they are, moves the artifact's lines there, and writes the files in the same way.
 
 ```latex
 \begin{figure}[H]
@@ -438,7 +431,8 @@ The files stay the master. Whenever the page asks whether anything is new, and b
     \newinst{store}{Store}
     \newinst[1.9]{server}{Server}
     \newinst[1.9]{session}{Session}
-    \newinst[5.4]{files}{the files}
+    \newinst[4.6]{sources}{ops::sources}
+    \newinst[1.2]{files}{the files}
     \begin{call}{store}{save(e)}{server}{Saved}
       \begin{call}{server}{save(save)}{session}{Saved}
         \begin{call}{session}{ready(key, from)}{session}{the edit started from what they say}
@@ -452,7 +446,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
         \postlevel
         \begin{call}{session}{write(label, about, files)}{session}{}
           \postlevel
-          \begin{call}{session}{put(from, to)}{files}{replaced, all of them or none}
+          \begin{call}{session}{put(root, from, to)}{sources}{replaced, all of them or none}
           \end{call}
           \begin{call}{session}{keep(step)}{session}{the edit can be undone}
           \end{call}

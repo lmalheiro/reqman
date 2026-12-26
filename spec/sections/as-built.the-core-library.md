@@ -245,7 +245,7 @@ title: The Core Library
       \+ label: String \\
       \+ format: [Diagnostic] \\
       \+ citations: [Citation] \\
-      \+ marks: [Mark] \\
+      \+ marks: Option<[Mark]> \\
     \end{umlclass}
     \begin{umlclass}{check}{5.6, 0}{module}{core}{check}
       \+ check(input): Report \\
@@ -263,6 +263,7 @@ title: The Core Library
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{report}{check.south west}{struct}{core::check}{Report}
       \+ state: String \\
+      \+ suspects: bool \\
       \umlops
       \+ section(s) \\
       \+ has\_blocking(): bool \\
@@ -289,8 +290,8 @@ title: The Core Library
       \dots \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{place}{diag.south west}{enum}{core::check}{Place}
-      Artifact \{ id: String, file: String \} \\
-      Section \{ name: String, file: String \} \\
+      Artifact \{ id: String, file: String, line: Option<u32> \} \\
+      Section \{ name: String, file: String, line: Option<u32> \} \\
       SpecFile \{ file: String, line: Option<u32> \} \\
       File \{ file: String, line: Option<u32> \} \\
       Project \\
@@ -324,7 +325,7 @@ title: The Core Library
 
 *Figure: Classes: a check and its report.*
 
-**What follows a change.** [Three modules](as-built.the-core-library.md) work out what a change brings about: `marks` which artifacts become suspect, and which reviews settle that; `edits` which versions go up, and which references follow; and `impact` what a change reaches, with the citations in the code. To `edits`, an artifact is the one of the base that has its key or one of its former keys (`earlier()`). `Renames` holds the keys that changed from the base to the head, and `altered()` reads the texts through it, so that neither a rename nor the references that follow it alter anything ([FDS-EDIT.RENAME-01](../artifacts/FDS/EDIT.RENAME.md)).
+**What follows a change.** [Three modules](as-built.the-core-library.md) work out what a change brings about: `marks` which artifacts become suspect, and which reviews settle that; `edits` which versions go up, and which references follow; and `impact` what a change reaches, with the citations in the code. To `edits`, an artifact is the one of the base that has its key or one of its former keys (`earlier()`). `Renames` holds the keys that changed from the base to the head, and `altered()` reads the texts through it, so that neither a rename nor the references that follow it alter anything. `unrecorded()` finds the renames made by hand that kept no former key ([FDS-EDIT.RENAME-02](../artifacts/FDS/EDIT.RENAME.md)).
 
 ```latex
 \begin{figure}[H]
@@ -388,6 +389,7 @@ title: The Core Library
       \+ generate(base, head) \\
       \+ earlier(base, head, a) \\
       \+ altered(before, after, renames) \\
+      \+ unrecorded(base, head) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{edit}{edits.south west}{enum}{core::edits}{GeneratedEdit}
       Version \{ from: Ident, to: Ident \} \\

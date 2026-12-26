@@ -8,7 +8,7 @@
 // IMP-TEST.INVOLVED-01: satisfy TC-CHECK.INVOLVED-01 partial: step 2, on a small specification; step 1 is in the tests of reqman-core
 // IMP-TEST.NOTICE-01: satisfy TC-INTEROP.NOTICE-01 partial: steps 1 and 3 to 5, on what the session says; step 2 is in the browser
 // IMP-TEST.PDF-01: satisfy TC-VIEW.PDF-02 partial: steps 1 to 5, on what the session says; the requests of steps 1 to 3 are in server.rs, step 6 is in shared.rs, and step 7, in the browser, has no automatic test yet
-// IMP-TEST.RENAMED-01: satisfy TC-EDIT.RENAMES-01 partial: steps 1 to 4, and the refusals of step 6, on what the session answers and writes
+// IMP-TEST.RENAMED-01: satisfy TC-EDIT.RENAMES-02 partial: steps 1 to 4, and the refusals of step 6, on what the session answers and writes
 // IMP-TEST.RENAMEFLOW-01: satisfy TC-EDIT.RENAME-01 partial: steps 1, 2 and 5 to 7, on what the session answers and writes; step 3 is in route.rs of reqman-ui, and step 4 and the page itself have no automatic test yet
 // IMP-TEST.CHANGEBASEEDIT-01: satisfy TC-VIEW.CHANGEBASE-01 partial: steps 1, 2, 4 and 5, on what the session finds; step 3 with a local main line for the origin's, and the page's words are in marks.rs of reqman-ui
 // IMP-TEST.EXTERNALSEDIT-01: satisfy TC-INTEROP.EXTERNALS-01 partial: steps 1 to 4, on what the session answers and writes; the page itself has no automatic test yet
@@ -178,8 +178,8 @@ fn a_link_is_followed_within_the_project_alone() {
     link(&there, "doc/needs.tex");
     assert!(s.refresh());
     let why = |name: &str| Some(format!("{name} leads out of the project's directory, where reqman opens nothing"));
-    assert_eq!(s.trouble().map(String::from), why("doc/needs.tex"));
-    assert_eq!(Session::open(f.path(), None).err(), why("doc/needs.tex"));
+    let taken_in = why("doc/main.tex:12: \\input{needs}: doc/needs.tex");
+    assert_eq!((s.trouble().map(String::from), Session::open(f.path(), None).err()), (taken_in.clone(), taken_in));
     let doc = s.document("NEED-STORE.KEEP").unwrap();
     s.save(&api::Save { draft: api::Draft { status: "draft".into(), ..doc.draft }, stamp: doc.stamp }).unwrap_err();
     assert_eq!(std::fs::read_to_string(&there).unwrap(), NEEDS, "nothing is written there");

@@ -10,3 +10,8 @@ rust-version.workspace = true
 reqman-core = { workspace = true }
 reqman-git = { workspace = true }
 reqman-code = { workspace = true }
+reqman-import = { workspace = true }
+tempfile = { workspace = true }
+
+[dev-dependencies]
+sha2 = { workspace = true }

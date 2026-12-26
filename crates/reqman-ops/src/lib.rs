@@ -1,6 +1,10 @@
 //! The operations of reqman on a specification in a working copy and its
 //! repository: loading a state, the citation scan, the walk of the main line
-//! for suspect marks and history, the checks, and the check of a change.
+//! for suspect marks and history, the checks, the check of a change, and the
+//! edits that it lacks.
+//!
+//! The specification is in LaTeX (ADR-INTEROP.FORMAT-03), or it is a copy of
+//! one in Markdown, as `reqman import` writes it. Every operation takes both.
 //!
 //! In the design, the commands and the MCP server reach these operations
 //! through the service's HTTP API (ADR-AGENT.PROTOCOL-01). This release has
@@ -9,31 +13,49 @@
 // IMP-OPS.CICHECK-01: satisfy FDS-CHECK.CICHECK-02 steps 1 to 4, 6 and 7: the pinned release, the base and the head, the rules that compare them, the breaches brought in and the report; the formal checks and the digest's posting are left for later
 // IMP-OPS.MARKS-01: trace FDS-IMPACT.MARKS-01 the log walked on the main line, with the reviews of the current state
 // IMP-OPS.PAST-01: trace FRE-MODEL.PAST-01 earlier versions read from the commits that produced them
-// IMP-OPS.FORMER-01: satisfy FDS-EDIT.RENAME-01 partial: step 7, the history followed through former keys; the commands take them through State::current
+// IMP-OPS.FORMER-01: satisfy FDS-EDIT.RENAME-02 partial: step 7, the history followed through former keys; the commands take them through State::current
 
+use crate::sources::{directory, Config, Files, Revision, Site};
 use reqman_core::check::{self, ChangeFacts, Diagnostic, Input, Report};
 use reqman_core::cite::Citation;
+use reqman_core::edits::{self, GeneratedEdit, Successors};
 use reqman_core::format::{self, FileKind};
 use reqman_core::ident::{Ident, Key};
 use reqman_core::marks::{self, ChangeSetRef, Mark, Waiting};
-use reqman_core::records::{Approval, Review};
-use reqman_core::state::{Loaded, State};
-use reqman_git::{Commit, Repo, real, within};
+use reqman_core::records::{write_record, Approval, Review};
+use reqman_core::state::State;
+use reqman_git::{real, within, Commit, Repo};
+use reqman_import::source::unified;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+mod reading;
+pub mod skills;
+pub mod sources;
 pub mod text;
 
+pub use reading::Reading;
 pub use reqman_core;
 pub use reqman_git;
+
+/// How a specification is written, and where it is from the root.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Form {
+    /// LaTeX, with this main file.
+    Latex(String),
+    /// Markdown, in this directory.
+    Markdown(String),
+}
 
 /// A specification in a working copy.
 pub struct Workspace {
     /// The repository's root, or the directory the program started in.
     pub root: PathBuf,
-    /// The specification's directory, relative to the root.
-    pub spec_dir: String,
+    pub form: Form,
     pub repo: Option<Repo>,
+    /// The main files of other specifications in LaTeX that lie as near to
+    /// the root as this one, where nobody said which one is meant.
+    pub others: Vec<String>,
     /// Why there is no repository, where there is none that reqman can read.
     lacking: String,
 }
@@ -50,6 +72,13 @@ impl ChangeCheck {
     pub fn fails(&self) -> bool {
         self.brought_in.iter().any(|d| d.blocking)
     }
+}
+
+/// The edits that a change lacks, and the files that hold them.
+pub struct Fix {
+    pub edits: Vec<GeneratedEdit>,
+    /// By their paths from the root.
+    pub files: Vec<String>,
 }
 
 /// A version of an artifact in the history of the main line.
@@ -100,137 +129,218 @@ fn read_dir_files(root: &Path, dir: &Path) -> Result<BTreeMap<String, String>, S
 }
 
 impl Workspace {
-    /// Opens the specification at `spec`, or finds it: the directory that
-    /// holds `reqman.toml`, from `start` up to the repository's root, or the
-    /// shallowest one that the repository tracks.
+    // IMP-OPS.FORM-01: satisfy FDS-INTEROP.READ-01 partial: step 1 for the commands, which take a copy in Markdown too where the user names one, starts in one, or has nothing else
+    /// Opens the specification at `spec`, by its main file or by the directory
+    /// of either form, or else finds it: the copy in Markdown that `start` lies
+    /// in, the specification in LaTeX nearest to the root of the repository, or
+    /// one in Markdown there.
     pub fn open(start: &Path, spec: Option<&Path>) -> Result<Workspace, String> {
         let start = real(start)?;
-        let named = spec.map(|dir| real(&start.join(dir))).transpose()?;
+        match spec {
+            Some(spec) => Workspace::named(&start, real(&start.join(spec))?),
+            None => Workspace::found(&start),
+        }
+    }
+
+    fn named(start: &Path, mut at: PathBuf) -> Result<Workspace, String> {
+        // The project file stands for its directory.
+        if at.file_name().is_some_and(|name| name == format::PROJECT_FILE) {
+            at.pop();
+        }
+        let mut mains = if at.is_file() || sources::holds_copy(&at) { Vec::new() } else { sources::mains_in(&at) };
+        if at.is_file() || !mains.is_empty() {
+            let main = if mains.is_empty() { at } else { mains.remove(0) };
+            let mut site = Site::find(start, Some(&main))?;
+            site.others = mains;
+            return Ok(Workspace::latex(site));
+        }
+        if !sources::stands(&at, format::PROJECT_FILE) {
+            return Err(format!(
+                "{} holds no specification: neither a LaTeX file that declares its types with \\reqmantype, nor {}",
+                at.display(),
+                format::PROJECT_FILE
+            ));
+        }
+        Ok(Workspace::markdown(start, &at))
+    }
+
+    fn found(start: &Path) -> Result<Workspace, String> {
+        let repo = Repo::discover(start).ok();
+        let root = repo.as_ref().map_or(start, |r| r.root.as_path());
+        if let Some(copy) = start.ancestors().take_while(|dir| dir.starts_with(root)).find(|dir| sources::holds_copy(dir))
+        {
+            return Ok(Workspace::markdown(start, copy));
+        }
+        if let Some(site) = Site::around(start)? {
+            return Ok(Workspace::latex(site));
+        }
+        let files = repo.as_ref().map(Repo::working_files).transpose()?.unwrap_or_default();
+        let from = rel(root, start);
+        let dir = sources::project_dir(&from, &|file| sources::stands(root, file), &files);
+        let dir = dir.ok_or(
+            "no specification found: name its main file in LaTeX, or the directory of one in Markdown, with --spec",
+        )?;
+        Ok(Workspace::markdown(start, &root.join(sources::native(dir))))
+    }
+
+    fn latex(site: Site) -> Workspace {
+        let depth = |file: &String| file.matches('/').count();
+        let others = site.others.iter().map(|main| rel(&site.root, main));
+        let main = site.root.join(sources::native(&site.main));
+        let lacking = site.repo.is_none().then(|| Repo::discover(main.parent().unwrap_or(&main)).err()).flatten();
+        Workspace {
+            others: others.filter(|other| depth(other) == depth(&site.main)).collect(),
+            root: site.root,
+            form: Form::Latex(site.main),
+            repo: site.repo,
+            lacking: lacking.unwrap_or_default(),
+        }
+    }
+
+    fn markdown(start: &Path, dir: &Path) -> Workspace {
         // The repository around, or else that of the specification which the
         // user names, whose files are bounded by it, not by a directory above.
-        let of_named = || named.as_ref().and_then(|dir| Repo::discover(dir).ok());
-        let (repo, lacking) = match Repo::discover(&start).or_else(|why| of_named().ok_or(why)) {
+        let (repo, lacking) = match Repo::discover(start).or_else(|why| Repo::discover(dir).map_err(|_| why)) {
             Ok(repo) => (Some(repo), String::new()),
             Err(why) => (None, why),
         };
-        let root = repo.as_ref().map(|r| r.root.clone()).unwrap_or_else(|| start.clone());
-        let spec_abs = match named {
-            Some(dir) => dir,
-            None => {
-                let mut found = None;
-                let mut dir = start.clone();
-                loop {
-                    if within(&dir, format::PROJECT_FILE).is_ok_and(|file| file.is_file()) {
-                        found = Some(dir.clone());
-                        break;
-                    }
-                    if dir == root || !dir.pop() {
-                        break;
-                    }
-                }
-                if found.is_none() {
-                    if let Some(r) = &repo {
-                        let mut candidates: Vec<String> = r
-                            .working_files()?
-                            .into_iter()
-                            .filter(|f| f == format::PROJECT_FILE || f.ends_with(&format!("/{}", format::PROJECT_FILE)))
-                            .collect();
-                        candidates.sort_by_key(|c| (c.matches('/').count(), c.clone()));
-                        found = candidates.first().map(|c| {
-                            let p = root.join(c);
-                            p.parent().map(Path::to_path_buf).unwrap_or(p)
-                        });
-                    }
-                }
-                found.ok_or("no reqman.toml found: give the specification's directory with --spec")?
-            }
-        };
-        Ok(Workspace {
-            spec_dir: rel(&root, &spec_abs),
-            root,
-            repo,
-            lacking,
-        })
+        let root = repo.as_ref().map(|r| r.root.clone()).unwrap_or_else(|| start.to_path_buf());
+        Workspace { form: Form::Markdown(rel(&root, dir)), root, repo, lacking, others: Vec::new() }
     }
 
-    pub fn spec_path(&self) -> PathBuf {
-        if self.spec_dir.is_empty() {
-            self.root.clone()
-        } else {
-            self.root.join(&self.spec_dir)
+    /// The directory from which the reports name the files of the
+    /// specification, by its own path from the root.
+    pub fn report_dir(&self) -> &str {
+        match &self.form {
+            Form::Latex(_) => "",
+            Form::Markdown(dir) => dir,
         }
+    }
+
+    /// The path of a file in the directory of the copy in Markdown.
+    fn in_copy(&self, path: &str) -> PathBuf {
+        let dir = self.report_dir();
+        if dir.is_empty() { self.root.join(path) } else { self.root.join(dir).join(path) }
     }
 
     /// The directory that the files of the specification may not lie outside
     /// of: the project's, or the specification's own where that is elsewhere.
     fn bounds(&self) -> PathBuf {
-        let dir = self.spec_path();
+        let dir = self.in_copy("");
         if dir.starts_with(&self.root) { self.root.clone() } else { dir }
     }
 
-    /// Where a file of the specification lies.
+    /// Where a file of the specification lies that a report names so.
     fn place(&self, path: &str) -> Result<PathBuf, String> {
         let bounds = self.bounds();
-        within(&bounds, &rel(&bounds, &self.spec_path().join(path)))
+        within(&bounds, &rel(&bounds, &self.in_copy(path)))
     }
 
     /// The repository that holds the specification.
     pub fn repo(&self) -> Result<&Repo, String> {
         match &self.repo {
-            Some(r) if !Path::new(&self.spec_dir).is_absolute() => Ok(r),
+            Some(r) if !Path::new(self.report_dir()).is_absolute() => Ok(r),
             Some(r) => Err(format!("the specification is not in the git repository at {}", r.root.display())),
             None => Err(self.lacking.clone()),
         }
     }
 
-    /// The files of the specification in the working copy.
-    pub fn spec_files(&self) -> Result<BTreeMap<String, String>, String> {
-        read_dir_files(&self.bounds(), &self.spec_path())
-    }
-
-    pub fn load(&self) -> Result<Loaded, String> {
-        State::load(&self.spec_files()?)
+    /// The specification in the working copy, as its readers see it.
+    pub fn load(&self) -> Result<Reading, String> {
+        self.read(false)
     }
 
     /// The specification at a revision, or none if the revision does not
     /// hold it.
-    pub fn load_at(&self, rev: &str) -> Result<Option<Loaded>, String> {
-        let files = self.repo()?.dir_at(rev, &self.spec_dir)?;
-        if !files.contains_key(format::PROJECT_FILE) {
-            return Ok(None);
-        }
-        State::load(&files).map(Some)
+    pub fn load_at(&self, rev: &str) -> Result<Option<Reading>, String> {
+        self.read_at(rev, false)?.transpose()
     }
 
-    /// The files of the governed system, in the working copy or at a
-    /// revision.
-    pub fn source_files(&self, rev: Option<&str>) -> Result<Vec<(String, Vec<u8>)>, String> {
-        match (&self.repo, rev) {
-            (Some(r), Some(rev)) => Ok(r.files_at(rev, "")?.into_iter().collect()),
-            (Some(r), None) => {
-                let mut out = Vec::new();
-                for f in r.working_files()? {
-                    if let Ok(bytes) = std::fs::read(r.root.join(&f)) {
-                        out.push((f, bytes));
-                    }
-                }
-                Ok(out)
+    /// The specification at a revision, or in the working copy, to compare it
+    /// with another that is read so: a new caption then alters no artifact that
+    /// refers to the figure.
+    pub fn compared(&self, rev: Option<&str>) -> Result<Reading, String> {
+        match rev {
+            Some(rev) => self.read_at(rev, true)?.transpose()?.ok_or_else(|| self.holds_none(rev)),
+            None => self.read(true),
+        }
+    }
+
+    fn holds_none(&self, rev: &str) -> String {
+        match &self.form {
+            Form::Latex(at) | Form::Markdown(at) if !at.is_empty() => format!("{rev} holds no specification at {at}"),
+            _ => format!("{rev} holds no specification"),
+        }
+    }
+
+    /// `keep_labels` is that of `reqman_import::Options`.
+    fn read(&self, keep_labels: bool) -> Result<Reading, String> {
+        match &self.form {
+            Form::Latex(main) => {
+                let listed = sources::list(self.repo.as_ref(), &self.root)?;
+                let config = Config::read(&self.root, main, &listed)?;
+                let read = |path: &str| sources::text_of(&self.root, path).map(unified);
+                Reading::of_latex(main, config, &listed, &read, keep_labels)
             }
-            (None, _) => {
-                let files = read_dir_files(&self.root, &self.root)?;
-                Ok(files.into_iter().map(|(p, t)| (p, t.into_bytes())).collect())
+            Form::Markdown(_) => {
+                let files = read_dir_files(&self.bounds(), &self.in_copy(""))?;
+                State::load(&files).map(Reading::from)
             }
         }
+    }
+
+    /// Reads the specification at a revision, if that holds it. The outer
+    /// error is Git's, and the inner one that of the files.
+    #[allow(clippy::type_complexity)]
+    fn read_at(&self, rev: &str, keep_labels: bool) -> Result<Option<Result<Reading, String>>, String> {
+        match &self.form {
+            Form::Latex(main) => {
+                let then = Revision::of(self.repo()?, rev)?;
+                if !then.holds(main) {
+                    return Ok(None);
+                }
+                // The sources and the records in one run of Git, as far as
+                // their names tell.
+                let near = directory(main);
+                then.ahead(|path| {
+                    path.ends_with(".tex") && path.starts_with(near)
+                        || path == format::PROJECT_FILE
+                        || path.ends_with(&format!("/{}", format::PROJECT_FILE))
+                        || path.contains("records/") && path.ends_with(".yaml")
+                });
+                let read = |path: &str| then.read(path).map(unified);
+                let reading = Config::at(&then, main)
+                    .and_then(|config| Reading::of_latex(main, config, then.paths(), &read, keep_labels));
+                then.lacking().map_or(Ok(Some(reading)), Err)
+            }
+            Form::Markdown(dir) => {
+                let files = self.repo()?.dir_at(rev, dir)?;
+                let holds = files.contains_key(format::PROJECT_FILE);
+                Ok(holds.then(|| State::load(&files).map(Reading::from)))
+            }
+        }
+    }
+
+    /// The files of the governed system that `wanted` names, in the working
+    /// copy or at a revision.
+    fn source_files(&self, rev: Option<&str>, wanted: &dyn Fn(&str) -> bool) -> Result<Vec<(String, Vec<u8>)>, String> {
+        if let (Some(repo), Some(rev)) = (&self.repo, rev) {
+            let (paths, ids): (Vec<String>, Vec<String>) = repo.tree(rev)?.into_iter().filter(|(p, _)| wanted(p)).unzip();
+            return Ok(paths.into_iter().zip(repo.contents(&ids)?).collect());
+        }
+        let files = sources::list(self.repo.as_ref(), &self.root)?.into_iter().filter(|f| wanted(f));
+        Ok(files.filter_map(|f| std::fs::read(self.root.join(&f)).ok().map(|bytes| (f, bytes))).collect())
     }
 
     /// The citation index of the governed system's code.
-    pub fn citations(&self, state: &State, rev: Option<&str>) -> Result<Vec<Citation>, String> {
-        let files = self.source_files(rev)?;
-        Ok(reqman_code::scan(
-            files.iter().map(|(p, b)| (p.as_str(), b.as_slice())),
-            &self.spec_dir,
-            state,
-        ))
+    pub fn citations(&self, read: &Reading, rev: Option<&str>) -> Result<Vec<Citation>, String> {
+        let copy = match (&read.sources, &self.form) {
+            (Some(sources), _) => sources.config.converted.as_str(),
+            (None, _) => self.report_dir(),
+        };
+        let wanted = |file: &str| !reqman_code::excluded(file, copy, &read.state) && !read.holds(file);
+        let files = self.source_files(rev, &wanted)?;
+        Ok(reqman_code::scan(files.iter().map(|(p, b)| (p.as_str(), b.as_slice())), copy, &read.state))
     }
 
     /// The branch of the main line: the origin's, else the local one, else
@@ -242,71 +352,89 @@ impl Workspace {
         remote.chain(branches.iter().cloned()).chain(["HEAD".to_string()]).find(|r| repo.exists(r))
     }
 
-    /// The change sets of the main line that touched the specification,
-    /// oldest first, each with its state.
-    fn walk_log(&self, state: &State) -> Result<Vec<(Commit, Option<State>)>, String> {
-        let Some(main) = self.main_ref(state) else {
-            return Ok(Vec::new());
+    /// Goes along the change sets of the main line that touched the
+    /// specification, the oldest first, each with the state that it left. There
+    /// is none where the specification was not yet there, or could not be read.
+    fn walk(
+        &self,
+        now: &Reading,
+        keep_labels: bool,
+        each: &mut dyn FnMut(Commit, Option<State>),
+    ) -> Result<(), String> {
+        let Some(main) = self.main_ref(&now.state) else {
+            return Ok(());
         };
-        let repo = self.repo()?;
-        let mut out = Vec::new();
-        for c in repo.first_parent_log(&main, &self.spec_dir)? {
-            let s = self.load_at(&c.id)?.map(|l| l.state);
-            out.push((c, s));
+        let paths = match &now.sources {
+            Some(sources) => sources.paths().into_iter().collect(),
+            None => vec![self.report_dir().to_string()],
+        };
+        let log = self.repo()?.first_parent_log(&main, &paths)?;
+        // A few at a time, so that neither the machine nor its memory holds
+        // the whole history at once.
+        let some = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+        for commits in log.chunks(some) {
+            let read = |commit: &Commit| -> Result<Option<State>, String> {
+                Ok(self.read_at(&commit.id, keep_labels)?.and_then(Result::ok).map(|r| r.state))
+            };
+            let states: Vec<_> = std::thread::scope(|threads| {
+                let readers: Vec<_> = commits.iter().map(|c| threads.spawn(move || read(c))).collect();
+                readers.into_iter().map(|t| t.join().unwrap_or_else(|why| std::panic::resume_unwind(why))).collect()
+            });
+            for (commit, state) in commits.iter().zip(states) {
+                each(commit.clone(), state?);
+            }
         }
-        Ok(out)
+        Ok(())
     }
 
     /// The open suspect marks, and the agents' reviews that wait for an
     /// approval, derived from the main line and the records of `now`.
-    pub fn marks(&self, now: &State) -> Result<(Vec<Mark>, Vec<Waiting>), String> {
+    pub fn marks(&self, now: &Reading) -> Result<(Vec<Mark>, Vec<Waiting>), String> {
         if self.repo().is_err() {
             return Ok((Vec::new(), Vec::new()));
         }
-        let log = self.walk_log(now)?;
         let mut all = Vec::new();
-        let mut before: Option<&State> = None;
-        for (pos, (c, after)) in log.iter().enumerate() {
-            if let (Some(b), Some(a)) = (before, after.as_ref()) {
-                let alts = marks::alterations(b, a);
-                let cs = ChangeSetRef {
-                    id: c.id.clone(),
-                    time: c.time.clone(),
-                    author: format!("{} <{}>", c.author, c.email),
-                };
-                all.extend(marks::marks_of_change(b, &alts, &cs, pos));
+        let mut before: Option<State> = None;
+        let mut pos = 0;
+        self.walk(now, true, &mut |c, after| {
+            if let (Some(b), Some(a)) = (&before, &after) {
+                let alterations = marks::alterations(b, a);
+                let by = ChangeSetRef { id: c.id, time: c.time, author: format!("{} <{}>", c.author, c.email) };
+                all.extend(marks::marks_of_change(b, &alterations, &by, pos));
             }
-            if after.is_some() {
-                before = after.as_ref();
-            }
+            before = after.or(before.take());
+            pos += 1;
+        })?;
+        let records = &now.state.records;
+        let reviews: Vec<Review> =
+            records.iter().filter(|r| r.kind == "review").filter_map(|r| Review::from_record(r).ok()).collect();
+        let approvals: Vec<Approval> =
+            records.iter().filter(|r| r.kind == "approval").filter_map(|r| Approval::from_record(r).ok()).collect();
+        Ok(marks::open_marks(all, &reviews, &approvals, &now.state))
+    }
+
+    /// The open suspect marks of a project that records reviews. Elsewhere
+    /// nobody clears one, so each would be there for good, and deriving them
+    /// reads the whole history: only `marks` does, for who asks for them.
+    pub fn reviewed(&self, now: &Reading) -> Result<Option<Vec<Mark>>, String> {
+        if !now.state.records.iter().any(|r| r.kind == "review") {
+            return Ok(None);
         }
-        let reviews: Vec<Review> = now
-            .records
-            .iter()
-            .filter(|r| r.kind == "review")
-            .filter_map(|r| Review::from_record(r).ok())
-            .collect();
-        let approvals: Vec<Approval> = now
-            .records
-            .iter()
-            .filter(|r| r.kind == "approval")
-            .filter_map(|r| Approval::from_record(r).ok())
-            .collect();
-        Ok(marks::open_marks(all, &reviews, &approvals, now))
+        self.marks(now).map(|(marks, _)| Some(marks))
     }
 
     /// The versions of an artifact on the main line, oldest first
     /// (HLR-MODEL.HISTORY-01), under its former keys too
     /// (FRE-MODEL.FORMERKEY-02).
-    pub fn history(&self, key: &Key, now: &State) -> Result<Vec<Version>, String> {
-        let keys: Vec<Key> = match now.holder(key) {
+    pub fn history(&self, key: &Key, now: &Reading) -> Result<Vec<Version>, String> {
+        let keys: Vec<Key> = match now.state.holder(key) {
             Some(a) => std::iter::once(a.key()).chain(a.formerly.iter().rev()).cloned().collect(),
             None => vec![key.clone()],
         };
         let mut out: Vec<Version> = Vec::new();
-        for (c, s) in self.walk_log(now)? {
-            let Some(a) = s.as_ref().and_then(|s| keys.iter().find_map(|k| s.get(k))) else {
-                continue;
+        self.walk(now, false, &mut |commit, state| {
+            let Some(a) = state.as_ref().and_then(|s| keys.iter().find_map(|k| s.get(k))) else {
+                return;
             };
             let changed = match out.last() {
                 Some(v) => v.id != a.id || v.title != a.title || v.body != a.body || v.status != a.status.name(),
@@ -318,59 +446,47 @@ impl Workspace {
                     title: a.title.clone(),
                     body: a.body.clone(),
                     status: a.status.name().to_string(),
-                    commit: c,
+                    commit,
                 });
             }
-        }
+        })?;
         Ok(out)
+    }
+
+    /// The report of the checks of a reading.
+    fn report(&self, read: &Reading, rev: Option<&str>) -> Result<Report, String> {
+        let citations = self.citations(read, rev)?;
+        let marks = self.reviewed(read)?;
+        let mut report = check::check(&Input {
+            state: &read.state,
+            label: rev.map_or_else(|| "the working copy".to_string(), |rev| format!("revision {rev}")),
+            format: &read.problems,
+            citations: &citations,
+            marks: marks.as_deref(),
+        });
+        read.settle(&mut report.diagnostics);
+        Ok(report)
     }
 
     /// The checks of the working copy, or of a revision.
     pub fn check(&self, rev: Option<&str>) -> Result<Report, String> {
-        let (loaded, label) = match rev {
-            Some(r) => (
-                self.load_at(r)?.ok_or_else(|| format!("{r} holds no specification at {}", self.spec_dir))?,
-                format!("revision {r}"),
-            ),
-            None => (self.load()?, "the working copy".to_string()),
-        };
-        let cites = self.citations(&loaded.state, rev)?;
-        let (marks, _) = self.marks(&loaded.state)?;
-        Ok(check::check(&Input {
-            state: &loaded.state,
-            label,
-            format: &loaded.diagnostics,
-            citations: &cites,
-            marks: &marks,
-        }))
+        self.report(&self.compared(rev)?, rev)
     }
 
     /// The check of a change from `base` to `head`, or to the working copy
     /// (ADR-CHECK.CI-02, FDS-CHECK.CICHECK-02).
     pub fn check_change(&self, base: &str, head: Option<&str>, any_release: bool) -> Result<ChangeCheck, String> {
-        let repo = self.repo()?;
-        let head_loaded = match head {
-            Some(h) => self.load_at(h)?.ok_or_else(|| format!("{h} holds no specification"))?,
-            None => self.load()?,
-        };
-        let pinned = &head_loaded.state.project.project.reqman;
-        if !any_release && pinned != reqman_core::RELEASE {
+        let after = self.compared(head)?;
+        // A project file may leave it out, and then any release does.
+        let pinned = &after.state.project.project.reqman;
+        if !any_release && !pinned.is_empty() && pinned != reqman_core::RELEASE {
             return Err(format!(
                 "the project pins reqman {pinned}, and this is reqman {}: run the pinned release",
                 reqman_core::RELEASE
             ));
         }
-        let head_label = head.map(|h| format!("revision {h}")).unwrap_or_else(|| "the working copy".to_string());
-        let head_cites = self.citations(&head_loaded.state, head)?;
-        let (head_marks, _) = self.marks(&head_loaded.state)?;
-        let head_report = check::check(&Input {
-            state: &head_loaded.state,
-            label: head_label,
-            format: &head_loaded.diagnostics,
-            citations: &head_cites,
-            marks: &head_marks,
-        });
-        let Some(base_loaded) = self.load_at(base)? else {
+        let head_report = self.report(&after, head)?;
+        let Some(before) = self.read_at(base, true)?.transpose()? else {
             // A change that adds the specification brings in all it holds.
             return Ok(ChangeCheck {
                 base: None,
@@ -379,88 +495,133 @@ impl Workspace {
                 compared: Vec::new(),
             });
         };
-        let base_cites = self.citations(&base_loaded.state, Some(base))?;
-        let (base_marks, _) = self.marks(&base_loaded.state)?;
-        let base_report = check::check(&Input {
-            state: &base_loaded.state,
-            label: format!("revision {base}"),
-            format: &base_loaded.diagnostics,
-            citations: &base_cites,
-            marks: &base_marks,
-        });
-        let mut facts = ChangeFacts::default();
-        let prefix = if self.spec_dir.is_empty() { String::new() } else { format!("{}/", self.spec_dir) };
-        for ch in repo.changes(base, head, &self.spec_dir)? {
-            let inner = |p: &str| p.strip_prefix(&prefix).unwrap_or(p).to_string();
-            let path = inner(&ch.path);
-            match (ch.status, format::classify(&path)) {
-                ('R', _) => {
-                    let old = inner(ch.old_path.as_deref().unwrap_or(""));
-                    if matches!(format::classify(&old), FileKind::Record { .. }) {
-                        facts.altered_records.push(old.clone());
-                    }
-                    facts.renamed.push((old, path));
-                }
-                ('A', FileKind::Record { kind, .. }) => facts.added_records.push((kind, path)),
-                ('M' | 'D', FileKind::Record { .. }) => facts.altered_records.push(path),
-                _ => {}
-            }
-        }
-        let range = match head {
-            Some(h) => format!("{base}..{h}"),
-            None => format!("{base}..HEAD"),
-        };
-        for c in repo.commits(&range).unwrap_or_default() {
-            if let Some((name, _)) = c
-                .coauthors()
-                .into_iter()
-                .find(|(_, email)| head_loaded.state.project.is_agent_address(email))
-            {
-                facts.agent = Some(name);
-                break;
-            }
-            if head_loaded.state.project.is_agent_address(&c.email) {
-                facts.agent = Some(c.author.clone());
-                break;
-            }
-        }
-        let compared = check::compare(&base_loaded.state, &head_loaded.state, &facts);
+        let base_report = self.report(&before, Some(base))?;
+        let facts = self.facts(base, head, &after)?;
+        let mut compared = check::compare(&before.state, &after.state, &facts);
+        after.settle(&mut compared);
         let mut brought_in = check::brought_in(&base_report.diagnostics, &head_report.diagnostics);
         brought_in.extend(compared.iter().cloned());
-        Ok(ChangeCheck {
-            base: Some(base_report),
-            head: head_report,
-            compared,
-            brought_in,
-        })
+        Ok(ChangeCheck { base: Some(base_report), head: head_report, compared, brought_in })
     }
 
-    /// Writes the files of a state whose content differs from the working
-    /// copy's, leaving every other file as it is (FRE-INTEROP.STABLE-01).
-    pub fn write_changed(&self, before: &State, after: &State) -> Result<Vec<String>, String> {
-        let mut texts = Vec::new();
-        for (key, a) in &after.artifacts {
-            if before.get(key) != Some(a) {
-                texts.push((format::artifact_path(key), format::write_artifact(a)));
+    /// What the repository says of a change from `base` to `head`, besides the
+    /// two states: `after` is the second.
+    fn facts(&self, base: &str, head: Option<&str>, after: &Reading) -> Result<ChangeFacts, String> {
+        let repo = self.repo()?;
+        let mut facts = ChangeFacts::default();
+        let mut record = |status: char, kind: &str, path: String| match status {
+            'A' => facts.added_records.push((kind.to_string(), path)),
+            'M' | 'D' => facts.altered_records.push(path),
+            _ => {}
+        };
+        match &after.sources {
+            Some(sources) => {
+                for dir in sources.records() {
+                    for change in repo.changes(base, head, &dir)? {
+                        // One that takes another name is gone, and is new.
+                        let status = if change.old_path.is_some() { 'A' } else { change.status };
+                        let gone = change.old_path.map(|old| ('D', old));
+                        for (status, path) in gone.into_iter().chain([(status, change.path)]) {
+                            if let Some(kind) = sources.kind_of_record(&path) {
+                                record(status, &kind, path);
+                            }
+                        }
+                    }
+                }
+            }
+            None => {
+                let dir = self.report_dir();
+                let prefix = if dir.is_empty() { String::new() } else { format!("{dir}/") };
+                for ch in repo.changes(base, head, dir)? {
+                    let inner = |p: &str| p.strip_prefix(&prefix).unwrap_or(p).to_string();
+                    let path = inner(&ch.path);
+                    match (ch.status, format::classify(&path)) {
+                        ('R', _) => {
+                            let old = inner(ch.old_path.as_deref().unwrap_or(""));
+                            if let FileKind::Record { kind, .. } = format::classify(&old) {
+                                record('D', &kind, old.clone());
+                            }
+                            facts.renamed.push((old, path));
+                        }
+                        (status, FileKind::Record { kind, .. }) => record(status, &kind, path),
+                        _ => {}
+                    }
+                }
             }
         }
-        for (name, s) in &after.sections {
-            if before.sections.get(name) != Some(s) {
-                texts.push((format::section_path(name), format::write_section(s)));
-            }
-        }
-        // Every place, before anything is written.
-        let places = texts.iter().map(|(path, _)| self.place(path)).collect::<Result<Vec<_>, _>>()?;
-        for (place, (_, text)) in places.iter().zip(&texts) {
-            write_file(place, text)?;
-        }
-        Ok(texts.into_iter().map(|(path, _)| path).collect())
+        let range = format!("{base}..{}", head.unwrap_or("HEAD"));
+        let project = &after.state.project;
+        facts.agent = repo.commits(&range).unwrap_or_default().iter().find_map(|c| {
+            let named = c.coauthors().into_iter().find(|(_, email)| project.is_agent_address(email));
+            let agent = named.map(|(name, _)| name);
+            agent.or_else(|| project.is_agent_address(&c.email).then(|| c.author.clone()))
+        });
+        Ok(facts)
     }
 
-    /// Writes a new file of the specification.
-    pub fn write_spec_file(&self, path: &str, text: &str) -> Result<(), String> {
-        write_file(&self.place(path)?, text)
+    /// Where the change in the working copy left the main line.
+    pub fn start_of_change(&self, state: &State) -> Option<String> {
+        self.main_ref(state).and_then(|main| self.repo().ok()?.merge_base("HEAD", &main).ok())
     }
+
+    /// Gives each artifact that the change since `base` alters its next
+    /// version, and each reference its successor. The change starts where it
+    /// left the main line when nobody names a base. A dry run writes nothing.
+    pub fn fix(&self, base: Option<&str>, dry_run: bool) -> Result<Fix, String> {
+        let now = self.read(true)?;
+        let base = base.map(String::from).or_else(|| self.start_of_change(&now.state));
+        let before = match &base {
+            Some(rev) => self.read_at(rev, true)?.transpose()?.map(|r| r.state),
+            None => None,
+        };
+        let (before, after) = (before.as_ref(), &now.state);
+        let Some(sources) = &now.sources else {
+            let (fixed, edits) = edits::generate(before, after);
+            let texts = changed(after, &fixed);
+            // Every place, before anything is written.
+            let places = texts.iter().map(|(path, _)| self.place(path)).collect::<Result<Vec<_>, _>>()?;
+            if !dry_run {
+                for (place, (_, text)) in places.iter().zip(&texts) {
+                    write_file(place, text)?;
+                }
+            }
+            return Ok(Fix { edits, files: places.iter().map(|at| rel(&self.root, at)).collect() });
+        };
+        let (texts, edits) = sources.fixed(&Successors::between(before, after));
+        // Read again before anything is written: every other word stays.
+        let again = sources.with(&texts, true)?;
+        let left = Successors::between(before, &again.state);
+        let kept = |state: &State| -> Vec<Key> { state.artifacts.keys().cloned().collect() };
+        if !left.versions().is_empty() || kept(&again.state) != kept(after) {
+            return Err("the edits would not leave the sources as they are to be, so nothing is written".to_string());
+        }
+        if !dry_run {
+            let from: Files = texts.keys().map(|path| (path.clone(), sources.files[path].clone())).collect();
+            sources::put(&self.root, &from, &texts)?;
+        }
+        Ok(Fix { edits, files: texts.into_keys().collect() })
+    }
+
+    /// Writes a record, and says where it lies from the root. Its identifier is
+    /// a new one of `new_record_id`.
+    pub fn record(&self, now: &Reading, kind: &str, id: &str, fields: &[(&str, String)]) -> Result<String, String> {
+        let path = match &now.sources {
+            Some(sources) => sources.record(kind, id),
+            None => format::record_path(kind, id),
+        };
+        let place = self.place(&path)?;
+        write_file(&place, &write_record(fields))?;
+        Ok(rel(&self.root, &place))
+    }
+}
+
+/// The files of a copy in Markdown that differ between two of its states, so
+/// that every other one stays as it is (FRE-INTEROP.STABLE-01).
+fn changed(before: &State, after: &State) -> Vec<(String, String)> {
+    let artifacts = after.artifacts.iter().filter(|(key, a)| before.get(key) != Some(a));
+    let sections = after.sections.iter().filter(|(name, s)| before.sections.get(*name) != Some(s));
+    let artifacts = artifacts.map(|(key, a)| (format::artifact_path(key), format::write_artifact(a)));
+    artifacts.chain(sections.map(|(name, s)| (format::section_path(name), format::write_section(s)))).collect()
 }
 
 pub fn write_file(path: &Path, text: &str) -> Result<(), String> {

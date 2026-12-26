@@ -9,7 +9,7 @@
 
 // IMP-IMPORT.SOURCE-01: satisfy FDS-EDIT.INPLACE-04 partial: steps 1 to 5 and the refusals: the passages of an artifact, the texts that replace them, and what would break the document; and the ends of the lines, of step 8
 // IMP-IMPORT.ADVICE-01: satisfy FDS-VIEW.FORMULA-01 partial: the advice, in what would break the document or may
-// IMP-IMPORT.RECORD-01: satisfy FDS-EDIT.RENAME-01 partial: steps 1 and 3, the record of former keys read and written in the LaTeX sources
+// IMP-IMPORT.RECORD-01: satisfy FDS-EDIT.RENAME-02 partial: steps 1 and 3, the record of former keys read and written in the LaTeX sources
 
 use crate::convert::LOSS_ENVS;
 use crate::latex;
@@ -159,7 +159,7 @@ pub struct Parts {
     pub statements: Vec<Statement>,
     /// The keys that the artifact had before it was renamed, the earliest
     /// first, from the line of comment right under its header
-    /// (FDS-EDIT.RENAME-01).
+    /// (FDS-EDIT.RENAME-02).
     pub formerly: Vec<String>,
 }
 
@@ -286,6 +286,40 @@ pub struct Found {
     lead: String,
     /// Statements written before the end of the body, which stay in it.
     pub scattered: bool,
+}
+
+/// A passage of a source at which LaTeX stops, as far as `lint_in` knows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stop {
+    /// Its line in the file.
+    pub line: u32,
+    pub words: String,
+    pub message: String,
+}
+
+/// What LaTeX stops at in a range of a file.
+pub(crate) fn stops(text: &str, at: Range<usize>, within: Within) -> Vec<Stop> {
+    let found = lint_in(&text[at.clone()], within).into_iter().filter(|l| l.breaks);
+    let stop = |l: Lint| {
+        let span = at.start + l.span.start..at.start + l.span.end;
+        Stop { line: latex::line_at(text, span.start, 1), words: text[span].to_string(), message: l.message }
+    };
+    found.map(stop).collect()
+}
+
+impl Found {
+    /// Where its identifier stands in the file.
+    pub fn id(&self) -> Range<usize> {
+        self.id.clone()
+    }
+
+    /// What LaTeX stops at in its title and its body. A note or a reason is set
+    /// by the post-processor of the toolchain, which writes a sign such as `_`
+    /// as LaTeX takes it.
+    pub fn stops(&self, text: &str) -> Vec<Stop> {
+        let texts = [self.title.clone(), self.body.clone()];
+        texts.into_iter().flat_map(|at| stops(text, at, Within::Requirement)).collect()
+    }
 }
 
 /// The place of an argument's content, from the position after the argument.
@@ -677,6 +711,43 @@ pub(crate) fn fold(new: &str, old: &str, lead: &str) -> String {
         out
     });
     lines.collect::<Vec<_>>().join("\n")
+}
+
+/// Macros that name artifacts, besides the relationships, and how many
+/// arguments come before the one that does.
+const REFERRING: [(&str, usize); 4] =
+    [("reqref", 0), ("reqexpect", 1), ("localreqdiagram", 1), ("localreqdiagrams", 1)];
+
+/// The identifiers by which a text refers to artifacts, each with its place:
+/// in its relationships and obligations, in `\reqref`, and in the diagrams of
+/// artifacts. Any other, such as one that a sentence or a comment only
+/// mentions, is none.
+pub fn references(text: &str) -> Vec<(Range<usize>, Ident)> {
+    let masked = mask_comments(text);
+    let mut out = Vec::new();
+    let mut at = 0;
+    while let Some(p) = masked[at..].find('\\') {
+        let start = at + p;
+        let Some((name, after)) = latex::macro_at(&masked, start) else {
+            at = start + 1;
+            continue;
+        };
+        at = after.max(start + 1);
+        let before = match REFERRING.iter().find(|(m, _)| *m == name) {
+            Some((_, n)) => *n,
+            None if RELATIONSHIPS.contains(&name) => 0,
+            None => continue,
+        };
+        let mut next = after + usize::from(masked[after..].starts_with('*'));
+        while let Some((_, end)) = latex::opt_arg(&masked, next) {
+            next = end;
+        }
+        let skipped = (0..before).try_fold(next, |i, _| latex::arg(&masked, i).map(|(_, end)| end));
+        let Some((names, end)) = skipped.and_then(|i| latex::arg(&masked, i)) else { continue };
+        let from = content(&masked, names, end).start;
+        out.extend(find_idents(names).into_iter().map(|f| (from + f.start..from + f.end, f.ident)));
+    }
+    out
 }
 
 /// The text with each identifier that `successor` knows replaced by the one
@@ -1110,7 +1181,7 @@ mod tests {
     use super::*;
 
     // IMP-TEST.ADVICE-01: satisfy TC-VIEW.FORMULA-01 partial: the note of step 1, and step 6, on texts alone
-    // IMP-TEST.RECORDLINES-01: satisfy TC-EDIT.RENAMES-01 partial: the record of step 1, written, read back, changed and taken away, on texts alone
+    // IMP-TEST.RECORDLINES-01: satisfy TC-EDIT.RENAMES-02 partial: the record of step 1, written, read back, changed and taken away, on texts alone
 
     const FILE: &str = "% A file \\begin{requirement}{ABC-NO-01}\n\
 \\section{Things}\n\
@@ -1136,6 +1207,29 @@ Text.\n\
         let mut parts = found[0].parts.clone();
         f(&mut parts);
         rewrite(FILE, &found[0], &parts, &Layout::default())
+    }
+
+    #[test]
+    fn what_latex_stops_at_has_its_line() {
+        let text = "Words.\n\\begin{requirement}{ABC-X-01}[draft][t]{A title & more}\n  The file a\\_b, and\n  \\emph{the} \
+                    file c_d.\n\n  \\reqexpect{verify}{DES-Y-01}{of e_f}\n  \\reqcover{refine}{USE}\n\\end{requirement}\n";
+        let found = find(text).unwrap();
+        let stops: Vec<(u32, String)> = found[0].stops(text).into_iter().map(|s| (s.line, s.words)).collect();
+        assert_eq!(stops, [(2, "&".to_string()), (4, "_".to_string())], "and none in the note");
+        assert_eq!(&text[found[0].id()], "ABC-X-01");
+    }
+
+    #[test]
+    fn a_text_refers_to_the_artifacts_that_its_macros_name() {
+        let text = "ABC-A-01 and \\texttt{ABC-B-01} are words, \\reqref{ABC-C-01} is not, nor\\\\\\reqref [the fourth]{ ABC-D-01 }.\n\
+% \\reqref{ABC-E-01}\n\
+\\localreqdiagram*[8cm]{fig:x-01}{ABC-F-01, ABC-G-02}{Of ABC-H-01.}\n\
+\\deriveReqt{ABC-I-01} \\reqexpect{refine}{ABC-J-01}{As ABC-K-01.}\n\
+\\reqcover{verify}{TC} \\reqref{ABC-L} \\reqref \\satisfy";
+        let found = references(text);
+        let named: Vec<&str> = found.iter().map(|(at, _)| &text[at.clone()]).collect();
+        assert_eq!(named, ["ABC-C-01", "ABC-D-01", "ABC-F-01", "ABC-G-02", "ABC-I-01", "ABC-J-01"]);
+        assert!(found.iter().all(|(at, id)| text[at.clone()] == id.to_string()));
     }
 
     #[test]

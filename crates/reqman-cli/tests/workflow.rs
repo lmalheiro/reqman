@@ -1,8 +1,9 @@
 //! The bootstrap release's workflow, end to end: a specification in a git
 //! repository, changed on branches and merged to the main line, checked as
-//! continuous integration checks it. The fixture's types use prefixes that
-//! reqman's own specification does not declare, so that its citation scan
-//! finds nothing here.
+//! continuous integration checks it. Here it is the copy in Markdown that
+//! `reqman import` writes, and `latex.rs` has the same of one in LaTeX. The
+//! fixture's types use prefixes that reqman's own specification does not
+//! declare, so that its citation scan finds nothing here.
 
 // IMP-TEST.CICHECK-01: satisfy TC-CHECK.CICHECK-02 partial: steps 2, 3 and 7 on fixture repositories; the cache, SARIF validation and the workstation comparison are left for later
 // IMP-TEST.OUTSIDE-01: satisfy TC-INTEROP.OUTSIDE-02 the four changes of step 1, and `reqman fix` of step 2
@@ -10,7 +11,7 @@
 // IMP-TEST.RELATIONS-01: satisfy TC-MODEL.RELATIONS-02 partial: steps 1 and 2 on a removed artifact, through the check of a change
 // IMP-TEST.TRAVERSE-01: satisfy TC-IMPACT.TRAVERSE-02 partial: depths, chains and citations of the dependents reached
 // IMP-TEST.LATEX-01: satisfy TC-INTEROP.LATEX-03 partial: step 1 on this specification, through the copy in Markdown that the command writes; step 3 is a run of `reqman import --compare` after a build
-// IMP-TEST.RENAMECLI-01: satisfy TC-EDIT.RENAMES-01 partial: step 5, the stale reference of step 7, and the history, the context and the impact of step 8, through the commands
+// IMP-TEST.RENAMECLI-01: satisfy TC-EDIT.RENAMES-02 partial: step 5, the stale reference of step 7, and the history, the context and the impact of step 8, through the commands
 // IMP-TEST.GITREADCLI-01: satisfy TC-INTEROP.GITREAD-02 partial: step 1, through the commands
 // IMP-TEST.EXTERNALSCLI-01: satisfy TC-INTEROP.EXTERNALS-01 partial: step 5, the rows in the copy that `reqman import` writes; the core's tests count them from that copy
 // IMP-TEST.ELSEWHERE-07: satisfy TC-INTEROP.ELSEWHERE-01 partial: steps 1 to 3 through the commands
@@ -20,24 +21,17 @@ use reqman_ops::reqman_git::programs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod fixture;
 #[path = "../../reqman-git/tests/prepared/mod.rs"]
 mod prepared;
 
-struct Fixture {
-    dir: tempfile::TempDir,
-}
-
-struct Out {
-    code: i32,
-    stdout: String,
-    stderr: String,
-}
+use fixture::{assert_has, Fixture};
 
 const PROJECT: &str = r#"[project]
 id = "01JFIXTURE0000000000000000"
 name = "Fixture"
 format = 1
-reqman = "0.3.2"
+reqman = "0.4.0"
 main-branch = "main"
 
 [[type]]
@@ -104,14 +98,14 @@ fn artifact(version: u32, status: &str, title: &str, rels: &str, coverage: &str,
 }
 
 impl Fixture {
+    /// A small specification, as `reqman import` would write it, and the code
+    /// that implements it, in a repository.
     fn new() -> Fixture {
         Fixture::new_in(&std::env::temp_dir())
     }
 
     fn new_in(above: &Path) -> Fixture {
-        let f = Fixture {
-            dir: tempfile::tempdir_in(above).expect("a temporary directory"),
-        };
+        let f = Fixture::empty_in(above);
         f.git(&["init", "-q", "-b", "main"]);
         f.write("spec/reqman.toml", PROJECT);
         f.write(
@@ -149,85 +143,6 @@ impl Fixture {
         f.commit_all("Add the fixture's specification", None);
         f
     }
-
-    fn path(&self, rel: &str) -> PathBuf {
-        self.dir.path().join(rel)
-    }
-
-    fn write(&self, rel: &str, text: &str) {
-        let p = self.path(rel);
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, text).unwrap();
-    }
-
-    fn read(&self, rel: &str) -> String {
-        std::fs::read_to_string(self.path(rel)).unwrap()
-    }
-
-    fn git(&self, args: &[&str]) -> String {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(self.dir.path())
-            .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
-            .args(args)
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_AUTHOR_NAME", "Ann Author")
-            .env("GIT_AUTHOR_EMAIL", "ann@example.org")
-            .env("GIT_COMMITTER_NAME", "Ann Author")
-            .env("GIT_COMMITTER_EMAIL", "ann@example.org")
-            .output()
-            .expect("git runs");
-        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-        String::from_utf8_lossy(&out.stdout).into_owned()
-    }
-
-    fn commit_all(&self, message: &str, coauthor: Option<&str>) {
-        self.git(&["add", "-A"]);
-        let message = match coauthor {
-            Some(c) => format!("{message}\n\nCo-Authored-By: {c}"),
-            None => message.to_string(),
-        };
-        self.git(&["commit", "-q", "-m", &message]);
-    }
-
-    fn reqman(&self, args: &[&str]) -> Out {
-        self.reqman_from(self.dir.path(), args)
-    }
-
-    /// Runs reqman in a directory, for which a file that it writes is named.
-    fn reqman_from(&self, dir: &Path, args: &[&str]) -> Out {
-        let out = Command::new(env!("CARGO_BIN_EXE_reqman"))
-            .current_dir(dir)
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .output()
-            .expect("reqman runs");
-        Out {
-            code: out.status.code().unwrap_or(-1),
-            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
-        }
-    }
-
-    /// Replaces `from` by `to` in a file of the fixture.
-    fn edit(&self, rel: &str, from: &str, to: &str) {
-        let text = self.read(rel);
-        assert!(text.contains(from), "{rel} holds no `{from}`");
-        self.write(rel, &text.replacen(from, to, 1));
-    }
-}
-
-fn assert_has(out: &Out, needle: &str) {
-    assert!(
-        out.stdout.contains(needle),
-        "expected `{needle}` in:\n{}\n{}",
-        out.stdout,
-        out.stderr
-    );
 }
 
 #[test]
@@ -581,7 +496,7 @@ The store is a file.
 
 #[test]
 fn an_import_into_an_earlier_copy_takes_away_what_the_sources_no_longer_hold() {
-    let f = Fixture { dir: tempfile::tempdir().unwrap() };
+    let f = Fixture::empty();
     f.write("tex/main.tex", LATEX_MAIN);
     f.write("tex/needs.tex", LATEX_NEEDS);
     f.write("tex/search.tex", "\\section{Words}\nNothing yet.\n");
@@ -630,7 +545,7 @@ fn an_import_into_an_earlier_copy_takes_away_what_the_sources_no_longer_hold() {
 
 #[test]
 fn an_import_reads_no_input_outside_of_the_project() {
-    let f = Fixture { dir: tempfile::tempdir().unwrap() };
+    let f = Fixture::empty();
     f.write("project/tex/needs.tex", LATEX_NEEDS);
     f.write("outside.tex", "\\section{Outside}\nOf the user.\n");
     let import = |input: &str| {
@@ -747,7 +662,7 @@ fn a_repository_that_is_not_read_says_not_who_reviews() {
 
 #[test]
 fn an_import_writes_and_removes_nothing_behind_a_link() {
-    let f = Fixture { dir: tempfile::tempdir().unwrap() };
+    let f = Fixture::empty();
     f.write("tex/main.tex", LATEX_MAIN);
     f.write("tex/needs.tex", LATEX_NEEDS);
     f.write("tex/search.tex", "\\section{Words}\nNothing yet.\n");

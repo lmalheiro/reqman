@@ -43,7 +43,7 @@ fn breaches(rule: &str, settings: &str, artifacts: &[(&str, &str, &str)]) -> Vec
     let loaded = State::load(&files).unwrap();
     assert!(loaded.diagnostics.is_empty(), "{:?}", loaded.diagnostics);
     let input =
-        Input { state: &loaded.state, label: "the test".to_string(), format: &[], citations: &[], marks: &[] };
+        Input { state: &loaded.state, label: "the test".to_string(), format: &[], citations: &[], marks: None };
     check(&input).diagnostics.into_iter().filter(|d| d.rule == rule).collect()
 }
 

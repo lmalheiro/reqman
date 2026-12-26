@@ -1,7 +1,7 @@
 //! The index of the specification, as the front end looks things up in it.
 
 // IMP-UI.INDEX-01: satisfy SDS-EDIT.CLIENTINDEX-03 partial: the project index, the attribute form, the link editor and the body editor; the index also holds the texts, to search them, and the checker runs in the editor's local server, not in a worker
-// IMP-UI.FORMER-01: satisfy FDS-EDIT.RENAME-01 partial: step 7, an artifact found by a former key; page/store.rs writes the current key into addresses and pins
+// IMP-UI.FORMER-01: satisfy FDS-EDIT.RENAME-02 partial: step 7, an artifact found by a former key; page/store.rs writes the current key into addresses and pins
 
 use crate::marks::Mark;
 use reqman_api::{Artifact, Change, Field, Link, Problem, SectionInfo, Severity, Spec, TypeInfo};

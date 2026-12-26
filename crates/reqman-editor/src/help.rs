@@ -326,7 +326,7 @@ mod tests {
         assert!(i.unknown.is_empty(), "{:?}", i.unknown);
         assert!(i.missing.is_empty(), "{:?}", i.missing);
         assert!(i.warnings.is_empty(), "{:?}", i.warnings);
-        let read = check::Input { state: &i.state, label: String::new(), format: &[], citations: &[], marks: &[] };
+        let read = check::Input { state: &i.state, label: String::new(), format: &[], citations: &[], marks: None };
         let breaches: Vec<_> =
             check::check(&read).diagnostics.into_iter().filter(|d| d.rule != "coverage.unmet").collect();
         assert!(breaches.is_empty(), "{breaches:#?}");

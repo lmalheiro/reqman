@@ -5,7 +5,8 @@
 // IMP-IMPORT.NARRATIVE-01: satisfy FDS-EDIT.NARRATIVE-01 partial: steps 1, 5 and 6 on the texts of the files, with the invariants; arrange.rs reads the frame, and the session of reqman-editor checks and writes the edit
 
 use crate::latex;
-use crate::source::{content, cut, fold, line_start, mask_comments, put};
+use crate::source::{Stop, Within, content, cut, fold, line_start, mask_comments, put, stops};
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 /// What a section has of its own in the files.
@@ -20,6 +21,18 @@ pub struct Own {
     pub passages: Vec<Passage>,
     /// Where the first words go of a section that has no passage.
     pub start: (String, usize),
+}
+
+impl Own {
+    /// What LaTeX stops at in the title and in the passages of a section whose
+    /// heading stands in the file `home`, each with its file. A passage that
+    /// is no text of its own is left out: what opens in it closes elsewhere.
+    pub fn stops(&self, home: &str, files: &BTreeMap<String, String>) -> Vec<(String, Stop)> {
+        let passages = self.passages.iter().filter(|p| p.whole).map(|p| (p.file.as_str(), p.span.clone()));
+        let texts = std::iter::once((home, self.title.clone())).chain(passages);
+        let found = texts.filter_map(|(file, at)| Some((file, stops(files.get(file)?, at, Within::Section))));
+        found.flat_map(|(file, all)| all.into_iter().map(|s| (file.to_string(), s))).collect()
+    }
 }
 
 /// A run of lines between two of those that frame a section: its heading, its

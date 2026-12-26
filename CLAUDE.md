@@ -39,13 +39,17 @@ only master: reqman reads them as data, without running TeX, and edits them in p
   they hold (see "The packages" below).
 - `docs/template/` and `docs/help/`: the specification that reqman starts in an empty directory,
   with its sample, and the pages of the help that the editor shows. `reqman-editor` takes both in
-  when it is built.
-- `spec/`: this specification converted to Markdown by `reqman import`, for the `reqman` commands and
-  the MCP server, which do not read the LaTeX sources yet. Regenerate it after a change to them
-  (command below), and never edit it. With `--force` the import also takes away the files of
-  artifacts and sections that the sources no longer hold, such as a renamed artifact's old file.
-- `skills/`: three Claude skills (`req-writing`, `req-checking`, `reqman-context`). They are meant to
-  be installed into a consuming project's `.claude/skills/`. Their text therefore uses paths like
+  when it is built. `docs/skills/`: the skills for coding agents that `reqman skills` installs in a
+  project, by the release that brought them, which `reqman-ops` takes in.
+- `spec/`: a copy of this specification in Markdown, which `reqman import` writes, and the project
+  file, `reqman.toml`, which holds for the LaTeX sources too. The commands and the MCP server read the
+  sources themselves, and the copy only where `--spec spec` names it, or where they start in it.
+  Regenerate it after a change to the sources (command below), and never edit it. With `--force` the
+  import also takes away the files of artifacts and sections that the sources no longer hold, such as a
+  renamed artifact's old file.
+- `skills/`: three Claude skills (`req-writing`, `req-checking`, `reqman-context`) for the toolchain
+  alone, which read its JSON export. They are meant to be copied into a consuming project's
+  `.claude/skills/`. Their text therefore uses paths like
   `./.claude/skills/reqman-context/...`, and its examples come from `durable-cache`. In this repository
   the scripts are under `skills/`.
 
@@ -101,11 +105,16 @@ python3 packaging/licenses.py target/licences    # what every package says of th
   --agent noreply@anthropic.com --link 'https://github.com/lmalheiro/reqman/blob/{revision}/{path}#L{line}' \
   --compare docs/requirements-manager-tool-requirements.json
 
-# reqman's own commands, on spec/ (found from the current directory).
+# reqman's own commands, on the LaTeX sources (found from the current directory, or --spec PATH).
 ./target/release/reqman check                    # or --base origin/main, as CI does
+./target/release/reqman fix --dry-run            # the versions and references that an edit by hand lacks
 ./target/release/reqman show FRE-MODEL.GRAMMAR-02 --depth 1
 ./target/release/reqman impact HLR-MODEL.IDENTIFIER-01 --depth 2
 ./target/release/reqman publish --out target/specification.html
+./target/release/reqman skills                   # install, update: try them in another repository than this one
+
+# The default rules in the skills, written anew after a change to a rule. The second run compares.
+REQMAN_WRITE_RULES=1 cargo test -p reqman-cli --test skills rules && cargo test -p reqman-cli --test skills
 
 # The editor, in the browser. It writes docs/*.tex: try a change to it on a copy of the repository.
 cargo run --release -p reqman-editor               # or [PATH] [--port N] [--no-browser]
@@ -137,7 +146,8 @@ rule, and reads no files, opens no connections and reads no clock: callers pass 
 times and record identifiers in. It must keep building for `wasm32-unknown-unknown`. The other
 crates are `reqman-import` (LaTeX to Markdown), `reqman-git` (runs the `git` program),
 `reqman-code` (the citation scan), `reqman-publish` (HTML, and PDF through a Chromium if one is
-installed), `reqman-ops` (the operations that both the commands and the MCP server call),
+installed), `reqman-ops` (the operations that both the commands and the MCP server call, and
+`sources.rs`, through which the editor too finds, reads and writes a specification in LaTeX),
 `reqman-mcp` and `reqman-cli` (the `reqman` binary). There is no service or store yet, and the editor
 is the first client. `reqman-desktop` (FDS-ARCH.WINDOW-02) runs the editor's `Server` in its own
 process and shows the page in a wry web view in a tao window: Tauri's crates, without the rest of
@@ -198,7 +208,7 @@ These rules are easy to break:
   path that it asks for: the name of another machine shows in none that goes there through a link. When
   the packages get a new version of Git, look for a new way to name a file (a word before a path, a
   file like `commondir`). And write no new file under a name that can be foreseen, where a project may
-  hold a link: `replace` in `session.rs` draws one at random.
+  hold a link: `replace` in `reqman-ops/src/sources.rs` draws one at random.
 - Canonicalize a path with `dunce::canonicalize`, never with std's, which `clippy.toml` forbids. On
   Windows, std's puts `\\?\` before the path: the user then reads it so, `starts_with` never finds
   in it the root that Git gives (`D:/...`), and a program that finds its files from its own path, as
@@ -209,8 +219,28 @@ These rules are easy to break:
   others in `reqman.toml`, under `[rules.roles.KIND]`. Ask `RulesConfig::allows`, which knows both.
   README.md and the two requirement skills repeat the default table.
 - In `reqman.toml` every key is optional, and a `[[type]]` may hold a prefix and a role alone. The
-  commands and the editor read it with the same `format::parse_project`. `reqman import --force`
-  writes `spec/reqman.toml` again, so it keeps no rule set there by hand.
+  commands and the editor read it with the same `Config` (`reqman-ops/src/sources.rs`), which takes
+  the nearest one above the main file, or else the shallowest of the repository. `reqman import
+  --force` writes `spec/reqman.toml` again, so it keeps no rule set there by hand.
+- A new rule goes into `RULES` (`reqman-core/src/rules.rs`) through `since("RELEASE", rule(...))`, with
+  an example of a breach and of its fix in LaTeX. It stays off for a project whose `[rules] defaults`
+  names an earlier release, until that names this one (SDS-CHECK.REGISTRY-02).
+- The skills for agents are `docs/skills/RELEASE/*.md`, in the table `CARRIED` of
+  `reqman-ops/src/skills.rs` (SDS-AGENT.SKILLS-01). An update tells by them what a project has changed,
+  so the texts of a release that is out never change again. To change a skill after a release, copy the
+  directory to one named after the version in `Cargo.toml`, name that release in each front matter, add
+  it to `CARRIED`, and put the digest of the one before into `OUT` of `crates/reqman-ops/tests/skills.rs`,
+  which fails until it is there. A release that changes nothing in them adds nothing. A skill serves every
+  agent and every project: tests refuse the name of an agent or of a directory of skills, an identifier
+  of a type that reqman's specification or the template declares, and a command that the program does not
+  have. `rules.md` is what `reqman rules` prints for a new specification, so the texts in `RULES` name
+  no artifact of ours either.
+- The checks know a specification as Markdown and name each artifact by its file there.
+  `Reading::settle` gives each diagnostic its file and line in the LaTeX sources, so a new operation
+  passes its diagnostics through it before anybody reads them. `reqman fix` writes into the sources
+  as the editor does: only the identifiers change. `crates/reqman-cli/tests/latex.rs` tries the
+  commands on LaTeX, and `workflow.rs` on a copy in Markdown, both with the repository that
+  `tests/fixture` makes.
 
 ### The editor
 
@@ -297,7 +327,7 @@ user's brings the TLS. The server listens on the loopback interface in any case.
 - An edit changes only the lines it concerns, an unchanged draft writes nothing, and undoing gives the
   bytes back. `crates/reqman-import/tests/sources.rs` holds `source.rs` to this over the whole
   specification.
-- In the session, every line of a text ends with `\n` alone (`source::unified`), and `Session::put`
+- In the session, every line of a text ends with `\n` alone (`source::unified`), and `sources::put`
   writes a file back with the ends that it has on the disk: Git for Windows checks files out with
   `\r\n`. A file that mixes the two keeps each. Never compare a text of the session with a file's
   bytes.

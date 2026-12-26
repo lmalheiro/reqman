@@ -3,18 +3,21 @@
 
 // IMP-OPS.DIGEST-01: trace HLR-COLLAB.DIGEST-01 the account of a change artifact by artifact: differences, breaches brought in, dependents made suspect
 // IMP-OPS.GUIDANCE-01: trace FRE-AGENT.RULEDOC-01 each rule with its explanation, an example of a breach and of its fix
+// IMP-OPS.SKILLTEXT-01: satisfy FDS-AGENT.SKILLINSTALL-01 partial: step 6, and the words of step 7
 // IMP-OPS.RULEBLOCK-01: trace FRE-AGENT.RULEBLOCK-01 each rule marked as blocking or not for the project
 
+use crate::skills::{Aged, Installed, Kept, Outcome, Skills};
 use crate::{ChangeCheck, Version};
 use reqman_core::check::{render_breach, Diagnostic};
 use reqman_core::cite::{CiteKind, Citation};
 use reqman_core::diff;
+use reqman_core::edits::Renames;
 use reqman_core::ident::Key;
 use reqman_core::impact::Reached;
 use reqman_core::marks::{self, Mark, Waiting};
-use reqman_core::model::{ArtifactType, Project, RelKind, Role, RulesConfig, Status};
+use reqman_core::model::{Artifact, ArtifactType, Project, RelKind, Role, RulesConfig, Status};
 use reqman_core::rules;
-use reqman_core::State;
+use reqman_core::{State, RELEASE};
 use std::collections::BTreeMap;
 
 /// The artifacts whose identifier, title or body hold every term, letter
@@ -212,13 +215,17 @@ pub fn rules_text(project: &Project) -> String {
     for r in rules::RULES {
         let (on, blocking) = rules::effective(project, r.id);
         let state = match (on, blocking) {
+            (false, _) if rules::newer(project, r) => &format!(
+                "off: it came with reqman {}, and the project takes the default rules of {}",
+                r.added, project.rules.defaults
+            ),
             (false, _) => "off",
             (true, true) => "on, blocking",
             (true, false) => "on, not blocking",
         };
         out.push_str(&format!(
-            "### {} — {} ({state})\n\n{}\n\n- Breach: {}\n- Fix: {}\n- From: {}\n\n",
-            r.id, r.summary, r.explanation, r.breach, r.fix, r.source
+            "### {} — {} ({state})\n\n{}\n\n- Breach: {}\n- Fix: {}\n\n",
+            r.id, r.summary, r.explanation, r.breach, r.fix
         ));
     }
     out.push_str(&format!(
@@ -228,6 +235,88 @@ pub fn rules_text(project: &Project) -> String {
         project.rules.escape_clauses.join(", ")
     ));
     out
+}
+
+/// What reqman has of skills for coding agents, and what of them lies in the
+/// repository.
+pub fn skills(skills: &Skills, installed: &[Installed]) -> String {
+    let latest = skills.latest();
+    let mut out = format!("reqman {RELEASE} has these skills for coding agents:\n\n");
+    for name in latest.skills.keys() {
+        out.push_str(&format!("- {name}\n"));
+    }
+    out.push_str("\nIn this repository:\n\n");
+    for place in skills.places(installed) {
+        let titles: Vec<&str> = place.agents.iter().map(|agent| agent.title).collect();
+        let agents = if titles.is_empty() { String::new() } else { format!(", for {}", listed(&titles)) };
+        let of_release = |(release, names): &(String, Vec<String>)| {
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            format!("{} of reqman {release}", listed(&names))
+        };
+        let here: Vec<String> = place.holds.iter().map(of_release).collect();
+        let here = if here.is_empty() { "none".to_string() } else { here.join("; ") };
+        out.push_str(&format!("- {}{agents}: {here}\n", place.dir));
+    }
+    let aged = skills_age(&skills.aged(installed));
+    let next = if installed.is_empty() {
+        "`reqman skills install` puts them there.\n".to_string()
+    } else {
+        aged.iter().map(|line| format!("{line}.\n")).collect()
+    };
+    if !next.is_empty() {
+        out.push_str(&format!("\n{next}"));
+    }
+    out
+}
+
+/// What to tell of skills that come from another release (FRE-AGENT.SKILLAGE-01).
+pub fn skills_age(aged: &[Aged]) -> Vec<String> {
+    let line = |a: &Aged| {
+        let dirs: Vec<&str> = a.dirs.iter().map(String::as_str).collect();
+        let what = format!("the skills in {} come from reqman {}", listed(&dirs), a.release);
+        if a.later {
+            format!("{what}, and this is reqman {RELEASE}, an earlier one: it may lack what they ask of it")
+        } else {
+            format!("{what}, and this is reqman {RELEASE}: `reqman skills update` brings them to it")
+        }
+    };
+    aged.iter().map(line).collect()
+}
+
+/// What an installation or an update of the skills did.
+pub fn skills_outcome(done: &Outcome) -> String {
+    let mut out = String::new();
+    let mut part = |head: &str, lines: Vec<String>| {
+        if !lines.is_empty() {
+            let blank = if out.is_empty() { "" } else { "\n" };
+            out.push_str(&format!("{blank}{head}\n{}", lines.concat()));
+        }
+    };
+    let named = |files: &[String]| files.iter().map(|file| format!("  {file}\n")).collect();
+    part("Wrote:", named(&done.wrote));
+    part(&format!("Took away what reqman {RELEASE} no longer has:"), named(&done.removed));
+    part("Left as it is:", done.left.iter().map(|(what, why)| format!("  {what}: it {why}\n")).collect());
+    let kept = |k: &Kept| {
+        let place = match k.lines {
+            0 => format!("before line {}, where the project took lines out", k.line),
+            1 => format!("line {}", k.line),
+            n => format!("lines {} to {}", k.line, k.line + n - 1),
+        };
+        let theirs: String = k.theirs.lines().map(|line| format!("    {line}\n")).collect();
+        let says = if theirs.is_empty() { "has nothing there.\n".to_string() } else { format!("says there:\n{theirs}") };
+        format!("  {}, {place}. The release {says}", k.file)
+    };
+    part("Kept what the project changed, where the release differs:", done.kept.iter().map(kept).collect());
+    out
+}
+
+/// Names in a sentence: `a, b and c`.
+fn listed(names: &[&str]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [most @ .., last] => format!("{} and {last}", most.join(", ")),
+    }
 }
 
 pub fn citations_text(cites: &[Citation], filter: Option<&Key>) -> String {
@@ -267,23 +356,27 @@ pub fn history_text(versions: &[Version]) -> String {
 /// dependents it would make suspect (HLR-COLLAB.DIGEST-01).
 pub fn digest(base: &State, head: &State, brought_in: &[Diagnostic]) -> String {
     let mut out = String::from("# The change, artifact by artifact\n\n");
-    let mut keys: Vec<&Key> = base.artifacts.keys().chain(head.artifacts.keys()).collect();
-    keys.sort();
-    keys.dedup();
+    // Each artifact once, with what it was and what it is, by its last key.
+    let renames = Renames::between(base, head);
+    let mut both: BTreeMap<&Key, (Option<&Artifact>, Option<&Artifact>)> = BTreeMap::new();
+    for b in base.artifacts.values() {
+        both.entry(renames.of(b.key())).or_default().0 = Some(b);
+    }
+    for h in head.artifacts.values() {
+        both.entry(h.key()).or_default().1 = Some(h);
+    }
     let alterations = marks::alterations(base, head);
+    let text = |a: Option<&Artifact>| a.map(|a| format!("{}\n\n{}", a.title, a.body)).unwrap_or_default();
     let mut n = 0;
-    for k in keys {
-        let (b, h) = (base.get(k), head.get(k));
-        let (verb, old, new) = match (b, h) {
-            (None, Some(h)) => ("added", String::new(), format!("{}\n\n{}", h.title, h.body)),
-            (Some(b), None) => ("removed", format!("{}\n\n{}", b.title, b.body), String::new()),
-            (Some(b), Some(h)) if b != h => (
-                "altered",
-                format!("{}\n\n{}", b.title, b.body),
-                format!("{}\n\n{}", h.title, h.body),
-            ),
+    for (k, (b, h)) in both {
+        let verb = match (b, h) {
+            (None, _) => "added".to_string(),
+            (_, None) => "removed".to_string(),
+            (Some(b), Some(h)) if b.key() != h.key() => format!("renamed from {}", b.id),
+            (Some(b), Some(h)) if b != h => "altered".to_string(),
             _ => continue,
         };
+        let (old, new) = (text(b), text(h));
         n += 1;
         let id = h.or(b).map(|a| a.id.to_string()).unwrap_or_default();
         out.push_str(&format!("## {id} — {verb}\n\n"));
@@ -311,7 +404,7 @@ pub fn digest(base: &State, head: &State, brought_in: &[Diagnostic]) -> String {
             }
             out.push('\n');
         }
-        if let Some(alt) = alterations.iter().find(|a| &a.before.key == k) {
+        if let Some(alt) = alterations.iter().find(|a| b.is_some_and(|b| b.id == a.before)) {
             let deps: Vec<String> = base
                 .dependents(&alt.before.key)
                 .into_iter()

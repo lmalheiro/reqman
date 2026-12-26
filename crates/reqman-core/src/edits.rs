@@ -4,10 +4,10 @@
 //! (FRE-INTEROP.FIXUP-01).
 //!
 //! A renamed artifact is the one of the earlier state that its key or one of
-//! its former keys names, and a rename alters nothing (FDS-EDIT.RENAME-01).
+//! its former keys names, and a rename alters nothing (FDS-EDIT.RENAME-02).
 
 // IMP-CORE.EDITS-01: satisfy FDS-IMPACT.GENERATE-01 partial: steps 2 and 4, versions and references; copies and the releases of dependencies are left for later
-// IMP-CORE.RENAMES-01: satisfy FDS-EDIT.RENAME-01 partial: steps 4 and 5, an artifact paired with its earlier state through its former keys, and texts compared through the renames
+// IMP-CORE.RENAMES-01: satisfy FDS-EDIT.RENAME-02 partial: steps 4 and 5, an artifact paired with its earlier state through its former keys, and texts compared through the renames
 
 use crate::format::{self, Reference};
 use crate::ident::{Ident, Key, find_idents};
@@ -67,6 +67,30 @@ pub fn earlier<'a>(base: &'a State, head: &State, a: &Artifact) -> Option<&'a Ar
     base.get(a.key()).or_else(former)
 }
 
+/// The artifacts that `head` renamed without keeping their keys, each with what
+/// it is there: a new artifact with the title and the body of one that is gone.
+/// Nothing else tells a rename made by hand from an artifact removed while
+/// another was added (FRE-MODEL.FORMERKEY-02).
+pub fn unrecorded<'a>(base: &'a State, head: &'a State) -> Vec<(&'a Artifact, &'a Artifact)> {
+    let mut renames = Renames::between(base, head);
+    let gone: Vec<&Artifact> = base.artifacts.values().filter(|b| head.get(renames.of(b.key())).is_none()).collect();
+    let mut new: Vec<&Artifact> = head.artifacts.values().filter(|h| earlier(base, head, h).is_none()).collect();
+    let mut out = Vec::new();
+    for b in gone {
+        let same = new.iter().position(|h| {
+            // Its text may name itself, and what was renamed before it.
+            renames.0.insert(b.key().clone(), h.key().clone());
+            let same = b.title == h.title && !altered(b, h, &renames);
+            if !same {
+                renames.0.remove(b.key());
+            }
+            same
+        });
+        out.extend(same.map(|at| (b, new.remove(at))));
+    }
+    out
+}
+
 /// `text`, written in the file at `from`, as `altered` compares it: each
 /// reference reduced to the key of its target, and each other identifier to
 /// its key, as `renames` gives them.
@@ -108,15 +132,36 @@ pub fn altered(before: &Artifact, after: &Artifact, renames: &Renames) -> bool {
 /// The identifiers that references take: those of artifacts that took a new
 /// version, the current one of each artifact cited at an earlier version, and
 /// that of each artifact cited by a former key.
-struct Successors {
-    renamed: BTreeMap<Ident, Ident>,
+pub struct Successors {
+    versions: BTreeMap<Ident, Ident>,
     current: BTreeMap<Key, Ident>,
     former: BTreeMap<Key, Ident>,
 }
 
 impl Successors {
-    fn of(&self, id: &Ident) -> Option<&Ident> {
-        self.renamed
+    /// Those in `head`, once the artifacts have the versions that a change
+    /// from `base` gives them. Without a base, they have those already.
+    pub fn between(base: Option<&State>, head: &State) -> Successors {
+        let versions: BTreeMap<Ident, Ident> =
+            base.map(|b| self::versions(b, head)).unwrap_or_default().into_iter().collect();
+        let now = |a: &Artifact| versions.get(&a.id).unwrap_or(&a.id).clone();
+        let all = || head.artifacts.values();
+        let former = all().flat_map(|a| a.formerly.iter().map(move |f| (f.clone(), a))).rev();
+        Successors {
+            current: all().map(|a| (a.key().clone(), now(a))).collect(),
+            former: former.map(|(key, a)| (key, now(a))).collect(),
+            versions,
+        }
+    }
+
+    /// The new versions of artifacts, each after the identifier that it had.
+    pub fn versions(&self) -> &BTreeMap<Ident, Ident> {
+        &self.versions
+    }
+
+    /// The identifier that a reference to `id` takes, if it takes another.
+    pub fn of(&self, id: &Ident) -> Option<&Ident> {
+        self.versions
             .get(id)
             .or_else(|| self.current.get(&id.key).filter(|c| id.version < c.version))
             .or_else(|| self.former.get(&id.key).filter(|_| !self.current.contains_key(&id.key)))
@@ -175,8 +220,8 @@ pub fn versions(base: &State, head: &State) -> Vec<(Ident, Ident)> {
 pub fn generate(base: Option<&State>, head: &State) -> (State, Vec<GeneratedEdit>) {
     let mut edits = Vec::new();
     let mut artifacts = head.artifacts.clone();
-    let mut renamed = BTreeMap::new();
-    for (from, to) in base.map(|b| versions(b, head)).unwrap_or_default() {
+    let successors = Successors::between(base, head);
+    for (from, to) in successors.versions() {
         if let Some(a) = artifacts.get_mut(&from.key) {
             a.id = to.clone();
         }
@@ -184,14 +229,7 @@ pub fn generate(base: Option<&State>, head: &State) -> (State, Vec<GeneratedEdit
             from: from.clone(),
             to: to.clone(),
         });
-        renamed.insert(from, to);
     }
-    let former = artifacts.values().flat_map(|a| a.formerly.iter().map(|f| (f.clone(), a.id.clone()))).rev().collect();
-    let successors = Successors {
-        renamed,
-        current: artifacts.iter().map(|(k, a)| (k.clone(), a.id.clone())).collect(),
-        former,
-    };
     for a in artifacts.values_mut() {
         let path = format::artifact_path(a.key());
         for r in a.relationships.iter_mut() {

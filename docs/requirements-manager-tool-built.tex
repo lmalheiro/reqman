@@ -6,7 +6,7 @@
 
 The chapters before this one say what reqman shall do, and how it is
 designed to do it. This one describes the program that there is: version
-0.3.2 of the Rust workspace in \texttt{crates/}, drawn in UML. Its packages
+0.4.0 of the Rust workspace in \texttt{crates/}, drawn in UML. Its packages
 come first, then the machines that they run on, and then, part by part, the
 classes, the states that the main ones pass through, and the sequences in
 which they work together. The chapter holds no artifacts and settles nothing.
@@ -81,7 +81,7 @@ of each, with the designs that it serves most.
     \umlpackage[minimum width=116mm, minimum height=10mm]{cli}{0, 0}{reqman-cli}{the program \texttt{reqman}}
     \umlpackage[minimum width=28mm, minimum height=14mm]{mcp}{0, -2.1}{reqman-mcp}{the tools that it\\offers to agents}
     \umlpackage[minimum width=30mm, minimum height=14mm]{publish}{8.6, -2.1}{reqman-publish}{one HTML page, and\\a PDF printed of it}
-    \umlpackage[minimum width=49mm, minimum height=14mm]{ops}{0, -4.8}{reqman-ops}{what commands and tools do\\with a working copy}
+    \umlpackage[minimum width=49mm, minimum height=14mm]{ops}{0, -4.8}{reqman-ops}{where a specification lies, and\\what commands do with it}
     \umlpackage[minimum width=34mm, minimum height=14mm]{import}{5.6, -5.8}{reqman-import}{reads the LaTeX sources,\\and edits them}
     \umlpackage[minimum width=21mm, minimum height=14mm]{git}{0, -7.6}{reqman-git}{runs the\\program \texttt{git}}
     \umlpackage[minimum width=22mm, minimum height=14mm]{code}{2.7, -7.6}{reqman-code}{finds citations\\in the code}
@@ -98,6 +98,7 @@ of each, with the designs that it serves most.
     \umluses{mcp}{down=20mm}{ops}{}
     \umluses{ops}{down=12mm}{git}{}
     \umluses{ops}{down=38mm}{code}{}
+    \umluses{ops}{right=12mm}{import}{}
     \umluses{ops}{right=4mm}{core}{}
     \umluses{publish}{right=7mm}{core}{}
     \umluses{import}{right=7mm}{core}{}
@@ -132,9 +133,9 @@ Crate & Modules & What it holds \\
 \texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{builds}, \texttt{keys}, \texttt{snippets}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-06}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.BUILD-01}, \reqref{FDS-VIEW.DOWNLOAD-03}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-EDIT.SWITCH-02}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
 \texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
 \texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
-\texttt{reqman-git} & \texttt{names}, \texttt{programs} & The history of a repository, read with the program \texttt{git} so that no program of the repository's starts, where the names in a project lead, and where each program that reqman runs is found (\reqref{FDS-INTEROP.GITREAD-02}, \reqref{FDS-INTEROP.ELSEWHERE-01}, \reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-ARCH.PROGRAMS-02}). \\
+\texttt{reqman-git} & \texttt{names}, \texttt{programs}, \texttt{merge} & The history of a repository, read with the program \texttt{git} so that no program of the repository's starts, where the names in a project lead, where each program that reqman runs is found, and the merge of three texts (\reqref{FDS-INTEROP.GITREAD-02}, \reqref{FDS-INTEROP.ELSEWHERE-01}, \reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-ARCH.PROGRAMS-02}, \reqref{FDS-AGENT.SKILLINSTALL-01}). \\
 \texttt{reqman-code} & & The scan of the code for citations (\reqref{FDS-CODE.SCAN-04}). \\
-\texttt{reqman-ops} & \texttt{text} & What the commands and the agents' tools do with a working copy (\reqref{FDS-CHECK.CICHECK-02}). \\
+\texttt{reqman-ops} & \texttt{sources}, \texttt{reading}, \texttt{text}, \texttt{skills} & Where a specification lies on the machine, for the editor and for the commands, what the commands and the agents' tools do with it, and the skills for agents, with their way into a repository (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-INTEROP.ELSEWHERE-01}, \reqref{FDS-CHECK.CICHECK-02}, \reqref{FDS-IMPACT.GENERATE-01}, \reqref{SDS-AGENT.SKILLS-01}, \reqref{FDS-AGENT.SKILLINSTALL-01}). \\
 \texttt{reqman-publish} & & The specification as one HTML page, and its print as a PDF (\reqref{SDS-VIEW.DOCUMENT-03}). \\
 \texttt{reqman-mcp} & & The tools for agents, over the Model Context Protocol (\reqref{SDS-AGENT.SURFACES-02}). \\
 \texttt{reqman-cli} & & The commands of the program \texttt{reqman} (\reqref{ADR-AGENT.PROTOCOL-01}). \\
@@ -216,7 +217,7 @@ is there, whoever built it (\reqref{FDS-VIEW.DOWNLOAD-03}).
     \umlnode[minimum width=49mm, minimum height=14mm]{git}{8.1, -5.8}{program}{git}{reads the history, for both}
     \umlnode[minimum width=24mm, minimum height=14mm]{chromium}{13.6, -5.8}{program}{chromium}{prints a PDF}
     \umlnode[minimum width=25mm, minimum height=14mm]{temp}{0, -8.8}{files}{temporary}{gone when the\\editor stops}
-    \umlnode[minimum width=131mm, minimum height=14mm]{project}{2.9, -8.8}{files}{the repository}{\texttt{docs/*.tex}, the master, and its PDF; \texttt{spec/}, the copy that the commands read;\\\texttt{reqman.toml}; the code; and \texttt{.git}}
+    \umlnode[minimum width=131mm, minimum height=14mm]{project}{2.9, -8.8}{files}{the repository}{\texttt{docs/*.tex}, the master, and its PDF; \texttt{spec/}, a copy in Markdown;\\\texttt{reqman.toml}; the code; and \texttt{.git}}
     \umlnodes{own}{device}{the user’s machine}{(proxy)(browser)(users)(agent)(editor)(reqman)(latex)(python)(git)(chromium)(temp)(project)}
     \umluses[pos=0.3]{theirs}{--}{theirs.south |- proxy.north}{HTTPS}
     \umluses{proxy}{--}{proxy.south |- editor.north}{HTTP}
@@ -501,7 +502,7 @@ tells the breaches of a change from those that were there before.
       \+ label: String \\
       \+ format: [Diagnostic] \\
       \+ citations: [Citation] \\
-      \+ marks: [Mark] \\
+      \+ marks: Option<[Mark]> \\
     \end{umlclass}
     \begin{umlclass}{check}{5.6, 0}{module}{core}{check}
       \+ check(input): Report \\
@@ -519,6 +520,7 @@ tells the breaches of a change from those that were there before.
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{report}{check.south west}{struct}{core::check}{Report}
       \+ state: String \\
+      \+ suspects: bool \\
       \umlops
       \+ section(s) \\
       \+ has\_blocking(): bool \\
@@ -545,8 +547,8 @@ tells the breaches of a change from those that were there before.
       \dots \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{place}{diag.south west}{enum}{core::check}{Place}
-      Artifact \{ id: String, file: String \} \\
-      Section \{ name: String, file: String \} \\
+      Artifact \{ id: String, file: String, line: Option<u32> \} \\
+      Section \{ name: String, file: String, line: Option<u32> \} \\
       SpecFile \{ file: String, line: Option<u32> \} \\
       File \{ file: String, line: Option<u32> \} \\
       Project \\
@@ -586,7 +588,8 @@ that; \texttt{edits} which versions go up, and which references follow; and
 its former keys (\texttt{earlier()}). \texttt{Renames} holds the keys that
 changed from the base to the head, and \texttt{altered()} reads the texts
 through it, so that neither a rename nor the references that follow it alter
-anything (\reqref{FDS-EDIT.RENAME-01}).
+anything. \texttt{unrecorded()} finds the renames made by hand that kept no
+former key (\reqref{FDS-EDIT.RENAME-02}).
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -649,6 +652,7 @@ anything (\reqref{FDS-EDIT.RENAME-01}).
       \+ generate(base, head) \\
       \+ earlier(base, head, a) \\
       \+ altered(before, after, renames) \\
+      \+ unrecorded(base, head) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{edit}{edits.south west}{enum}{core::edits}{GeneratedEdit}
       Version \{ from: Ident, to: Ident \} \\
@@ -731,7 +735,7 @@ so that a session can have it read files as an edit would leave them.
       \- warnings: Vec<String> \\
       \dots \\
       \umlops
-      \- parse\_file(path): Result<(), String> \\
+      \- parse\_file(path, raw): Result<(), String> \\
       \- parse\_text(text, file, base\_line) \\
       \- requirement(text, begin, file, line\_of) \\
     \end{umlclass}
@@ -1015,6 +1019,8 @@ heading, an input or an artifact would move the frame.
       \+ end: (String, usize) \\
       \+ title: Range<usize> \\
       \+ start: (String, usize) \\
+      \umlops
+      \+ stops(home, files) \\
     \end{umlclass}
     \begin{umlclass}{passage}{12, 0}{struct}{import::narrative}{Passage}
       \+ file: String \\
@@ -1296,9 +1302,10 @@ so that a new role, a new password or a removal counts at once.
 \paragraph{The open specification.}
 \hyperref[fig:built-session]{A \texttt{Session}} holds the sources as they were
 read last, with what they say (\texttt{Sources}), the project file
-(\texttt{Config}), and the state of the main line that the working copy
-started from (\texttt{Base}), from which the next versions are counted, with
-what the page says of it. An
+(\texttt{Config}, which the commands have
+\hyperref[fig:built-site]{in common} with the editor), and the state of the
+main line that the working copy started from (\texttt{Base}), from which the
+next versions are counted, with what the page says of it. An
 edit that is applied but not written yet is an \texttt{Applied}; one that is
 written becomes a \texttt{Step}, which can be undone until the program ends. It
 is \texttt{About} an artifact or a section, to which undoing it leads back.
@@ -1337,7 +1344,6 @@ is \texttt{About} an artifact or a section, to which undoing it leads back.
       \+ save(save): Answer<Saved> \\
       \~ save\_own(save, at) \\
       \+ arrange(to): Answer<Saved> \\
-      \- put(from, to) \\
       \- keep(step) \\
       \- read\_back(): Answer<()> \\
       \+ delete(delete): Answer<Saved> \\
@@ -1354,14 +1360,8 @@ is \texttt{About} an artifact or a section, to which undoing it leads back.
       \umlops
       \- state(): State \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-6mm]{config}{sources.south west}{struct}{editor::session}{Config}
-      \- file: PathBuf \\
-      \- roles: BTreeMap<String, Role> \\
-      \- rules: RulesConfig \\
-      \- main\_branches: Vec<String> \\
+    \begin{umlclass}[yshift=-6mm]{config}{sources.south west}{struct}{ops::sources}{Config}
       \dots \\
-      \umlops
-      \- import(main, read) \\
     \end{umlclass}
     \begin{umlclass}[yshift=-6mm]{base}{config.south west}{struct}{editor::session}{Base}
       \- shown: Base \\
@@ -1396,10 +1396,10 @@ is \texttt{About} an artifact or a section, to which undoing it leads back.
       Section \{ \dots \} \\
     \end{umlclass}
     \umlhas{session}{right=18mm}{sources}{now}
-    \umlhas{session}{right=57mm}{config}{config}
-    \umlhas{session}{right=86mm}{base}{base 0..1}
-    \umlhas{session}{right=104mm}{step}{undo *}
-    \umlhas{session}{right=110mm}{step}{redo *}
+    \umlhas{session}{right=51mm}{config}{config}
+    \umlhas{session}{right=66mm}{base}{base 0..1}
+    \umlhas{session}{right=84mm}{step}{undo *}
+    \umlhas{session}{right=90mm}{step}{redo *}
     \umlhas{step}{right=8mm}{about}{about}
     \umluses{session}{down=19mm}{applied}{apply()}
     \umlhas{sources}{right=6mm}{layout}{layout}
@@ -1493,8 +1493,9 @@ take away an artifact or a section. No version follows from such an edit.
 
 \hyperref[fig:built-seq-save]{Saving} does the same once more, and then writes. It
 refuses if the artifact is no longer what the edit started from, and gives the
-page the text that the file holds now. \texttt{put()} compares each file with
-the text that it is about to replace, and replaces all of them or none. In the
+page the text that the file holds now. \texttt{put()}, with which
+\texttt{reqman fix} writes too, compares each file with the text that it is
+about to replace, and replaces all of them or none. In the
 memory of the session, each line ends with a line feed alone; a file whose lines
 end as on Windows gets them back so (\texttt{unified()},
 \texttt{ends\_as\_on\_windows()}). The
@@ -1510,7 +1511,8 @@ moves the artifact's lines there, and writes the files in the same way.
     \newinst{store}{Store}
     \newinst[1.9]{server}{Server}
     \newinst[1.9]{session}{Session}
-    \newinst[5.4]{files}{the files}
+    \newinst[4.6]{sources}{ops::sources}
+    \newinst[1.2]{files}{the files}
     \begin{call}{store}{save(e)}{server}{Saved}
       \begin{call}{server}{save(save)}{session}{Saved}
         \begin{call}{session}{ready(key, from)}{session}{the edit started from what they say}
@@ -1524,7 +1526,7 @@ moves the artifact's lines there, and writes the files in the same way.
         \postlevel
         \begin{call}{session}{write(label, about, files)}{session}{}
           \postlevel
-          \begin{call}{session}{put(from, to)}{files}{replaced, all of them or none}
+          \begin{call}{session}{put(root, from, to)}{sources}{replaced, all of them or none}
           \end{call}
           \begin{call}{session}{keep(step)}{session}{the edit can be undone}
           \end{call}
@@ -3021,17 +3023,123 @@ those drawings asked for again after that (\reqref{FDS-VIEW.CONSENT-01}).
 \section{The Commands and the Agents' Server}
 \label{sec:built-commands}
 
-The program \texttt{reqman} reads a specification from its Markdown copy
-(\hyperref[sec:built-departures]{see below}), in the working copy or at any
-commit. \hyperref[fig:built-commands]{A \texttt{Workspace}} is that
-specification with its repository, and its methods are the operations. The
-commands (\texttt{Cmd}) and the tools for agents (\texttt{Tool}) call the same
-methods, and print the same Markdown. A \texttt{Repo} runs \texttt{git} for
-each question about the history, and always through \texttt{reading()}, whose
-settings keep Git from starting a program that the repository names
-(\reqref{FDS-INTEROP.GITREAD-02}). It is \texttt{working\_files()}, and not Git,
-that goes through the directories of the working copy, and \texttt{changes()}
-that compares two revisions, or the files as they stand with one.
+\paragraph{Where a specification lies.} The editor and the program
+\texttt{reqman} find and read a specification through one module,
+\texttt{ops::sources}, so that both see the same one. A
+\hyperref[fig:built-site]{\texttt{Site}} is its main file, the one that the
+user named or the nearest to the root of the repository, with that repository.
+A \texttt{Config} is its project file, with the defaults for what that leaves
+out, and has the sources imported. A \texttt{Revision} has the files as a
+commit holds them: \texttt{ahead()} reads many of them in one run of Git.
+
+For the commands, one reading of a specification is a \texttt{Reading}: its
+state, and what is wrong with the files themselves. Its \texttt{Sources} know
+the file and the line of each artifact and of each section. By these,
+\texttt{settle()} gives every breach its place in the sources
+(\reqref{FDS-INTEROP.READ-01}), and \texttt{fixed()} writes there what
+\texttt{Successors} says: the versions and the references that a change lacks
+(\reqref{FRE-INTEROP.FIXUP-01}). The commands take a copy in Markdown too, as
+\texttt{reqman import} writes one: where the user names it, starts in its
+directory, or has nothing else (\texttt{Form}). A \texttt{Reading} of that has
+no \texttt{Sources}, and the places are the files of the copy.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{site}{0, 0}{struct}{ops::sources}{Site}
+      \+ root: PathBuf \\
+      \+ main: String \\
+      \+ others: Vec<PathBuf> \\
+      \dots \\
+      \umlops
+      \+ find(start, main) \\
+      \+ around(start) \\
+    \end{umlclass}
+    \begin{umlclass}{sources}{5.6, 0}{module}{ops}{sources}
+      \+ main\_file(start, main) \\
+      \+ holds\_none(dir): bool \\
+      \+ list(repo, root) \\
+      \+ text\_of(root, path) \\
+      \+ put(root, from, to) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{revision}{11.4, 0}{struct}{ops::sources}{Revision}
+      \dots \\
+      \umlops
+      \+ of(repo, name) \\
+      \+ paths() \\
+      \+ holds(path): bool \\
+      \+ ahead(wanted) \\
+      \+ read(path) \\
+      \+ lacking(): Option<String> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-10mm]{config}{revision.south west}{struct}{ops::sources}{Config}
+      \+ file: String \\
+      \+ text: Option<String> \\
+      \+ converted: String \\
+      \dots \\
+      \umlops
+      \+ read(root, main, files) \\
+      \+ at(revision, main) \\
+      \+ import(main, read, keep\_labels) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{form}{0, 0 |- config.north west}{enum}{ops}{Form}
+      Latex(String) \\
+      Markdown(String) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-10mm]{held}{config.south west}{struct}{ops::reading}{Sources}
+      \+ main: String \\
+      \+ files: Files \\
+      \- artifacts: BTreeMap<Key, Place> \\
+      \- sections: BTreeMap<String, Place> \\
+      \umlops
+      \~ fixed(successors) \\
+      \~ with(changed, keep\_labels) \\
+      \~ record(kind, id): String \\
+    \end{umlclass}
+    \begin{umlclass}{ws}{0, 0 |- held.north west}{struct}{ops}{Workspace}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{reading}{5.6, 0 |- held.north west}{struct}{ops::reading}{Reading}
+      \+ state: State \\
+      \+ problems: Vec<Diagnostic> \\
+      \umlops
+      \~ of\_latex(\dots) \\
+      \~ holds(file): bool \\
+      \~ settle(diagnostics) \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-10mm]{successors}{held.south west}{struct}{core::edits}{Successors}
+      \dots \\
+      \umlops
+      \+ between(base, head) \\
+      \+ versions() \\
+      \+ of(id): Option<Ident> \\
+    \end{umlclass}
+    \umluses{sources}{left=12mm}{site}{main\_file()}
+    \umluses{revision}{down=12mm}{config}{at()}
+    \umlhas{ws}{up=8mm}{form}{form}
+    \umluses{ws}{right=8mm}{reading}{load()}
+    \umlhas{reading}{right=8mm}{held}{sources 0..1}
+    \umlhas{held}{up=12mm}{config}{config}
+    \umluses{held}{down=12mm}{successors}{fixed()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: a specification as it lies on the machine, and as the
+  commands read it.}
+  \label{fig:built-site}
+\end{figure}
+
+\paragraph{The operations.} \hyperref[fig:built-commands]{A
+\texttt{Workspace}} is a specification with its repository, and its methods
+are the operations. The commands (\texttt{Cmd}) and the tools for agents
+(\texttt{Tool}) call the same methods, and print the same Markdown. A
+\texttt{Repo} runs \texttt{git} for each question about the history, and always
+through \texttt{reading()} of \texttt{reqman-git}, whose settings keep Git from
+starting a program that the repository names (\reqref{FDS-INTEROP.GITREAD-02}).
+It is \texttt{working\_files()}, and not Git, that goes through the directories
+of the working copy, and \texttt{changes()} that compares two revisions, or the
+files as they stand with one.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -3058,22 +3166,27 @@ that compares two revisions, or the files as they stand with one.
       Digest \{ \dots \} \\
       Publish \{ \dots \} \\
       Mcp \\
+      Skills \{ \dots \} \\
     \end{umlclass}
     \begin{umlclass}{ws}{6.4, 0}{struct}{ops}{Workspace}
       \+ root: PathBuf \\
-      \+ spec\_dir: String \\
+      \+ form: Form \\
+      \+ others: Vec<String> \\
       \- lacking: String \\
       \umlops
       \+ open(start, spec) \\
       \+ load() \\
       \+ load\_at(rev) \\
-      \+ citations(state, rev) \\
+      \+ compared(rev) \\
+      \+ citations(read, rev) \\
       \+ marks(now) \\
+      \+ reviewed(now) \\
       \+ history(key, now) \\
       \+ main\_ref(state) \\
       \+ check(rev) \\
       \+ check\_change(base, head, any\_release) \\
-      \+ write\_changed(before, after) \\
+      \+ fix(base, dry\_run) \\
+      \+ record(now, kind, id, fields) \\
       \dots \\
     \end{umlclass}
     \begin{umlclass}[xshift=9mm, yshift=-9mm]{cc}{ws.south west}{struct}{ops}{ChangeCheck}
@@ -3101,7 +3214,7 @@ that compares two revisions, or the files as they stand with one.
       \+ dir\_at(rev, dir) \\
       \+ commits(range) \\
       \+ changes(base, head, dir) \\
-      \+ first\_parent\_log(rev, dir) \\
+      \+ first\_parent\_log(rev, paths) \\
       \dots \\
     \end{umlclass}
     \begin{umlclass}[xshift=9mm, yshift=-9mm]{commit}{repo.south west}{struct}{git}{Commit}
@@ -3119,21 +3232,21 @@ that compares two revisions, or the files as they stand with one.
       \+ path: String \\
       \+ old\_path: Option<String> \\
     \end{umlclass}
-    \begin{umlclass}{mcp}{0, -14.4}{module}{mcp}{mcp}
+    \begin{umlclass}{mcp}{0, -16.4}{module}{mcp}{mcp}
       \+ serve(ws, input, output) \\
       \+ call(ws, name, args) \\
     \end{umlclass}
-    \begin{umlclass}{tool}{5.2, -14.4}{struct}{mcp}{Tool}
+    \begin{umlclass}{tool}{5.2, -16.4}{struct}{mcp}{Tool}
       \- name: str \\
       \- group: str \\
       \dots \\
     \end{umlclass}
-    \begin{umlclass}{publish}{9.6, -14.4}{module}{publish}{publish}
+    \begin{umlclass}{publish}{9.6, -16.4}{module}{publish}{publish}
       \+ document(\dots) \\
       \+ diagram(state, a) \\
       \+ print\_pdf(\dots) \\
     \end{umlclass}
-    \begin{umlclass}{code}{14.6, -14.4}{module}{code}{code}
+    \begin{umlclass}{code}{14.6, -16.4}{module}{code}{code}
       \+ scan(\dots) \\
       \+ excluded(\dots) \\
       \dots \\
@@ -3152,8 +3265,8 @@ that compares two revisions, or the files as they stand with one.
   \label{fig:built-commands}
 \end{figure}
 
-\hyperref[fig:built-seq-change]{The check of a change} is what continuous
-integration runs for each pull request. It checks the specification with the
+\paragraph{A change.} \hyperref[fig:built-seq-change]{The check of a change} is
+what continuous integration runs for each pull request. It checks the specification with the
 change and without it, and compares the two states: a text that changed under
 the same version is a breach of the change itself. It fails if a blocking
 breach is new.
@@ -3163,21 +3276,24 @@ breach is new.
   \begin{sequencediagram}
     \umlsequence
     \newinst{cli}{reqman}
-    \newinst[3.6]{ws}{Workspace}
-    \newinst[4.0]{repo}{Repo}
-    \newinst[0.5]{code}{code}
-    \newinst[0.5]{check}{core::check}
+    \newinst[4.2]{ws}{Workspace}
+    \newinst[4.6]{reading}{Reading}
+    \newinst[0.4]{repo}{Repo}
+    \newinst[0.4]{code}{code}
+    \newinst[0.4]{check}{core::check}
     \begin{call}{cli}{check\_change(base, head, any\_release)}{ws}{ChangeCheck}
       \begin{sdblock}{loop}{[for the working copy, then for the base]}
-        \begin{call}{ws}{load(), or load\_at(rev)}{ws}{the specification as it is there}
+        \begin{call}{ws}{read(\dots), or read\_at(\dots)}{ws}{the specification as it is there}
         \end{call}
         \postlevel
         \begin{call}{ws}{scan(files, spec\_dir, state)}{code}{the citations in the code}
         \end{call}
-        \begin{call}{ws}{marks(now)}{ws}{the open suspect marks, from the main line}
+        \begin{call}{ws}{reviewed(now)}{ws}{the open suspect marks, if anybody reviews}
         \end{call}
         \postlevel
         \begin{call}{ws}{check(input)}{check}{Report}
+        \end{call}
+        \begin{call}{ws}{settle(diagnostics)}{reading}{the file and the line of each breach}
         \end{call}
       \end{sdblock}
       \begin{call}{ws}{changes(base, head, dir), commits(range)}{repo}{ChangeFacts}
@@ -3191,6 +3307,108 @@ breach is new.
   \end{adjustbox}
   \caption{Sequence: continuous integration checks a change.}
   \label{fig:built-seq-change}
+\end{figure}
+
+\paragraph{The skills for agents.} \hyperref[fig:built-skills]{A
+\texttt{Release}} holds the skills that one release of reqman brought, whose
+texts the program takes in when it is built (\reqref{SDS-AGENT.SKILLS-01}).
+\texttt{Skills} holds them against a repository: which of them lie there, and
+from which release. An installation and an update both answer with a
+\texttt{Plan}, in which every file to write or to take away is settled before the
+first is written. \texttt{carry\_out()} does so, and gives the
+\texttt{Outcome}, which \texttt{reqman skills} prints: the files, what stayed as
+it was and why, and the lines that the project keeps although the release has
+others (\texttt{Kept}). Where the project, the release that a skill names and the
+new one have three different texts, \texttt{merge()} has Git merge them, in a
+directory outside of every repository (\reqref{FDS-AGENT.SKILLINSTALL-01}).
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{agent}{0, 0}{struct}{ops::skills}{Agent}
+      \+ name: str \\
+      \+ title: str \\
+      \+ dir: str \\
+      \- traces: [str] \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{place}{agent.south west}{struct}{ops::skills}{Place}
+      \+ dir: String \\
+      \+ holds: Vec<(String, Vec<String>)> \\
+    \end{umlclass}
+    \begin{umlclass}{skills}{6.6, 0}{struct}{ops::skills}{Skills}
+      \- root: Path \\
+      \umlops
+      \+ new(root) \\
+      \+ latest(): Release \\
+      \+ agents(): Vec<Agent> \\
+      \+ suggested(): Vec<String> \\
+      \+ installed(listed): Vec<Installed> \\
+      \+ places(installed): Vec<Place> \\
+      \+ aged(installed): Vec<Aged> \\
+      \+ install(dirs) \\
+      \+ update(dirs) \\
+      \+ ignored(wrote, listed) \\
+      \- merged(now, base, new) \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{release}{13.4, 0}{struct}{ops::skills}{Release}
+      \+ version: String \\
+      \+ skills: BTreeMap<String, Texts> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{installed}{release.south west}{struct}{ops::skills}{Installed}
+      \+ dir: String \\
+      \+ name: String \\
+      \+ release: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-5mm]{aged}{installed.south west}{struct}{ops::skills}{Aged}
+      \+ release: String \\
+      \+ later: bool \\
+      \+ dirs: Vec<String> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-17mm]{plan}{skills.south west}{struct}{ops::skills}{Plan}
+      \- steps: Vec<Step> \\
+      \umlops
+      \+ is\_empty(): bool \\
+      \+ carry\_out() \\
+    \end{umlclass}
+    \begin{umlclass}{outcome}{0, 0 |- plan.north west}{struct}{ops::skills}{Outcome}
+      \+ wrote: Vec<String> \\
+      \+ removed: Vec<String> \\
+      \+ left: Vec<(String, String)> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{kept}{outcome.south west}{struct}{ops::skills}{Kept}
+      \+ file: String \\
+      \+ line: usize \\
+      \+ lines: usize \\
+      \+ theirs: String \\
+    \end{umlclass}
+    \begin{umlclass}{merge}{10.4, 0 |- plan.north west}{module}{git}{merge}
+      \+ merge(ours, base, theirs) \\
+    \end{umlclass}
+    \begin{umlclass}{merged}{15.6, 0 |- plan.north west}{struct}{git::merge}{Merged}
+      \+ text: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{clash}{merged.south west}{struct}{git::merge}{Clash}
+      \+ line: usize \\
+      \+ lines: usize \\
+      \+ theirs: String \\
+    \end{umlclass}
+    \umluses{skills}{left=36mm}{place}{places()}
+    \umlhas{place}{up=10mm}{agent}{agents *}
+    \umlhas{skills}{right=8mm}{release}{carried *}
+    \umluses{skills}{right=26mm}{installed}{installed()}
+    \umluses{skills}{right=50mm}{aged}{aged()}
+    \umluses{skills}{down=10mm}{plan}{install()}
+    \umluses{skills}{down=42mm}{merge}{merged()}
+    \umlhas{plan}{left=8mm}{outcome}{outcome}
+    \umlhas{outcome}{down=10mm}{kept}{kept *}
+    \umluses{merge}{right=8mm}{merged}{}
+    \umlhas{merged}{down=10mm}{clash}{clashes *}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: the skills for coding agents, and how they come into a
+  repository.}
+  \label{fig:built-skills}
 \end{figure}
 
 \section{Departures from the Design}
@@ -3211,7 +3429,7 @@ Design & What it says & What the program does \\
 \reqref{SDS-ARCH.PLATFORMS-06} & Packages for Debian 13, Ubuntu from 24.04, Windows 11 and macOS 14. & The workflow \texttt{release.yml} builds the package of Debian and Ubuntu on each system, and installs it on fresh ones, where it finds every program that reqman runs. On Windows Server 2025, it runs reqman's tests, builds the installer of Windows from downloads that it checks first, installs it there, runs its programs with nothing else on the \texttt{PATH}, and finds each library that they name in the installation or in Windows. On each system, it has the installed program start a specification, asks it for each picture of that and of the help, and builds the document. On Windows Server, it finds too that the program asks before it draws a clone, and that the client's window shows the page of one, has a diagram drawn there once the user agrees, opens no console meanwhile, and ends the client when it closes. Nothing runs on Windows 11, or opens the client's window on Linux. No disk image is made for macOS. \\
 \reqref{ADR-ARCH.TIERS-01}, \reqref{SDS-ARCH.WORKSTATION-03} & A service keeps its work in a store, tells its clients of events, and runs jobs. & The editor is a program of its own for one specification, which it holds in memory. It has no store and no jobs, and its page asks every two seconds whether anything is new. \\
 \reqref{SDS-ARCH.CRATES-02} & Crates for the store, the service, the shell, the model of code and the build. The client of the API is generated from its description. & None of these crates exists. \texttt{reqman-import}, \texttt{reqman-ops} and \texttt{reqman-editor} do, and \texttt{reqman-api} is written by hand. \\
-\reqref{ADR-INTEROP.FORMAT-03} & Everything reads the LaTeX sources. & The editor does. The commands and the agents' server read \texttt{spec/}, a copy in Markdown that \texttt{reqman import} writes; with \texttt{-{}-force}, it takes away what the sources no longer hold. \\
+\reqref{ADR-INTEROP.IMPORT-03}, \reqref{FDS-INTEROP.IMPORT-03} & An import leaves the LaTeX sources as they are, and adds a project file. & \texttt{reqman import} leaves them, too, and writes a copy of the specification in Markdown, with a project file. The other commands read the LaTeX sources, and take such a copy as well. With \texttt{-{}-force}, an import into an earlier copy takes away what the sources no longer hold. \\
 \reqref{ADR-AGENT.PROTOCOL-01}, \reqref{SDS-AGENT.SURFACES-02} & Commands and tools are made from the description of an HTTP API, and call it. & They are written by hand, and call the library of operations. \\
 \reqref{FDS-INTEROP.MAINLINE-02} & The service commits an edit to a branch of its author's, and pushes it. & The editor writes the files of the working copy. The user commits them. \\
 \reqref{ADR-EDIT.EDITOR-02}, \reqref{FDS-EDIT.VALIDATE-03} & The client checks an edit itself, with the core library, on the artifacts around it. & The program checks it, on the whole specification. \\
@@ -3219,7 +3437,8 @@ Design & What it says & What the program does \\
 \reqref{ADR-VIEW.GRAPH-01}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.DRAW-01} & WebGL2 draws the graph, and a web worker lays it out. & A two-dimensional canvas draws it, and the page lays it out itself. \\
 \reqref{FDS-VIEW.PICTURE-03} & LaTeX draws diagrams and formulas. & It draws the diagrams. The core library sets the formulas that it knows as MathML (\reqref{FDS-VIEW.FORMULA-01}), and the others show as they are written. \\
 \reqref{FDS-VIEW.PICTURE-03}, \reqref{REQ-INTEROP.SANDBOX-01} & The system holds LaTeX to the files of the specification, the TeX installation and the directory of its run, and gives it no network. & Linux does, and a shared editor draws there alone. On Windows, nothing does yet, so reqman asks before LaTeX draws a specification that its user did not start (\reqref{FDS-VIEW.CONSENT-01}). Once the user agrees, that specification can have LaTeX read any file of theirs. LaTeX's own settings still keep it from writing elsewhere and from running programs, but the one that kept it from reading elsewhere has no effect since TeX Live 2026, which the installer carries. \\
-\reqref{ADR-VIEW.PUBLISH-03}, \reqref{SDS-VIEW.DOCUMENT-03} & LaTeX sets the PDF, and draws the diagrams of the HTML. & \texttt{reqman publish} writes the HTML from the copy in Markdown, with its formulas as MathML and the diagrams of the bodies as code, and a Chromium prints it. The PDF of this document comes from the toolchain, and the editor offers that one to download. \\
+\reqref{ADR-VIEW.PUBLISH-03}, \reqref{SDS-VIEW.DOCUMENT-03} & LaTeX sets the PDF, and draws the diagrams of the HTML. & \texttt{reqman publish} writes the HTML with the formulas as MathML and the diagrams of the bodies as code, and a Chromium prints it. The PDF of this document comes from the toolchain, and the editor offers that one to download. \\
 \reqref{FDS-CHECK.CICHECK-02} & The check of a change keeps the state of its base, and asks the code host for approvals. & It reads both states afresh, and knows nothing of approvals on the code host. \\
+\reqref{FRE-CHECK.OPEN-01} & The checks list the suspect artifacts among the open items. & \texttt{reqman check} lists them once the project holds a review. Before, no mark would ever be cleared, so it leaves them out and says so, and \texttt{reqman suspects} lists them. \\
 \hline
 \end{xltabular}}

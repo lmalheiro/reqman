@@ -37,7 +37,7 @@ fn read_all(start: &Path) -> Result<(), String> {
     let _ = (repo.exists(MAIN), repo.exists("nothing"), repo.rev_parse("HEAD"), repo.branch(), repo.origin());
     let _ = (repo.merge_base("HEAD", MAIN), repo.count(&range), repo.working_files());
     let _ = (repo.tree(MAIN), repo.files_at("HEAD", ""), repo.files_at(MAIN, "docs/"), repo.dir_at(MAIN, "docs"));
-    let _ = (repo.first_parent_log("HEAD", "docs"), repo.commits(&range));
+    let _ = (repo.first_parent_log("HEAD", &["docs"]), repo.commits(&range));
     let _ = (repo.changes(MAIN, Some("HEAD"), "docs"), repo.changes(MAIN, None, "docs"), repo.changes(MAIN, None, ""));
     Ok(())
 }

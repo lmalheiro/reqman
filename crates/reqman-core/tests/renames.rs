@@ -1,7 +1,7 @@
 //! Renamed artifacts: a new type or SUBID keeps the version, alters nothing,
-//! and leaves the earlier key to the artifact (FDS-EDIT.RENAME-01).
+//! and leaves the earlier key to the artifact (FDS-EDIT.RENAME-02).
 
-// IMP-TEST.RENAMECORE-01: satisfy TC-EDIT.RENAMES-01 partial: steps 2, 3 and 5 to 8 in the core library, on states in Markdown; the editor's part is in the tests of reqman-editor
+// IMP-TEST.RENAMECORE-01: satisfy TC-EDIT.RENAMES-02 partial: steps 2, 3 and 5 to 8 in the core library, on states in Markdown; the editor's part is in the tests of reqman-editor
 
 use reqman_core::State;
 use reqman_core::check::{ChangeFacts, Diagnostic, Input, check, compare};
@@ -58,7 +58,7 @@ fn with_design<'a>(need: (&'a str, u32, &'a str, &'a str), d: &'a (&'static str,
 }
 
 fn the_checks(st: &State, citations: &[Citation]) -> Vec<Diagnostic> {
-    let input = Input { state: st, label: "the test".to_string(), format: &[], citations, marks: &[] };
+    let input = Input { state: st, label: "the test".to_string(), format: &[], citations, marks: None };
     check(&input).diagnostics
 }
 
@@ -121,10 +121,22 @@ fn a_rename_that_forgets_the_earlier_key_is_refused() {
         renamed: vec![("artifacts/NEED/A.md".into(), "artifacts/NEED/C.md".into())],
         ..Default::default()
     };
-    assert_eq!(
-        messages(&compare(&base, &head, &facts), "model.former-key"),
-        ["the change renames NEED-A to NEED-C, which does not keep NEED-A as a former key"]
-    );
+    let forgotten = ["the change renames NEED-A to NEED-C, which does not keep NEED-A as a former key"];
+    assert_eq!(messages(&compare(&base, &head, &facts), "model.former-key"), forgotten);
+    // In LaTeX, no file tells. The words do, also of one that names itself, and
+    // whatever its version is. Under other words, it is another artifact.
+    let itself = "The tool shall keep things, as [NEED-A-02](A.md) says.";
+    let base_of = |body: &str| state(&[("NEED-A", 2, "", body)]);
+    let head_of = |body: &str| state(&[("NEED-C", 2, "", body), ("NEED-D", 1, "", "The tool shall find things.")]);
+    let told = |base: &State, head: &State| {
+        let ds = compare(base, head, &ChangeFacts::default());
+        (messages(&ds, "model.former-key"), messages(&ds, "history.version"))
+    };
+    let (known, none) = (forgotten.map(String::from).to_vec(), Vec::<String>::new());
+    assert_eq!(told(&base_of(KEEP), &head_of(KEEP)), (known.clone(), none.clone()));
+    assert_eq!(told(&base_of(itself), &head_of(&itself.replace("[NEED-A-02](A.md)", "[NEED-C-02](C.md)"))), (known, none.clone()));
+    let another = told(&base_of(KEEP), &head_of("The tool shall hold things."));
+    assert_eq!(another, (none, vec!["a new artifact starts at version 01".to_string()]));
     // Without the earlier key, the artifact is another one, and the design
     // that refers to it now refers to another.
     let kinds: Vec<(AlterationKind, String)> =
@@ -178,7 +190,7 @@ fn a_former_key_in_a_reference_or_in_code_is_stale_and_names_the_current_one() {
         messages(&found, "history.stale-reference"),
         ["an obligation naming NEED-A-01, which was renamed; the current identifier is NEED-C-01"]
     );
-    let report = check(&Input { state: &planned, label: "the test".into(), format: &[], citations: &[], marks: &[] });
+    let report = check(&Input { state: &planned, label: "the test".into(), format: &[], citations: &[], marks: None });
     assert!(report.plan.is_empty(), "{:?}", report.plan);
 
     // The generated edits make them follow, the link included.

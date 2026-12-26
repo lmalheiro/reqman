@@ -4,7 +4,7 @@
 //! caller walks it, and the core library compares the states.
 
 // IMP-CORE.MARKS-01: satisfy FDS-IMPACT.MARKS-01 steps 1, 3 and 4: marks from each change set of the log, cleared by reviews; an agent's review of an agreed artifact waits for an approval
-// IMP-CORE.RENAMEMARKS-01: satisfy FDS-EDIT.RENAME-01 partial: the marks of step 5, which follow a renamed artifact and its dependents
+// IMP-CORE.RENAMEMARKS-01: satisfy FDS-EDIT.RENAME-02 partial: the marks of step 5, which follow a renamed artifact and its dependents
 
 use crate::edits::Renames;
 use crate::ident::{Ident, Key};

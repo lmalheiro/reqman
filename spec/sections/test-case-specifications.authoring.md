@@ -32,7 +32,7 @@ These test cases verify that an author writes an artifact without markup outside
 
 [TC-EDIT.PLACE-01](../artifacts/TC/EDIT.PLACE.md)
 
-[TC-EDIT.RENAMES-01](../artifacts/TC/EDIT.RENAMES.md)
+[TC-EDIT.RENAMES-02](../artifacts/TC/EDIT.RENAMES.md)
 
 [TC-EDIT.KEEP-01](../artifacts/TC/EDIT.KEEP.md)
 

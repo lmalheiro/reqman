@@ -27,7 +27,7 @@ LaTeX draws, and builds the PDF, in a temporary directory. On Linux, the kernel 
     \umlnode[minimum width=49mm, minimum height=14mm]{git}{8.1, -5.8}{program}{git}{reads the history, for both}
     \umlnode[minimum width=24mm, minimum height=14mm]{chromium}{13.6, -5.8}{program}{chromium}{prints a PDF}
     \umlnode[minimum width=25mm, minimum height=14mm]{temp}{0, -8.8}{files}{temporary}{gone when the\\editor stops}
-    \umlnode[minimum width=131mm, minimum height=14mm]{project}{2.9, -8.8}{files}{the repository}{\texttt{docs/*.tex}, the master, and its PDF; \texttt{spec/}, the copy that the commands read;\\\texttt{reqman.toml}; the code; and \texttt{.git}}
+    \umlnode[minimum width=131mm, minimum height=14mm]{project}{2.9, -8.8}{files}{the repository}{\texttt{docs/*.tex}, the master, and its PDF; \texttt{spec/}, a copy in Markdown;\\\texttt{reqman.toml}; the code; and \texttt{.git}}
     \umlnodes{own}{device}{the user’s machine}{(proxy)(browser)(users)(agent)(editor)(reqman)(latex)(python)(git)(chromium)(temp)(project)}
     \umluses[pos=0.3]{theirs}{--}{theirs.south |- proxy.north}{HTTPS}
     \umluses{proxy}{--}{proxy.south |- editor.north}{HTTP}

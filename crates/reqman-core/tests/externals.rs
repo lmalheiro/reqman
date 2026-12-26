@@ -40,7 +40,7 @@ coverage:\n  satisfy:\n  - CODE\n---\n\nThe things go into a store.\n"
 }
 
 fn the_checks(st: &State) -> Vec<Diagnostic> {
-    let input = Input { state: st, label: "the test".to_string(), format: &[], citations: &[], marks: &[] };
+    let input = Input { state: st, label: "the test".to_string(), format: &[], citations: &[], marks: None };
     check(&input).diagnostics
 }
 

@@ -150,7 +150,7 @@ fn commits_are_read_as_they_were_written() {
     std::fs::remove_file(at.join("message")).unwrap();
     set(&at, "[i18n]\n\tlogOutputEncoding = ISO-8859-1\n");
 
-    let log = repo.first_parent_log("HEAD", "spec").unwrap();
+    let log = repo.first_parent_log("HEAD", &["spec"]).unwrap();
     let said: Vec<&str> = log.iter().map(|c| c.message.as_str()).collect();
     assert_eq!(said, ["First", message, "René alters it"]);
     assert_eq!((log[0].id.as_str(), log[0].parent.as_deref()), (first.as_str(), None));
@@ -159,7 +159,10 @@ fn commits_are_read_as_they_were_written() {
     assert!(log[1].time.len() >= "2026-12-25T10:00:00Z".len() && log[1].time.contains('T'), "{}", log[1].time);
     assert_eq!(log[2].id, repo.rev_parse("HEAD").unwrap());
     // A specification may be at the root, and then every commit is its own.
-    assert_eq!(repo.first_parent_log("HEAD", "").unwrap().len(), 4);
+    assert_eq!(repo.first_parent_log("HEAD", &[""]).unwrap().len(), 4);
+    // Of several paths, and none is a pattern.
+    assert_eq!(repo.first_parent_log("HEAD", &["src/x.rs", "nowhere", "spec"]).unwrap().len(), 4);
+    assert_eq!(repo.first_parent_log("HEAD", &["src/x.rs", "s*"]).unwrap().len(), 1);
     // The newest first, of a range.
     let range = repo.commits(&format!("{first}..HEAD")).unwrap();
     assert_eq!(range.iter().map(|c| &c.message[..5]).collect::<Vec<_>>(), ["René"; 1].iter().chain(&["Alter", "Besid"]).copied().collect::<Vec<_>>());

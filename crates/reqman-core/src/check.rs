@@ -8,7 +8,7 @@
 
 // IMP-CORE.CHECK-01: satisfy FDS-CHECK.PIPELINE-02 partial: steps 2 to 6 on a state read from a working copy or a revision; the service's jobs are left for later
 // IMP-CORE.DIAGNOSTIC-01: satisfy SDS-CHECK.DIAGNOSTIC-01 diagnostics with rule, blocking, place, words, related places and fingerprint; the report in JSON and SARIF 2.1.0
-// IMP-CORE.FORMERCHECK-01: satisfy FDS-EDIT.RENAME-01 partial: step 6, the breaches of renames and former keys
+// IMP-CORE.FORMERCHECK-01: satisfy FDS-EDIT.RENAME-02 partial: step 6, the breaches of renames and former keys
 // IMP-CORE.EXTERNALCHECK-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: steps 2 and 3, the rows checked and counted toward the obligations
 
 use crate::cite::{CiteKind, Citation};
@@ -27,10 +27,21 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Place {
-    /// An artifact, at its version, with its file in the specification.
-    Artifact { id: String, file: String },
-    /// A narrative section, with its file.
-    Section { name: String, file: String },
+    /// An artifact, at its version, with its file in the specification, and
+    /// the line where it starts, if it shares the file with others.
+    Artifact {
+        id: String,
+        file: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        line: Option<u32>,
+    },
+    /// A narrative section, in the same way.
+    Section {
+        name: String,
+        file: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        line: Option<u32>,
+    },
     /// Another file of the specification, relative to its directory, with
     /// the line, if it has lines.
     SpecFile { file: String, line: Option<u32> },
@@ -45,6 +56,7 @@ impl Place {
         Place::Artifact {
             id: a.id.to_string(),
             file: format::artifact_path(a.key()),
+            line: None,
         }
     }
 
@@ -63,12 +75,14 @@ impl Place {
     }
 
     pub fn display(&self) -> String {
+        let at = |file: &str, line: &Option<u32>| match line {
+            Some(l) => format!("{file}:{l}"),
+            None => file.to_string(),
+        };
         match self {
-            Place::Artifact { id, file } => format!("{id} ({file})"),
-            Place::Section { name, file } => format!("section {name} ({file})"),
-            Place::SpecFile { file, line: None } => file.clone(),
-            Place::SpecFile { file, line: Some(l) } | Place::File { file, line: Some(l) } => format!("{file}:{l}"),
-            Place::File { file, line: None } => file.clone(),
+            Place::Artifact { id, file, line } => format!("{id} ({})", at(file, line)),
+            Place::Section { name, file, line } => format!("section {name} ({})", at(file, line)),
+            Place::SpecFile { file, line } | Place::File { file, line } => at(file, line),
             Place::Project => "the project".to_string(),
         }
     }
@@ -169,6 +183,8 @@ pub struct Report {
     /// The state checked: a revision, or the working copy.
     pub state: String,
     pub counts: Counts,
+    /// Whether the suspect artifacts are among the open items.
+    pub suspects: bool,
     pub diagnostics: Vec<Diagnostic>,
     pub plan: Vec<Planned>,
 }
@@ -180,7 +196,8 @@ pub struct Input<'a> {
     /// The breaches of the format found reading the state.
     pub format: &'a [Diagnostic],
     pub citations: &'a [Citation],
-    pub marks: &'a [Mark],
+    /// The open suspect marks, where the caller derived them.
+    pub marks: Option<&'a [Mark]>,
 }
 
 /// What a relationship says that joins two roles as the project's rules do not
@@ -701,6 +718,7 @@ pub fn check(input: &Input) -> Report {
         let place = Place::Section {
             name: s.name.clone(),
             file: path.clone(),
+            line: None,
         };
         for reference in format::find_references(&s.body, &path) {
             reference_checks(&mut ds, &place, &reference.ident, "a reference to");
@@ -848,7 +866,7 @@ pub fn check(input: &Input) -> Report {
 
     // Open items: suspect artifacts (FRE-CHECK.OPEN-01).
     let mut by_dependent: BTreeMap<&Key, Vec<&Mark>> = BTreeMap::new();
-    for m in input.marks {
+    for m in input.marks.unwrap_or_default() {
         by_dependent.entry(&m.dependent).or_default().push(m);
     }
     for (key, marks) in by_dependent {
@@ -891,6 +909,7 @@ pub fn check(input: &Input) -> Report {
     Report {
         state: input.label.clone(),
         counts,
+        suspects: input.marks.is_some(),
         diagnostics: ds,
         plan,
     }
@@ -914,6 +933,7 @@ pub struct ChangeFacts {
 pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnostic> {
     let p = &head.project;
     let renames = crate::edits::Renames::between(base, head);
+    let unrecorded = crate::edits::unrecorded(base, head);
     let mut ds = Vec::new();
     for h in head.artifacts.values() {
         match crate::edits::earlier(base, head, h) {
@@ -941,7 +961,7 @@ pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnosti
                     ));
                 }
             }
-            None if h.id.version != 1 => ds.extend(Diagnostic::new(
+            None if h.id.version != 1 && !unrecorded.iter().any(|(_, new)| new.id == h.id) => ds.extend(Diagnostic::new(
                 p,
                 "history.version",
                 Place::artifact(h),
@@ -951,23 +971,28 @@ pub fn compare(base: &State, head: &State, facts: &ChangeFacts) -> Vec<Diagnosti
             None => {}
         }
     }
+    let mut renamed: BTreeMap<Key, Key> = BTreeMap::new();
     for (old, new) in &facts.renamed {
-        if let (format::FileKind::Artifact(old_key), format::FileKind::Artifact(new_key)) =
+        if let (format::FileKind::Artifact(old), format::FileKind::Artifact(new)) =
             (format::classify(old), format::classify(new))
         {
-            let place = match head.get(&new_key) {
-                Some(a) if a.formerly.contains(&old_key) => continue,
-                Some(a) => Place::artifact(a),
-                None => Place::SpecFile { file: new.clone(), line: None },
-            };
-            ds.extend(Diagnostic::new(
-                p,
-                "model.former-key",
-                place,
-                old_key.to_string(),
-                format!("the change renames {old_key} to {new_key}, which does not keep {old_key} as a former key"),
-            ));
+            renamed.insert(old, new);
         }
+    }
+    renamed.extend(unrecorded.into_iter().map(|(b, h)| (b.key().clone(), h.key().clone())));
+    for (old, new) in renamed {
+        let place = match head.get(&new) {
+            Some(a) if a.formerly.contains(&old) => continue,
+            Some(a) => Place::artifact(a),
+            None => Place::SpecFile { file: format::artifact_path(&new), line: None },
+        };
+        ds.extend(Diagnostic::new(
+            p,
+            "model.former-key",
+            place,
+            old.to_string(),
+            format!("the change renames {old} to {new}, which does not keep {old} as a former key"),
+        ));
     }
     for path in &facts.altered_records {
         ds.extend(Diagnostic::new(
@@ -1058,6 +1083,9 @@ impl Report {
         for d in self.section(ReportSection::Open) {
             out.push_str(&format!("  {}  {}\n", place_id(&d.place), d.message));
         }
+        if !self.suspects {
+            out.push_str("  (Suspect artifacts are left out, since the project records no reviews: `reqman suspects` lists them.)\n");
+        }
         heading(&mut out, "Breaches", self.counts.breaches);
         for d in self.section(ReportSection::Breaches) {
             out.push_str(&render_breach(d));
@@ -1115,8 +1143,8 @@ pub fn to_sarif(diagnostics: &[Diagnostic], spec_dir: &str, version: &str) -> se
         .iter()
         .map(|d| {
             let (uri, line, logical) = match &d.place {
-                Place::Artifact { id, file } => (join(file), None, Some(id.clone())),
-                Place::Section { file, .. } => (join(file), None, None),
+                Place::Artifact { id, file, line } => (join(file), *line, Some(id.clone())),
+                Place::Section { file, line, .. } => (join(file), *line, None),
                 Place::SpecFile { file, line } => (join(file), *line, None),
                 Place::File { file, line } => (file.clone(), *line, None),
                 Place::Project => (join(format::PROJECT_FILE), None, None),

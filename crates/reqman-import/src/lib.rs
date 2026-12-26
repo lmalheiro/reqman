@@ -8,8 +8,8 @@
 //! Markdown; what the conversion cannot express is kept as LaTeX and
 //! reported.
 
-// IMP-IMPORT.READ-01: satisfy FDS-INTEROP.READ-01 partial: steps 2 to 6 and the failures; step 1 is the editor's
-// IMP-IMPORT.LATEX-01: satisfy FDS-INTEROP.IMPORT-03 partial: steps 1 and 2, with the file of external links; step 3 is `reqman import --compare`, and that command writes, with the project file of step 4, a copy of the specification in Markdown, which the other commands read
+// IMP-IMPORT.READ-01: satisfy FDS-INTEROP.READ-01 partial: steps 2 to 6 and the failures; step 1 is reqman-ops's, for the editor and the commands
+// IMP-IMPORT.LATEX-01: satisfy FDS-INTEROP.IMPORT-03 partial: steps 1 and 2, with the file of external links; step 3 is `reqman import --compare`, and that command writes, with the project file of step 4, a copy of the specification in Markdown, which the other commands take too
 
 pub mod arrange;
 pub mod convert;
@@ -226,17 +226,18 @@ impl<'r> Importer<'r> {
         });
     }
 
-    fn parse_file(&mut self, path: &str) -> Result<(), String> {
-        let raw = (self.read)(path)?;
+    /// Reads a file that the document takes in, or the main file, whose text
+    /// is `raw`.
+    fn parse_file(&mut self, path: &str, raw: &str) -> Result<(), String> {
         // A renamed artifact keeps its former keys in a comment, which the
-        // reading leaves out (FDS-EDIT.RENAME-01).
+        // reading leaves out (FDS-EDIT.RENAME-02).
         if raw.contains("formerly") {
-            for f in source::find(&raw).unwrap_or_default() {
+            for f in source::find(raw).unwrap_or_default() {
                 let keys = f.parts.formerly.iter().filter_map(|k| Key::parse(k).ok());
                 self.formerly.insert(f.parts.id.clone(), keys.collect());
             }
         }
-        let text = latex::strip_comments(&raw);
+        let text = latex::strip_comments(raw);
         self.parse_text(&text, path, 1)
     }
 
@@ -303,7 +304,8 @@ impl<'r> Importer<'r> {
                     let path = arrange::input_path(self.main, target).ok_or_else(|| {
                         format!("{file}:{line}: \\{name}{{{target}}} leads out of the project's directory, where reqman opens nothing")
                     })?;
-                    self.parse_file(&path)?;
+                    let text = (self.read)(&path).map_err(|why| format!("{file}:{line}: \\{name}{{{target}}}: {why}"))?;
+                    self.parse_file(&path, &text)?;
                 }
                 "begin" => {
                     end = self.requirement(text, i, file, &line_of)?;

@@ -111,7 +111,7 @@ impl Shown {
 impl Route {
     /// The route with each artifact that it names by a key of before a rename
     /// named by its current key, which `renamed` gives, if it names one so
-    /// (FDS-EDIT.RENAME-01).
+    /// (FDS-EDIT.RENAME-02).
     pub fn renamed(&self, renamed: impl Fn(&str) -> Option<String>) -> Option<Route> {
         let mut out = self.clone();
         let mut changed = false;
@@ -211,7 +211,7 @@ pub fn help_at(href: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     // IMP-TEST.ADDRESS-01: satisfy TC-VIEW.WORKSPACE-01 partial: the addresses of step 3; the page itself has no automatic test yet
-    // IMP-TEST.FORMERADDRESS-01: satisfy TC-EDIT.RENAMES-01 partial: the address of step 8
+    // IMP-TEST.FORMERADDRESS-01: satisfy TC-EDIT.RENAMES-02 partial: the address of step 8
 
     use super::*;
 

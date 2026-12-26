@@ -186,8 +186,10 @@ impl Running {
         let mut stream = self.connect();
         let headers: String = headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
         let length = body.len();
-        write!(stream, "{what} HTTP/1.1\r\nConnection: close\r\n{headers}Content-Length: {length}\r\n\r\n{body}")
-            .unwrap();
+        let request =
+            format!("{what} HTTP/1.1\r\nConnection: close\r\n{headers}Content-Length: {length}\r\n\r\n{body}");
+        // In one piece: the server may refuse it before the last one comes.
+        stream.write_all(request.as_bytes()).unwrap();
         stream
     }
 

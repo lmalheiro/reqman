@@ -25,7 +25,7 @@ title: Reading and Writing the Sources
       \- warnings: Vec<String> \\
       \dots \\
       \umlops
-      \- parse\_file(path): Result<(), String> \\
+      \- parse\_file(path, raw): Result<(), String> \\
       \- parse\_text(text, file, base\_line) \\
       \- requirement(text, begin, file, line\_of) \\
     \end{umlclass}
@@ -285,6 +285,8 @@ title: Reading and Writing the Sources
       \+ end: (String, usize) \\
       \+ title: Range<usize> \\
       \+ start: (String, usize) \\
+      \umlops
+      \+ stops(home, files) \\
     \end{umlclass}
     \begin{umlclass}{passage}{12, 0}{struct}{import::narrative}{Passage}
       \+ file: String \\

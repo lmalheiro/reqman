@@ -7,14 +7,14 @@
 //! and, where the edit alters the artifact, its next version and every
 //! reference to it.
 
-// IMP-EDITOR.OPEN-01: satisfy FDS-INTEROP.READ-01 partial: step 1, the main file and the project file, and the last state that could be read
+// IMP-EDITOR.OPEN-01: satisfy FDS-INTEROP.READ-01 partial: the last state that could be read, which stays in view; sources.rs of reqman-ops has step 1
 // IMP-EDITOR.SAVE-01: satisfy FDS-EDIT.INPLACE-04 partial: steps 5 to 8, the failures, and the refusal of what the specification does not know: an edit applied in memory, read again, checked, and written to the files, all or none; and taken back
 // IMP-EDITOR.ARRANGE-01: satisfy FDS-EDIT.ARRANGE-01 partial: the places found in the files as they now are, those that are missing or gone, and step 6, a move written at once; arrange.rs of reqman-import computes the texts
 // IMP-EDITOR.UNDO-01: satisfy FDS-EDIT.KEEP-01 the undoing, its failures and its invariants; the keeping is in store.rs of reqman-ui
 // IMP-EDITOR.NOTICE-01: satisfy FDS-INTEROP.NOTICE-01 the files compared and read again; store.rs of reqman-ui asks every two seconds, and loads the index again
-// IMP-EDITOR.RENAME-01: satisfy FDS-EDIT.RENAME-01 partial: steps 2 and 3, a new key checked, then written with its record and the references that follow it
+// IMP-EDITOR.RENAME-01: satisfy FDS-EDIT.RENAME-02 partial: steps 2 and 3, a new key checked, then written with its record and the references that follow it
 // IMP-EDITOR.EXTERNALS-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: steps 4 and 5 in the editor, the rows beside the artifact and the rows that follow an edit; the page shows them
-// IMP-EDITOR.ELSEWHERE-01: satisfy FDS-INTEROP.ELSEWHERE-01 partial: steps 2, 3 and 5 for the editor, on every file that it reads, watches or writes; pdf.rs has the PDF, and start.rs a new specification
+// IMP-EDITOR.ELSEWHERE-01: satisfy FDS-INTEROP.ELSEWHERE-01 partial: steps 2 and 3 for the editor, on every file that it watches; sources.rs of reqman-ops has those that it reads and writes, pdf.rs the PDF, and start.rs a new specification
 
 use crate::bench::Project;
 use crate::help;
@@ -26,46 +26,24 @@ use reqman_core::check::{self, Diagnostic, Input, Place, Report};
 use reqman_core::cite::Citation;
 use reqman_core::ident::{Ident, Key, without_versions};
 use reqman_core::marks::{self, AlterationKind};
-use reqman_core::model::{
-    AgentsConfig, Artifact, External, ObTarget, Placement, RelKind, Role, RulesConfig, SourceConfig, Status,
-};
+use reqman_core::model::{Artifact, External, ObTarget, Placement, RelKind, Status};
 use reqman_core::{State, edits, format};
-use reqman_git::{Repo, real, within};
+use reqman_git::{Repo, within};
 use reqman_import::label::Home;
 use reqman_import::narrative::Own;
 use reqman_import::source::{self, Found, Layout, Parts, Statement, Within};
-use reqman_import::{Imported, Options, arrange, convert, latex};
+use reqman_import::{Imported, arrange, convert, latex};
+use reqman_ops::sources::{Config, Files, Revision, Site, list, native, put, repo_of, text_of, under};
 use sha2::{Digest, Sha256};
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 mod narrative;
 mod order;
 
-/// The files of a specification, by their paths from the repository's root.
-type Files = BTreeMap<String, String>;
-
-/// What the project file sets, if the repository holds one, and otherwise
-/// the defaults.
-struct Config {
-    /// The project file with its text, or where one would stand.
-    file: PathBuf,
-    text: Option<String>,
-    options: Options,
-    /// The roles that it gives to types, by their prefix.
-    roles: BTreeMap<String, Role>,
-    rules: RulesConfig,
-    source: SourceConfig,
-    agents: AgentsConfig,
-    /// The directory of the converted specification, which the scan of the
-    /// code leaves out.
-    converted: String,
-    /// The names that the main branch may have, the likeliest first.
-    main_branches: Vec<String>,
-}
+pub use reqman_ops::sources::{holds_none, main_file, place};
 
 /// The state that versions and changes are counted from: where the current
 /// branch left the main line.
@@ -268,118 +246,6 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     if n == 1 { format!("1 {one}") } else { format!("{n} {many}") }
 }
 
-impl Config {
-    /// The project file, or else where one is looked for first, and the
-    /// directory that it marks.
-    fn find(root: &Path) -> (PathBuf, String) {
-        match reqman_ops::Workspace::open(root, None) {
-            Ok(w) => (w.spec_path().join(format::PROJECT_FILE), w.spec_dir),
-            Err(_) => (root.join(format::PROJECT_FILE), String::new()),
-        }
-    }
-
-    fn read(root: &Path, main: &str) -> Result<Config, String> {
-        let documents = documents(root, main);
-        let (file, converted) = Config::find(root);
-        let wrong = |e: String| format!("{}: {e}", named(&file, root));
-        let text = match std::fs::read_to_string(within(root, &named(&file, root))?) {
-            Ok(text) => Some(text),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-            Err(e) => return Err(wrong(e.to_string())),
-        };
-        let mut project = format::parse_project(text.as_deref().unwrap_or_default()).map_err(wrong)?;
-        project.source.exclude.extend(documents.iter().cloned());
-        Ok(Config {
-            file,
-            text,
-            options: Options {
-                project_id: project.project.id.clone(),
-                exclude: documents,
-                keep_labels: true,
-                ..Default::default()
-            },
-            main_branches: project.project.main_branches(),
-            roles: project.types.into_iter().map(|t| (t.prefix, t.role)).collect(),
-            rules: project.rules,
-            source: project.source,
-            agents: project.agents,
-            converted,
-        })
-    }
-
-    fn import(&self, main: &str, read: &dyn Fn(&str) -> Result<String, String>) -> Result<Imported, String> {
-        let mut imported = reqman_import::import(main, read, &self.options)?;
-        let project = &mut imported.state.project;
-        for t in &mut project.types {
-            t.role = self.roles.get(&t.prefix).copied().unwrap_or(t.role);
-        }
-        project.rules = self.rules.clone();
-        project.source = self.source.clone();
-        project.agents = self.agents.clone();
-        Ok(imported)
-    }
-}
-
-/// The paths of the documents, whose identifiers are no citations in code: the
-/// directory of the main file, or, where that is the root, what LaTeX and the
-/// toolchain read and write there.
-fn documents(root: &Path, main: &str) -> Vec<String> {
-    const WRITTEN: [&str; 9] = ["-*.csv", "-*.json", ".html", ".aux", ".fdb_latexmk", ".fls", ".log", ".out", ".toc"];
-    if let Some((dir, _)) = main.rsplit_once('/') {
-        return vec![format!("{dir}/")];
-    }
-    let job = main.trim_end_matches(".tex");
-    let mut out = vec!["**/*.tex".to_string(), "**/*.sty".to_string()];
-    out.extend(WRITTEN.iter().map(|end| format!("{job}{end}")));
-    let text = source::mask_comments(&text_of(root, main).unwrap_or_default());
-    let dir = text.split_once("\\reqmanoutdir{").and_then(|(_, t)| t.split_once('}')).map(|(dir, _)| dir.trim());
-    out.extend(dir.filter(|d| !d.is_empty()).map(|d| format!("{}/", d.trim_end_matches('/'))));
-    out
-}
-
-/// Whether a LaTeX file is the main file of a specification: a document
-/// that declares its types.
-fn declares_types(text: &str) -> bool {
-    let text = source::mask_comments(text);
-    text.contains("\\begin{document}") && text.contains("\\reqmantype")
-}
-
-/// The main file of each specification: one that declares its types. The
-/// first is the nearest to the root.
-fn find_mains(root: &Path, files: &[String]) -> Vec<String> {
-    let mut mains: Vec<&String> = files
-        .iter()
-        .filter(|f| f.ends_with(".tex"))
-        .filter(|f| declares_types(&text_of(root, f).unwrap_or_default()))
-        .collect();
-    mains.sort_by_key(|f| (f.matches('/').count(), f.to_string()));
-    mains.into_iter().cloned().collect()
-}
-
-/// The files under a directory that is in no repository. As Git does, it
-/// follows no link to a directory, and it leaves out one that leads elsewhere.
-fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    for e in entries.flatten() {
-        let (path, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
-        let (Ok(kind), Some(file)) = (e.file_type(), under(&path, root)) else { continue };
-        if name.starts_with('.') || name == "target" || name == "node_modules" {
-            continue;
-        }
-        if kind.is_dir() {
-            walk(&path, root, out);
-        } else if kind.is_file() || kind.is_symlink() && within(root, &file).is_ok_and(|at| at.is_file()) {
-            out.push(file);
-        }
-    }
-}
-
-/// The text of a file of the project, by its path from the root. A name that
-/// leads out of it, itself or through a link, is not followed.
-fn text_of(root: &Path, path: &str) -> Result<String, String> {
-    std::fs::read_to_string(within(root, path)?).map_err(|e| format!("{path}: {e}"))
-}
-
 fn seen(root: &Path, paths: impl Iterator<Item = String>) -> Seen {
     paths
         .map(|p| {
@@ -404,115 +270,12 @@ fn locate(files: &Files) -> Result<HashMap<Key, (String, Found)>, String> {
     Ok(out)
 }
 
-/// Where a specification is on this machine.
-struct Site {
-    root: PathBuf,
-    repo: Option<Repo>,
-    /// Its main file, from the root.
-    main: String,
-    /// The main files of the other specifications found with it.
-    others: Vec<PathBuf>,
-}
-
-/// A path from the root as Git writes it (`docs/main.tex`), with the separators
-/// of this system. `join` keeps its `/`, and on Windows the user would read
-/// `D:\spec\docs/main.tex`.
-fn native(path: &str) -> PathBuf {
-    Path::new(path).components().collect()
-}
-
-/// The other way round: a path under the root, as Git writes it. So does
-/// every message name a file, on each system.
-fn under(path: &Path, root: &Path) -> Option<String> {
-    Some(path.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/"))
-}
-
-/// A file as a message names it, which may lie elsewhere.
-fn named(file: &Path, root: &Path) -> String {
-    under(file, root).unwrap_or_else(|| file.display().to_string())
-}
-
-/// The repository that holds `dir`, with its root.
-fn repo_of(dir: &Path) -> Option<(PathBuf, Repo)> {
-    Repo::discover(dir).ok().map(|r| (r.root.clone(), r))
-}
-
-/// Where specifications are looked for from `start`: the repository around
-/// it, or else `start` itself. With the main files found there, the nearest
-/// to the root first.
-fn surroundings(start: &Path) -> Result<(PathBuf, Vec<String>), String> {
-    let start = real(start)?;
-    let (around, repo) = repo_of(&start).map_or((start, None), |(root, r)| (root, Some(r)));
-    let mains = find_mains(&around, &list(&repo, &around)?);
-    Ok((around, mains))
-}
-
-/// Where to look for a specification that the user names by its main file, or
-/// by a directory, or not at all, and its main file if they named that.
-pub fn place(path: Option<&Path>) -> Result<(PathBuf, Option<PathBuf>), String> {
-    Ok(match path.map(real).transpose()? {
-        Some(p) if p.is_dir() => (p, None),
-        main => (PathBuf::from("."), main),
-    })
-}
-
-/// Whether `dir` is a directory where no specification is found: neither in
-/// it nor in the repository around it. One may be started there.
-pub fn holds_none(dir: &Path) -> bool {
-    real(dir).is_ok_and(|dir| dir.is_dir() && surroundings(&dir).is_ok_and(|(_, mains)| mains.is_empty()))
-}
-
-impl Site {
-    /// The specification whose main file is `main`, or else the first one
-    /// found in the repository around `start`, or under `start`.
-    fn find(start: &Path, main: Option<&Path>) -> Result<Site, String> {
-        let start = real(start)?;
-        let (main, around, others) = match main {
-            Some(m) => {
-                let main = real(&start.join(m))?;
-                let text = std::fs::read_to_string(&main).map_err(|e| format!("{}: {e}", main.display()))?;
-                if !declares_types(&text) {
-                    return Err(format!(
-                        "{} is no specification's main file: it declares no types of artifact with \\reqmantype",
-                        main.display()
-                    ));
-                }
-                let around = main.parent().unwrap_or(&start).to_path_buf();
-                (main, around, Vec::new())
-            }
-            None => {
-                let (around, mains) = surroundings(&start)?;
-                let mut mains = mains.into_iter().map(|m| around.join(native(&m)));
-                let main = mains.next().ok_or_else(|| {
-                    format!(
-                        "no LaTeX file under {} declares the types of a specification with \\reqmantype: name its main file",
-                        around.display()
-                    )
-                })?;
-                let others = mains.collect();
-                (real(&main)?, around, others)
-            }
-        };
-        // A directory may hold several repositories. Only the specification's
-        // own knows its earlier versions.
-        let (root, repo) = main.parent().and_then(repo_of).map_or((around, None), |(root, r)| (root, Some(r)));
-        let main = under(&main, &root).ok_or_else(|| format!("{} is not under {}", main.display(), root.display()))?;
-        Ok(Site { root, repo, main, others })
-    }
-}
-
-/// The main file of the specification that `Session::open` would open.
-pub fn main_file(start: &Path, main: Option<&Path>) -> Result<PathBuf, String> {
-    Site::find(start, main).map(|s| s.root.join(native(&s.main)))
-}
-
 impl Session {
     /// Opens the specification whose main file is `main`, or else the first
     /// one found in the repository around `start`, or under `start`.
     pub fn open(start: &Path, main: Option<&Path>) -> Result<Session, String> {
         let Site { root, repo, main, others } = Site::find(start, main)?;
-        let config = Config::read(&root, &main)?;
-        let now = read(&root, &main, &config, repo.as_ref())?;
+        let (config, now) = read(&root, &main, repo.as_ref())?;
         let mut session = Session {
             root,
             main,
@@ -640,7 +403,7 @@ impl Session {
         }
         let found = repo_of(dir).and_then(|(root, repo)| {
             let main = under(&main, &root)?;
-            Some((root, repo, main))
+            Some((root, repo?, main))
         });
         if found.is_none() {
             self.refused = Some(mark);
@@ -664,7 +427,7 @@ impl Session {
     /// depends on.
     fn watched(&self) -> Vec<String> {
         let mut out: Vec<String> = self.now.files.keys().cloned().collect();
-        out.push(named(&self.config.file, &self.root));
+        out.push(self.config.file.clone());
         // The file of external links, also before there is one.
         out.push(reqman_import::externals_file(&self.main));
         if self.repo.is_some() {
@@ -682,7 +445,7 @@ impl Session {
     /// The branches that may hold the main line, the likeliest first, by
     /// reference and by name.
     fn main_lines(&self) -> Vec<(String, String)> {
-        let names = &self.config.main_branches;
+        let names = self.config.main_branches();
         let remote = names.iter().map(|b| (format!("refs/remotes/origin/{b}"), format!("origin/{b}")));
         remote.chain(names.iter().map(|b| (format!("refs/heads/{b}"), b.to_string()))).collect()
     }
@@ -696,19 +459,10 @@ impl Session {
         let line = self.main_lines().into_iter().find(|(r, _)| repo.exists(r));
         let name = line.as_ref().map_or("HEAD", |(r, _)| r.as_str());
         let (Ok(commit), Ok(head)) = (repo.merge_base("HEAD", name), repo.rev_parse("HEAD")) else { return Ok(None) };
-        let tree = repo.tree(&commit)?;
-        // The import takes a file that it cannot read for one that is not
-        // there.
-        let lacking = RefCell::new(None);
-        let read = |path: &str| -> Result<String, String> {
-            let id = tree.get(path).ok_or_else(|| format!("{path} is not in {commit}"))?;
-            let text = repo.contents(&[id]).inspect_err(|e| {
-                lacking.replace(Some(e.clone()));
-            })?;
-            Ok(String::from_utf8_lossy(&text.concat()).into_owned())
-        };
-        let imported = self.config.import(&self.main, &read);
-        if let Some(why) = lacking.into_inner() {
+        let then = Revision::of(repo, &commit)?;
+        then.ahead(|path| self.now.files.contains_key(path));
+        let imported = self.config.import(&self.main, &|path| then.read(path), true);
+        if let Some(why) = then.lacking() {
             return Err(why);
         }
         let Ok(Imported { state, .. }) = imported else { return Ok(None) };
@@ -726,9 +480,9 @@ impl Session {
 
     /// Every check of a state, and its comparison with the base.
     fn diagnose(&self, state: &State, citations: &[Citation]) -> Vec<Diagnostic> {
-        let format = self.strangers(state);
+        let format = self.config.strangers(&self.main, state);
         let report: Report =
-            check::check(&Input { state, label: "the sources".to_string(), format: &format, citations, marks: &[] });
+            check::check(&Input { state, label: "the sources".to_string(), format: &format, citations, marks: None });
         let mut out = report.diagnostics;
         if let Some(base) = &self.base {
             out.extend(check::compare(&base.state, state, &Default::default()));
@@ -742,20 +496,6 @@ impl Session {
             }
         }
         out
-    }
-
-    /// The types to which the project file gives a role, and which the main
-    /// file does not declare.
-    fn strangers(&self, state: &State) -> Vec<Diagnostic> {
-        let file = named(&self.config.file, &self.root);
-        let unknown = self.config.roles.keys().filter(|prefix| !state.project.declares(prefix));
-        unknown
-            .filter_map(|prefix| {
-                let message = format!("gives a role to the type {prefix}, which {} does not declare", self.main);
-                let place = Place::SpecFile { file: file.clone(), line: None };
-                Diagnostic::new(&state.project, "format.schema", place, prefix, message)
-            })
-            .collect()
     }
 
     /// Reads the files again if another program changed them. Says whether
@@ -784,10 +524,8 @@ impl Session {
     /// included.
     pub fn reload(&mut self) -> bool {
         let before = self.trouble.take();
-        let config = Config::read(&self.root, &self.main);
-        let now = config.and_then(|c| Ok((read(&self.root, &self.main, &c, self.repo.as_ref())?, c)));
-        match now {
-            Ok((now, config)) => {
+        match read(&self.root, &self.main, self.repo.as_ref()) {
+            Ok((config, now)) => {
                 let same = now.files == self.now.files
                     && now.citations == self.now.citations
                     && config.text == self.config.text;
@@ -800,7 +538,8 @@ impl Session {
                 }
             }
             Err(e) => {
-                self.config.file = Config::find(&self.root).0;
+                let listed = list(self.repo.as_ref(), &self.root).unwrap_or_default();
+                self.config.file = Config::place(&self.root, &self.main, &listed);
                 self.seen = seen(&self.root, self.watched().into_iter());
                 let same = before.as_ref() == Some(&e);
                 self.trouble = Some(e);
@@ -1516,7 +1255,7 @@ impl Session {
                 .cloned()
                 .ok_or_else(|| format!("{path}: no such file"))
         };
-        self.config.import(&self.main, &read).map_err(refuse)
+        self.config.import(&self.main, &read, true).map_err(refuse)
     }
 
     /// The file and the position that a place of the document stands for.
@@ -1689,7 +1428,7 @@ impl Session {
     /// Writes files, and keeps what they said to undo it.
     fn write(&mut self, label: String, about: About, files: Files) -> Answer<()> {
         let before: Files = files.keys().map(|p| (p.clone(), self.now.files[p].clone())).collect();
-        self.put(&before, &files)?;
+        put(&self.root, &before, &files).map_err(refuse)?;
         let by = self.user.as_ref().map(|u| u.name.clone());
         self.redo.retain(|s| s.by != by);
         self.keep(Step { by, label, about, before, after: files });
@@ -1713,36 +1452,6 @@ impl Session {
         }
     }
 
-    /// Replaces texts on the disk, all of them or none. The lines of each
-    /// file go on ending as they do there.
-    fn put(&self, from: &Files, to: &Files) -> Answer<()> {
-        let mut windows = BTreeSet::new();
-        for (path, text) in from {
-            let on_disk = text_of(&self.root, path).map_err(refuse)?;
-            if source::ends_as_on_windows(&on_disk) {
-                windows.insert(path);
-            }
-            if source::unified(on_disk) != *text {
-                return Err(refuse(format!("{path} changed on the disk meanwhile")));
-            }
-        }
-        let write = |path: &String, text: &str| {
-            let file = within(&self.root, path).map_err(std::io::Error::other)?;
-            if windows.contains(path) { replace(&file, &text.replace('\n', "\r\n")) } else { replace(&file, text) }
-        };
-        let mut done = Vec::new();
-        for (path, text) in to {
-            if let Err(e) = write(path, text) {
-                for path in done {
-                    let _ = write(path, &from[path]);
-                }
-                return Err(refuse(format!("{path}: {e}")));
-            }
-            done.push(path);
-        }
-        Ok(())
-    }
-
     /// Undoes the user's last edit, or redoes the last one undone.
     pub fn step_back(&mut self, redo: bool) -> Answer<api::Saved> {
         self.refresh();
@@ -1752,10 +1461,9 @@ impl Session {
         };
         let step = if redo { self.redo.remove(last) } else { self.undo.remove(last) };
         let (from, to) = if redo { (&step.before, &step.after) } else { (&step.after, &step.before) };
-        if let Err(e) = self.put(from, to) {
+        if let Err(e) = put(&self.root, from, to) {
             return Err(refuse(format!(
-                "{}, so this edit can no longer be {}",
-                e.message,
+                "{e}, so this edit can no longer be {}",
                 if redo { "redone" } else { "undone" }
             )));
         }
@@ -1838,34 +1546,23 @@ fn draft_of(key: &Key, parts: &Parts) -> api::Draft {
     draft
 }
 
-/// The files of the repository, or of the directory where there is none.
-fn list(repo: &Option<Repo>, root: &Path) -> Result<Vec<String>, String> {
-    match repo {
-        Some(r) => r.working_files(),
-        None => {
-            let mut out = Vec::new();
-            walk(root, root, &mut out);
-            out.sort();
-            Ok(out)
-        }
-    }
-}
-
-/// Reads the sources from the disk, with the citations in the code.
-fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result<Sources, String> {
+/// Reads the project file and the sources from the disk, with the citations in
+/// the code.
+fn read(root: &Path, main: &str, repo: Option<&Repo>) -> Result<(Config, Sources), String> {
+    let listed = list(repo, root)?;
+    let config = Config::read(root, main, &listed)?;
     let files = RefCell::new(Files::new());
     let from_disk = |path: &str| {
         let text = source::unified(text_of(root, path)?);
         files.borrow_mut().insert(path.to_string(), text.clone());
         Ok(text)
     };
-    let imported = config.import(main, &from_disk)?;
+    let imported = config.import(main, &from_disk, true)?;
     let files = files.into_inner();
     let found = locate(&files)?;
     let own = arrange::sections(main, &files);
     let layout = Layout::of(found.values().map(|(path, f)| (files[path].as_str(), f)));
     let state = &imported.state;
-    let listed = list(&repo.cloned(), root)?;
     let packages: BTreeSet<PathBuf> = listed
         .iter()
         .filter(|f| [".sty", ".cls", ".def", ".tikz"].iter().any(|end| f.ends_with(end)))
@@ -1881,7 +1578,7 @@ fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result
         }
     }
     let citations = reqman_code::scan(code.iter().map(|(p, b)| (p.as_str(), b.as_slice())), &config.converted, state);
-    Ok(Sources {
+    let sources = Sources {
         drawings: files.values().flat_map(|text| convert::drawings(text)).map(|d| d.source).collect(),
         files,
         found,
@@ -1891,27 +1588,6 @@ fn read(root: &Path, main: &str, config: &Config, repo: Option<&Repo>) -> Result
         citations,
         report: Vec::new(),
         packages: packages.into_iter().collect(),
-    })
-}
-
-/// Replaces the file at a real path whole: a reader sees the old text or the
-/// new one. The new one is written beside it, into a file that did not exist
-/// before: through a link that the project held there, it would go into
-/// another file of the user's.
-fn replace(path: &Path, text: &str) -> std::io::Result<()> {
-    let mut beside = tempfile::Builder::new().prefix(".reqman-").tempfile_in(path.parent().unwrap_or(path))?;
-    beside.write_all(text.as_bytes())?;
-    std::fs::set_permissions(beside.path(), std::fs::metadata(path)?.permissions())?;
-    beside.persist(path).map(|_| ()).map_err(|e| e.error)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::native;
-
-    #[test]
-    fn a_path_from_git_takes_the_separators_of_this_system() {
-        let path = native("docs/part/main.tex").display().to_string();
-        assert_eq!(path, ["docs", "part", "main.tex"].join(std::path::MAIN_SEPARATOR_STR));
-    }
+    };
+    Ok((config, sources))
 }

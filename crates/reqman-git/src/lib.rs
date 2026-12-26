@@ -18,6 +18,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+pub mod merge;
 mod names;
 pub mod programs;
 
@@ -348,10 +349,12 @@ impl Repo {
             .collect())
     }
 
-    /// The first parents of the main line up to `rev` that changed `dir`,
-    /// oldest first (FDS-INTEROP.MAINLINE-02, step 2).
-    pub fn first_parent_log(&self, rev: &str, dir: &str) -> Result<Vec<Commit>, String> {
-        self.log(&["--first-parent", "--reverse", rev, "--", or_all(dir)])
+    /// The first parents of the main line up to `rev` that changed one of
+    /// these files and directories, or anything where the root is one of them,
+    /// oldest first (FDS-INTEROP.MAINLINE-02, step 3).
+    pub fn first_parent_log<S: AsRef<str>>(&self, rev: &str, paths: &[S]) -> Result<Vec<Commit>, String> {
+        let paths = paths.iter().map(|path| or_all(path.as_ref()));
+        self.log(&["--first-parent", "--reverse", rev, "--"].into_iter().chain(paths).collect::<Vec<_>>())
     }
 
     /// The commits of a range, newest first.
@@ -362,7 +365,13 @@ impl Repo {
     /// The commits that `git rev-list` gives for these arguments.
     fn log(&self, args: &[&str]) -> Result<Vec<Commit>, String> {
         // Each field ends with a NUL, which no commit holds.
-        const FIELDS: [&str; 3] = ["rev-list", "--encoding=UTF-8", "--format=%H%x00%P%x00%an%x00%ae%x00%cI%x00%B%x00"];
+        const FIELDS: [&str; 4] = [
+            // The names of files are no patterns.
+            "--literal-pathspecs",
+            "rev-list",
+            "--encoding=UTF-8",
+            "--format=%H%x00%P%x00%an%x00%ae%x00%cI%x00%B%x00",
+        ];
         let out = self.run(&[&FIELDS[..], args].concat()).map_err(|e| self.failed(e))?;
         let fields: Vec<&str> = out.split('\0').collect();
         Ok(fields

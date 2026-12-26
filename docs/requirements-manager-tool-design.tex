@@ -2212,7 +2212,7 @@ files their earlier bytes.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-EDIT.RENAME-01}[draft][functionalRequirement]{Renaming an artifact}
+\begin{requirement}{FDS-EDIT.RENAME-02}[draft][functionalRequirement]{Renaming an artifact}
 A renamed artifact keeps its former keys in a line of comment, through which
 reqman pairs it with what it was (\reqref{ADR-EDIT.RENAME-01}).
 
@@ -2248,10 +2248,12 @@ reqman pairs it with what it was (\reqref{ADR-EDIT.RENAME-01}).
     in the same way (\reqref{FDS-IMPACT.MARKS-01}): a rename marks no
     dependent, and a mark or a review that names an earlier key holds for the
     artifact.
-  \item Checking: a renamed file of the copy in Markdown whose artifact does
-    not keep the earlier key, a former key that an artifact has as its key or
-    that two keep, and a reference or a citation that names a former key are
-    breaches. The last two say the current identifier.
+  \item Checking: an artifact of the head that pairs with none of the base,
+    and has the title and the body of one that the head no longer holds, was
+    renamed by hand; so was one whose file in the copy in Markdown was renamed.
+    Without the earlier key in its record, each is a breach. So are a former
+    key that an artifact has as its key or that two keep, and a reference or a
+    citation that names a former key. The last two say the current identifier.
   \item Following: the history of an artifact follows its former keys back
     through the log. The commands and the tools that take an identifier, and
     the page, take a former key for the artifact that keeps it, and the page
@@ -4216,7 +4218,9 @@ reqman holds one text of each skill, for every coding agent
     \texttt{rules}, for the rules of the project; \texttt{check}; and \texttt{fix},
     which gives altered artifacts their next version, with the references to them
     (\reqref{SDS-AGENT.SURFACES-02}).
-  \item The skills of the earlier releases, each under its version.
+  \item The skills of each release that changed them, under its version. A release
+    that changed nothing in them has those of an earlier one, which go on naming that
+    one: no update is due where no text is new.
 \end{itemize}
 
 \textbf{Invariants:}
@@ -4244,9 +4248,10 @@ skills in the repository of a specification, and update them there
 \textbf{Steps:}
 \begin{enumerate}
   \item To install, the user runs \texttt{reqman skills install}, and names an agent
-    with \texttt{--agent} or a directory with \texttt{--dir}, any number of each. In
-    the client, the menu of the project opens a dialog that lists the agents,
-    marks those of which the repository holds files, and takes a directory, too.
+    with \texttt{--agent} or a directory with \texttt{--dir}, which counts from where
+    the command runs, any number of each. In the client, the menu of the project opens
+    a dialog that lists the agents, marks those of which the repository holds files,
+    and takes a directory, too.
   \item reqman takes \texttt{.claude/skills} for Claude Code, \texttt{.agents/skills}
     for every other agent that it knows, and a named directory as it is, below the
     repository's own. Where the user names neither, it takes the directories of the
@@ -4254,19 +4259,23 @@ skills in the repository of a specification, and update them there
     both where it finds none.
   \item It writes each skill in each of these directories. Where one lies there
     already, it updates it, if the skill names a release of reqman's; otherwise it
-    leaves the skill as it is (\reqref{FRE-AGENT.SKILLCLASH-01}).
+    leaves the skill as it is (\reqref{FRE-AGENT.SKILLCLASH-01}). Beside skills of a
+    later release than its own, it puts none.
   \item To update, \texttt{reqman skills update}, or the same dialog, goes through
     each directory of the repository that holds a skill which names a release of
     reqman's. For each file of the skill, it compares the installed text with the one
     of that release. If they are the same, the new text takes its place. If not, Git
     merges the two with the new one, line by line, and settles for the installed
-    text where all three differ (\reqref{FRE-AGENT.SKILLEDITED-01}).
+    text where all three differ (\reqref{FRE-AGENT.SKILLEDITED-01}). A file, or a whole
+    skill, that the new release no longer has goes, unless the project has changed it.
   \item A skill that is new in the release that runs goes to the directories that hold
     the others. One that the earlier release had, and the directory lacks, stays away,
-    since the project has taken it out.
-  \item reqman lists the files that it has written, the skills that it has left, with
-    the reason, and the lines in which the new release says something else than the
-    project.
+    since the project has taken it out, and so does a single file of a skill. An
+    installation puts a skill back.
+  \item reqman lists the files that it has written or taken away, the skills that it
+    has left, with the reason, and the lines in which the new release says something
+    else than the project. It also names a directory that Git ignores, since no commit
+    would hold what lies there.
   \item When \texttt{reqman check} reads a specification, and when the client opens
     one, reqman compares the releases that the installed skills name with its own. If
     one differs, the command prints both after its result, and the client shows them in
@@ -4274,15 +4283,18 @@ skills in the repository of a specification, and update them there
 \end{enumerate}
 
 \textbf{Failures:} reqman refuses to install where the specification lies in no
-repository, or where a directory leads out of it, through a link for instance
-(\reqref{FDS-INTEROP.ELSEWHERE-01}). It leaves a skill that names a later release than
-its own, or one whose text it does not carry, and says so. If a file cannot be
-written, it names the file and stops; the same command goes on from there.
+repository, where a directory is the repository itself, or where it leads out of it,
+through a link for instance (\reqref{FDS-INTEROP.ELSEWHERE-01}). It leaves a skill that
+names a later release than its own, or one whose text it does not carry, and says so.
+If a file cannot be written, it names the file and stops. The same command goes on
+from there, since of each skill the file that names the release is written last.
 
 \textbf{Invariants:}
 \begin{itemize}
   \item reqman writes below the directories of step 2 alone, and commits nothing
     (\reqref{FRE-AGENT.SKILLFILES-01}).
+  \item It writes nothing before it has settled every file of the installation or the
+    update.
   \item The same command, run again, changes nothing.
   \item The service writes no skill at the request of somebody who signed in
     (\reqref{FDS-TENANT.ENTRY-02}): the skills tell an agent on the workstation what

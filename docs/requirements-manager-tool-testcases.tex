@@ -1051,7 +1051,7 @@ own, one is empty, and one inputs a figure into its text.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-EDIT.RENAMES-01}[draft][verify]{Renames and former keys}
+\begin{requirement}{TC-EDIT.RENAMES-02}[draft][verify]{Renames and former keys}
 \textbf{Method:} crate tests of the core library, of the reading of LaTeX, of
 the editor's service and of the front end; the command-line interface, on
 repositories made for the test.
@@ -1068,7 +1068,7 @@ design and a test case of the design.
     identifier, the record of the earlier key right under it, every reference
     with the new identifier, and no other line changed
     (\reqref{FRE-EDIT.RENAME-01}, \reqref{FRE-EDIT.RENAMEREFS-01},
-    \reqref{FDS-EDIT.RENAME-01}). Rename an artifact that the main line does
+    \reqref{FDS-EDIT.RENAME-02}). Rename an artifact that the main line does
     not hold, and expect no record.
   \item After step 1, expect the need shown as edited, not altered, and with
     no difference, and no artifact that refers to it shown as altered or
@@ -1079,11 +1079,13 @@ design and a test case of the design.
     design affected (\reqref{FRE-MODEL.RENAMED-01}).
   \item Give the need its earlier SUBID, title and body back, then undo each
     edit. Expect the files byte for byte as they were at each step back
-    (\reqref{FDS-EDIT.RENAME-01}).
-  \item On a branch, rename the file of an artifact of the copy in Markdown,
-    without the earlier key and then with it. Expect the check of the change
-    to fail the first time, and to pass the second
-    (\reqref{FRE-MODEL.FORMERKEY-02}).
+    (\reqref{FDS-EDIT.RENAME-02}).
+  \item On a branch, write another identifier into the header of an artifact in
+    LaTeX, without the earlier key and then with it, and do the same to the file
+    of one in the copy in Markdown. Expect the check of the change to fail the
+    first time, naming both keys, and to pass the second
+    (\reqref{FRE-MODEL.FORMERKEY-02}). Remove an artifact, and add one with
+    other words. Expect no rename.
   \item Give an artifact a key that another keeps as a former key, as a new
     artifact and as a rename; give two artifacts the same former key; and give
     an artifact its own key as a former key. Expect each refused, naming the
@@ -1102,7 +1104,7 @@ design and a test case of the design.
     rename, and a review that names either key, to hold for the artifact.
   \item Read the LaTeX sources of this specification, give each artifact a
     former key and take it away again. Expect each record read back as it was
-    written, then the earlier bytes (\reqref{FDS-EDIT.RENAME-01}).
+    written, then the earlier bytes (\reqref{FDS-EDIT.RENAME-02}).
 \end{enumerate}
 
 \verify{FRE-EDIT.RENAME-01}
@@ -1112,7 +1114,7 @@ design and a test case of the design.
 \verify{FRE-MODEL.FORMERTAKEN-01}
 \verify{FRE-MODEL.FORMERFOUND-01}
 \verify{FRE-CODE.CITEFIX-02}
-\verify{FDS-EDIT.RENAME-01}
+\verify{FDS-EDIT.RENAME-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 

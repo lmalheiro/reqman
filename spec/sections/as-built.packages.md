@@ -11,7 +11,7 @@ Three programs come out of the workspace. `reqman-editor` is the editor with its
     \umlpackage[minimum width=116mm, minimum height=10mm]{cli}{0, 0}{reqman-cli}{the program \texttt{reqman}}
     \umlpackage[minimum width=28mm, minimum height=14mm]{mcp}{0, -2.1}{reqman-mcp}{the tools that it\\offers to agents}
     \umlpackage[minimum width=30mm, minimum height=14mm]{publish}{8.6, -2.1}{reqman-publish}{one HTML page, and\\a PDF printed of it}
-    \umlpackage[minimum width=49mm, minimum height=14mm]{ops}{0, -4.8}{reqman-ops}{what commands and tools do\\with a working copy}
+    \umlpackage[minimum width=49mm, minimum height=14mm]{ops}{0, -4.8}{reqman-ops}{where a specification lies, and\\what commands do with it}
     \umlpackage[minimum width=34mm, minimum height=14mm]{import}{5.6, -5.8}{reqman-import}{reads the LaTeX sources,\\and edits them}
     \umlpackage[minimum width=21mm, minimum height=14mm]{git}{0, -7.6}{reqman-git}{runs the\\program \texttt{git}}
     \umlpackage[minimum width=22mm, minimum height=14mm]{code}{2.7, -7.6}{reqman-code}{finds citations\\in the code}
@@ -28,6 +28,7 @@ Three programs come out of the workspace. `reqman-editor` is the editor with its
     \umluses{mcp}{down=20mm}{ops}{}
     \umluses{ops}{down=12mm}{git}{}
     \umluses{ops}{down=38mm}{code}{}
+    \umluses{ops}{right=12mm}{import}{}
     \umluses{ops}{right=4mm}{core}{}
     \umluses{publish}{right=7mm}{core}{}
     \umluses{import}{right=7mm}{core}{}
@@ -61,9 +62,9 @@ Three programs come out of the workspace. `reqman-editor` is the editor with its
 | `reqman-ui` | `index`, `route`, `places`, `marks`, `view`, `scene`, `starts`, `drawing`, `builds`, `keys`, `snippets`, `page` | The editor's page, compiled to WebAssembly ([SDS-VIEW.WORKSPACE-06](../artifacts/SDS/VIEW.WORKSPACE.md), [SDS-VIEW.SCENE-01](../artifacts/SDS/VIEW.SCENE.md), [FDS-VIEW.NAVIGATE-01](../artifacts/FDS/VIEW.NAVIGATE.md), [FDS-VIEW.RETURN-01](../artifacts/FDS/VIEW.RETURN.md), [FDS-VIEW.BUILD-01](../artifacts/FDS/VIEW.BUILD.md), [FDS-VIEW.DOWNLOAD-03](../artifacts/FDS/VIEW.DOWNLOAD.md), [FDS-VIEW.CHANGEBASE-01](../artifacts/FDS/VIEW.CHANGEBASE.md), [FDS-VIEW.CONSENT-01](../artifacts/FDS/VIEW.CONSENT.md), [FDS-EDIT.PREVIEW-01](../artifacts/FDS/EDIT.PREVIEW.md), [FDS-EDIT.PROPOSE-02](../artifacts/FDS/EDIT.PROPOSE.md), [FDS-EDIT.ARRANGE-01](../artifacts/FDS/EDIT.ARRANGE.md), [FDS-ARCH.NOREPO-02](../artifacts/FDS/ARCH.NOREPO.md), [FDS-EDIT.SWITCH-02](../artifacts/FDS/EDIT.SWITCH.md), [FDS-EDIT.NARRATIVE-01](../artifacts/FDS/EDIT.NARRATIVE.md), [FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md), [FDS-EDIT.HELP-01](../artifacts/FDS/EDIT.HELP.md)). |
 | `reqman-api` |  | What the page and the program say to each other, as JSON. |
 | `reqman-layout` | `layered`, `pack`, `ring` | The positions of a graph's nodes and edges ([FDS-VIEW.DRAW-01](../artifacts/FDS/VIEW.DRAW.md)). |
-| `reqman-git` | `names`, `programs` | The history of a repository, read with the program `git` so that no program of the repository's starts, where the names in a project lead, and where each program that reqman runs is found ([FDS-INTEROP.GITREAD-02](../artifacts/FDS/INTEROP.GITREAD.md), [FDS-INTEROP.ELSEWHERE-01](../artifacts/FDS/INTEROP.ELSEWHERE.md), [FDS-INTEROP.MAINLINE-02](../artifacts/FDS/INTEROP.MAINLINE.md), [FDS-ARCH.PROGRAMS-02](../artifacts/FDS/ARCH.PROGRAMS.md)). |
+| `reqman-git` | `names`, `programs`, `merge` | The history of a repository, read with the program `git` so that no program of the repository's starts, where the names in a project lead, where each program that reqman runs is found, and the merge of three texts ([FDS-INTEROP.GITREAD-02](../artifacts/FDS/INTEROP.GITREAD.md), [FDS-INTEROP.ELSEWHERE-01](../artifacts/FDS/INTEROP.ELSEWHERE.md), [FDS-INTEROP.MAINLINE-02](../artifacts/FDS/INTEROP.MAINLINE.md), [FDS-ARCH.PROGRAMS-02](../artifacts/FDS/ARCH.PROGRAMS.md), [FDS-AGENT.SKILLINSTALL-01](../artifacts/FDS/AGENT.SKILLINSTALL.md)). |
 | `reqman-code` |  | The scan of the code for citations ([FDS-CODE.SCAN-04](../artifacts/FDS/CODE.SCAN.md)). |
-| `reqman-ops` | `text` | What the commands and the agents' tools do with a working copy ([FDS-CHECK.CICHECK-02](../artifacts/FDS/CHECK.CICHECK.md)). |
+| `reqman-ops` | `sources`, `reading`, `text`, `skills` | Where a specification lies on the machine, for the editor and for the commands, what the commands and the agents' tools do with it, and the skills for agents, with their way into a repository ([FDS-INTEROP.READ-01](../artifacts/FDS/INTEROP.READ.md), [FDS-INTEROP.ELSEWHERE-01](../artifacts/FDS/INTEROP.ELSEWHERE.md), [FDS-CHECK.CICHECK-02](../artifacts/FDS/CHECK.CICHECK.md), [FDS-IMPACT.GENERATE-01](../artifacts/FDS/IMPACT.GENERATE.md), [SDS-AGENT.SKILLS-01](../artifacts/SDS/AGENT.SKILLS.md), [FDS-AGENT.SKILLINSTALL-01](../artifacts/FDS/AGENT.SKILLINSTALL.md)). |
 | `reqman-publish` |  | The specification as one HTML page, and its print as a PDF ([SDS-VIEW.DOCUMENT-03](../artifacts/SDS/VIEW.DOCUMENT.md)). |
 | `reqman-mcp` |  | The tools for agents, over the Model Context Protocol ([SDS-AGENT.SURFACES-02](../artifacts/SDS/AGENT.SURFACES.md)). |
 | `reqman-cli` |  | The commands of the program `reqman` ([ADR-AGENT.PROTOCOL-01](../artifacts/ADR/AGENT.PROTOCOL.md)). |

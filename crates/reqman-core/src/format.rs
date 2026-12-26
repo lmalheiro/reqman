@@ -13,7 +13,7 @@
 
 // IMP-CORE.FORMAT-01: satisfy SDS-INTEROP.LAYOUT-03 partial: records/KIND/ID.yaml, read and written; the LaTeX is read and rewritten by the crate reqman-import
 // IMP-CORE.PROJECTFILE-01: satisfy SDS-INTEROP.PROJECTFILE-02 partial: the project, type, rules, rules.roles, source and agents tables, each with its defaults
-// IMP-CORE.FORMERLY-01: satisfy FDS-EDIT.RENAME-01 partial: step 1, the list formerly of the front matter
+// IMP-CORE.FORMERLY-01: satisfy FDS-EDIT.RENAME-02 partial: step 1, the list formerly of the front matter
 // IMP-CORE.EXTERNALS-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: step 1, the reading of the file, and step 5, its rows following an edit, byte for byte
 
 use crate::ident::{Ident, Key};

@@ -244,7 +244,7 @@ impl Pins {
 mod tests {
     // IMP-TEST.VISITS-01: satisfy TC-VIEW.VISITS-01 partial: where going back and forth leads, in steps 1 to 6, on the notes of the history; the page itself has no automatic test yet
     // IMP-TEST.PINS-01: satisfy TC-VIEW.PINS-01 partial: the order of the pins, unpinning them, and keeping them, in steps 1, 3 and 5; the page itself has no automatic test yet
-    // IMP-TEST.FORMERPIN-01: satisfy TC-EDIT.RENAMES-01 partial: the pin of step 8
+    // IMP-TEST.FORMERPIN-01: satisfy TC-EDIT.RENAMES-02 partial: the pin of step 8
 
     use super::*;
 

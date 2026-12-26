@@ -10,10 +10,8 @@
 // IMP-MCP.DESCRIBE-01: trace FRE-AGENT.DESCRIBE-01 each tool with its description and the schema of its inputs
 // IMP-MCP.REFUSAL-01: trace FRE-AGENT.REFUSAL-01 a refused call returns the reason, as a tool error
 
-use reqman_ops::reqman_core::format;
 use reqman_ops::reqman_core::ident::{Ident, Key};
 use reqman_ops::reqman_core::impact::impact;
-use reqman_ops::reqman_core::records::write_record;
 use reqman_ops::reqman_core::render::{context, ContextRequest, Direction};
 use reqman_ops::{new_record_id, now_iso, text, Workspace};
 use serde_json::{json, Value};
@@ -126,12 +124,12 @@ fn str_arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, String> {
 
 /// Calls a tool, returning its text, or the reason it refused.
 pub fn call(ws: &Workspace, name: &str, args: &Value) -> Result<String, String> {
-    let loaded = ws.load()?;
-    let state = &loaded.state;
+    let now = ws.load()?;
+    let state = &now.state;
     match name {
         "artifacts_get" => {
-            let cites = ws.citations(state, None)?;
-            let (marks, _) = ws.marks(state)?;
+            let cites = ws.citations(&now, None)?;
+            let marks = ws.reviewed(&now)?.unwrap_or_default();
             let req = ContextRequest {
                 id: str_arg(args, "id")?.to_string(),
                 depth: args.get("depth").and_then(Value::as_u64).unwrap_or(1) as u32,
@@ -181,11 +179,11 @@ pub fn call(ws: &Workspace, name: &str, args: &Value) -> Result<String, String> 
                 .map(|id| Ok(state.current(&key_of(id)?)))
                 .collect::<Result<Vec<Key>, String>>()?;
             let depth = args.get("depth").and_then(Value::as_u64).unwrap_or(0) as u32;
-            let cites = ws.citations(state, None)?;
+            let cites = ws.citations(&now, None)?;
             Ok(text::impact(state, &keys, &impact(state, &keys, depth, &cites)))
         }
         "impact_suspects" => {
-            let (open, waiting) = ws.marks(state)?;
+            let (open, waiting) = ws.marks(&now)?;
             Ok(text::suspects(state, &open, &waiting))
         }
         "impact_review" => {
@@ -198,28 +196,24 @@ pub fn call(ws: &Workspace, name: &str, args: &Value) -> Result<String, String> 
             }
             let agent = str_arg(args, "agent")?;
             let id = new_record_id();
-            let path = format::record_path("review", &id);
-            ws.write_spec_file(
-                &path,
-                &write_record(&[
-                    ("dependent", dep.id.to_string()),
-                    ("answers", answers.to_string()),
-                    ("verdict", verdict.to_string()),
-                    ("reviewer", agent.to_string()),
-                    ("time", now_iso()),
-                    ("agent", agent.to_string()),
-                ]),
-            )?;
-            Ok(format!("Recorded the review {id} in {path}."))
+            let fields = [
+                ("dependent", dep.id.to_string()),
+                ("answers", answers.to_string()),
+                ("verdict", verdict.to_string()),
+                ("reviewer", agent.to_string()),
+                ("time", now_iso()),
+                ("agent", agent.to_string()),
+            ];
+            Ok(format!("Recorded the review {id} in {}.", ws.record(&now, "review", &id, &fields)?))
         }
         "code_citations" => {
-            let cites = ws.citations(state, None)?;
+            let cites = ws.citations(&now, None)?;
             let filter = args.get("id").and_then(Value::as_str).map(key_of).transpose()?.map(|k| state.current(&k));
             Ok(text::citations_text(&cites, filter.as_ref()))
         }
         "history_get" => {
             let key = key_of(str_arg(args, "id")?)?;
-            Ok(text::history_text(&ws.history(&key, state)?))
+            Ok(text::history_text(&ws.history(&key, &now)?))
         }
         "groups_list" => {
             let mut out = String::new();

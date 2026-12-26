@@ -3,7 +3,7 @@
 // IMP-TEST.EVERYPLACE-01: satisfy TC-EDIT.PLACE-01 partial: steps 1 and 5, on each section and on artifacts of this specification
 // IMP-TEST.SOURCES-01: satisfy TC-EDIT.INPLACE-03 partial: step 1, step 2 for a body and a relationship, and the reading of step 3, on each artifact of this specification
 // IMP-TEST.EVERYPASSAGE-01: satisfy TC-EDIT.NARRATIVE-01 partial: step 4 on each passage of this specification, and step 5 on each title, as texts
-// IMP-TEST.RECORD-01: satisfy TC-EDIT.RENAMES-01 partial: step 9
+// IMP-TEST.RECORD-01: satisfy TC-EDIT.RENAMES-02 partial: step 9
 
 use reqman_core::Key;
 use reqman_core::model::Placement;
