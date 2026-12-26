@@ -90,7 +90,7 @@ fn attempt(wish: Wish, over: Option<&Window>) -> Option<Session> {
                 started.main
             }
             Err(e) => {
-                dialogs::tell(&format!("No specification was started in {}: {e}", dir.display()), over);
+                dialogs::tell(&format!("No specification was started.\n\n{e}"), over);
                 return dialogs::folder(over).and_then(|d| attempt(Wish::Start(d), over));
             }
         },
@@ -98,7 +98,10 @@ fn attempt(wish: Wish, over: Option<&Window>) -> Option<Session> {
     match place(Some(&p)).and_then(|(start, main)| Session::open(&start, main.as_deref())) {
         Ok(session) => Some(session),
         Err(e) => {
-            dialogs::tell(&format!("{} cannot be opened: {e}", p.display()), over);
+            let path = p.display().to_string();
+            // Most errors name the path themselves.
+            let which = if e.contains(&path) { "The specification" } else { &path };
+            dialogs::tell(&format!("{which} cannot be opened.\n\n{e}"), over);
             None
         }
     }

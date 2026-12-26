@@ -340,7 +340,7 @@ fn run(cli: Cli) -> Res {
     match cli.command {
         Cmd::Import { .. } => unreachable!(),
         Cmd::Check { base, head, rev, format, sarif, any_release } => {
-            let sarif = sarif.map(|path| destination(&ws.root, &path)).transpose()?;
+            let sarif = sarif.map(|path| destination(&ws.root, &cli.dir.join(path))).transpose()?;
             let how = (format, sarif.as_deref());
             if let Some(mut base) = base {
                 if base.is_empty() {
@@ -357,7 +357,7 @@ fn run(cli: Cli) -> Res {
             tell(&ws, &report.diagnostics, how, || report.render_text(), || serde_json::to_string_pretty(&report))?;
             tell_skills_age(&ws);
             if report.has_blocking() {
-                return Err(Failed(1, format!("{} blocking breaches", report.counts.blocking)));
+                return Err(Failed(1, text::counted(report.counts.blocking, "blocking breach", "blocking breaches")));
             }
             Ok(())
         }
@@ -522,9 +522,9 @@ fn run(cli: Cli) -> Res {
         }
         Cmd::Publish { out, rev, pdf } => {
             // Both places, before anything is written.
-            let html_at = destination(&ws.root, &out)?;
+            let html_at = destination(&ws.root, &cli.dir.join(&out))?;
             let pdf_path = out.with_extension("pdf");
-            let pdf_at = pdf.then(|| destination(&ws.root, &pdf_path)).transpose()?;
+            let pdf_at = pdf.then(|| destination(&ws.root, &cli.dir.join(&pdf_path))).transpose()?;
             let (read, label): (Reading, String) = match &rev {
                 Some(r) => {
                     (ws.load_at(r)?.ok_or_else(|| format!("{r} holds no specification"))?, format!("revision {r}"))
@@ -728,7 +728,8 @@ fn import(
         let ws = Workspace::open(dir, Some(&into))?;
         let report = ws.check(None)?;
         let json: serde_json::Value = serde_json::from_str(
-            &std::fs::read_to_string(real(json_path)?).map_err(|e| format!("{}: {e}", json_path.display()))?,
+            &std::fs::read_to_string(real(&dir.join(json_path))?)
+                .map_err(|e| format!("{}: {e}", json_path.display()))?,
         )
         .map_err(|e| format!("{}: {e}", json_path.display()))?;
         let differences = compare_with_export(state, &report, &json);

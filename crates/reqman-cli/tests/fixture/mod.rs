@@ -79,10 +79,12 @@ impl Fixture {
         self.reqman_from(self.dir.path(), args)
     }
 
-    /// Runs reqman in a directory, for which a file that it writes is named.
+    /// Runs reqman as if it started in a directory: from there it finds the
+    /// specification, and the files that `args` name. It starts in another one.
     pub fn reqman_from(&self, dir: &Path, args: &[&str]) -> Out {
+        let elsewhere = tempfile::tempdir().unwrap();
         let out = Command::new(env!("CARGO_BIN_EXE_reqman"))
-            .current_dir(dir)
+            .current_dir(elsewhere.path())
             .arg("-C")
             .arg(dir)
             .args(args)

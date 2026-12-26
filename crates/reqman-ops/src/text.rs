@@ -319,12 +319,17 @@ fn listed(names: &[&str]) -> String {
     }
 }
 
+/// A number with what it counts.
+pub fn counted(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
 pub fn citations_text(cites: &[Citation], filter: Option<&Key>) -> String {
     let list: Vec<&Citation> = cites
         .iter()
         .filter(|c| filter.is_none_or(|k| c.cited.key == *k))
         .collect();
-    let mut out = format!("{} citations.\n\n", list.len());
+    let mut out = format!("{}.\n\n", counted(list.len(), "citation", "citations"));
     for c in list {
         out.push_str(&format!("- {}:{} {}\n", c.file, c.line, cite_kind(c)));
     }
@@ -426,9 +431,9 @@ pub fn change_text(cc: &ChangeCheck) -> String {
     let mut out = String::new();
     let base = cc.base.as_ref().map(|b| b.state.clone()).unwrap_or_else(|| "nothing".to_string());
     out.push_str(&format!(
-        "Check of the change from {base} to {}: {} breaches brought in, {} blocking.\n\n",
+        "Check of the change from {base} to {}: {} brought in, {} blocking.\n\n",
         cc.head.state,
-        cc.brought_in.len(),
+        counted(cc.brought_in.len(), "breach", "breaches"),
         cc.brought_in.iter().filter(|d| d.blocking).count()
     ));
     for d in &cc.brought_in {

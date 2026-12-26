@@ -430,7 +430,7 @@ fn the_history_goes_along_the_main_line() {
     f.git(&["checkout", "-q", "main"]);
     f.edit("docs/spec-wishes.tex", "\\reqcover{satisfy}{DEC}\n", "\\reqcover{satisfy}{USE}\n");
     let out = f.reqman(&["check", "--base", "before"]);
-    assert_has(&out, "1 breaches brought in");
+    assert_has(&out, "1 breach brought in, 0 blocking.");
     assert_has(&out, "coverage.unmet  NEED-KEEP-02 (docs/spec-wishes.tex:3): ");
 }
 
