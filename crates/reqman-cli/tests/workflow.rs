@@ -37,7 +37,7 @@ const PROJECT: &str = r#"[project]
 id = "01JFIXTURE0000000000000000"
 name = "Fixture"
 format = 1
-reqman = "0.3.1"
+reqman = "0.3.2"
 main-branch = "main"
 
 [[type]]
