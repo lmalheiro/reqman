@@ -1,8 +1,9 @@
 # Continuous integration of reqman's code and specification
 # (HLR-CHECK.CI-01, HLR-TEST.API-01): the tests, which build the editor and
-# its page, the core library built for WebAssembly (SDS-ARCH.CRATES-02), and
-# reqman's check of the specification, which on a pull request counts only the
-# breaches the change brings in (ADR-CHECK.CI-02).
+# its page, the core library built for WebAssembly (SDS-ARCH.CRATES-02), the
+# licences that the packages carry (SDS-ARCH.LICENCES-01), and reqman's check of
+# the specification, which on a pull request counts only the breaches the change
+# brings in (ADR-CHECK.CI-02).
 name: reqman
 
 on:
@@ -23,6 +24,21 @@ jobs:
         run: cargo test --workspace --locked
       - name: Build the core library for WebAssembly
         run: cargo build -p reqman-core --target wasm32-unknown-unknown --locked
+      # IMP-PACKAGE.LICENCESTOP-01: satisfy TC-ARCH.LICENCES-01 partial: steps 2 and 4, and of step 1 that each library has its text, for Linux and for Windows
+      - name: Find the licence of each library, and stop without one
+        run: |
+          python3 packaging/licenses.py target/licences
+          python3 packaging/licenses.py --target x86_64-pc-windows-msvc target/licences-windows
+          mv packaging/licenses/rstml.txt target/
+          if python3 packaging/licenses.py target/licences 2> target/without.log; then exit 1; fi
+          mv target/rstml.txt packaging/licenses/
+          grep 'rstml, under MIT, brings no text' target/without.log
+          # Nor does the build of the installer take a download that the
+          # overview does not name.
+          sed "0,/'https:/s//'https:\/\/elsewhere.invalid/" packaging/windows/fetch.ps1 > packaging/windows/elsewhere.ps1
+          if pwsh packaging/windows/elsewhere.ps1 -Out target/stage > target/elsewhere.log 2>&1; then exit 1; fi
+          grep 'is not of this version' target/elsewhere.log
+          rm packaging/windows/elsewhere.ps1
       - name: Check the specification
         if: hashFiles('spec/reqman.toml') != ''
         run: |

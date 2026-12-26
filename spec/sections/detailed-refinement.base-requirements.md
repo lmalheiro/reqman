@@ -68,6 +68,10 @@ The base requirements below derive from the high-level requirements that expect 
 
 [REQ-ARCH.NOTHINGELSE-01](../artifacts/REQ/ARCH.NOTHINGELSE.md)
 
+[REQ-ARCH.LICENCES-01](../artifacts/REQ/ARCH.LICENCES.md)
+
+[REQ-ARCH.SOURCES-01](../artifacts/REQ/ARCH.SOURCES.md)
+
 [REQ-ARCH.GITREPO-01](../artifacts/REQ/ARCH.GITREPO.md)
 
 [REQ-ARCH.OWNWINDOW-01](../artifacts/REQ/ARCH.OWNWINDOW.md)

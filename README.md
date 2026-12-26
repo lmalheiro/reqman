@@ -52,7 +52,7 @@ specification of the tool that is to succeed it.
 | `docs/bootstrap-audit-2026-12-04.md` | An audit of the bootstrap release's artifacts below its high-level requirements, since applied. |
 | `docs/bootstrap-implementation-2026-12-06.md` | An evaluation of the initial implementation against the bootstrap release. |
 | `crates/` | The Rust workspace of reqman: `reqman-core` (the model and its rules, without input or output), `reqman-import`, `reqman-git`, `reqman-code`, `reqman-publish`, `reqman-ops`, `reqman-mcp` and `reqman-cli` (the `reqman` program). The editor is `reqman-editor` (the program and its local server), `reqman-ui` (its page, in WebAssembly), `reqman-layout` (the layout of the graph) and `reqman-api` (what the page and the server exchange). `reqman-desktop` is the desktop client, the editor in a window of its own. |
-| `packaging/` | The packages: `debian/build.sh` for Debian and Ubuntu, `windows/` for the installer of Windows, and `linux/reqman.desktop`, the menu entry. `pictures.py` asks an installed editor for each of its pictures. |
+| `packaging/` | The packages: `debian/build.sh` for Debian and Ubuntu, `windows/` for the installer of Windows, and `linux/reqman.desktop`, the menu entry. `licenses.py` writes the licences of the libraries compiled in, and `pictures.py` asks an installed editor for each of its pictures. |
 | `spec/` | This specification converted to Markdown by `reqman import`, for the commands of `reqman`, which do not read LaTeX yet. |
 | `.github/workflows/reqman.yml` | Continuous integration: the tests, the core built for WebAssembly, and `reqman check`. |
 | `.github/workflows/release.yml` | The packages for Debian 13, Ubuntu 24.04 and Windows 11, built by hand or for a tag. |
@@ -270,6 +270,12 @@ client's window shows one, draws in it, and closes. Every download that goes
 into the installer is checked first: against a SHA-256 written in
 [`fetch.ps1`](packaging/windows/fetch.ps1), or, for TeX Live, against TeX Live's
 signature.
+
+Each package holds the licences of what it carries: on Debian and Ubuntu, in
+`/usr/share/doc/reqman`, and on Windows in `licenses`, in reqman's folder. No
+package is built without the licence of a library that goes into it. The run
+also leaves the source code of Git and Poppler, which are under the GPL, to put
+beside the installer on the page of a release.
 
 The checks of the model's rules need nothing more. The checks that need
 judgement, such as whether a requirement keeps to EARS in its sense as well as
@@ -548,3 +554,9 @@ The specification, `docs/requirements-manager-tool*.tex`, is licensed
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as its
 title page states. Everything else, the toolchain and the skills included,
 is licensed under the Apache License 2.0: see [LICENSE](LICENSE).
+
+The packages also hold libraries of others, and the installer for Windows holds
+programs: Git, TeX Live, Poppler, Python and Graphviz. Each is under a licence
+of its own, which the package has.
+[`packaging/windows/licenses/README.txt`](packaging/windows/licenses/README.txt)
+tells where each program came from, and where its source code is.

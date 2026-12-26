@@ -1,0 +1,5 @@
+# On Windows, reqman's programs hold Microsoft's runtime of C and C++
+# themselves, since a fresh Windows 11 does not have it
+# (SDS-ARCH.PLATFORMS-06).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

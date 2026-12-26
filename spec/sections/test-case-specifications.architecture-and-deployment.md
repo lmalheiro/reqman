@@ -26,9 +26,11 @@ These test cases verify the structure of reqman and where it runs: its crates, i
 
 [TC-ARCH.PHONE-01](../artifacts/TC/ARCH.PHONE.md)
 
-[TC-ARCH.PLATFORMS-03](../artifacts/TC/ARCH.PLATFORMS.md)
+[TC-ARCH.PLATFORMS-04](../artifacts/TC/ARCH.PLATFORMS.md)
 
 [TC-ARCH.STANDALONE-02](../artifacts/TC/ARCH.STANDALONE.md)
+
+[TC-ARCH.LICENCES-01](../artifacts/TC/ARCH.LICENCES.md)
 
 [TC-ARCH.PROGRAMS-02](../artifacts/TC/ARCH.PROGRAMS.md)
 

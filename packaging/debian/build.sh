@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds reqman's package for Debian 13 and for Ubuntu from 24.04
-# (SDS-ARCH.PLATFORMS-05): reqman's own programs, and the system's archive
+# (SDS-ARCH.PLATFORMS-06): reqman's own programs, and the system's archive
 # for the programs that they run (ADR-ARCH.INSTALL-01).
 #
 # Run it from anywhere, on the system that the package is for:
@@ -9,11 +9,11 @@
 #
 # It writes reqman_VERSION_ARCH.deb into DIRECTORY, target/debian by default.
 # It needs what the build needs: the Rust of rust-toolchain.toml, git,
-# pkg-config, libwebkit2gtk-4.1-dev and dpkg-dev. Cargo builds into
+# pkg-config, libwebkit2gtk-4.1-dev, dpkg-dev and python3. Cargo builds into
 # CARGO_TARGET_DIR, if that is set. REQMAN_VERSION and REQMAN_MAINTAINER set
 # the fields of the same names.
 
-# IMP-PACKAGE.DEBIAN-01: satisfy SDS-ARCH.PLATFORMS-05 partial: the package of Debian and Ubuntu, and the menu entry of FDS-ARCH.WINDOW-01; Windows's is in packaging/windows
+# IMP-PACKAGE.DEBIAN-01: satisfy SDS-ARCH.PLATFORMS-06 partial: the package of Debian and Ubuntu, and the menu entry of FDS-ARCH.WINDOW-01; Windows's is in packaging/windows
 set -eu
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -35,7 +35,14 @@ for program in reqman-desktop reqman reqman-editor; do
 done
 install -D -m 644 packaging/linux/reqman.desktop "$stage/usr/share/applications/reqman.desktop"
 install -D -m 644 crates/reqman-ui/assets/icon.svg "$stage/usr/share/icons/hicolor/scalable/apps/reqman.svg"
-install -D -m 644 LICENSE "$stage/usr/share/doc/reqman/copyright"
+doc=$stage/usr/share/doc/reqman
+install -D -m 644 LICENSE "$doc/copyright"
+# The licences of the libraries that are compiled in (SDS-ARCH.LICENCES-01).
+# The programs that reqman runs come as packages of the system's own, with
+# their licences.
+python3 packaging/licenses.py "$doc"
+gzip -9n "$doc/libraries.txt" "$doc/rust-library.html"
+chmod 644 "$doc"/*.gz
 
 # The libraries that the programs link with, by the packages that hold
 # them on this system.

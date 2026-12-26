@@ -1,9 +1,10 @@
-# reqman's packages (SDS-ARCH.PLATFORMS-05, ADR-ARCH.INSTALL-01): one for
+# reqman's packages (SDS-ARCH.PLATFORMS-06, ADR-ARCH.INSTALL-01): one for
 # Debian 13 and one for Ubuntu 24.04, each built on its own system, and the
 # installer for Windows 11. The workflow runs by hand, or for a tag that
-# starts with v, and leaves the packages as the run's artifacts.
+# starts with v, and leaves the packages as the run's artifacts, with the
+# sources that a release gives beside them (SDS-ARCH.LICENCES-01).
 
-# IMP-PACKAGE.RELEASE-01: satisfy SDS-ARCH.PLATFORMS-05 partial: the builds of the packages for Debian, Ubuntu and Windows; the disk image for macOS is not built
+# IMP-PACKAGE.RELEASE-01: satisfy SDS-ARCH.PLATFORMS-06 partial: the builds of the packages for Debian, Ubuntu and Windows; the disk image for macOS is not built
 name: release
 
 on:
@@ -23,7 +24,7 @@ jobs:
       - name: Install what the build needs
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential ca-certificates curl dpkg-dev git libwebkit2gtk-4.1-dev pkg-config
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl dpkg-dev git libwebkit2gtk-4.1-dev pkg-config python3
       - uses: actions/checkout@v4
       - name: Install Rust
         run: |
@@ -74,7 +75,7 @@ jobs:
   # system's archive alone, brings every program and LaTeX package that
   # reqman runs.
   # IMP-PACKAGE.INSTALLTEST-01: satisfy TC-ARCH.STANDALONE-02 partial: step 1 on Debian 13 and Ubuntu 24.04, in bare containers, and that what reqman runs comes with the package; the steps with a window have no automatic test yet
-  # IMP-PACKAGE.RELEASETEST-01: satisfy TC-ARCH.PLATFORMS-03 partial: step 1, of step 2 the install on a bare Debian 13 from its archive alone, and of step 3 the install on Windows Server 2025, in the job windows; the client's window on Linux, the PDF and the other steps have no automatic test yet
+  # IMP-PACKAGE.RELEASETEST-01: satisfy TC-ARCH.PLATFORMS-04 partial: step 1, of step 2 the install on a bare Debian 13 from its archive alone, and of steps 3 and 7 the install on Windows Server 2025, also over itself, in the job windows; the client's window on Linux, the PDF and the other steps have no automatic test yet
   installs:
     name: Installs on bare ${{ matrix.image }}
     needs: [debian, ubuntu]
@@ -106,6 +107,18 @@ jobs:
           done
           reqman --version
           reqman-desktop --help
+      # The container may leave out the documentation of what it installs, so
+      # this looks into the package.
+      # IMP-PACKAGE.LICENCETEST-01: satisfy TC-ARCH.LICENCES-01 partial: of step 1 the packages for Debian and Ubuntu, which packaging/licenses.py lets nobody build without a text for each library
+      - name: Find the licences in the package
+        run: |
+          dpkg-deb --extract reqman_*.deb /tmp/package
+          cd /tmp/package/usr/share/doc/reqman
+          ls -l
+          grep -q 'Apache License' copyright
+          zcat libraries.txt.gz | sed -n 1,20p
+          test "$(zcat libraries.txt.gz | grep -c '^For: ')" -ge 100
+          zcat rust-library.html.gz | grep -q 'The Rust Standard Library is dual-licensed'
       # The tests come from the job that built the package, since there is no
       # Rust here. This system's Git is the one that reqman will run: Ubuntu
       # 24.04 has an older one than GitHub's runners, and reqman keeps that one
@@ -178,12 +191,19 @@ jobs:
         run: cargo test --release --locked --workspace
       - name: Lay out the programs that reqman runs
         shell: pwsh
-        run: packaging/windows/fetch.ps1 -Out target/windows/stage
+        run: packaging/windows/fetch.ps1 -Out target/windows/stage -Sources target/windows/sources
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sources-windows-11
+          path: target/windows/sources
       - name: Build the installer
         shell: pwsh
         run: |
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"$' | Select-Object -First 1).Matches[0].Groups[1].Value
           Copy-Item target/release/reqman-desktop.exe, target/release/reqman.exe, target/release/reqman-editor.exe target/windows/stage
+          Copy-Item LICENSE target/windows/stage/licenses/reqman.txt
+          target/windows/stage/python/python.exe packaging/licenses.py --target x86_64-pc-windows-msvc target/windows/stage/licenses
+          if ($LASTEXITCODE -ne 0) { throw "a library brings no licence: licenses.py ended with $LASTEXITCODE" }
           $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
           if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress }
           & $nsis "/DVERSION=$version" "/DSTAGE=$PWD\target\windows\stage" "/DOUTFILE=$PWD\target\windows\reqman-$version-windows-x86_64.exe" packaging\windows\reqman.nsi
@@ -203,8 +223,20 @@ jobs:
           # nothing installed can lean on it.
           Rename-Item target/windows/stage stage-installed
           $installer = Get-Item target/windows/reqman-*-windows-x86_64.exe
-          $run = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
-          if ($run.ExitCode -ne 0) { throw "the installer ended with $($run.ExitCode)" }
+          function Install-Reqman {
+            $run = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
+            if ($run.ExitCode -ne 0) { throw "the installer ended with $($run.ExitCode)" }
+          }
+          Install-Reqman
+          # Once more, as over an earlier version: a library that this one does
+          # not carry goes, and a package that the user added stays.
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\reqman'
+          $library = New-Item -Force (Join-Path $dir 'poppler\bin\earlier.dll')
+          $package = New-Item -Force (Join-Path $dir 'tex\texmf-local\tex\latex\added.sty')
+          Install-Reqman
+          if (Test-Path $library) { throw 'an upgrade leaves a library of the earlier version' }
+          if (-not (Test-Path $package)) { throw "an upgrade takes away what the user added to TeX Live" }
+          Remove-Item $package
       - name: Find what reqman runs
         shell: pwsh
         run: |
@@ -217,6 +249,8 @@ jobs:
           }
           $opener = (Get-ItemProperty 'HKCU:\Software\Classes\reqman.tex\shell\open\command').'(default)'
           if ($opener -notlike "*$dir\reqman-desktop.exe*") { throw "LaTeX files open with $opener" }
+          & (Join-Path $dir 'python\python.exe') packaging\windows\installed.py $dir
+          if ($LASTEXITCODE -ne 0) { throw 'the installation lacks what a fresh Windows does not have, or a licence' }
 
           # Windows alone on the PATH.
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"

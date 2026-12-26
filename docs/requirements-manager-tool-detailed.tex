@@ -4359,6 +4359,46 @@ installation holds.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{REQ-ARCH.LICENCES-01}[draft][requirement]{Licences of what a package holds}
+The reqman development project shall include, in each package of reqman, the
+licence of each work of others that the package holds.
+
+The works of others are the programs that reqman runs, the libraries that
+these load, and the libraries compiled into reqman's own programs and into its
+page. What the system's package manager installs beside a package is not in the
+package, and brings its own licence (\reqref{REQ-ARCH.DEBPKG-01}).
+
+\emph{Rationale:} \reqref{HLR-ARCH.STANDALONE-01} has a package bring
+everything that reqman needs, and \reqref{ADR-ARCH.INSTALL-01} has the
+installer for Windows hold the programs themselves. Their authors let others
+hand them on, nearly all on the condition that the licence goes with them.
+
+\deriveReqt{HLR-ARCH.STANDALONE-01}
+\deriveReqt{ADR-ARCH.INSTALL-01}
+\reqcover{satisfy}{SDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-ARCH.SOURCES-01}[draft][requirement]{Source code of copyleft programs}
+The reqman development project shall give, with each release of reqman, access
+to the source code of each work of others that a package of the release holds
+under a licence that asks for it.
+
+Such licences are those of GNU, the Mozilla Public License and the Eclipse
+Public License.
+
+\emph{Rationale:} \reqref{ADR-ARCH.INSTALL-01} has the installer for Windows
+hold Git, Poppler and pdfTeX, which are under the GNU General Public License,
+and Graphviz, which is under the Eclipse Public License. Each of these licences
+lets others hand on a built program only with its source code within reach of
+those who receive it.
+
+\deriveReqt{HLR-ARCH.STANDALONE-01}
+\deriveReqt{ADR-ARCH.INSTALL-01}
+\reqcover{satisfy}{SDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{REQ-ARCH.GITREPO-01}[draft][requirement]{Edits only in a Git repository}
 IF the main file of the specification that a client displays lies outside a
 Git repository, THEN reqman shall offer the specification for reading alone,

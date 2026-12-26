@@ -35,7 +35,8 @@ only master: reqman reads them as data, without running TeX, and edits them in p
   bootstrap release. It includes `reqman-editor`, which edits the LaTeX sources of the
   specification beside a graph of its artifacts (see "The editor" below), and `reqman-desktop`,
   which shows that editor in a window of its own. `packaging/` and `.github/workflows/release.yml`
-  make the packages for Debian, Ubuntu and Windows (see "The packages" below).
+  make the packages for Debian, Ubuntu and Windows, with the licences of what
+  they hold (see "The packages" below).
 - `docs/template/` and `docs/help/`: the specification that reqman starts in an empty directory,
   with its sample, and the pages of the help that the editor shows. `reqman-editor` takes both in
   when it is built.
@@ -91,6 +92,7 @@ cargo build -p reqman-core --target wasm32-unknown-unknown   # the core must sta
 cargo run -p reqman-desktop -- docs/requirements-manager-tool.tex   # or no path: a dialog asks
 cargo check -p reqman-desktop --target x86_64-pc-windows-gnu      # its code for Windows, from Linux
 packaging/debian/build.sh            # target/debian/reqman_VERSION_ARCH.deb; CARGO_TARGET_DIR is honoured
+python3 packaging/licenses.py target/licences    # what every package says of the libraries compiled in
 
 # Regenerate spec/ from the LaTeX sources, and compare its checks with the LaTeX export.
 # Rebuild the PDF first, so that the export sees the code's current markers.
@@ -424,6 +426,28 @@ finds the page's elements by their classes (`p.note button.link`, `dialog button
 `button.picture img`). GitHub has no Windows 11. Building the `.deb` here, give it a
 `CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in release. Windows builds from files that
 Git ends with `\r\n` there, so a text that a program takes in with `include_str!` may hold them.
+
+Every package carries the licence of all that it holds (SDS-ARCH.LICENCES-01).
+`packaging/licenses.py` writes those of the libraries compiled in, from
+`cargo metadata` and what each crate brings, and fails for a crate that brings
+none: put its text, from its repository, into a file of `packaging/licenses/`,
+with the header lines of the others there. `packaging/windows/licenses/` has
+those of the programs that the installer carries. Its `README.txt` names each
+with its version, the pinned address (`From:`) and its source, and `fetch.ps1`
+stops before the first download where an address is missing there. Of Poppler
+and Graphviz, whose archives bring no licences, it lays out only the files that
+`poppler.txt` and `graphviz.txt` name in their lines `Files:` (three spaces
+after the colon: a licence may hold such lines with one). So a new version of
+either means a new text: the libraries that `pdftocairo.exe`, or `dot.exe` with
+its plugins, names in its import tables, each with its licence and source, from
+the conda-forge packages for Poppler and from the vcpkg `copyright` files for
+Graphviz. Where a file is missing, `packaging/windows/installed.py` names it: it
+goes through those tables in the installation, since GitHub's Windows has
+libraries that a fresh Windows 11 lacks, such as Microsoft's runtime of C and
+C++. reqman's own programs hold that one themselves (`.cargo/config.toml`). The
+run's artifact `sources-windows-11` has the sources of what is under version 2
+of the GPL, Git and Poppler: they go onto the page of a release, beside the
+installer.
 
 From Linux, the tests can run as Windows programs: `cargo test --no-run --target
 x86_64-pc-windows-gnu` builds them, and Wine runs them, with the directories of `programs::CARRIED`

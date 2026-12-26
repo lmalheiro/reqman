@@ -5,20 +5,29 @@
 #
 #     tex\bin\windows   poppler\bin   python   graphviz\bin   git\cmd
 #
-#     pwsh packaging/windows/fetch.ps1 -Out target\windows\stage
+#     pwsh packaging/windows/fetch.ps1 -Out target\windows\stage [-Sources DIRECTORY]
 #
-# Nothing is laid out unchecked (SDS-ARCH.PLATFORMS-05). Each download but
+# Nothing is laid out unchecked (SDS-ARCH.PLATFORMS-06). Each download but
 # TeX Live's is checked against the SHA-256 written here. TeX Live changes from
 # day to day, so its signature is checked instead: GnuPG's gpg for Windows,
 # pinned here, checks install-tl.zip against TeX Live's key, whose fingerprint
 # is written here; the installer, given that gpg, checks the database of the
 # packages with the keys of that zip, and each package against its checksum in
 # that database. It needs 7-Zip, to unpack GnuPG, which goes into no installer.
-# The licences of the programs stay in their directories; Poppler and Git are
-# under the GPL, so whoever hands the installer on also offers their sources.
+#
+# Nothing goes in without its licence either (SDS-ARCH.LICENCES-01). The
+# directory licenses beside this script goes into the installer too. Its
+# README.txt names each program, where it came from and where its source is.
+# Poppler and Graphviz bring no licences, so poppler.txt and graphviz.txt have
+# them, for the files that their lines "Files:" name: what those two run with,
+# and all that is laid out of their archives. A new version may be under
+# another licence and bring other libraries, so the script stops until the texts
+# name the addresses pinned here. For what is under version 2 of the GPL, whoever
+# hands the installer on gives the source too: -Sources puts it into DIRECTORY.
 
-# IMP-PACKAGE.WINFETCH-01: satisfy SDS-ARCH.PLATFORMS-05 partial: the programs that the installer for Windows carries, each checked before it is laid out; run by release.yml on Windows Server 2025
-param([Parameter(Mandatory = $true)][string]$Out)
+# IMP-PACKAGE.WINFETCH-01: satisfy SDS-ARCH.PLATFORMS-06 partial: the programs that the installer for Windows carries, each checked before it is laid out; run by release.yml on Windows Server 2025
+# IMP-PACKAGE.WINLICENCES-01: satisfy SDS-ARCH.LICENCES-01 partial: the licences of the programs that the installer for Windows carries, and the sources that a release gives; packaging/licenses.py has the libraries compiled into reqman
+param([Parameter(Mandatory = $true)][string]$Out, [string]$Sources)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -56,25 +65,55 @@ $Pinned = @{
         Sha256 = '2924fd01ae92803a8bea9a0ee5ea3b04b92bf099666e8f40de326515872cdc04'
     }
 }
+# The sources of what is under version 2 of the GPL, for the release's page.
+$Published = @{
+    'git-2.56.1.windows.2.tar.gz' = @{
+        Url    = 'https://github.com/git-for-windows/git/archive/refs/tags/v2.56.1.windows.2.tar.gz'
+        Sha256 = '853eb9e041031c896d72939c1c5ebac5afb90d2a935214a9f19c962d13c1cbd6'
+    }
+    'poppler-26.09.0.tar.xz'      = @{
+        Url    = 'https://poppler.freedesktop.org/poppler-26.09.0.tar.xz'
+        Sha256 = '8059eadb6805340768f138c465b57f8164c92b4a0773c37ef031ea6c0d987b2e'
+    }
+}
 $TexLive = 'https://mirror.ctan.org/systems/texlive/tlnet'
 # TeX Live Distribution <tex-live@tug.org>, as keys.openpgp.org also gives it
 # for that address. TeX Live renews its signing subkey every year.
 $TexLiveKey = 'C78B82D8C79512F79CC0D7C80D5E5D9106BAB6BC'
+
+# Stops unless these texts of licenses speak of what is laid out here.
+$Licences = Join-Path $PSScriptRoot 'licenses'
+function Assert-Named([string]$What, [string[]]$Texts) {
+    foreach ($text in $Texts) {
+        if (-not (Select-String -Quiet -SimpleMatch -Pattern $What -Path (Join-Path $Licences $text))) {
+            throw "licenses\$text is not of this version, for it does not name $What"
+        }
+    }
+}
+foreach ($name in $Pinned.Keys) {
+    if ($name -ne 'gnupg') { Assert-Named $Pinned[$name].Url 'README.txt' }
+}
+foreach ($pin in $Published.Values) { Assert-Named $pin.Url 'README.txt' }
+Assert-Named $Pinned.poppler.Url 'poppler.txt'
+Assert-Named $Pinned.graphviz.Url 'graphviz.txt'
 
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 $Work = Join-Path ([System.IO.Path]::GetTempPath()) ("reqman-fetch-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $Work | Out-Null
 
-# A file, as its pin says it is.
-function Get-Pinned([string]$Name) {
-    $pin = $Pinned[$Name]
-    $file = Join-Path $Work ($Name + [System.IO.Path]::GetExtension(([uri]$pin.Url).AbsolutePath))
-    Invoke-WebRequest -Uri $pin.Url -OutFile $file
-    $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
-    if ($hash -ne $pin.Sha256) {
-        throw "$Name from $($pin.Url) is not the file pinned here: its SHA-256 is $hash"
+# Downloads $File, and stops unless it is as its pin says.
+function Get-Checked([hashtable]$Pin, [string]$File) {
+    Invoke-WebRequest -Uri $Pin.Url -OutFile $File
+    $hash = (Get-FileHash -Algorithm SHA256 $File).Hash.ToLowerInvariant()
+    if ($hash -ne $Pin.Sha256) {
+        throw "$($Pin.Url) is not the file pinned here: its SHA-256 is $hash"
     }
+}
+
+function Get-Pinned([string]$Name) {
+    $file = Join-Path $Work ($Name + [System.IO.Path]::GetExtension(([uri]$Pinned[$Name].Url).AbsolutePath))
+    Get-Checked $Pinned[$Name] $file
     $file
 }
 
@@ -83,6 +122,15 @@ function Expand-Into([string]$File, [string]$Directory) {
     [System.IO.Compression.ZipFile]::ExtractToDirectory($File, $Directory, $true)
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+# Lays out the files of $From that a text of licenses names, and no others. A
+# licence may have lines like these too, but not with three spaces.
+function Copy-Licensed([string]$From, [string]$To, [string]$Text) {
+    $files = @(Select-String -CaseSensitive -Pattern '^Files:   (\S.*)$' -Path (Join-Path $Licences $Text) |
+            ForEach-Object { $_.Matches[0].Groups[1].Value -split ' ' })
+    New-Item -ItemType Directory -Force -Path $To | Out-Null
+    foreach ($file in $files) { Copy-Item -Force (Join-Path $From $file) $To }
+}
 
 # 7-Zip, which unpacks GnuPG's installer without running it.
 function Find-SevenZip {
@@ -150,23 +198,22 @@ function Get-TexLiveInstaller([string]$Repository, [string]$Directory, [string]$
 }
 
 try {
-    # Poppler: the directory that holds pdftocairo, with its libraries.
+    # Poppler: pdftocairo, with its libraries.
     $unpacked = Join-Path $Work 'poppler'
     Expand-Into (Get-Pinned 'poppler') $unpacked
-    $bin = (Get-ChildItem -Recurse -Filter 'pdftocairo.exe' $unpacked | Select-Object -First 1).Directory
-    New-Item -ItemType Directory -Force -Path "$Out\poppler\bin" | Out-Null
-    Copy-Item -Recurse -Force "$($bin.FullName)\*" "$Out\poppler\bin"
+    $bin = (Get-ChildItem -Recurse -Filter 'pdftocairo.exe' $unpacked | Select-Object -First 1).DirectoryName
+    Copy-Licensed $bin "$Out\poppler\bin" 'poppler.txt'
 
     # Python, whose own directory is on its path already, with Jinja2.
     Expand-Into (Get-Pinned 'python') "$Out\python"
     Expand-Into (Get-Pinned 'jinja2') "$Out\python"
     Expand-Into (Get-Pinned 'markupsafe') "$Out\python"
 
-    # Graphviz, with its plugins and their configuration in bin.
+    # Graphviz: dot, with its plugins, their configuration and its libraries.
     $unpacked = Join-Path $Work 'graphviz'
     Expand-Into (Get-Pinned 'graphviz') $unpacked
-    $top = Get-ChildItem -Directory $unpacked | Select-Object -First 1
-    Copy-Item -Recurse -Force $top.FullName "$Out\graphviz"
+    $bin = (Get-ChildItem -Recurse -Filter 'dot.exe' $unpacked | Select-Object -First 1).DirectoryName
+    Copy-Licensed $bin "$Out\graphviz\bin" 'graphviz.txt'
 
     # MinGit: cmd\git.exe and what it needs.
     Expand-Into (Get-Pinned 'git') "$Out\git"
@@ -249,8 +296,17 @@ tlpdbopt_w32_multi_user 0
     finally {
         foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
     }
-    if (-not ($report -match '^Installing TeX Live .* \(verified\)\s*$')) {
+    $verified = @($report -match '^Installing TeX Live .* \(verified\)\s*$')
+    if ($verified.Count -eq 0) {
         throw "TeX Live's installer did not check the signature of the packages that it installed"
+    }
+    Assert-Named ([regex]::Match($verified[0], 'TeX Live \d+').Value) 'README.txt'
+
+    New-Item -ItemType Directory -Force -Path "$Out\licenses" | Out-Null
+    Copy-Item -Force "$Licences\*" "$Out\licenses"
+    if ($Sources) {
+        New-Item -ItemType Directory -Force -Path $Sources | Out-Null
+        foreach ($name in $Published.Keys) { Get-Checked $Published[$name] (Join-Path $Sources $name) }
     }
 
     foreach ($program in 'tex\bin\windows\pdflatex.exe', 'tex\bin\windows\kpsewhich.exe', 'poppler\bin\pdftocairo.exe',

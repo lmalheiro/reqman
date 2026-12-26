@@ -88,6 +88,14 @@ do any other change. The versions of the artifacts count from the last commit
 that your branch shares with the main one: however often you save, a change
 raises a version once.
 
+## Licences
+
+reqman is free software, under the Apache License 2.0. Its packages also hold
+libraries and programs of others, each under a licence of its own. You find all
+of these in `/usr/share/doc/reqman` on Debian and Ubuntu, and on Windows in the
+folder `licenses` where reqman is installed: `%LOCALAPPDATA%\Programs\reqman`,
+unless you chose another.
+
 ## Where to go on
 
 - [Using the clients](clients.md): every operation, with its controls and keys.
