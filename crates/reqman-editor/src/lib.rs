@@ -8,12 +8,15 @@
 //! or a tunnel of that user's.
 
 pub mod access;
+pub mod bench;
+pub mod builds;
 pub mod confine;
 pub mod consent;
 pub mod data;
 pub mod drawing;
 pub mod help;
 pub mod http;
+pub mod log;
 pub mod overview;
 pub mod pdf;
 pub mod problems;

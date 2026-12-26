@@ -6,9 +6,9 @@
 // IMP-EDITOR.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-03 partial: steps 2 to 6, the failures and the invariants; the clients do the rest
 // IMP-EDITOR.SAMPLE-01: satisfy FDS-EDIT.SAMPLE-01 the texts of the template are under docs/template
 
+use crate::bench::PACKAGES;
 use crate::confine;
 use crate::consent::Consent;
-use crate::drawing::PACKAGES;
 use crate::overview::REPORT;
 use reqman_git::{Repo, programs, reach, real, within};
 use reqman_import::source;
@@ -216,9 +216,14 @@ fn commit_first(dir: &Path, written: &[&str], name: &str, env: &[(&str, &str)]) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::drawing::{Document, Drawings};
+    use crate::bench::Bench;
+    use crate::builds::Builds;
+    use crate::builds::tests::follow;
+    use crate::drawing::Drawings;
     use crate::session::Session;
-    use reqman_api::{self as api, Change, Place};
+    use reqman_api::{self as api, Change, Place, Stage};
+    use std::sync::Arc;
+    use std::time::SystemTime;
 
     /// Git's environment apart from the user's configuration, with these
     /// settings.
@@ -416,7 +421,7 @@ mod tests {
         let mut sizes = Vec::new();
         for (key, text) in texts {
             let source = &reqman_import::convert::drawings(&text)[0].source;
-            match drawings.draw(&Document { trusted: true, ..s.drawn_in(key, source) }, source) {
+            match drawings.draw(&s.drawn_in(key, source).trusted(true), source) {
                 api::Drawing::Picture(p) => sizes.push((p.width, p.height)),
                 api::Drawing::Unable(why) if why.contains("not on this machine") => {
                     return eprintln!("Not checked: {why}");
@@ -516,7 +521,7 @@ mod tests {
         assert_eq!(found.len(), 6, "{found:?}");
         let drawings = Drawings::new();
         for (key, source) in found {
-            match drawings.draw(&Document { trusted: true, ..s.drawn_in(key.as_deref(), &source) }, &source) {
+            match drawings.draw(&s.drawn_in(key.as_deref(), &source).trusted(true), &source) {
                 api::Drawing::Picture(p) => assert!(p.width > 100.0 && p.height > 40.0, "{source}"),
                 api::Drawing::Unable(why) if why.contains("not on this machine") => eprintln!("Not checked: {why}"),
                 other => panic!("{source}: {other:?}"),
@@ -524,19 +529,66 @@ mod tests {
         }
     }
 
+    /// Requests a build of the PDF, as whoever answers for the macros.
+    fn begin(builds: &Builds, main: &Path) {
+        let mut s = Session::open(Path::new("."), Some(main)).unwrap();
+        let mut order = s.order(SystemTime::now()).unwrap();
+        order.project.trusted = true;
+        builds.begin(order);
+    }
+
+    /// What a program of Poppler's says of a PDF, if this machine has it.
+    fn told(program: &str, args: &[&str], pdf: &Path) -> Option<String> {
+        if !has(&[program]) {
+            return None;
+        }
+        let end = (program == "pdftotext").then_some("-");
+        let out = programs::command(program).args(args).arg(pdf).args(end).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        Some(String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
+    /// Whether two PDFs have the same text on each page, and the same links.
+    fn agree(one: &Path, other: &Path) {
+        for (program, args) in [("pdftotext", ["-layout"]), ("pdfinfo", ["-url"])] {
+            let [Some(one), Some(other)] = [one, other].map(|pdf| told(program, &args, pdf)) else { continue };
+            let differs = one.lines().zip(other.lines()).find(|(a, b)| a != b);
+            assert!(one == other, "{program}: {differs:?}");
+        }
+    }
+
+    // IMP-TEST.BUILDSAME-01: satisfy TC-VIEW.BUILDPDF-01 partial: step 1, and the first half of step 2
     #[test]
-    fn latexmk_builds_the_sample_with_what_the_toolchain_lays_out() {
+    fn latexmk_and_a_build_make_the_same_of_the_sample() {
         if !has(&["latexmk", "pdflatex", "python3", "dot"]) {
             return;
         }
         let git = Git::nobody();
         let place = tempfile::tempdir().unwrap();
-        let started = git.start(&place.path().join("ledger")).unwrap();
-        let docs = started.main.parent().unwrap();
+        let [ledger, copy] = ["ledger", "copy/ledger"].map(|dir| place.path().join(dir));
+        let started = git.start(&ledger).unwrap();
+        // Its code, and where others see that.
+        let id = |prefix: &str, name: &str| format!("{prefix}-{name}-01");
+        let marker = |code: &str, design: &str, note: &str| format!("// {code}: satisfy {design}{note}\n");
+        let code = marker(&id("IMP", "STORE.NOTES"), &id("SDS", "NOTES.MODEL"), " its {notes} & more")
+            + &marker(&id("IMP", "STORE.SAVE"), &id("FDS", "NOTES.SAVE"), "");
+        std::fs::create_dir(ledger.join("src")).unwrap();
+        std::fs::write(ledger.join("src/notes.rs"), code).unwrap();
+        git.run(&ledger, &["add", "src"]);
+        git.run(&ledger, &["-c", "user.name=T", "-c", "user.email=t@example.org", "commit", "-q", "-m", "Code"]);
+        git.run(place.path(), &["clone", "-q", "ledger", "copy/ledger"]);
+        let origin = "https://github.com/example/ledger";
+        git.run(&ledger, &["remote", "add", "origin", origin]);
+        git.run(&copy, &["remote", "set-url", "origin", origin]);
+
+        // One builds while the other does.
+        let builds = Builds::on(Arc::new(Bench::new()));
+        begin(&builds, &started.main);
         // The user's own settings of latexmk have no say here.
+        let docs = copy.join("docs");
         let out = programs::command("latexmk")
             .args(["-norc", "-r", "latexmkrc"])
-            .current_dir(docs)
+            .current_dir(&docs)
             .env_remove("TEXINPUTS")
             .output()
             .unwrap();
@@ -555,8 +607,88 @@ mod tests {
         let listed = std::fs::read_to_string(docs.join("ledger-requirements.json")).unwrap();
         assert!(listed.contains("NOTES.KEEP"), "{listed}");
         // Nothing that the build wrote is Git's.
-        let dir = started.main.parent().and_then(Path::parent).unwrap();
-        assert_eq!(git.run(dir, &["status", "--porcelain", "--untracked-files=all"]), "");
+        let status = |dir: &Path, more: &[&str]| {
+            git.run(dir, &[&["status", "--porcelain", "--untracked-files=all"], more].concat())
+        };
+        assert_eq!(status(&copy, &[]), "");
+
+        // And reqman's own has the same, and leaves nothing but the PDF.
+        let stages = follow(&builds).unwrap();
+        assert_eq!(stages.last(), Some(&Stage::Done(vec![])));
+        let pdf = ledger.join("docs/ledger.pdf");
+        agree(&pdf, &docs.join("ledger.pdf"));
+        if let Some(links) = told("pdfinfo", &["-url"], &pdf) {
+            for line in ["/src/notes.rs#L1", "/src/notes.rs#L2"] {
+                assert!(links.contains(&format!("{origin}/blob/")) && links.contains(line), "{links}");
+            }
+        }
+        assert_eq!(status(&ledger, &["--ignored"]), "!! docs/ledger.pdf\n");
+
+        // The next one starts from what this one read, and takes one pass.
+        begin(&builds, &started.main);
+        let stages = follow(&builds).unwrap();
+        assert!(stages.iter().all(|s| !matches!(s, Stage::Pass { number: 2.., .. })), "{stages:?}");
+        assert_eq!(stages.last(), Some(&Stage::Done(vec![])));
+        agree(&pdf, &docs.join("ledger.pdf"));
+    }
+
+    // IMP-TEST.BUILDOWN-01: satisfy TC-VIEW.BUILDPDF-01 partial: the second half of step 2, and steps 3 and 4
+    #[test]
+    fn a_build_takes_the_sources_and_nothing_else_that_lies_there() {
+        if !has(&["pdflatex", "python3", "dot"]) {
+            return;
+        }
+        let git = Git::nobody();
+        let place = tempfile::tempdir().unwrap();
+        let [ledger, copy] = ["ledger", "copy/ledger"].map(|dir| place.path().join(dir));
+        let started = git.start(&ledger).unwrap();
+        let builds = Builds::on(Arc::new(Bench::new()));
+        begin(&builds, &started.main);
+        let Some(stages) = follow(&builds) else { return };
+        assert_eq!(stages.last(), Some(&Stage::Done(vec![])));
+
+        let docs = ledger.join("docs");
+        let change = |file: &str, from: &str, to: &str| {
+            let text = std::fs::read_to_string(docs.join(file)).unwrap();
+            assert_eq!(text.matches(from).count(), 1, "{file}: {from}");
+            std::fs::write(docs.join(file), text.replace(from, to)).unwrap();
+        };
+        change("ledger.tex", "\\chapter{As Built}", "\\chapter{The Program as It Is Built}");
+        change("ledger-hlr.tex", "{Notes kept between sessions}", "{Notes that outlive the program}");
+        let leaves = |by: &str| format!("echo x > left-by-{by}");
+        change("ledger.tex", "\\maketitle\n", &format!("\\maketitle\n\\immediate\\write18{{{}}}\n", leaves("macro")));
+        git.run(place.path(), &["clone", "-q", "ledger", "copy/ledger"]);
+        for file in ["ledger.tex", "ledger-hlr.tex"] {
+            std::fs::copy(docs.join(file), copy.join("docs").join(file)).unwrap();
+        }
+        // An earlier build left what LaTeX stops at, and somebody programs.
+        for file in ["toc", "aux", "out", "lof"].map(|end| format!("ledger.{end}")) {
+            std::fs::write(docs.join(file), "\\wrong\n").unwrap();
+        }
+        let high = format!("{}-01", ["HLR", "NOTES.KEEP"].join("-"));
+        for file in ["tracing-report.tex".to_string(), format!("coverage-{high}.tex"), format!("reqtables-{high}.tex")]
+        {
+            std::fs::write(docs.join(format!("build/ledger-{file}")), "\\wrong\n").unwrap();
+        }
+        std::fs::write(docs.join("latexmkrc"), format!("system('{}');\n", leaves("latexmk"))).unwrap();
+        std::fs::write(docs.join("reqman-report.py"), "open('left-by-report', 'w').close()\n").unwrap();
+        git.run(&ledger, &["config", "core.fsmonitor", &leaves("git")]);
+
+        // The one goes on from the build before, and the other begins anew.
+        let anew = Builds::on(Arc::new(Bench::new()));
+        begin(&builds, &started.main);
+        begin(&anew, &copy.join("docs/ledger.tex"));
+        for builds in [&builds, &anew] {
+            assert_eq!(follow(builds).unwrap().last(), Some(&Stage::Done(vec![])));
+        }
+        agree(&docs.join("ledger.pdf"), &copy.join("docs/ledger.pdf"));
+        if let Some(text) = told("pdftotext", &[], &docs.join("ledger.pdf")) {
+            // In the table of contents, and at the head of the chapter.
+            assert_eq!(text.matches("The Program as It Is Built").count(), 2, "{text}");
+            assert!(text.contains("Notes that outlive the program") && !text.contains("kept between sessions"));
+        }
+        let left: Vec<String> = listed(place.path()).into_iter().filter(|f| f.contains("left-by-")).collect();
+        assert_eq!(left, [""; 0]);
     }
 
     #[test]

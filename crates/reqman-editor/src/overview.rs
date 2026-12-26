@@ -29,6 +29,12 @@ const PROGRAM: &str = include_str!("overview.py");
 /// The file where that says why there is no picture.
 pub const WHY: &str = "why.txt";
 
+/// A kind of relationship, as the post-processor writes it: one of them in
+/// words.
+pub(crate) fn kind(kind: RelKind) -> &'static str {
+    if kind == RelKind::ConflictsWith { "conflicts with" } else { kind.name() }
+}
+
 /// What the pictures show of a specification, as JSON.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Overview(String);
@@ -99,8 +105,6 @@ impl Overview {
     }
 
     fn given(st: &State) -> serde_json::Value {
-        // The post-processor writes this one kind in words.
-        let kind = |k: RelKind| if k == RelKind::ConflictsWith { "conflicts with" } else { k.name() };
         let artifacts = st.artifacts_in_order();
         let ids: Vec<String> = artifacts.iter().map(|a| a.id.to_string()).collect();
         let relationships = artifacts.iter().flat_map(|a| a.relationships.iter().map(|r| (&a.id, r)));

@@ -338,7 +338,10 @@ impl Index {
             let recent = (0..d.recent.len()).map(Entry::Recent);
             [Entry::Start, Entry::Open].into_iter().chain(recent).chain([Entry::Close])
         });
-        switches.into_iter().flatten().chain([Entry::Pdf]).collect()
+        // Their role counts alone: a build changes no source, and so it takes
+        // no Git repository.
+        let builds = self.spec.user.as_ref().is_none_or(|u| u.writes).then_some(Entry::Build);
+        switches.into_iter().flatten().chain(builds).chain([Entry::Pdf]).collect()
     }
 }
 
@@ -353,6 +356,8 @@ pub enum Entry {
     Recent(usize),
     /// None: the client asks as at its start.
     Close,
+    /// The PDF, to build, or, while a build is under way, to end that.
+    Build,
     /// The PDF, to download.
     Pdf,
 }
@@ -365,10 +370,14 @@ impl Entry {
             Entry::Open => "Open specification…",
             Entry::Recent(_) => "Opened lately",
             Entry::Close => "Close",
+            Entry::Build => "Build the PDF",
             Entry::Pdf => "Download the PDF",
         }
     }
 }
+
+/// What the menu says for the build that is under way.
+pub const STOP: &str = "Stop building the PDF";
 
 /// A text in pieces, each with whether it is something that a search for
 /// `query` looks for: the whole of it, or else each of its words.
@@ -662,18 +671,26 @@ pub(crate) mod tests {
     }
 
     // IMP-TEST.PROJECT-01: satisfy TC-EDIT.SWITCH-01 partial: steps 1 and 7, the entries of the menu with and without the desktop client
+    // IMP-TEST.BUILDENTRY-01: satisfy TC-VIEW.BUILDPDF-01 partial: of step 9, that a reader is offered no build
     #[test]
     fn the_menu_switches_specifications_in_the_desktop_client_alone() {
         let mut ix = sample();
         // In a web browser, or for somebody signed in to a shared editor.
+        assert_eq!(ix.project(), [Entry::Build, Entry::Pdf]);
+        ix.spec.user = Some(User { writes: true, ..Default::default() });
+        // No repository keeps an author from edits, and not from a build.
+        ix.spec.read_only = Some("It lies in none.".into());
+        assert_eq!(ix.project(), [Entry::Build, Entry::Pdf]);
+        ix.spec.user = Some(User::default());
         assert_eq!(ix.project(), [Entry::Pdf]);
+        (ix.spec.user, ix.spec.read_only) = (None, None);
         ix.spec.desktop = Some(Desktop::default());
-        assert_eq!(ix.project(), [Entry::Start, Entry::Open, Entry::Close, Entry::Pdf]);
+        assert_eq!(ix.project(), [Entry::Start, Entry::Open, Entry::Close, Entry::Build, Entry::Pdf]);
         let recent = |title: &str| Recent { title: title.into(), path: format!("/specs/{title}/docs/main.tex") };
         ix.spec.desktop = Some(Desktop { recent: vec![recent("b"), recent("c")] });
         assert_eq!(
             ix.project(),
-            [Entry::Start, Entry::Open, Entry::Recent(0), Entry::Recent(1), Entry::Close, Entry::Pdf]
+            [Entry::Start, Entry::Open, Entry::Recent(0), Entry::Recent(1), Entry::Close, Entry::Build, Entry::Pdf]
         );
     }
 

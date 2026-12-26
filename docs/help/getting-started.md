@@ -47,12 +47,13 @@ main `.tex` file. On the command line, name the file or a folder of its project:
 `reqman-editor FOLDER`. reqman opens any specification that is written with
 `reqman.sty`, whatever its types are called.
 
-LaTeX draws the diagrams of a specification, and runs its macros for that. On
-Linux, the system keeps those macros to the files of the specification. Windows
-does not: there they could read any file of yours. So on Windows reqman asks you
-before it draws a specification that you did not start with it. Until you agree,
-the diagrams show as their LaTeX, and everything else works. Agree only if you
-trust the people who wrote the specification.
+LaTeX draws the diagrams of a specification and builds its PDF, and runs its
+macros for that. On Linux, the system keeps those macros to the files of the
+specification. Windows does not: there they could read any file of yours. So on
+Windows reqman asks you before LaTeX runs on a specification that you did not
+start with it. Until you agree, the diagrams show as their LaTeX, there is no new
+PDF, and everything else works. Agree only if you trust the people who wrote the
+specification.
 
 reqman asks once for each specification. It lists those that you agreed to in
 the file `trusted.toml`, in the folder `%LOCALAPPDATA%\reqman`. Take one out of
@@ -78,18 +79,21 @@ it in your own with `git config --global`.
 
 ## The document
 
-reqman does not build the PDF. LaTeX does, in the folder of the main file:
+“Build the PDF” in the menu “Project” makes the document from the files as you
+saved them, with the diagrams, the tables and the report that reqman's toolchain
+adds. “Download the PDF” in the same menu gives it to you.
+[Using the clients](clients.md) says how to follow a build, and how to stop it.
+
+reqman runs pdfLaTeX for that, and no program that comes with the specification.
+A document that takes more, such as BibTeX for its bibliography, has a build of
+its own, which you run in the folder of the main file:
 
 ```sh
 latexmk -pdf NAME
 ```
 
 `latexmk` comes with reqman's package for Debian and Ubuntu. On Windows, install
-TeX Live for it: the LaTeX that reqman's installer brings draws the diagrams
-that reqman shows, and nothing else.
-
-Once built, the PDF is in the menu “Project”, to download. The foot of the list
-on the left says whether the files have changed since.
+TeX Live for it. Its PDF lies in the same place, so the menu offers that one, too.
 
 ## Your work in Git
 

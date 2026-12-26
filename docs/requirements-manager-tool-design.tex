@@ -3177,10 +3177,12 @@ requests it from the menu of the project (\reqref{ADR-VIEW.BUILD-01}).
 \textbf{Steps:}
 \begin{enumerate}
   \item The menu of the project holds an item that requests a build
-    (\reqref{FDS-EDIT.SWITCH-02}). The page shows it to whoever may edit the
-    specification, and the service refuses the request of anybody else
-    (\reqref{FRE-VIEW.BUILDWHO-01}). The request names no file. The item says so
-    where there are unsaved edits, which the PDF will lack.
+    (\reqref{FDS-EDIT.SWITCH-02}). The page shows it to each user whose role lets
+    them edit the specification, and the service refuses the request of anybody
+    else (\reqref{FRE-VIEW.BUILDWHO-01}). The role alone counts: a specification
+    that opens for reading alone, since it lies in no repository, is built too.
+    The request names no file. The item says so where there are unsaved edits,
+    which the PDF will lack.
   \item The service reads the files again, and notes the time. It makes a
     directory outside the project, and puts the sources there as it has read
     them, each under its path in the repository. Beside the copy of the main
@@ -3190,7 +3192,9 @@ requests it from the menu of the project (\reqref{ADR-VIEW.BUILD-01}).
     names its files. It writes beside the copy of the main file, where it also
     looks first for what it reads. What an earlier build has left in the project
     is therefore not read; what the post-processor writes goes to a directory
-    of a name that no project has, for the same reason.
+    of a name that no project has, for the same reason. What another program than
+    these makes is read where the project's own build has left it beside the main
+    file, such as the bibliography of BibTeX.
   \item After each pass, reqman's copy of the post-processor writes the diagrams,
     the tables and the report from what LaTeX noted of the artifacts. It runs no
     Git: reqman gives it the implementation markers of its own scan
@@ -3215,6 +3219,8 @@ has ended, a notice says so to whoever requested it.
 
 \textbf{Confinement:} LaTeX runs as \reqref{FDS-VIEW.PICTURE-03} has it, and so
 does the post-processor, since the macros of the document write what it reads.
+LaTeX also opens the files that the sources name above the directory of the main
+file, such as a picture that two documents share, where they lie in the project.
 Where the system does not hold them, the service first asks for the word of the
 workstation's user (\reqref{FDS-VIEW.CONSENT-01}), and builds nothing for the
 users of a shared editor. A program that is not done after ten minutes is
@@ -3222,8 +3228,10 @@ stopped.
 
 \textbf{Failures:} LaTeX ends at its first error. The service then tells its
 message, the file and the line, and the artifact or the section that this line
-belongs to, to which the page leads (\reqref{FRE-VIEW.BUILDFAIL-01}). It tells what
-is missing where the machine lacks a program, and why the PDF cannot take its
+belongs to, to which the page leads (\reqref{FRE-VIEW.BUILDFAIL-01}). An error over
+a number that a later pass may write, such as the page of a reference, counts only
+once nothing changes any more. The service tells what is missing where the
+machine lacks a program, and why the PDF cannot take its
 place. While another program keeps the PDF open and Windows therefore lets nobody
 replace it, the build waits, and asks to have it closed there. The page shows a
 failure until the next build, or until its user dismisses it. A reference that

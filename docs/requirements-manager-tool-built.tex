@@ -127,9 +127,9 @@ Crate & Modules & What it holds \\
 \endhead
 \texttt{reqman-core} & \texttt{model}, \texttt{ident}, \texttt{state}, \texttt{format}, \texttt{rules}, \texttt{check}, \texttt{marks}, \texttt{impact}, \texttt{edits}, \texttt{cite}, \texttt{records}, \texttt{diff}, \texttt{render}, \texttt{math} & The model, its files and its rules, and every computation over them, down to the HTML of a text and its formulas (\reqref{SDS-MODEL.CORE-02}, \reqref{SDS-CHECK.REGISTRY-02}, \reqref{SDS-CHECK.DIAGNOSTIC-01}, \reqref{FDS-IMPACT.MARKS-01}, \reqref{FDS-IMPACT.TRAVERSE-01}, \reqref{FDS-VIEW.FORMULA-01}). \\
 \texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source}, \texttt{arrange}, \texttt{narrative} & The LaTeX sources, read as data and edited in place: the artifacts, and what a section has of its own (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-04}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-EDIT.NARRATIVE-01}). \\
-\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{consent}, \texttt{data}, \texttt{pdf}, \texttt{start}, \texttt{help} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes and the user's word on them, the PDF that it left, a new specification with its sample, and the help (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-03}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-VIEW.DOWNLOAD-03}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-ARCH.PROGRAMS-02}, \reqref{FDS-INTEROP.GITREAD-02}, \reqref{FDS-EDIT.NEWSPEC-03}, \reqref{FDS-EDIT.SAMPLE-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
+\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{bench}, \texttt{log}, \texttt{drawing}, \texttt{overview}, \texttt{builds}, \texttt{confine}, \texttt{consent}, \texttt{data}, \texttt{pdf}, \texttt{start}, \texttt{help} & The editor's program: its server, the specification that it has open, the drawings and the PDF that LaTeX makes and the user's word on that, a new specification with its sample, and the help (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-03}, \reqref{FDS-VIEW.BUILD-01}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-VIEW.DOWNLOAD-03}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-ARCH.PROGRAMS-02}, \reqref{FDS-INTEROP.GITREAD-02}, \reqref{FDS-EDIT.NEWSPEC-03}, \reqref{FDS-EDIT.SAMPLE-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
 \texttt{reqman-desktop} & \texttt{recent} & The desktop client: the editor's server and page in one process, the page in a window of its own, and the specifications that it opened lately (\reqref{FDS-ARCH.WINDOW-01}, \reqref{FDS-EDIT.NEWSPEC-03}, \reqref{FDS-EDIT.SWITCH-02}). \\
-\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{keys}, \texttt{snippets}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-06}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-03}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-EDIT.SWITCH-02}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
+\texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{builds}, \texttt{keys}, \texttt{snippets}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-06}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.BUILD-01}, \reqref{FDS-VIEW.DOWNLOAD-03}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-EDIT.SWITCH-02}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
 \texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
 \texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
 \texttt{reqman-git} & \texttt{names}, \texttt{programs} & The history of a repository, read with the program \texttt{git} so that no program of the repository's starts, where the names in a project lead, and where each program that reqman runs is found (\reqref{FDS-INTEROP.GITREAD-02}, \reqref{FDS-INTEROP.ELSEWHERE-01}, \reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-ARCH.PROGRAMS-02}). \\
@@ -175,21 +175,25 @@ view rather than the server: it serves the other on that one's own port, and
 keeps the list of those opened lately in reqman's directory of the user's data
 (\reqref{FDS-EDIT.SWITCH-02}).
 
-LaTeX draws in a temporary directory. On Linux, the kernel holds it to the
-files of the one specification (\reqref{REQ-INTEROP.SANDBOX-01}). Where nothing
-does, as on Windows, it draws a specification that reqman started there, and
-any other only once the user has agreed (\reqref{FDS-VIEW.CONSENT-01}).
+LaTeX draws, and builds the PDF, in a temporary directory. On Linux, the kernel
+holds it to the files of the one specification
+(\reqref{REQ-INTEROP.SANDBOX-01}). Where nothing does, as on Windows, it runs on
+a specification that reqman started there, and on any other only once the user
+has agreed (\reqref{FDS-VIEW.CONSENT-01}).
 \texttt{python3} runs the toolchain's own post-processor, which lays out the
-overview of the domains, the diagram of a domain and a local diagram. Where one
+overview of the domains, the diagram of a domain and a local diagram, and for
+the PDF the tables and the report too. Where one
 of these programs is missing, the editor
-shows the source of a diagram instead. reqman looks for each of these programs
+shows the source of a diagram instead, and says what a build of the PDF lacks.
+reqman looks for each of these programs
 first in the directories of its own installation, which the installer of
 Windows fills, and then on the \texttt{PATH}, where Debian's archive puts them.
 On Windows, none of them opens a window: the desktop client has no console that
 they could share (\reqref{FDS-ARCH.PROGRAMS-02}). A specification that holds no
-\texttt{reqman.sty} is drawn with the copy that reqman was built with. The PDF of the specification is not the
-editor's work: the user's own build leaves it beside the main file, and the
-editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-03}).
+\texttt{reqman.sty} is drawn, and built, with the copy that reqman was built
+with. The PDF of the specification goes beside the main file, where the user's
+own build leaves it, too (\reqref{FDS-VIEW.BUILD-01}). The editor hands on what
+is there, whoever built it (\reqref{FDS-VIEW.DOWNLOAD-03}).
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -204,8 +208,8 @@ editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-03}).
     \umlnode[minimum width=39mm, minimum height=14mm]{agent}{12.4, 0}{program}{an agent’s host}{has an agent work on\\the specification}
     \umlnode[minimum width=114mm, minimum height=12mm]{editor}{0, -3}{program}{reqman-editor}{one process for each open specification, on the loopback interface}
     \umlnode[minimum width=39mm, minimum height=12mm]{reqman}{12.4, -3}{program}{reqman}{a command, or the\\MCP server}
-    \umlnode[minimum width=33mm, minimum height=14mm]{latex}{0, -5.8}{program}{pdflatex}{and \texttt{pdftocairo}: draw\\a diagram, confined}
-    \umlnode[minimum width=30mm, minimum height=14mm]{python}{3.7, -5.8}{program}{python3}{and \texttt{dot}: lay out\\the toolchain’s graphs}
+    \umlnode[minimum width=33mm, minimum height=14mm]{latex}{0, -5.8}{program}{pdflatex}{and \texttt{pdftocairo}: diagrams\\and the PDF, confined}
+    \umlnode[minimum width=30mm, minimum height=14mm]{python}{3.95, -5.8}{program}{python3}{and \texttt{dot}: lay out\\the toolchain’s graphs}
     \umlnode[minimum width=49mm, minimum height=14mm]{git}{8.1, -5.8}{program}{git}{reads the history, for both}
     \umlnode[minimum width=24mm, minimum height=14mm]{chromium}{13.6, -5.8}{program}{chromium}{prints a PDF}
     \umlnode[minimum width=25mm, minimum height=14mm]{temp}{0, -8.8}{files}{temporary}{gone when the\\editor stops}
@@ -235,7 +239,7 @@ editor hands it on as it is (\reqref{FDS-VIEW.DOWNLOAD-03}).
 What reqman keeps lies in the repository, apart from what concerns one user
 of one machine. Its directory of that user's data holds \texttt{users.toml},
 the list of the people who may open a shared editor; \texttt{trusted.toml}, the
-list of the specifications that LaTeX may draw where nothing holds it; and
+list of the specifications that LaTeX may run on where nothing holds it; and
 the desktop client's list of those opened lately. The edits that are not saved
 yet are in the storage of the browser, or in that of the desktop client's web
 view, which lies in the same directory.
@@ -1041,8 +1045,9 @@ heading, an input or an artifact would move the frame.
 \label{sec:built-editor}
 
 \paragraph{The server.} \hyperref[fig:built-server]{\texttt{Server}} holds one
-\texttt{Session}, behind a lock, the \texttt{Drawings} of its texts, and the
-\texttt{Examples} of the help, which are drawn apart from them. Its
+\texttt{Session}, behind a lock, the \texttt{Drawings} of its texts, the
+\texttt{Builds} of its PDF, and the \texttt{Examples} of the help, which are
+drawn apart from them. Its
 \texttt{Door} says how it knows who asks: by the key in the address, or, when
 the editor is shared, by an \texttt{Access}, with a \texttt{Diary} that tells
 the user who came in and what was refused. A request becomes an
@@ -1063,6 +1068,7 @@ at the end, so that the next server of the same specification finds it free.
       \- port: Mutex<Option<TcpListener>> \\
       \- stop: Notify \\
       \- consent: Option<Consent> \\
+      \- builds: Builds \\
       \- examples: Examples \\
       \- easels: Semaphore \\
       \- files: Option<PathBuf> \\
@@ -1078,6 +1084,7 @@ at the end, so that the next server of the same specification finds it free.
       \- run\_errand(errand, body): Response \\
       \- call(call, user, body): Response \\
       \- draw(user, d): Response \\
+      \- build(user): Response \\
       \- wrote(user, answer): Response \\
       \dots \\
     \end{umlclass}
@@ -1116,6 +1123,8 @@ at the end, so that the next server of the same specification finds it free.
       Section(String) \\
       Help(String) \\
       Pdf \\
+      Build \\
+      Stop \\
       Drawing \\
       Allow \\
       Check \\
@@ -1531,12 +1540,102 @@ moves the artifact's lines there, and writes the files in the same way.
   \label{fig:built-seq-save}
 \end{figure}
 
+\paragraph{Where LaTeX works.} Drawings and builds have LaTeX work on
+\hyperref[fig:built-bench]{a \texttt{Bench}}: a temporary directory, and the
+only way to start a program there. A \texttt{Task} is such a program with what
+it takes. \texttt{Reads} says whose words it reads: those of a passage of the
+specification, those of the whole document, what LaTeX wrote of that, or what
+reqman alone has made. From this, \texttt{reach()} lists what the program may
+open of the \texttt{Project} and of the system, and \texttt{within()} has the
+kernel see to it (\reqref{REQ-INTEROP.SANDBOX-01}). A \texttt{Cut} says why a
+program did not come to an end of its own. What LaTeX says of its work, its
+errors above all, the module \texttt{log} reads for both.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{drawings}{0, 0}{struct}{editor::drawing}{Drawings}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{yard}{drawings.south west}{struct}{editor::builds}{Yard}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{cut}{yard.south west}{enum}{editor::bench}{Cut}
+      Missing \\
+      Unable(String) \\
+      Asks(String) \\
+      Refused(String) \\
+      Stopped \\
+    \end{umlclass}
+    \begin{umlclass}{bench}{4.8, 0}{struct}{editor::bench}{Bench}
+      \- dir: Result<TempDir, String> \\
+      \- stopping: AtomicBool \\
+      \- strict: bool \\
+      \- unheld: bool \\
+      \umlops
+      \+ new(): Bench \\
+      \+ for\_others(): Bench \\
+      \+ path() \\
+      \+ own(): PathBuf \\
+      \+ holds() \\
+      \+ run(task, project) \\
+      \- reach(task, project): Reach \\
+      \- work(task, project) \\
+      \+ stop() \\
+      \+ clear() \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{task}{11.4, 0}{struct}{editor::bench}{Task}
+      \+ program: str \\
+      \+ args: [str] \\
+      \+ dir: Path \\
+      \+ at: Option<Path> \\
+      \+ first: Option<Path> \\
+      \+ prints: Option<Path> \\
+      \+ limit: Duration \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{reads}{16.4, 0}{enum}{editor::bench}{Reads}
+      Passage \\
+      Document \\
+      Written \\
+      Given \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{project}{task.south west}{struct}{editor::bench}{Project}
+      \+ root: PathBuf \\
+      \+ directory: PathBuf \\
+      \+ packages: Vec<PathBuf> \\
+      \+ others: Vec<PathBuf> \\
+      \+ trusted: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{reach}{bench.south west}{struct}{editor::confine}{Reach}
+      \+ programs: Vec<PathBuf> \\
+      \+ read: Vec<PathBuf> \\
+      \+ write: Vec<PathBuf> \\
+    \end{umlclass}
+    \begin{umlclass}{confine}{0, 0 |- reach.north west}{module}{editor}{confine}
+      \+ within(reach, f) \\
+      \+ holds() \\
+    \end{umlclass}
+    \umlhas{drawings}{right=6mm}{bench}{bench}
+    \umlhas{yard}{right=6mm}{bench}{bench}
+    \umluses{bench}{left=42mm}{cut}{run()}
+    \umluses{bench}{right=8mm}{task}{run()}
+    \umluses{bench}{right=56mm}{project}{run()}
+    \umlhas{task}{right=8mm}{reads}{reads}
+    \umluses{bench}{down=12mm}{reach}{reach()}
+    \umluses{confine}{right=6mm}{reach}{takes}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: where LaTeX works, and what holds it there.}
+  \label{fig:built-bench}
+\end{figure}
+
 \paragraph{Drawings.} \hyperref[fig:built-drawings]{\texttt{Drawings}} has
 LaTeX draw the diagrams of the bodies. What takes the longest is the
 document's preamble. LaTeX therefore reads it once and writes down what it
 then knows, as a format (\texttt{Start}), from which each drawing begins.
-\texttt{Reach} lists what a program may open while it draws, and
-\texttt{within()} has the kernel see to it. For the toolchain's own pictures,
+For the toolchain's own pictures,
 the domain overview, the diagram of a domain and a local diagram,
 \texttt{Overview} hands the post-processor what the session holds: for a
 domain or a local diagram, a \texttt{Card} for each artifact, with its title
@@ -1547,13 +1646,9 @@ as the sources write it, whether its obligations are met, and its stereotype
   \begin{adjustbox}{max width=1.35\linewidth, center}
   \begin{tikzpicture}[uml]
     \begin{umlclass}{drawings}{0, 0}{struct}{editor::drawing}{Drawings}
-      \- bench: Result<TempDir, String> \\
       \- count: AtomicU64 \\
       \- free: Mutex<usize> \\
       \- freed: Condvar \\
-      \- stopping: AtomicBool \\
-      \- strict: bool \\
-      \- unheld: bool \\
       \umlops
       \+ prepare(document) \\
       \+ draw(document, source) \\
@@ -1561,7 +1656,6 @@ as the sources write it, whether its obligations are met, and its stereotype
       \- typeset(bench, start, document, source) \\
       \- attempt(bench, format, document, source) \\
       \- run(program, args, dir, document) \\
-      \- work(program, args, dir, document) \\
       \- turn(): Turn \\
       \+ stop() \\
       \+ clear() \\
@@ -1578,10 +1672,7 @@ as the sources write it, whether its obligations are met, and its stereotype
       \umlops
       \- holds(document): bool \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-5mm]{drawing}{start.south west}{enum}{api}{Drawing}
-      \dots \\
-    \end{umlclass}
-    \begin{umlclass}[yshift=-5mm]{failure}{drawing.south west}{enum}{editor::drawing}{Failure}
+    \begin{umlclass}[yshift=-6mm]{failure}{start.south west}{enum}{editor::drawing}{Failure}
       Unable(String) \\
       Asks(String) \\
       Stopped(String, Option<u32>) \\
@@ -1589,10 +1680,7 @@ as the sources write it, whether its obligations are met, and its stereotype
     \end{umlclass}
     \begin{umlclass}{doc}{13, 0}{struct}{editor::drawing}{Document}
       \+ preamble: String \\
-      \+ root: PathBuf \\
-      \+ directory: PathBuf \\
-      \+ packages: Vec<PathBuf> \\
-      \+ trusted: bool \\
+      \+ project: Project \\
       \dots \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{over}{doc.south west}{struct}{editor::overview}{Overview}
@@ -1609,23 +1697,19 @@ as the sources write it, whether its obligations are met, and its stereotype
       \+ met: Option<bool> \\
       \+ stereotype: String \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-9mm]{reach}{drawings.south west}{struct}{editor::confine}{Reach}
-      \+ programs: Vec<PathBuf> \\
-      \+ read: Vec<PathBuf> \\
-      \+ write: Vec<PathBuf> \\
+    \begin{umlclass}[yshift=-9mm]{bench}{drawings.south west}{struct}{editor::bench}{Bench}
+      \dots \\
     \end{umlclass}
-    \begin{umlclass}{confine}{7.8, -9.1}{module}{editor}{confine}
-      \+ within(reach, f) \\
-      \+ holds() \\
+    \begin{umlclass}[xshift=7mm]{drawing}{bench.north east}{enum}{api}{Drawing}
+      \dots \\
     \end{umlclass}
     \umlhas{drawings}{right=19mm}{start}{start 0..1}
-    \umlhas{drawings}{right=49mm}{drawing}{known *}
-    \umluses{drawings}{right=65mm}{failure}{typeset()}
+    \umlhas{drawings}{down=46mm}{drawing}{known *}
+    \umluses{drawings}{right=49mm}{failure}{typeset()}
     \umlhas{start}{right=12mm}{doc}{document}
     \umlhas{doc}{down=17mm}{over}{overview 0..1}
     \umluses{over}{down=12mm}{card}{with\_domains()}
-    \umluses{drawings}{down=19mm}{reach}{reach()}
-    \umluses{confine}{left=6mm}{reach}{takes}
+    \umlhas{drawings}{down=14mm}{bench}{bench}
   \end{tikzpicture}
   \end{adjustbox}
   \caption{Classes: the drawings that LaTeX makes.}
@@ -1675,12 +1759,198 @@ that is known already comes from memory.
   \label{fig:built-seq-draw}
 \end{figure}
 
+\paragraph{Builds of the PDF.} \hyperref[fig:built-builds]{\texttt{Builds}} has
+LaTeX read the whole document, one build at a time
+(\reqref{FDS-VIEW.BUILD-01}). An \texttt{Order} is what the session gives for it:
+the sources as they are now, the implementation markers in the code, and
+\texttt{Places}, which know the artifact or the section that a line belongs to,
+for the error that LaTeX may stop at. A thread of its own then works on a
+\texttt{Desk}, a directory with copies of the sources, in which LaTeX writes.
+\texttt{passes()} has LaTeX read the document again until nothing has changed
+that it reads back, and the post-processor work after each time. What the last
+whole build has left (\texttt{Made}) stays for the next one, which takes fewer
+passes with it.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{builds}{0, 0}{struct}{editor::builds}{Builds}
+      \umlops
+      \+ on(bench): Builds \\
+      \+ now(): Option<Build> \\
+      \+ begin(order): Build \\
+      \+ give\_up() \\
+      \+ stop(): Option<Build> \\
+    \end{umlclass}
+    \begin{umlclass}{order}{6.8, 0}{struct}{editor::builds}{Order}
+      \+ at: SystemTime \\
+      \+ project: Project \\
+      \+ main: String \\
+      \+ files: BTreeMap<String, String> \\
+    \end{umlclass}
+    \begin{umlclass}{marker}{13.4, 0}{struct}{editor::builds}{Marker}
+      \+ id: String \\
+      \+ target: String \\
+      \+ kind: String \\
+      \+ address: Option<String> \\
+      \+ shown: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{places}{order.south west}{struct}{editor::builds}{Places}
+      \umlops
+      \- at(file, line): Option<Stretch> \\
+      \- of(made): Option<Stretch> \\
+    \end{umlclass}
+    \begin{umlclass}{stretch}{13.4, 0 |- places.north west}{struct}{editor::builds}{Stretch}
+      \+ file: String \\
+      \+ lines: (u32, u32) \\
+      \+ name: String \\
+      \+ spot: Spot \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{yard}{builds.south west}{struct}{editor::builds}{Yard}
+      \- bench: Arc<Bench> \\
+      \- wanted: AtomicBool \\
+      \umlops
+      \- build(order) \\
+      \- make(order) \\
+      \- passes(order, kept) \\
+      \- pass(order, desk, pass) \\
+      \- latex(order, desk, pass, halts) \\
+      \- python(args, dir, order) \\
+      \- run(task, order) \\
+      \- hand\_over(whole, to, name, at) \\
+    \end{umlclass}
+    \begin{umlclass}{state}{6.8, -6.2}{struct}{editor::builds}{State}
+      \- thread: Option<JoinHandle<()>> \\
+    \end{umlclass}
+    \begin{umlclass}{build}{13.4, -6.2}{struct}{api}{Build}
+      \+ number: u64 \\
+      \umlops
+      \+ runs(): bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-8mm]{stage}{build.south west}{enum}{api}{Stage}
+      Pass \{ number: u32, page: u32, of: Option<u32> \} \\
+      Waits(String) \\
+      Done(Vec<String>) \\
+      Failed(Problem) \\
+      Stopped \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{desk}{yard.south west}{struct}{editor::builds}{Desk}
+      \- dir: PathBuf \\
+      \- tree: PathBuf \\
+      \- copies: HashSet<PathBuf> \\
+      \- out: PathBuf \\
+      \- job: String \\
+      \umlops
+      \- lay\_out(bench, order, kept) \\
+      \- written() \\
+      \- read() \\
+      \- judge(order, pass) \\
+      \- told(fault, order): Problem \\
+    \end{umlclass}
+    \begin{umlclass}{made}{6.8, 0 |- desk.north west}{struct}{editor::builds}{Made}
+      \- main: String \\
+      \- files: Vec<String> \\
+      \- pages: u32 \\
+      \- notes: Vec<String> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-7mm]{fault}{made.south west}{struct}{editor::log}{Fault}
+      \+ place: Option<(String, u32)> \\
+      \+ message: String \\
+      \+ runaway: Option<String> \\
+    \end{umlclass}
+    \umluses{builds}{right=8mm}{order}{begin()}
+    \umlhas{order}{right=8mm}{marker}{markers *}
+    \umlhas{order}{down=12mm}{places}{places}
+    \umlhas{places}{right=8mm}{stretch}{0 *}
+    \umlhas{builds}{down=12mm}{yard}{0}
+    \umlhas{yard}{right=30mm}{state}{state}
+    \umlhas{state}{right=8mm}{build}{last 0..1}
+    \umlhas{build}{down=8mm}{stage}{stage}
+    \umlhas{state}{down=12mm}{made}{kept 0..1}
+    \umluses{yard}{down=12mm}{desk}{passes()}
+    \umlhas{made}{left=8mm}{desk}{desk}
+    \umluses{desk}{right=40mm}{fault}{judge()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: a build of the PDF.}
+  \label{fig:built-builds}
+\end{figure}
+
+\hyperref[fig:built-seq-build]{The sequence of a build} goes on after its request
+is answered. The page learns how far it has come from the answers to
+\texttt{poll()}, which it sends every other second anyway. Each of them holds
+the \texttt{Stage} of the last build, which changes as
+\hyperref[fig:built-states-build]{the states of a build} show.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{sequencediagram}
+    \umlsequence
+    \newinst{store}{Store}
+    \newinst[2.4]{server}{Server}
+    \newinst[1.2]{session}{Session}
+    \newinst[0.8]{builds}{Builds}
+    \newinst[1.2]{yard}{Yard}
+    \newinst[3.4]{latex}{pdflatex}
+    \newinst[1.4]{python}{python3}
+    \begin{call}{store}{build\_pdf()}{server}{a Build, or a question}
+      \begin{call}{server}{order(at)}{session}{Order}
+      \end{call}
+      \begin{call}{server}{begin(order)}{builds}{Build}
+        \umlmess{builds}{build(order)}{yard}
+      \end{call}
+    \end{call}
+    \postlevel
+    \begin{call}{yard}{make(order)}{yard}{what the document lacks}
+      \begin{sdblock}{loop}{[something that LaTeX reads back is new]}
+        \begin{call}{yard}{latex(order, desk, pass, halts)}{latex}{the pages, or an error}
+        \end{call}
+        \begin{call}{yard}{python(args, dir, order)}{python}{the diagrams, the tables and the report}
+        \end{call}
+      \end{sdblock}
+      \begin{call}{yard}{hand\_over(whole, to, name, at)}{yard}{the new PDF is in its place}
+      \end{call}
+    \end{call}
+    \postlevel
+    \begin{call}{store}{poll()}{server}{Now, with the Build}
+      \begin{call}{server}{now()}{builds}{Build}
+      \end{call}
+    \end{call}
+  \end{sequencediagram}
+  \end{adjustbox}
+  \caption{Sequence: the PDF is built.}
+  \label{fig:built-seq-build}
+\end{figure}
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \umlstart{start}{-3.3, -0.7}
+    \umlstate{pass}{0, 0}{\textbf{Pass}\\[1mm]LaTeX reads the document,\\and the page counts along}
+    \umlstate{waits}{0, -3.6}{\textbf{Waits}\\[1mm]another program keeps the\\PDF open, on Windows}
+    \umlstate{failed}{10, 0.6}{\textbf{Failed}\\[1mm]the message, and whose the line is}
+    \umlstate{stopped}{10, -1.4}{\textbf{Stopped}\\[1mm]the PDF is the one of before}
+    \umlstate{done}{10, -3.4}{\textbf{Done}\\[1mm]the new PDF is in its place}
+    \umlstates{ended}{\textbf{Ended}}{(failed)(stopped)(done)}
+    \umlgoes{start}{--}{pass.west |- start}{begin()}
+    \umlgoes{pass}{to[out=118, in=62, looseness=5]}{pass}{there is something new to read}
+    \umlgoes{[yshift=3mm]pass.east}{--}{[yshift=3mm]pass.east -| ended.west}{an error that counts; stop(); hand\_over()}
+    \umlgoes{[yshift=-3mm]pass.east -| ended.west}{--}{[yshift=-3mm]pass.east}{begin(), for the next one}
+    \umlgoes{pass.south}{--}{pass.south |- waits.north}{put() cannot\\replace the PDF}
+    \umlgoes{waits.east}{--}{waits.east -| ended.west}{it is closed there; stop()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{States: a build of the PDF.}
+  \label{fig:built-states-build}
+\end{figure}
+
 \paragraph{The user's word.} Where the system does not hold LaTeX,
-\texttt{run()} starts it only for a \texttt{Document} that is
+\texttt{run()} starts it only for a \texttt{Project} that is
 \texttt{trusted}, and answers for any other that the user has to agree first
 (\reqref{FDS-VIEW.CONSENT-01}). \hyperref[fig:built-consent]{\texttt{Consent}}
 is what the user says of one specification. The server asks it anew for each
-drawing, so that a line taken out of \texttt{trusted.toml} counts from the next
+drawing and each build, so that a line taken out of \texttt{trusted.toml} counts
+from the next
 one on, and \texttt{start()} gives it for what it has just written. The server
 of a shared editor has none, and refuses the word of whoever signed in.
 \texttt{data} keeps that file as it keeps \texttt{users.toml}: whole, and
@@ -1693,10 +1963,11 @@ readable for its user alone.
       \dots \\
       \umlops
       \- drawn\_in(s, key, source): Document \\
+      \- trusted(): bool \\
       \- call(call, user, body): Response \\
       \dots \\
     \end{umlclass}
-    \begin{umlclass}{consent}{7.6, 0}{struct}{editor::consent}{Consent}
+    \begin{umlclass}{consent}{7.6, -0.6}{struct}{editor::consent}{Consent}
       \- file: Result<PathBuf, String> \\
       \- main: PathBuf \\
       \- meanwhile: AtomicBool \\
@@ -1711,7 +1982,7 @@ readable for its user alone.
       \+ read(file) \\
       \+ write(file, comment, value) \\
     \end{umlclass}
-    \begin{umlclass}{start}{0, -2.8}{module}{editor}{start}
+    \begin{umlclass}{start}{0, -3.2}{module}{editor}{start}
       \+ start(dir) \\
       \dots \\
     \end{umlclass}
@@ -1722,19 +1993,21 @@ readable for its user alone.
       \dots \\
     \end{umlclass}
     \umluses{server}{up=9mm}{allowed}{call()}
-    \umlhas{server}{right=8mm}{consent}{consent 0..1}
+    \umlhas{server}{right=12mm}{consent}{consent 0..1}
     \umluses{start}{right=5mm}{consent}{start()}
     \umluses{consent}{right=8mm}{data}{keeps}
     \umluses{users}{up=10mm}{data}{list()}
   \end{tikzpicture}
   \end{adjustbox}
-  \caption{Classes: what the user lets LaTeX draw.}
+  \caption{Classes: the user's word on a specification.}
   \label{fig:built-consent}
 \end{figure}
 
 \hyperref[fig:built-seq-consent]{The sequence of the question} begins with a
 drawing that LaTeX is held back from. Its text says so, with the LaTeX and the
 way to the question. Once the user agrees, the page asks again for what shows.
+The request for a build meets the same question, and \texttt{allow()} then
+repeats that request.
 Where the list cannot take the word, it counts until the program ends, and
 \texttt{Allowed} says why.
 
@@ -1756,7 +2029,7 @@ Where the list cannot take the word, it counts until the program ends, and
     \end{call}
     \postlevel
     \begin{call}{user}{agrees}{store}{the pictures}
-      \begin{call}{store}{allow\_drawings()}{server}{Allowed}
+      \begin{call}{store}{allow(build)}{server}{Allowed}
         \begin{call}{server}{give()}{consent}{kept, or why not}
         \end{call}
       \end{call}
@@ -1848,7 +2121,9 @@ asks for
 relationships, its obligations and its breaches, and its text to search in.
 Every two seconds it asks for \texttt{Now}, and for the specification again
 once the revision in it has changed. Both name the \texttt{Pdf}, since that
-comes, grows old and goes without a new revision. The \texttt{Base} of the
+comes, grows old and goes without a new revision, and the
+\hyperref[fig:built-builds]{\texttt{Build}} of it that somebody requested last.
+The \texttt{Base} of the
 specification names the two sides of the changes: the main line at the commit
 where the work left it, and the branch or the commit checked out, with the
 commits of each since then. Where the specification lies in no Git
@@ -1882,6 +2157,7 @@ pages of the help.
       \+ problems: Vec<Problem> \\
       \+ undo: Option<String> \\
       \+ redo: Option<String> \\
+      \+ build: Option<Build> \\
       \+ desktop: Option<Desktop> \\
       \+ help: Help \\
     \end{umlclass}
@@ -1896,13 +2172,14 @@ pages of the help.
     \end{umlclass}
     \begin{umlclass}{now}{0, 0}{struct}{api}{Now}
       \+ revision: u64 \\
+      \+ build: Option<Build> \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-9mm]{user}{now.south west}{struct}{api}{User}
+    \begin{umlclass}[yshift=-7mm]{user}{now.south west}{struct}{api}{User}
       \+ name: String \\
       \+ role: String \\
       \+ writes: bool \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-5mm]{type}{user.south west}{struct}{api}{TypeInfo}
+    \begin{umlclass}[yshift=-4mm]{type}{user.south west}{struct}{api}{TypeInfo}
       \+ prefix: String \\
       \+ name: String \\
       \+ description: String \\
@@ -1939,7 +2216,7 @@ pages of the help.
       \+ citations: usize \\
       \+ formerly: Vec<String> \\
     \end{umlclass}
-    \begin{umlclass}{link}{0, -8.1}{struct}{api}{Link}
+    \begin{umlclass}[yshift=-4mm]{link}{type.south west}{struct}{api}{Link}
       \+ kind: String \\
       \+ to: String \\
       \+ id: String \\
@@ -2191,10 +2468,10 @@ have another name since, for a section is known by its title.
 \hyperref[fig:built-page-modules]{the modules of the page}, so that its tests
 run as those of any other crate: looking things up, choosing what a graph
 shows, finding what lies at a point. \texttt{snippets} holds the LaTeX of the
-diagrams that the text editor inserts (\reqref{FDS-EDIT.INSERT-01}), and
+diagrams that the text editor inserts (\reqref{FDS-EDIT.INSERT-01}),
 \texttt{keys} the keys and the gestures, as the list of them and the help name
-them. The modules under \texttt{page} draw, listen to the user, and talk to the
-program.
+them, and \texttt{builds} the words for a build of the PDF. The modules under
+\texttt{page} draw, listen to the user, and talk to the program.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -2204,6 +2481,7 @@ program.
     \umlpackage[minimum width=24mm, minimum height=28mm]{layout}{14.6, -5.6}{reqman-layout}{}
     \umlpackage[minimum width=42mm, minimum height=10mm]{drawing}{6.9, -5.6}{drawing}{what is asked for next}
     \umlpackage[minimum width=42mm, minimum height=10mm]{scene}{6.9, -7.4}{scene}{where everything lies}
+    \umlpackage[minimum width=29mm, minimum height=10mm]{builds}{3.5, -7.4}{builds}{how a build goes}
     \umlpackage[minimum width=29mm, minimum height=10mm]{starts}{3.5, -9.2}{starts}{new artifacts}
     \umlpackage[minimum width=46mm, minimum height=10mm]{view}{8.4, -9.2}{view}{what a graph shows}
     \umlpackage[minimum width=66mm, minimum height=10mm]{index}{3.5, -11}{index}{the specification, to look things up}
@@ -2212,7 +2490,7 @@ program.
     \umlpackage[minimum width=24mm, minimum height=10mm]{places}{11.2, -12.8}{places}{the way back, pins}
     \umlpackage[minimum width=42mm, minimum height=10mm]{keys}{3.5, -14.6}{keys}{the keys, for their list}
     \umlpackage[minimum width=50mm, minimum height=10mm]{snippets}{8.6, -14.6}{snippets}{the diagrams to insert}
-    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(starts)(view)(index)(route)(marks)(places)(keys)(snippets)}
+    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(builds)(starts)(view)(index)(route)(marks)(places)(keys)(snippets)}
     \umluses{drawing}{down=20mm}{scene}{}
     \umluses{scene}{down=8mm}{index}{}
     \umluses{scene}{down=25mm}{view}{}
@@ -2225,6 +2503,7 @@ program.
     \umluses{drawing}{right=5mm}{layout}{}
     \umluses{scene}{right=5mm}{layout}{}
     \umluses{drawing}{left=5mm}{api}{}
+    \umluses{builds}{left=5mm}{api}{}
     \umluses{starts}{left=5mm}{api}{}
     \umluses{index}{left=5mm}{api}{}
     \umluses{marks}{left=5mm}{api}{}
@@ -2262,6 +2541,7 @@ the pins to its new name.
       \+ loaded: RwSignal<bool> \\
       \+ away: RwSignal<Option<Failure>> \\
       \+ pdf: RwSignal<Option<Pdf>> \\
+      \+ build: RwSignal<Option<Build>> \\
       \+ filter: RwSignal<Filter> \\
       \+ view: Memo<Shape> \\
       \+ matches: Memo<Arc<Vec<Match>>> \\
@@ -2274,6 +2554,8 @@ the pins to its new name.
       \umlops
       \+ load() \\
       \+ poll() \\
+      \+ build\_pdf() \\
+      \+ stop\_build() \\
       \+ download() \\
       \- take(spec) \\
       \+ go(route) \\

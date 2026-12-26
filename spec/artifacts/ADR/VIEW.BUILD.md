@@ -41,7 +41,7 @@ coverage:
 
 **Consequences:**
 
-- A document whose own build does more than that, with BibTeX, an index or another engine than pdfLaTeX, comes out without what these give, or not at all. reqman names the references that then lead nowhere.
+- Where the project's own build also runs BibTeX, or makes an index, the PDF has what these gave when that build last ran, or goes without it. A document for another engine than pdfLaTeX may not come out at all. reqman names the references that lead nowhere.
 - A project that has altered its copy of the post-processor gets what reqman's copy writes.
 - The first build of a document takes as long as one in a fresh clone. The next ones, until the service ends, start from what LaTeX wrote in the last whole one, and take fewer passes.
 - Links to source code lead to the code host that the repository names as its origin. Without one, the PDF names the places alone, since a link would tell the directories of the machine that built it.

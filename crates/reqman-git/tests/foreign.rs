@@ -34,7 +34,7 @@ fn read_all(start: &Path) -> Result<(), String> {
     const MAIN: &str = "refs/remotes/origin/main";
     let repo = Repo::discover(start)?;
     let range = format!("{MAIN}..HEAD");
-    let _ = (repo.exists(MAIN), repo.exists("nothing"), repo.rev_parse("HEAD"), repo.branch());
+    let _ = (repo.exists(MAIN), repo.exists("nothing"), repo.rev_parse("HEAD"), repo.branch(), repo.origin());
     let _ = (repo.merge_base("HEAD", MAIN), repo.count(&range), repo.working_files());
     let _ = (repo.tree(MAIN), repo.files_at("HEAD", ""), repo.files_at(MAIN, "docs/"), repo.dir_at(MAIN, "docs"));
     let _ = (repo.first_parent_log("HEAD", "docs"), repo.commits(&range));

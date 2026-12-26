@@ -14,8 +14,11 @@ client it holds:
 - **Open specification…** asks for a main `.tex` file.
 - **Opened lately** lists the last ten. A click turns the window to one.
 - **Close** leads back to the choice of the start.
-- **Download the PDF** saves the document that LaTeX last built. The desktop
-  client puts it into your folder of downloads, and opens it.
+- **Build the PDF** has LaTeX make the document from the files as they are saved.
+  While it does so, the entry reads “Stop building the PDF”, and says how far it
+  has come.
+- **Download the PDF** saves the document that was last built. The desktop client
+  puts it into your folder of downloads, and opens it.
 
 A web browser offers the PDF alone, since the program that serves the page has
 one specification open. Start `reqman-editor` for another, or
@@ -144,18 +147,33 @@ does so at once.
 
 ## The PDF
 
-LaTeX builds the document, not reqman. The foot of the list on the left says when
-it was last built, and whether the files are newer. “Download the PDF” is in the
-menu “Project”, in every client.
+“Build the PDF” is in the menu “Project” of every client. LaTeX reads the files on
+the disk, so the entry says how many of your edits are not saved. It reads them
+two or three times, and more often the first time, which takes minutes where the
+document is long. You go on reading and editing meanwhile. What you save then is
+for the next build.
+
+The foot of the list on the left says how far a build has come. Once it has ended,
+it says when the PDF was built, and whether the files are newer. The PDF stands
+beside the main file, and a new one takes its place only when it is whole: where
+you stop the build, or where it fails, the one before stays as it was.
+
+LaTeX stops at an error. The foot of the list then says which, with the artifact
+or the section that holds it, and a click opens that. Mend it, save it, and build
+again.
+
+On Windows, no program can replace a PDF that another one keeps open, as Acrobat
+Reader does. The build then waits, and asks you to close it there.
 
 ## A shared editor
 
 The person who runs `reqman-editor --share ADDRESS` lets others in, each under a
 name and a password that reqman draws. Open the address in a web browser, and sign
-in. A reader reads, searches, and downloads the PDF. An author edits too. The menu
-under your name says which you are, and holds “Sign out”.
+in. A reader reads, searches, and downloads the PDF. An author edits too, and
+builds the PDF. The menu under your name says which you are, and holds “Sign out”.
 
-A shared editor draws diagrams on Linux alone. Elsewhere it shows their source.
+A shared editor runs LaTeX on Linux alone. Elsewhere it shows the source of the
+diagrams, and builds no PDF.
 
 ## This help
 

@@ -1593,7 +1593,7 @@ fn drawings_are_found_in_every_text() {
 
     let document = s.drawn_in(Some("NEED-STORE.KEEP"), DRAWN);
     assert!(document.preamble.ends_with("\\title{Fixture Specification}\n"), "{}", document.preamble);
-    assert_eq!(document.directory, dunce::canonicalize(f.path()).unwrap().join("doc"));
+    assert_eq!(document.project.directory, dunce::canonicalize(f.path()).unwrap().join("doc"));
     assert_eq!(document.names, Some(("NEED-STORE.KEEP-01".into(), "Keep things".into())));
     assert_eq!(document.overview, None);
     for key in [None, Some("NEED-STORE.NONE"), Some("nothing")] {
@@ -1660,7 +1660,7 @@ fn the_directories_with_packages_are_known() {
     f.write("tex/three.tikz", "");
     f.write("tex/four/notes.txt", "");
     let root = dunce::canonicalize(f.path()).unwrap();
-    assert_eq!(f.open().drawn_in(None, "").packages, [root.join("tex"), root.join("tex/one")]);
+    assert_eq!(f.open().drawn_in(None, "").project.packages, [root.join("tex"), root.join("tex/one")]);
 }
 
 #[test]

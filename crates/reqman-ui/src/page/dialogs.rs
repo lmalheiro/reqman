@@ -155,13 +155,23 @@ fn Modal(dialog: Dialog) -> impl IntoView {
             }
             .into_any()
         }
-        Dialog::Draw(why) => view! {
-            <h2>"Draw the diagrams of this specification?"</h2>
+        Dialog::Allow { why, build } => view! {
+            <h2>
+                {if build {
+                    "Build the PDF of this specification?"
+                } else {
+                    "Draw the diagrams of this specification?"
+                }}
+            </h2>
             <p>
-                "LaTeX draws them, and runs the macros of the specification for that. Nothing on this machine keeps \
-                those from reading any file of yours: " {phrase(&why)} "."
+                {if build { "LaTeX builds it" } else { "LaTeX draws them" }}
+                ", and runs the macros of the specification for that. Nothing on this machine keeps those from reading \
+                any file of yours: " {phrase(&why)} "."
             </p>
-            <p>"Let it draw only if you trust the people who wrote the specification. You are asked once for each."</p>
+            <p>
+                "Let it do so only if you trust the people who wrote the specification. You are asked once for each, \
+                for its diagrams and its PDF."
+            </p>
             <div class="line end">
                 <button class="button" autofocus on:click=move |_| close()>
                     "Not now"
@@ -170,10 +180,10 @@ fn Modal(dialog: Dialog) -> impl IntoView {
                     class="button main"
                     on:click=move |_| {
                         close();
-                        store.allow_drawings();
+                        store.allow(build);
                     }
                 >
-                    "Draw them"
+                    {if build { "Build it" } else { "Draw them" }}
                 </button>
             </div>
         }

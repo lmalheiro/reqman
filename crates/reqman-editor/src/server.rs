@@ -11,8 +11,10 @@
 
 // IMP-EDITOR.SHARE-01: satisfy FDS-TENANT.ENTRY-02 steps 2 to 6, the failures and the last invariant: the page for strangers, and what each request needs
 // IMP-EDITOR.ALLOW-01: satisfy FDS-VIEW.CONSENT-01 partial: steps 3 and 4 and the first invariant, whose word counts for a drawing
+// IMP-EDITOR.REQUESTED-01: satisfy FDS-VIEW.BUILD-01 partial: of step 1, who may request a build; its state in each answer; the question where the system does not hold LaTeX, and the refusal in a shared editor; its end with the service
 
 use crate::access::{Access, Permission, Role, User, is_this_machine};
+use crate::builds::{self, Builds};
 use crate::consent::Consent;
 use crate::drawing::{Document, Drawings};
 use crate::help::{self, Examples};
@@ -24,6 +26,7 @@ use hyper::header::{self, HeaderValue};
 use hyper::http::request::Parts;
 use hyper::{Method, StatusCode};
 use reqman_api as api;
+use reqman_git::programs;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
@@ -86,6 +89,7 @@ pub struct Server {
     door: Door,
     session: Mutex<Session>,
     drawings: Drawings,
+    builds: Builds,
     /// Whether the user of this machine lets LaTeX draw where nothing holds
     /// it. Whoever signs in cannot.
     consent: Option<Consent>,
@@ -162,6 +166,10 @@ enum Call {
     Artifact(String),
     Section(String),
     Pdf,
+    /// To build the PDF.
+    Build,
+    /// To end the build that is under way.
+    Stop,
     /// A page of the help, by its name.
     Help(String),
     Drawing,
@@ -187,6 +195,8 @@ impl Call {
             ("GET", "help") => Call::Help(rest.to_string()),
             ("POST", "drawing") => Call::Drawing,
             ("POST", "allow") => Call::Allow,
+            ("POST", "build") if rest.is_empty() => Call::Build,
+            ("POST", "build") if rest == "stop" => Call::Stop,
             ("POST", "check") => Call::Check,
             ("POST", "save") => Call::Save,
             ("POST", "delete") => Call::Delete,
@@ -205,6 +215,8 @@ impl Call {
             Call::Spec { .. } | Call::Revision | Call::Artifact(_) | Call::Section(_) => Permission::Read,
             Call::Pdf | Call::Help(_) | Call::Drawing => Permission::Read,
             Call::Check | Call::Save | Call::Delete | Call::Move | Call::Undo | Call::Redo => Permission::Write,
+            // It keeps this machine at work, and writes a file there.
+            Call::Build | Call::Stop => Permission::Write,
             // And more than any role gives: `call` refuses it to whoever signed in.
             Call::Allow => Permission::Write,
         }
@@ -257,13 +269,15 @@ impl Server {
         consent: Option<Consent>,
         drawings: fn() -> Drawings,
     ) -> Arc<Server> {
+        let drawn = drawings();
         Arc::new(Server {
             at,
             port: Mutex::new(Some(port)),
             stop: Notify::new(),
             door,
             session: Mutex::new(session),
-            drawings: drawings(),
+            builds: Builds::on(drawn.bench().clone()),
+            drawings: drawn,
             consent,
             examples: Examples::new(drawings()),
             easels: Semaphore::new(EASELS),
@@ -299,12 +313,14 @@ impl Server {
         let server = self.clone();
         let served = http::serve(port, &self.stop, move |request| server.clone().answer(request));
         let _ = ahead.join();
+        self.builds.stop();
         self.drawings.clear();
         self.examples.clear();
         served
     }
 
     pub fn stop(&self) {
+        self.builds.give_up();
         self.drawings.stop();
         self.examples.stop();
         self.stop.notify_one();
@@ -325,6 +341,7 @@ impl Server {
             role: u.role.name().to_string(),
             writes: u.role.may(Permission::Write),
         }));
+        session.is_built(self.builds.now());
         session
     }
 
@@ -469,6 +486,8 @@ impl Server {
                 Some(Err(why)) => refusal(500, &why),
                 None => refusal(404, "The help of this release has no such page."),
             },
+            Call::Build => self.build(user),
+            Call::Stop => json(&self.builds.stop()),
             Call::Drawing => with(body, |d| self.draw(user, &d)),
             Call::Allow => match &self.consent {
                 Some(consent) => json(&api::Allowed { lost: consent.give().err() }),
@@ -502,10 +521,39 @@ impl Server {
         json(&self.drawings.draw(&document, &d.source))
     }
 
+    /// Starts a build of the PDF, unless one is under way.
+    fn build(&self, user: Option<&User>) -> Response {
+        if let Some(build) = self.builds.now().filter(api::Build::runs) {
+            return json(&api::Requested::Build(build));
+        }
+        let (bench, trusted) = (self.drawings.bench(), self.trusted());
+        match bench.holds() {
+            Err(why) if bench.is_strict() => return refusal(409, &builds::held_to(&why)),
+            // A machine without LaTeX has nothing to ask.
+            Err(why) if !trusted && programs::find("pdflatex").is_some() => return json(&api::Requested::Asks(why)),
+            _ => {}
+        }
+        let at = SystemTime::now();
+        let order = self.session(user).order(at);
+        match order {
+            Ok(mut order) => {
+                order.project.trusted = trusted;
+                json(&api::Requested::Build(self.builds.begin(order)))
+            }
+            Err(why) => refused(409, &why),
+        }
+    }
+
     /// What LaTeX needs to draw something of the session, with the word of the
     /// user of this machine as it is now.
     fn drawn_in(&self, s: &Session, key: Option<&str>, source: &str) -> Document {
-        Document { trusted: self.consent.as_ref().is_some_and(Consent::given), ..s.drawn_in(key, source) }
+        s.drawn_in(key, source).trusted(self.trusted())
+    }
+
+    /// Whether the user of this machine answers for the macros of the
+    /// specification.
+    fn trusted(&self) -> bool {
+        self.consent.as_ref().is_some_and(Consent::given)
     }
 
     /// Answers an edit, and notes it where several people make them.

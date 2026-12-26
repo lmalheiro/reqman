@@ -200,6 +200,13 @@ impl Repo {
         Some(name.trim().to_string()).filter(|n| !n.is_empty())
     }
 
+    /// The address of the repository that this one was cloned from, as its
+    /// settings have it. Git asks nobody for that.
+    pub fn origin(&self) -> Option<String> {
+        let url = self.run(&["config", "--get", "remote.origin.url"]).ok()?;
+        Some(url.trim().to_string()).filter(|u| !u.is_empty())
+    }
+
     /// How many commits a range such as `a..b` holds. Without the end of the
     /// revisions, here and in `commits`, Git would look for a file of that name
     /// where it finds no such revision.

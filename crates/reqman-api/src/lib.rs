@@ -56,6 +56,9 @@ pub struct Spec {
     pub redo: Option<String>,
     /// The PDF of the specification, if there is one to download.
     pub pdf: Option<Pdf>,
+    /// The last build of it that somebody requested here, or the one under way.
+    #[serde(default)]
+    pub build: Option<Build>,
     /// What the desktop client around the page offers: none in a web browser,
     /// and none to somebody signed in to a shared editor.
     pub desktop: Option<Desktop>,
@@ -88,12 +91,14 @@ pub struct HelpPage {
 }
 
 /// What the page asks every other second: whether its index still holds. A
-/// PDF comes and goes without a change of the index.
+/// PDF comes and goes, and a build goes on, without a change of the index.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Now {
     pub revision: u64,
     pub user: Option<User>,
     pub pdf: Option<Pdf>,
+    #[serde(default)]
+    pub build: Option<Build>,
 }
 
 /// The two states that the changes are the differences between: the main
@@ -164,12 +169,14 @@ pub enum Ask {
     Close,
 }
 
-/// The PDF that LaTeX made of a specification. The editor makes none.
+/// The PDF of a specification: the one that a build of the editor's made, or
+/// one that the user's own build has left there.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Pdf {
     /// The name of its file.
     pub name: String,
-    /// When LaTeX wrote it, in milliseconds since 1970.
+    /// When it was built, in milliseconds since 1970: the sources as they were
+    /// then are in it.
     pub built: u64,
     pub state: PdfState,
 }
@@ -183,6 +190,61 @@ pub enum PdfState {
     Behind,
     /// It is not whole: LaTeX is at work on it, or stopped before its end.
     Unfinished,
+}
+
+/// A build of the PDF that somebody requested (FDS-VIEW.BUILD-01).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Build {
+    /// Which one it is since the editor began, counted from 1.
+    pub number: u64,
+    pub stage: Stage,
+}
+
+/// How far a build has come.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Stage {
+    /// LaTeX reads the document, as often as it takes for the table of
+    /// contents and the references to be right.
+    Pass {
+        /// Which time this is, counted from 1.
+        number: u32,
+        /// The pages that it has set.
+        page: u32,
+        /// Those of the time before.
+        of: Option<u32>,
+    },
+    /// The new PDF is whole. The one of this name, which it replaces, is open
+    /// in another program, and Windows lets nobody replace that.
+    Waits(String),
+    /// The new PDF is there. What it lacks, each in a sentence.
+    Done(Vec<String>),
+    /// There is none, for this reason. The last one is as it was.
+    Failed(Problem),
+    /// Somebody stopped it.
+    Stopped,
+}
+
+impl Default for Stage {
+    fn default() -> Stage {
+        Stage::Pass { number: 1, page: 0, of: None }
+    }
+}
+
+impl Build {
+    /// Whether it is under way.
+    pub fn runs(&self) -> bool {
+        matches!(self.stage, Stage::Pass { .. } | Stage::Waits(_))
+    }
+}
+
+/// Answers whoever requests a build.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Requested {
+    /// It is under way, or another one was.
+    Build(Build),
+    /// It waits for the user of this machine to allow it, for this reason:
+    /// nothing here holds LaTeX to the files of the specification.
+    Asks(String),
 }
 
 /// Somebody signed in to an editor that several people share.

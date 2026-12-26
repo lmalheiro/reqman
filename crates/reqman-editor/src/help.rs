@@ -10,6 +10,7 @@
 
 // IMP-EDITOR.HELP-01: satisfy FDS-EDIT.HELP-01 partial: steps 1, 3, 4 and 6, and the failures; the page of the clients does the rest, in page/help.rs of reqman-ui
 
+use crate::bench::Project;
 use crate::drawing::{Document, Drawings};
 use crate::overview::{Card, Overview};
 use crate::{start, text};
@@ -56,7 +57,7 @@ impl Examples {
     /// The picture of one, if the help has it.
     pub fn draw(&self, source: &str) -> Option<api::Drawing> {
         let book = book().as_ref().ok().filter(|b| b.drawings.contains(source))?;
-        Some(self.0.draw(&book.document(self.0.own(), source), source))
+        Some(self.0.draw(&book.document(self.0.bench().own(), source), source))
     }
 
     pub fn stop(&self) {
@@ -240,13 +241,10 @@ impl Book {
         };
         Document {
             preamble: self.preamble.clone(),
-            root: directory.clone(),
-            directory,
-            packages: Vec::new(),
+            // reqman's own, all of it.
+            project: Project { root: directory.clone(), directory, trusted: true, ..Default::default() },
             names: None,
             overview: Overview::drawn(source, None, st, &card),
-            // reqman's own, all of it.
-            trusted: true,
         }
     }
 }

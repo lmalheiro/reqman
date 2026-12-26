@@ -502,7 +502,7 @@ fn Figure(drawn: Drawn) -> impl IntoView {
 #[component]
 fn Asks(why: String) -> impl IntoView {
     let store = store();
-    let ask = move |_| store.dialog.set(Some(Dialog::Draw(why.clone())));
+    let ask = move |_| store.dialog.set(Some(Dialog::Allow { why: why.clone(), build: false }));
     view! {
         "Not drawn yet: reqman asks you first. "
         <button type="button" class="link" on:click=ask>

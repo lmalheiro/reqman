@@ -2354,9 +2354,10 @@ the text of the projects' builds.
 
 \textbf{Consequences:}
 \begin{itemize}
-  \item A document whose own build does more than that, with BibTeX, an index or
-    another engine than pdfLaTeX, comes out without what these give, or not at
-    all. reqman names the references that then lead nowhere.
+  \item Where the project's own build also runs BibTeX, or makes an index, the
+    PDF has what these gave when that build last ran, or goes without it. A
+    document for another engine than pdfLaTeX may not come out at all. reqman
+    names the references that lead nowhere.
   \item A project that has altered its copy of the post-processor gets what
     reqman's copy writes.
   \item The first build of a document takes as long as one in a fresh clone. The

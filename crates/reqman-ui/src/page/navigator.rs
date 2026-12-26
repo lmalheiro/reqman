@@ -4,6 +4,7 @@
 
 // IMP-UI.SEARCH-01: satisfy FRE-VIEW.MATCHES-01
 // IMP-UI.PDF-01: satisfy FDS-VIEW.DOWNLOAD-03 partial: steps 2 and 4, and what the page says of the failures; store.rs fetches the file and saves it, and pdf.rs of reqman-editor finds it
+// IMP-UI.BUILDING-01: satisfy FDS-VIEW.BUILD-01 partial: of step 1, the item in the menu, and what it says of unsaved edits; the progress, and the failure that stays until the user dismisses it
 // IMP-UI.SWITCH-01: satisfy FDS-EDIT.SWITCH-02 partial: steps 2 and 3 and the failures, the menu of the project; index.rs gives its entries, and store.rs posts the choice
 
 use super::help::HelpMenu;
@@ -13,7 +14,8 @@ use super::outline::Outline;
 use super::pins::PinBar;
 use super::store::{Dialog, Part, Store, Tab, store};
 use super::{artifact_name, close_menus, count, message, message_in_list, open_menu, phrase, spot};
-use crate::index::{Entry, Index, marked};
+use crate::builds;
+use crate::index::{Entry, Index, STOP, marked};
 use crate::keys::choice;
 use crate::marks::{self, Mark};
 use crate::places::Place;
@@ -83,34 +85,72 @@ pub fn Navigator() -> impl IntoView {
     }
 }
 
-/// The state of the document as LaTeX last made it. It stays at the foot of
-/// the pane, whatever that shows; the menu of the project downloads it.
+/// The state of the document as LaTeX last made it, or how far a build has
+/// come, and why the last one gave none. It stays at the foot of the pane,
+/// whatever that shows; the menu of the project builds the PDF, and downloads
+/// it.
 #[component]
 fn PdfStanding() -> impl IntoView {
     let store = store();
+    let says = move || {
+        let coming = store.build.with(|b| b.as_ref().and_then(|b| builds::progress(&b.stage)));
+        coming.unwrap_or_else(|| store.pdf.with(|p| standing(p.as_ref())))
+    };
+    let failure = Memo::new(move |_| {
+        store.build.with(|b| builds::failure(b.as_ref(), store.dismissed.get()).cloned().map(Box::new))
+    });
+    let dismiss = move |_| store.dismissed.set(store.build.with_untracked(|b| b.as_ref().map_or(0, |b| b.number)));
     view! {
         <div class="row download" title=move || store.pdf.with(|p| p.as_ref().map(|p| p.name.clone()))>
             <Icon name="file" />
             <span class="grow">
                 <span class="title">"The PDF"</span>
                 <span class="second">
-                    {move || store.pdf.with(|p| standing(p.as_ref()))} <Show when=move || store.fetching.get()>
+                    {says} <Show when=move || store.fetching.get()>
                         <span class="waits">", on its way…"</span>
                     </Show>
                 </span>
             </span>
         </div>
+        {move || {
+            failure
+                .get()
+                .map(|p| {
+                    let ix = store.index.get();
+                    let at = (!p.place.is_empty()).then(|| view! { <div>{spot(store, &ix, &p)}</div> });
+                    view! {
+                        <div class="trouble unbuilt">
+                            <MarkIcon mark=Mark::Breach />
+                            <div class="grow">
+                                <div>"The last build gave no PDF."</div>
+                                {at}
+                                <div>{message(store, &ix, &p.message)}</div>
+                            </div>
+                            <button class="tool" title="Dismiss" on:click=dismiss>
+                                <Icon name="close" />
+                            </button>
+                        </div>
+                    }
+                })
+        }}
     }
 }
 
 /// The menu of the project, at the start of the bar at the top: where the
-/// desktop client shows the page, the specifications that it turns to; in
-/// every client, the PDF to download.
+/// desktop client shows the page, the specifications that it turns to; for
+/// whoever may edit, the PDF to build; and for everybody, the PDF to download.
 #[component]
 fn Project() -> impl IntoView {
     let store = store();
     let entries = Memo::new(move |_| store.index.with(|ix| ix.project()));
     let ready = move || store.pdf.with(|p| p.as_ref().is_some_and(|p| p.state != PdfState::Unfinished));
+    let coming = Memo::new(move |_| store.build.with(|b| b.as_ref().and_then(|b| builds::progress(&b.stage))));
+    // LaTeX reads the files, and not what is only in this page.
+    let lacks = move || {
+        store.drafts.track();
+        let n = store.unsaved().len();
+        (n > 0).then(|| format!("Without {}", count(n, "edit that is not saved", "edits that are not saved")))
+    };
     // The page goes while the client turns: nothing may be half saved then.
     let busy = move || store.saving.get();
     let ask = move |a: Ask| {
@@ -155,6 +195,22 @@ fn Project() -> impl IntoView {
             </button>
         }
         .into_any(),
+        Entry::Build => view! {
+            <button
+                class="choice"
+                on:click=move |_| {
+                    close_menus(store, None);
+                    if coming.with_untracked(Option::is_some) { store.stop_build() } else { store.build_pdf() }
+                }
+            >
+                {move || view! { <Icon name=if coming.with(Option::is_some) { "stop" } else { "run" } /> }}
+                <span class="grow">
+                    <span class="title">{move || if coming.with(Option::is_some) { STOP } else { e.words() }}</span>
+                    {move || coming.get().or_else(lacks).map(|says| view! { <span class="second">{says}</span> })}
+                </span>
+            </button>
+        }
+        .into_any(),
         Entry::Pdf => view! {
             <button
                 class="choice"
@@ -178,13 +234,13 @@ fn Project() -> impl IntoView {
         Entry::Start | Entry::Open => 0,
         Entry::Recent(_) => 1,
         Entry::Close => 2,
-        Entry::Pdf => 3,
+        Entry::Build | Entry::Pdf => 3,
     };
     view! {
         <details class="menu project">
             <summary
                 class="button"
-                title="The project: open another specification, start one, close it, or download its PDF"
+                title="The project: open another specification, start one, close it, or build and download its PDF"
             >
                 <Icon name="file" />
                 <span class="word">"Project"</span>
@@ -217,7 +273,7 @@ fn Project() -> impl IntoView {
 
 /// What there is to download, in a few words.
 fn standing(pdf: Option<&Pdf>) -> String {
-    let Some(pdf) = pdf else { return "There is none yet: LaTeX has to build it".to_string() };
+    let Some(pdf) = pdf else { return "There is none yet".to_string() };
     match pdf.state {
         PdfState::Current => format!("Built {}", moment(pdf.built)),
         PdfState::Behind => format!("Built {}; the files are newer", moment(pdf.built)),

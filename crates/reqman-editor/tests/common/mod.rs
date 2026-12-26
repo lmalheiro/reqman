@@ -72,6 +72,19 @@ Keep a thing, and read the file.
 \end{requirement}
 ";
 
+/// Stands for the toolchain's package where a test is about LaTeX alone, which
+/// is done in a moment then.
+pub const LIGHT: &str = r"\ProvidesPackage{reqman}
+\newcommand\reqmantype[3]{\@ifnextchar[{\reqman@flag}{}}
+\def\reqman@flag[#1]{}
+\newcommand\reqref[1]{#1}
+\newcommand\reqexpect[3]{}
+\newcommand\reqcover[2]{}
+\newcommand\satisfy[1]{}
+\newcommand\verify[1]{}
+\NewDocumentEnvironment{requirement}{m O{} O{} m +b}{\par #1 #4: #5}{}
+";
+
 pub struct Fixture {
     dir: tempfile::TempDir,
 }
@@ -82,6 +95,13 @@ impl Fixture {
         f.git(&["init", "-q", "-b", "main"]);
         f.git(&["add", "-A"]);
         f.git(&["commit", "-q", "-m", "Start"]);
+        f
+    }
+
+    /// The specification with a package of its own that does next to nothing.
+    pub fn light() -> Fixture {
+        let f = Fixture::new();
+        f.write("doc/reqman.sty", LIGHT);
         f
     }
 
@@ -136,6 +156,13 @@ pub fn copy(from: &Path, to: &Path) {
             std::fs::copy(&path, copied).unwrap();
         }
     }
+}
+
+/// Whether a program is at work in a directory. Only Linux tells.
+pub fn at_work_in(dir: &Path) -> bool {
+    let dir = dunce::canonicalize(dir).unwrap();
+    let programs = std::fs::read_dir("/proc").into_iter().flatten().flatten();
+    programs.filter_map(|program| program.path().join("cwd").read_link().ok()).any(|at| at == dir)
 }
 
 /// A server at work, which ends with the test.

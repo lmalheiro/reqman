@@ -114,7 +114,7 @@ impl Group {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::index::Entry;
+    use crate::index::{Entry, STOP};
     use crate::snippets::Snippet;
 
     /// The page of the help on the clients.
@@ -144,9 +144,10 @@ mod tests {
             assert!(HELP.contains(g.title));
         }
         assert_eq!(parts.next(), None);
-        let project = [Entry::Start, Entry::Open, Entry::Recent(0), Entry::Close, Entry::Pdf].map(Entry::words);
+        let project = [Entry::Start, Entry::Open, Entry::Recent(0), Entry::Close, Entry::Build, Entry::Pdf];
+        let project = project.map(Entry::words).into_iter().chain([STOP]);
         let diagrams = include_str!("../../../docs/help/diagrams.md");
-        for words in project.into_iter().chain(choice::ALL) {
+        for words in project.chain(choice::ALL) {
             assert!(HELP.contains(words), "{words}");
         }
         for s in Snippet::ALL {

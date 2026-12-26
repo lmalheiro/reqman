@@ -2,7 +2,7 @@
 title: The Page
 ---
 
-**Modules.** What needs no browser stands apart in [the modules of the page](as-built.the-page.md), so that its tests run as those of any other crate: looking things up, choosing what a graph shows, finding what lies at a point. `snippets` holds the LaTeX of the diagrams that the text editor inserts ([FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)), and `keys` the keys and the gestures, as the list of them and the help name them. The modules under `page` draw, listen to the user, and talk to the program.
+**Modules.** What needs no browser stands apart in [the modules of the page](as-built.the-page.md), so that its tests run as those of any other crate: looking things up, choosing what a graph shows, finding what lies at a point. `snippets` holds the LaTeX of the diagrams that the text editor inserts ([FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)), `keys` the keys and the gestures, as the list of them and the help name them, and `builds` the words for a build of the PDF. The modules under `page` draw, listen to the user, and talk to the program.
 
 ```latex
 \begin{figure}[H]
@@ -13,6 +13,7 @@ title: The Page
     \umlpackage[minimum width=24mm, minimum height=28mm]{layout}{14.6, -5.6}{reqman-layout}{}
     \umlpackage[minimum width=42mm, minimum height=10mm]{drawing}{6.9, -5.6}{drawing}{what is asked for next}
     \umlpackage[minimum width=42mm, minimum height=10mm]{scene}{6.9, -7.4}{scene}{where everything lies}
+    \umlpackage[minimum width=29mm, minimum height=10mm]{builds}{3.5, -7.4}{builds}{how a build goes}
     \umlpackage[minimum width=29mm, minimum height=10mm]{starts}{3.5, -9.2}{starts}{new artifacts}
     \umlpackage[minimum width=46mm, minimum height=10mm]{view}{8.4, -9.2}{view}{what a graph shows}
     \umlpackage[minimum width=66mm, minimum height=10mm]{index}{3.5, -11}{index}{the specification, to look things up}
@@ -21,7 +22,7 @@ title: The Page
     \umlpackage[minimum width=24mm, minimum height=10mm]{places}{11.2, -12.8}{places}{the way back, pins}
     \umlpackage[minimum width=42mm, minimum height=10mm]{keys}{3.5, -14.6}{keys}{the keys, for their list}
     \umlpackage[minimum width=50mm, minimum height=10mm]{snippets}{8.6, -14.6}{snippets}{the diagrams to insert}
-    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(starts)(view)(index)(route)(marks)(places)(keys)(snippets)}
+    \umlaround{plain}{reqman-ui, the modules that need no browser}{(drawing)(scene)(builds)(starts)(view)(index)(route)(marks)(places)(keys)(snippets)}
     \umluses{drawing}{down=20mm}{scene}{}
     \umluses{scene}{down=8mm}{index}{}
     \umluses{scene}{down=25mm}{view}{}
@@ -34,6 +35,7 @@ title: The Page
     \umluses{drawing}{right=5mm}{layout}{}
     \umluses{scene}{right=5mm}{layout}{}
     \umluses{drawing}{left=5mm}{api}{}
+    \umluses{builds}{left=5mm}{api}{}
     \umluses{starts}{left=5mm}{api}{}
     \umluses{index}{left=5mm}{api}{}
     \umluses{marks}{left=5mm}{api}{}
@@ -59,6 +61,7 @@ title: The Page
       \+ loaded: RwSignal<bool> \\
       \+ away: RwSignal<Option<Failure>> \\
       \+ pdf: RwSignal<Option<Pdf>> \\
+      \+ build: RwSignal<Option<Build>> \\
       \+ filter: RwSignal<Filter> \\
       \+ view: Memo<Shape> \\
       \+ matches: Memo<Arc<Vec<Match>>> \\
@@ -71,6 +74,8 @@ title: The Page
       \umlops
       \+ load() \\
       \+ poll() \\
+      \+ build\_pdf() \\
+      \+ stop\_build() \\
       \+ download() \\
       \- take(spec) \\
       \+ go(route) \\

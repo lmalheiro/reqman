@@ -16,6 +16,7 @@
 // IMP-EDITOR.EXTERNALS-01: satisfy FDS-INTEROP.EXTERNALS-01 partial: steps 4 and 5 in the editor, the rows beside the artifact and the rows that follow an edit; the page shows them
 // IMP-EDITOR.ELSEWHERE-01: satisfy FDS-INTEROP.ELSEWHERE-01 partial: steps 2, 3 and 5 for the editor, on every file that it reads, watches or writes; pdf.rs has the PDF, and start.rs a new specification
 
+use crate::bench::Project;
 use crate::help;
 use crate::overview::{self, Overview};
 use crate::problems::{self, Placed};
@@ -42,6 +43,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 mod narrative;
+mod order;
 
 /// The files of a specification, by their paths from the repository's root.
 type Files = BTreeMap<String, String>;
@@ -149,6 +151,8 @@ pub struct Session {
     redo: Vec<Step>,
     /// What the desktop client around the page offers, where one does.
     desktop: Option<api::Desktop>,
+    /// The build of the PDF, as the server knows it at the moment.
+    build: Option<api::Build>,
 }
 
 /// A draft applied to the sources, in memory.
@@ -526,6 +530,7 @@ impl Session {
             undo: Vec::new(),
             redo: Vec::new(),
             desktop: None,
+            build: None,
         };
         session.settle();
         Ok(session)
@@ -535,6 +540,12 @@ impl Session {
     /// it: each undoes their own edits.
     pub fn work_for(&mut self, user: Option<api::User>) {
         self.user = user;
+    }
+
+    /// Says how far a build of the PDF has come, for the answers until the next
+    /// call.
+    pub fn is_built(&mut self, build: Option<api::Build>) {
+        self.build = build;
     }
 
     // IMP-EDITOR.WINDOWED-01: satisfy FDS-EDIT.SWITCH-02 partial: step 1, the list in the index, for the machine's own user alone
@@ -808,7 +819,7 @@ impl Session {
 
     /// What tells a page whether its index is this one.
     pub fn now(&self) -> api::Now {
-        api::Now { revision: self.revision, user: self.user.clone(), pdf: self.pdf() }
+        api::Now { revision: self.revision, user: self.user.clone(), pdf: self.pdf(), build: self.build.clone() }
     }
 
     /// The PDF that LaTeX made of the specification, if there is one, and
@@ -981,6 +992,7 @@ impl Session {
             undo: self.last(&self.undo).map(|i| self.undo[i].label.clone()),
             redo: self.last(&self.redo).map(|i| self.redo[i].label.clone()),
             pdf: self.pdf(),
+            build: self.build.clone(),
             desktop: self.desktop.clone().filter(|_| self.user.is_none()),
             help: help::contents(),
         }
@@ -1176,13 +1188,20 @@ impl Session {
         let found = key.and_then(|k| self.now.found.get(&Key::parse(k).ok()?));
         drawing::Document {
             preamble: main[..end].to_string(),
+            project: self.project(),
+            names: found.map(|(_, f)| (f.parts.id.clone(), f.parts.title.clone())),
+            overview: self.pictures(source, found.map(|(_, f)| f.parts.id.as_str())),
+        }
+    }
+
+    /// The files that LaTeX has of the specification. Whether somebody answers
+    /// for its macros, the server knows.
+    fn project(&self) -> Project {
+        Project {
             root: self.root.clone(),
             directory: self.main_path().parent().unwrap_or(&self.root).to_path_buf(),
             packages: self.now.packages.clone(),
-            names: found.map(|(_, f)| (f.parts.id.clone(), f.parts.title.clone())),
-            overview: self.pictures(source, found.map(|(_, f)| f.parts.id.as_str())),
-            // Whose word counts, the server knows.
-            trusted: false,
+            ..Default::default()
         }
     }
 

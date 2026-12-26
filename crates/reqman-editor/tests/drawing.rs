@@ -9,6 +9,7 @@ mod common;
 
 use common::{Fixture, NEEDS};
 use reqman_api::{Drawing, Link, Picture, Save};
+use reqman_editor::bench::Project;
 use reqman_editor::confine;
 use reqman_editor::drawing::{Document, Drawings};
 use reqman_editor::session::Session;
@@ -27,13 +28,13 @@ fn document(preamble: &str) -> Option<(tempfile::TempDir, Document)> {
         }
     }
     let dir = tempfile::tempdir().unwrap();
-    let (preamble, directory) = (preamble.to_string(), dir.path().to_path_buf());
-    Some((dir, Document { preamble, directory, trusted: true, ..Default::default() }))
+    let project = Project { directory: dir.path().to_path_buf(), trusted: true, ..Default::default() };
+    Some((dir, Document { preamble: preamble.to_string(), project, ..Default::default() }))
 }
 
 /// The same for something of a session.
 fn drawn_in(s: &Session, key: Option<&str>, source: &str) -> Document {
-    Document { trusted: true, ..s.drawn_in(key, source) }
+    s.drawn_in(key, source).trusted(true)
 }
 
 fn picture(drawing: Drawing) -> Picture {
@@ -112,7 +113,7 @@ fn what_the_preamble_reads_counts_as_it_is_now() {
     let packages = dir.path().join("packages");
     std::fs::create_dir(&packages).unwrap();
     std::fs::rename(dir.path().join("words.sty"), packages.join("words.sty")).unwrap();
-    document.packages.push(packages);
+    document.project.packages.push(packages);
     assert_eq!(picture(drawings.draw(&document, source)).parts, gamma.parts);
 }
 
@@ -148,9 +149,9 @@ fn a_drawing_reads_and_writes_only_where_it_may() {
         "\\begin{picture}(90,20)\\put(0,5){\\mbox{Alpha %\nPASSAGE}}\\end{picture}".replace("PASSAGE", passage)
     };
     // Beside the main file, and below.
-    document.directory = dir.path().join("doc");
-    std::fs::create_dir_all(document.directory.join("parts")).unwrap();
-    std::fs::write(document.directory.join("parts/word.tex"), "Beta").unwrap();
+    document.project.directory = dir.path().join("doc");
+    std::fs::create_dir_all(dir.path().join("doc/parts")).unwrap();
+    std::fs::write(dir.path().join("doc/parts/word.tex"), "Beta").unwrap();
     std::fs::write(dir.path().join("secret.tex"), "Beta").unwrap();
     let alone = picture(drawings.draw(&document, &source("")));
     let both = picture(drawings.draw(&document, &source("\\input{parts/word}")));
@@ -183,8 +184,8 @@ fn a_drawing_reads_and_writes_only_where_it_may() {
 #[test]
 fn where_nothing_holds_latex_it_runs_at_its_user_s_word_alone() {
     let dir = tempfile::tempdir().unwrap();
-    let directory = dir.path().to_path_buf();
-    let theirs = Document { preamble: PLAIN.to_string(), directory, ..Default::default() };
+    let project = Project { directory: dir.path().to_path_buf(), ..Default::default() };
+    let theirs = Document { preamble: PLAIN.to_string(), project, ..Default::default() };
     let source = "\\begin{picture}(90,20)\\put(0,5){\\mbox{Alpha}}\\end{picture}";
     let drawings = Drawings::unheld();
     if programs::find("pdflatex").is_none() {
@@ -199,13 +200,13 @@ fn where_nothing_holds_latex_it_runs_at_its_user_s_word_alone() {
     let wrong = Document { preamble: format!("{PLAIN}\\nothing\n"), ..theirs.clone() };
     drawings.prepare(&wrong);
     asks(drawings.draw(&wrong, source));
-    let ran = drawings.draw(&Document { trusted: true, ..wrong }, source);
+    let ran = drawings.draw(&wrong.trusted(true), source);
     assert!(matches!(&ran, Drawing::Unable(why) if why.contains("the document's preamble")), "{ran:?}");
 
     // The user agrees, and takes that back.
     let Some((_dir, ours)) = document(PLAIN) else { return };
     picture(drawings.draw(&ours, source));
-    asks(drawings.draw(&Document { trusted: false, ..ours }, &source.replace("Alpha", "Beta")));
+    asks(drawings.draw(&ours.trusted(false), &source.replace("Alpha", "Beta")));
 
     // This system itself asks where it does not hold LaTeX, and nowhere else.
     let here = Drawings::new().draw(&theirs, source);
@@ -223,8 +224,8 @@ fn the_system_closes_the_ways_that_latex_leaves_open() {
         return eprintln!("Not checked: {why}.");
     }
     let root = dunce::canonicalize(dir.path()).unwrap().join("project");
-    (document.root, document.directory) = (root.clone(), root.join("doc"));
-    document.packages = vec![root.join("packages")];
+    let (directory, packages) = (root.join("doc"), vec![root.join("packages")]);
+    document.project = Project { root: root.clone(), directory, packages, ..Default::default() };
     for (file, text) in [
         ("../secret", "A key of this user."),
         ("../private/key", "The same."),
@@ -306,7 +307,7 @@ fn the_project_may_have_files_of_the_same_names() {
     std::fs::write(dir.path().join("preamble.tex"), "\\newcommand{\\word}{Alpha}").unwrap();
     let p = picture(Drawings::new().draw(&document, source));
     document.preamble = format!("{PLAIN}\\newcommand{{\\word}}{{Alpha}}\n");
-    document.directory = dir.path().join("elsewhere");
+    document.project.directory = dir.path().join("elsewhere");
     assert_eq!(p, picture(Drawings::new().draw(&document, source)));
 }
 

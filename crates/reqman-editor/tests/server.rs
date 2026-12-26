@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Fixture, MAIN, NEEDS, Running, answer, bytes, copy, read};
+use common::{Fixture, MAIN, NEEDS, Running, answer, at_work_in, bytes, copy, read};
 use reqman_api as api;
 use reqman_editor::consent::Consent;
 use reqman_editor::drawing::Drawings;
@@ -11,6 +11,7 @@ use reqman_editor::session::Session;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
+use std::time::Duration;
 
 /// The editor of one user, over a specification of its own.
 struct Own {
@@ -215,7 +216,7 @@ fn the_pdf_is_sent_as_latex_left_it() {
         assert_eq!(status, 409, "{answer}");
         read::<api::Refusal>(&answer).message
     };
-    assert_eq!(refused(), "There is no PDF of this specification. LaTeX has to build it first.");
+    assert_eq!(refused(), "There is no PDF of this specification. Build it first.");
     f.write("doc/main.pdf", "%PDF-1.7\n1 0 obj");
     assert_eq!(refused(), "LaTeX has not finished main.pdf. Try again when it has.");
 
@@ -235,6 +236,65 @@ fn the_pdf_is_sent_as_latex_left_it() {
     for path in ["/doc/main.pdf", "/main.pdf", "/api/main.pdf"] {
         assert_eq!(s.get(path).0, 404, "{path}");
     }
+}
+
+// IMP-TEST.BUILDASKED-01: satisfy TC-VIEW.BUILDPDF-01 partial: step 10, and of step 8 the end of the service; shared.rs has the shared editor
+#[test]
+fn the_pdf_is_built_where_nothing_holds_latex_once_its_user_agrees() {
+    let f = Fixture::light();
+    let s = Own::with(f.open(), &f.path().join(".git/data/trusted.toml"), Drawings::unheld);
+    let request = || {
+        let (status, answer) = s.post("/api/build", &());
+        assert_eq!(status, 200, "{answer}");
+        read::<api::Requested>(&answer)
+    };
+    let now = || read::<api::Now>(&s.get("/api/revision").1);
+    let ends = || loop {
+        match now().build.unwrap() {
+            build if build.runs() => std::thread::sleep(Duration::from_millis(5)),
+            build => break build.stage,
+        }
+    };
+    let asked = request();
+    if let api::Requested::Build(_) = asked {
+        let api::Stage::Failed(p) = ends() else { panic!("it asks nobody") };
+        assert!(p.message.ends_with("which is not on this machine."), "{p:?}");
+        return eprintln!("Not checked: {}", p.message);
+    }
+    assert_eq!((now().build, now().pdf), (None, None));
+    let revision = now().revision;
+    assert_eq!(s.post("/api/allow", &()).0, 200);
+    let api::Requested::Build(build) = request() else { panic!("it asks again") };
+    assert_eq!((build.number, build.runs()), (1, true));
+    match ends() {
+        api::Stage::Failed(p) if p.message.ends_with("which is not on this machine.") => {
+            return eprintln!("Not checked: {}", p.message);
+        }
+        stage => assert_eq!(stage, api::Stage::Done(vec![])),
+    }
+    // It is there to download, and no page has to read the rest again for it.
+    let pdf = now().pdf.unwrap();
+    assert_eq!((pdf.name.as_str(), pdf.state, now().revision), ("main.pdf", api::PdfState::Current, revision));
+    assert_eq!(s.get("/api/pdf").0, 200);
+    // Nothing is under way to stop, and the last build stays the last.
+    let stopped: Option<api::Build> = read(&s.post("/api/build/stop", &()).1);
+    assert_eq!(stopped.map(|b| (b.number, b.stage)), Some((1, api::Stage::Done(vec![]))));
+
+    // The next one never ends by itself, but with the service.
+    let before = std::fs::read(f.path().join("doc/main.pdf")).unwrap();
+    f.write("doc/main.tex", &MAIN.replace("\\end{document}", "\\def\\more{A page.\\newpage\\more}\\more"));
+    let api::Requested::Build(build) = request() else { panic!("it asks again") };
+    assert_eq!(build.number, 2);
+    while !matches!(now().build.unwrap().stage, api::Stage::Pass { page: 10.., .. }) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let api::Requested::Build(same) = request() else { panic!("it asks again") };
+    assert_eq!(same.number, 2);
+    let doc = f.path().join("doc");
+    assert_eq!(at_work_in(&doc), cfg!(target_os = "linux"));
+    drop(s);
+    assert!(!at_work_in(&doc));
+    assert_eq!(std::fs::read(doc.join("main.pdf")).unwrap(), before);
 }
 
 #[test]

@@ -173,11 +173,13 @@ are counted from.*
   that the edit concerns. It can be undone. The editor commits nothing:
   `git diff` shows what it wrote. It never changes source code: code that
   cites the version before is named in the form.
-- **The PDF** that LaTeX last built can be downloaded from the menu
-  “Project”, at the start of the bar at the top. The foot of the list on the
-  left says when it was built, and whether the files are newer. The editor
-  does not build it: `latexmk` does, run by you or by the LaTeX
-  extension of your code editor, and the page notices a new one by itself.
+- **The PDF** is built and downloaded from the menu “Project”, at the start of
+  the bar at the top. LaTeX makes it from the saved files while you go on, and
+  the foot of the list on the left says how far it has come, or which artifact
+  holds the error that stopped it; later, it says when the PDF was built, and
+  whether the files are newer. The PDF lies beside the main file, where your own
+  `latexmk` or the LaTeX extension of your code editor leaves it, too: the page
+  notices a new one by itself.
 - **The help** is in the menu “Help”, and F1 opens it: how to use the editor,
   the types and the relationships, and the LaTeX of artifacts, texts and
   diagrams, with examples beside what they give. What you were editing stays as
@@ -185,19 +187,25 @@ are counted from.*
 
 The editor does not regenerate `spec/`.
 
-To draw diagrams, the editor runs `pdflatex`, with the packages that the
-document loads, and `pdftocairo` (in `poppler-utils`). The overview of the
-domains, the diagram of a domain and a local diagram also take Graphviz and
-`python3` with `jinja2`, as they do in the PDF. Where
-one of them is missing, the editor shows a diagram's code and says what is
-missing; everything else works.
+To draw diagrams and to build the PDF, the editor runs `pdflatex`, with the
+packages that the document loads. A diagram also takes `pdftocairo` (in
+`poppler-utils`). The PDF, the overview of the domains, the diagram of a domain
+and a local diagram take Graphviz and `python3` with `jinja2`. Where one of them
+is missing, the editor says so, and shows a diagram's code; everything else
+works.
 
-LaTeX runs the macros of the document while it draws. It runs so that they
-cannot start other programs, nor write outside a temporary directory. On
-Linux, the system also keeps them from reading anything but the project and
+The editor runs no program that comes with a specification to build its PDF:
+neither its `latexmkrc`, nor its copy of `reqman-report.py`, in whose place it
+runs its own. A document that takes more than pdfLaTeX, such as BibTeX or an
+index, therefore needs the project's own build, `latexmk` in the directory of
+the main file.
+
+LaTeX runs the macros of the document while it draws and builds. It runs so
+that they cannot start other programs, nor write outside a temporary directory.
+On Linux, the system also keeps them from reading anything but the project and
 the TeX installation. Where the system does not, as on Windows, they could
-read any file of yours. The editor therefore asks you there before it draws a
-specification that you did not start with reqman: agree only if you trust the
+read any file of yours. The editor therefore asks you there before LaTeX runs on
+a specification that you did not start with reqman: agree only if you trust the
 people who wrote it. It asks once for each, and lists those that you agreed to
 in `trusted.toml`, in `%LOCALAPPDATA%\reqman` on Windows and in
 `~/.local/share/reqman` on a Linux without Landlock. Take one out of that list,
@@ -261,15 +269,15 @@ install:
   `target/debian/reqman_VERSION_ARCH.deb`, with `reqman-desktop`, `reqman`,
   `reqman-editor` and a menu entry. Git, TeX Live, Poppler, Python with
   Jinja2 and Graphviz come from the system's archive as its dependencies:
-  `sudo apt install ./reqman_0.3.2_amd64.deb`. `latexmk`, which builds the PDF
-  of a specification, comes with it as a recommendation.
+  `sudo apt install ./reqman_0.3.2_amd64.deb`. `latexmk`, for the builds that
+  you run yourself, comes with it as a recommendation.
 - **Windows 11**: an installer for the user alone, which carries Git, TeX
-  Live, Poppler, Python and Graphviz beside reqman's programs. It carries what
-  the editor draws diagrams with, but not `latexmk`: to build the PDF there,
-  install TeX Live. The workflow installs it on Windows Server 2025, and opens
-  its window there; it has no Windows 11 to try it on. Windows does not hold
-  LaTeX to the files of a specification, so reqman asks there before it draws
-  one that you did not start.
+  Live, Poppler, Python and Graphviz beside reqman's programs. The editor draws
+  diagrams and builds the PDF with them; `latexmk`, for a project's own build,
+  takes a TeX Live of yours. The workflow installs it on Windows Server 2025,
+  and opens its window there; it has no Windows 11 to try it on. Windows does
+  not hold LaTeX to the files of a specification, so reqman asks there before
+  LaTeX runs on one that you did not start.
 
 The workflow [`release.yml`](.github/workflows/release.yml) builds the three
 when it is run by hand, or for a tag that starts with `v`, and installs each
@@ -379,19 +387,23 @@ Before you open it to the internet, consider what it leaves to you:
 
 - **Authors write into your files.** What they save is in your working copy at
   once, uncommitted, and the program's output says who saved what. Read
-  `git diff` before you commit it, under your name, and before you build the
-  PDF: there, nothing holds LaTeX to the project's files. So make authors only
-  of people whom you would let commit to the repository.
+  `git diff` before you commit it, under your name, and before you run
+  `latexmk`: there, unlike in the editor's builds, nothing holds LaTeX to the
+  project's files. So make authors only of people whom you would let commit to
+  the repository.
 - **Authors can read the files around the document**, through the LaTeX of a
   diagram: those beside the main `.tex` file or below it, and those beside the
   project's LaTeX packages. Hidden files are left out, such as `.env`, and so is
   what a link there leads to outside of the project. Keep no other secret there.
-- **The PDF goes out as LaTeX built it.** Where the project has no repository
-  on GitHub or GitLab, its links to source code hold the paths of the files on
-  this machine.
-- **Diagrams need Linux**, with a kernel of version 5.13 or later. Elsewhere
-  the system cannot hold LaTeX to its files, and a shared editor shows the
-  diagrams' code instead.
+- **The PDF goes out as it was built.** One that the editor built names no
+  directory of this machine. In one that `latexmk` built, the links to source
+  code hold the paths of the files here, unless the project has a repository on
+  GitHub or GitLab.
+- **Authors build the PDF**, one build at a time, and LaTeX keeps a processor
+  busy for as long as that takes. A reader can only download it.
+- **LaTeX needs Linux**, with a kernel of version 5.13 or later. Elsewhere
+  the system cannot hold it to its files: a shared editor then shows the
+  diagrams' code instead, and builds no PDF.
 - **Whoever ends the TLS can read what passes**, such as the operator of a
   tunnel.
 - **The program's libraries age.** `cargo audit` names those with a known

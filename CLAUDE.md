@@ -229,6 +229,12 @@ as the drawing, `pdftocairo` makes the SVG, and SyncTeX gives the source line of
 page (`reqman-ui/src/page/drawing.rs`) asks for a drawing by its source, keeps the answers, and shows
 the picture in the text and large in the place of the graph.
 
+The editor builds the PDF too (`reqman-editor/src/builds.rs`, FDS-VIEW.BUILD-01), without `latexmk`:
+`session/order.rs` reads what a build takes of the specification, a thread runs `pdflatex` on a copy of
+the sources until nothing changes for it to read, and after each pass `builds.py` runs reqman's own
+`reqman-report.py`, with the markers of reqman's own scan. Drawings and builds share `bench.rs`, which
+starts LaTeX and settles what it may read, and `log.rs`, which reads what LaTeX says of its work.
+
 The user of the machine can share the editor (`--share`, FDS-TENANT.ENTRY-02): `access.rs` keeps the
 users, their roles and the sessions, `http.rs` limits what a request may take, and a proxy of the
 user's brings the TLS. The server listens on the loopback interface in any case.
@@ -366,27 +372,35 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   `diagrams.md` every insertion: a test in `keys.rs` compares them, so a new key goes into both.
 - A drawing is cut at the edges of its box. What only places it (`\makebox`, `\hspace`, the `center`
   of an `adjustbox`) is therefore taken off (`one_box` in `drawing.rs`): a wide one would stick out.
-- Nothing of LaTeX's work stays in the project: it runs in a temporary directory, without shell escape,
-  and writes nowhere else (`openout_any`, REQ-INTEROP.SANDBOX-01). What it reads, the system alone
-  settles: `openin_any` has no effect since TeX Live 2026, which the Windows installer carries, and
-  pdfTeX's `\pdfobj file` never heeded it. On Linux, Landlock holds LaTeX to what `Drawings::reach`
+- Nothing of LaTeX's work stays in the project but a whole PDF: it runs in a temporary directory, without
+  shell escape, and writes nowhere else (`openout_any`, REQ-INTEROP.SANDBOX-01). What it reads, the system
+  alone settles: `openin_any` has no effect since TeX Live 2026, which the Windows installer carries, and
+  pdfTeX's `\pdfobj file` never heeded it. On Linux, Landlock holds LaTeX to what `Bench::reach`
   lists (`confine.rs`), and a shared editor draws only where this works. A rule for a link opens what
   it leads to, so `visible` follows those alone that stay in the project. On Windows nothing holds it
   yet, so there the user answers for a specification first, as the help and the README tell
   (FDS-VIEW.CONSENT-01). It finds the project's files before the editor's own, whose names therefore
   start with `./`. A specification that holds no `reqman.sty` or `reqman-uml.sty` draws with the copies
-  that `drawing.rs` takes in with `include_str!` from `docs/tools/`, after the project's own packages
+  that `bench.rs` takes in with `include_str!` from `docs/tools/`, after the project's own packages
   on `TEXINPUTS`. A machine without LaTeX keeps everything else of the editor (`Drawing::Unable`), and
   one without Python, `jinja2` or `dot` every drawing but the overview. The tests that run these
   programs check nothing where one is missing, as on CI.
-- Where the system does not hold LaTeX, `Drawings::run` starts it only for a `Document` that is
-  `trusted`, and answers `Drawing::Asks` for any other. That is the only gate, so whatever else is to
-  read a specification's LaTeX as a program must go through `run`. `Session::drawn_in` trusts nothing.
-  `Server::drawn_in` asks the `Consent` (`consent.rs`) for each drawing, from the list `trusted.toml`,
-  which `data.rs` keeps beside `users.toml` in the user's data. A shared server has no `Consent`, and
-  refuses `POST /api/allow` to everyone. `start()` puts what it wrote on the list. A test must never
-  write that list of whoever runs it: give `Server::with` a `Consent::at` a file of the test's own, and
-  take `Drawings::unheld()` to see on Linux what the user of Windows does.
+- Where the system does not hold LaTeX, `Bench::run` starts it only for a `Project` that is `trusted`,
+  and answers `Cut::Asks` for any other. That is the only gate, so whatever else is to read a
+  specification's LaTeX as a program must go through `run`. `Session::drawn_in` and `Session::order`
+  trust nothing. `Server::trusted` asks the `Consent` (`consent.rs`) for each drawing and each build,
+  from the list `trusted.toml`, which `data.rs` keeps beside `users.toml` in the user's data. A shared
+  server has no `Consent`, and refuses `POST /api/allow` to everyone. `start()` puts what it wrote on
+  the list. A test must never write that list of whoever runs it: give `Server::with` a `Consent::at` a
+  file of the test's own, and take `Drawings::unheld()` to see on Linux what the user of Windows does.
+- A build takes nothing from the project but its sources. LaTeX runs in the directory of the main file,
+  from which the document names its files, but reads first from its own (`first` of a `Task`): the
+  copies of the sources lie there, and an empty file for each that LaTeX writes for its next pass
+  (`BACK`), or else it would find the one of an earlier build in the project. So a new kind of list
+  needs its ending in `BACK`. What the post-processor writes goes to `FRAGMENTS`, a directory that no
+  project has, to which `entry()` turns `\reqmanoutdir`. LaTeX halts at its first error, but for those
+  that a later pass may be without (`may_pass`). The PDF tells no directory of the machine: LaTeX gets
+  the packages by relative paths (`bench::from`), and a marker without a code host has no link.
 - The page goes back and forth along the browser's own history (`places.rs`, FDS-VIEW.RETURN-01). Every
   change of the address goes through `Store::go` or `Store::replace`, which number the entry for the
   `Trail`, and the browser's `popstate` reaches `Store::follow_address`: a `pushState` anywhere else
@@ -398,11 +412,11 @@ user's brings the TLS. The server listens on the loopback interface in any case.
 - A type's colour follows the order of the `\reqmantype` declarations (`--t0` to `--t8` in
   `assets/style.css`, checked for colour-blind readers in that order). Text never takes it, and a mark
   always has a shape and a word beside its colour (FRE-VIEW.NOCOLOUR-01).
-- The PDF in the menu of the project, whose state stands at the foot of the list, is the one that the
-  user's own build left beside the main file (`pdf.rs`, FDS-VIEW.DOWNLOAD-03). The editor never runs
-  `latexmk`: that would run the project's own programs. Whether it is whole and as new as the files
-  comes from its last line and from the files' times, goes out with every `Now` and `Spec`, and raises
-  no revision. The page fetches it with
+- The PDF in the menu of the project, whose state stands at the foot of the list, is the one beside the
+  main file (`pdf.rs`, FDS-VIEW.DOWNLOAD-03), from a build of the editor's or the user's own. The editor
+  never runs `latexmk`: that would run the project's own programs (REQ-VIEW.BUILDOWN-01). Whether the
+  PDF is whole and as new as the files comes from its last line and from the files' times, goes out with
+  every `Now` and `Spec`, as the stage of a build does, and raises no revision. The page fetches it with
   `net::file`: a link carries no header, and a key in an address would stay in the browser's history.
 - The menu of the project (`Project` in `navigator.rs`, its entries from `Index::project`) opens, starts
   and closes specifications in the desktop client alone (FDS-EDIT.SWITCH-02). The page asks the window

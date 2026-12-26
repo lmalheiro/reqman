@@ -50,7 +50,7 @@ pub fn missing_label(label: &str, home: &Home, state: &State) -> Problem {
 }
 
 /// What a reader calls a section, at the head of what lies there.
-fn in_section(name: &str, state: &State) -> String {
+pub fn in_section(name: &str, state: &State) -> String {
     match state.sections.get(name) {
         Some(s) => format!("The section “{}”", s.title),
         None => format!("The section {name}"),

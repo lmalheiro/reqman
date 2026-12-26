@@ -8,28 +8,20 @@
 //! says which line of the source each text of the picture comes from.
 
 // IMP-EDITOR.DRAWING-01: satisfy FDS-VIEW.PICTURE-03 partial: the diagrams, for the editor's preview; formulas stand as their LaTeX
-// IMP-EDITOR.OWNSTY-01: satisfy FDS-ARCH.PROGRAMS-02 partial: step 4, the copies of reqman's LaTeX packages, after the specification's own
-// IMP-EDITOR.DRAWNFILES-01: satisfy FDS-INTEROP.ELSEWHERE-01 partial: of step 3, the files that the system lets LaTeX read
-// IMP-EDITOR.UNHELD-01: satisfy FDS-VIEW.CONSENT-01 partial: step 1, a machine without LaTeX, and that nothing asks where the system holds it
 
-use crate::confine::{self, Reach};
+use crate::bench::{Bench, Cut, Project, Reads, SAID, Task, held, kpsewhich};
+use crate::log;
 use crate::overview::{self, Overview};
-use crate::problems::sentence;
 use reqman_api::{self as api, Drawing};
-use reqman_git::programs;
 use reqman_import::convert::{FLOATS, LOSS_ENVS, OVERVIEW, after_arguments, arguments_at};
 use reqman_import::latex;
 use sha2::{Digest, Sha256};
-use std::collections::{HashMap, HashSet};
-use std::ffi::{OsStr, OsString};
-use std::io::ErrorKind;
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
-use tempfile::TempDir;
 
 /// How long LaTeX may take over one drawing.
 const LIMIT: Duration = Duration::from_secs(20);
@@ -71,43 +63,25 @@ const SOURCE: &str = "./source.tex";
 /// What LaTeX says when the preamble is behind it.
 const REACHED: &str = "reqman: the drawing begins";
 
-/// Holds what a program says beside its log, as LaTeX does when it ends at a
-/// file that it may not open.
-const SAID: &str = "said.txt";
-
-/// reqman's own LaTeX packages, as it was built with them, for a
-/// specification that holds none: under their names, and under `tools/`,
-/// where the predecessor's projects keep them. A new specification starts
-/// with copies of them.
-pub(crate) const PACKAGES: &[(&str, &str)] = &[
-    ("reqman.sty", include_str!("../../../docs/tools/reqman.sty")),
-    ("reqman-uml.sty", include_str!("../../../docs/tools/reqman-uml.sty")),
-];
-
-/// Where they are, in the directory where LaTeX works.
-const OWN: &str = "packages";
-
 /// What LaTeX needs of the document that a drawing belongs to.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Document {
     /// What its main file says before `\begin{document}`.
     pub preamble: String,
-    /// The project's directory, by its real path. A link in it that leads out
-    /// is not followed.
-    pub root: PathBuf,
-    /// The main file's directory, which its inputs are relative to.
-    pub directory: PathBuf,
-    /// Other directories that hold packages of the project.
-    pub packages: Vec<PathBuf>,
+    pub project: Project,
     /// What `\reqid` and `\reqdesc` stand for in the drawing.
     pub names: Option<(String, String)>,
     /// What `\reqoverviewdiagram` and `\reqdomaindiagram` show, if the
     /// drawing has them.
     pub overview: Option<Overview>,
-    /// Whether the user of this machine answers for its macros, or reqman
-    /// wrote them. LaTeX draws no other where the system does not hold it to
-    /// the files.
-    pub trusted: bool,
+}
+
+impl Document {
+    /// The same, with the word of the user of this machine on its macros.
+    pub fn trusted(mut self, trusted: bool) -> Document {
+        self.project.trusted = trusted;
+        self
+    }
 }
 
 /// What every drawing of a document starts from.
@@ -135,9 +109,9 @@ impl Drop for Start {
 
 impl Start {
     fn holds(&self, document: &Document) -> bool {
-        let same = self.document.preamble == document.preamble
-            && self.document.directory == document.directory
-            && self.document.packages == document.packages;
+        let (was, is) = (&self.document.project, &document.project);
+        let same =
+            self.document.preamble == document.preamble && was.directory == is.directory && was.packages == is.packages;
         let settled = self.format.is_some() || self.made.elapsed() < AGAIN;
         same && settled && self.read.iter().all(|(path, at)| changed(path) == *at)
     }
@@ -149,19 +123,14 @@ fn changed(path: &Path) -> Option<SystemTime> {
 
 /// Draws, and keeps what it has drawn.
 pub struct Drawings {
-    /// Where LaTeX works. It goes when the editor ends.
-    bench: Result<TempDir, String>,
+    /// Where LaTeX works.
+    bench: Arc<Bench>,
     start: Mutex<Option<Arc<Start>>>,
     known: Mutex<HashMap<String, (u64, Drawing)>>,
     count: AtomicU64,
     /// How many more may be drawn at the same time.
     free: Mutex<usize>,
     freed: Condvar,
-    stopping: AtomicBool,
-    /// Whether it draws only where the system holds LaTeX to its files.
-    strict: bool,
-    /// Whether it takes this system for one that does not.
-    unheld: bool,
 }
 
 /// Why LaTeX, or the program that turns its page into a picture, gave none.
@@ -190,10 +159,6 @@ impl From<Failure> for Drawing {
     }
 }
 
-fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
-}
-
 impl Default for Drawings {
     fn default() -> Drawings {
         Drawings::new()
@@ -202,65 +167,58 @@ impl Default for Drawings {
 
 impl Drawings {
     pub fn new() -> Drawings {
-        let bench = tempfile::Builder::new().prefix("reqman-editor-").tempdir();
-        let bench = bench.and_then(|b| {
-            for dir in [b.path().join(OWN), b.path().join(OWN).join("tools")] {
-                std::fs::create_dir_all(&dir)?;
-                PACKAGES.iter().try_for_each(|(name, text)| std::fs::write(dir.join(name), text))?;
-            }
-            Ok(b)
-        });
+        Drawings::on(Bench::new())
+    }
+
+    /// Draws what others write.
+    pub fn for_others() -> Drawings {
+        Drawings::on(Bench::for_others())
+    }
+
+    /// Draws as on a system that does not hold LaTeX to its files.
+    pub fn unheld() -> Drawings {
+        Drawings::on(Bench::unheld())
+    }
+
+    fn on(bench: Bench) -> Drawings {
         let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
         Drawings {
-            bench: bench.map_err(|e| format!("No directory for LaTeX to work in: {e}.")),
+            bench: Arc::new(bench),
             start: Mutex::new(None),
             known: Mutex::new(HashMap::new()),
             count: AtomicU64::new(0),
             free: Mutex::new((cores / 2).clamp(1, 4)),
             freed: Condvar::new(),
-            stopping: AtomicBool::new(false),
-            strict: false,
-            unheld: false,
         }
     }
 
-    /// Draws what others write. LaTeX's own settings do not keep their
-    /// drawings from the other files of this machine, so that nothing is
-    /// drawn unless the system does.
-    pub fn for_others() -> Drawings {
-        Drawings { strict: true, ..Drawings::new() }
-    }
-
-    /// Draws as on a system that does not hold LaTeX to its files, so that a
-    /// test sees on any system what the user then does.
-    pub fn unheld() -> Drawings {
-        Drawings { unheld: true, ..Drawings::new() }
+    /// Where it draws.
+    pub fn bench(&self) -> &Arc<Bench> {
+        &self.bench
     }
 
     /// Ends what LaTeX is at, and draws no more.
     pub fn stop(&self) {
-        self.stopping.store(true, Ordering::Relaxed);
+        self.bench.stop();
     }
 
     /// Leaves nothing behind.
     pub fn clear(&self) {
-        if let Ok(bench) = &self.bench {
-            let _ = std::fs::remove_dir_all(bench.path());
-        }
+        self.bench.clear();
     }
 
     /// Has LaTeX read the preamble ahead of the first drawing.
     pub fn prepare(&self, document: &Document) {
-        if let Ok(bench) = &self.bench {
-            let _ = self.start(bench.path(), document);
+        if let Ok(bench) = self.bench.path() {
+            let _ = self.start(bench, document);
         }
     }
 
     /// The picture of a drawing, given its LaTeX without comments.
     pub fn draw(&self, document: &Document, source: &str) -> Drawing {
-        let bench = match &self.bench {
-            Ok(dir) => dir.path(),
-            Err(e) => return Drawing::Unable(e.clone()),
+        let bench = match self.bench.path() {
+            Ok(dir) => dir,
+            Err(why) => return Drawing::Unable(why),
         };
         let start = match self.start(bench, document) {
             Ok(s) => s,
@@ -408,7 +366,7 @@ impl Drawings {
         };
         if !done {
             let log = text("drawing.log");
-            let ended = || (refused(&text(SAID), &document.root).unwrap_or_else(|| last(&log)), None);
+            let ended = || (log::refused(&text(SAID), &document.project.root).unwrap_or_else(|| log::last(&log)), None);
             let (message, line) = trouble(&log, source).unwrap_or_else(ended);
             let reached = log.contains(REACHED);
             return Err(if reached { Failure::Stopped(message, line) } else { Failure::Preamble(message) });
@@ -440,107 +398,21 @@ impl Drawings {
     /// Runs a program in a directory of its own. Says whether it found
     /// nothing wrong.
     fn run(&self, program: &str, args: &[&str], dir: &Path, document: &Document) -> Result<bool, Failure> {
-        let work = || self.work(program, args, dir, document);
-        // The toolchain is reqman's own, and runs nothing of the document.
-        if program == "python3" {
-            return work();
-        }
-        let held = match self.unheld {
-            true => Err("reqman takes this system for one that does not".to_string()),
-            false => confine::within(&self.reach(dir, document), work),
-        };
-        match held {
-            Ok(done) => done,
-            Err(why) if self.strict => Err(Failure::Unable(format!(
+        // The overview's program draws from what the editor holds.
+        let reads = if program == "python3" { Reads::Given } else { Reads::Passage };
+        let done = self.bench.run(&Task::new(program, args, reads, dir, LIMIT), &document.project);
+        done.map_err(|cut| match cut {
+            Cut::Missing => Failure::Unable(missing(program)),
+            Cut::Unable(why) => Failure::Unable(why),
+            Cut::Asks(why) => Failure::Asks(why),
+            Cut::Refused(why) => Failure::Unable(format!(
                 "A shared editor draws only where the system holds LaTeX to the files of the specification: {why}."
-            ))),
-            Err(_) if document.trusted => work(),
-            // Nobody has to answer for what does not run.
-            Err(_) if programs::find(program).is_none() => Err(Failure::Unable(missing(program))),
-            Err(why) => Err(Failure::Asks(why)),
-        }
-    }
-
-    /// The directory of the packages that reqman carries.
-    pub fn own(&self) -> PathBuf {
-        self.bench.as_ref().map(|b| b.path().join(OWN)).unwrap_or_default()
-    }
-
-    /// The bitmaps of fonts that LaTeX has made on the way, which it would
-    /// keep in the user's home otherwise.
-    fn fonts(&self) -> PathBuf {
-        self.bench.as_ref().map(|b| b.path().join("fonts")).unwrap_or_default()
-    }
-
-    /// What a program that draws opens: itself and LaTeX, the files of the
-    /// document, and what was made for its drawings. It writes beside the
-    /// drawing alone.
-    fn reach(&self, dir: &Path, document: &Document) -> Reach {
-        let fonts = self.fonts();
-        let _ = std::fs::create_dir(&fonts);
-        let dirs = std::iter::once(&document.directory).chain(&document.packages).cloned().collect();
-        let mut read = visible(&document.root, dirs);
-        read.extend(self.bench.iter().map(|b| b.path().to_path_buf()));
-        // Those that the user of this machine has LaTeX look in.
-        let more = std::env::var_os("TEXINPUTS").unwrap_or_default();
-        read.extend(std::env::split_paths(&more).filter(|p| p.is_absolute()));
-        Reach {
-            programs: SYSTEM
-                .iter()
-                .map(PathBuf::from)
-                .chain(installation())
-                .chain(programs::installed().to_vec())
-                .collect(),
-            read,
-            write: vec![dir.to_path_buf(), fonts, PathBuf::from("/dev/null")],
-        }
-    }
-
-    fn work(&self, program: &str, args: &[&str], dir: &Path, document: &Document) -> Result<bool, Failure> {
-        let mut child = programs::command(program)
-            .args(args)
-            .current_dir(dir)
-            .env("TEXINPUTS", inputs(document, self.bench.as_ref().ok().map(|b| b.path().join(OWN))))
-            .envs([("VARTEXFONTS", self.fonts().as_path()), ("TMPDIR", dir)])
-            .env("MT_FEATURES", "varfonts")
-            // Whole messages, which are cut at 79 characters otherwise.
-            .envs([("max_print_line", "10000"), ("error_line", "254"), ("half_error_line", "238")])
-            // Whoever opens a specification has not read its macros. They
-            // write in this directory alone, and read no file by an absolute
-            // path or above the directories that `inputs` lists. TeX Live
-            // 2026 gave up the setting for what they read: with that one,
-            // the system alone holds them to it (`confine`).
-            .envs([("openin_any", "p"), ("openout_any", "p")])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(std::fs::File::create(dir.join(SAID)).map_or_else(|_| Stdio::null(), Stdio::from))
-            .spawn()
-            .map_err(|e| {
-                Failure::Unable(match e.kind() {
-                    ErrorKind::NotFound => missing(program),
-                    _ => format!("{program} does not run: {e}."),
-                })
-            })?;
-        let begun = Instant::now();
-        loop {
-            match child.try_wait() {
-                Ok(Some(status)) => return Ok(status.success()),
-                Ok(None) if begun.elapsed() < LIMIT && !self.stopping.load(Ordering::Relaxed) => {
-                    std::thread::sleep(Duration::from_millis(3));
-                }
-                ended => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(match ended {
-                        Ok(_) if program == "pdflatex" => {
-                            Failure::Stopped(format!("LaTeX was not done after {} seconds", LIMIT.as_secs()), None)
-                        }
-                        Ok(_) => Failure::Unable(format!("{program} was not done after {} seconds.", LIMIT.as_secs())),
-                        Err(e) => Failure::Unable(format!("{program}: {e}.")),
-                    });
-                }
+            )),
+            Cut::Stopped if program == "pdflatex" => {
+                Failure::Stopped(format!("LaTeX was not done after {} seconds", LIMIT.as_secs()), None)
             }
-        }
+            Cut::Stopped => Failure::Unable(format!("{program} was not done after {} seconds.", LIMIT.as_secs())),
+        })
     }
 }
 
@@ -564,131 +436,7 @@ impl Drop for Turn<'_> {
 }
 
 /// LaTeX asks nothing, runs no other program, and names a line by its file.
-const ARGUMENTS: [&str; 3] = ["-interaction=nonstopmode", "-file-line-error", "-no-shell-escape"];
-
-/// Where a system keeps its programs, with their libraries, their settings and
-/// their fonts. `/etc` as a whole holds more than that.
-const SYSTEM: &[&str] = &[
-    "/usr",
-    "/bin",
-    "/sbin",
-    "/lib",
-    "/lib32",
-    "/lib64",
-    "/opt",
-    "/nix/store",
-    "/gnu/store",
-    "/run/current-system",
-    "/etc/alternatives",
-    "/etc/fonts",
-    "/etc/ld.so.cache",
-    "/etc/ld.so.conf",
-    "/etc/ld.so.conf.d",
-    "/etc/libpaper.d",
-    "/etc/localtime",
-    "/etc/papersize",
-    "/etc/texmf",
-    "/var/cache/fontconfig",
-    "/var/lib/texmf",
-];
-
-/// The program that finds LaTeX's files. It looks in the directory that it runs
-/// in, too, and somebody may have started reqman in a project of a stranger's,
-/// where a file can be a link to another machine.
-fn kpsewhich() -> Command {
-    let mut c = programs::command("kpsewhich");
-    c.current_dir(std::env::temp_dir()).stdin(Stdio::null()).stderr(Stdio::null());
-    c
-}
-
-/// Where else this machine has LaTeX: the trees of its files, the settings
-/// that name them, and its programs.
-fn installation() -> Vec<PathBuf> {
-    static FOUND: OnceLock<Vec<PathBuf>> = OnceLock::new();
-    if let Some(found) = FOUND.get() {
-        return found.clone();
-    }
-    let ask = |args: &[&str]| kpsewhich().args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
-    // A machine without LaTeX may have it later.
-    let Ok(trees) = ask(&["-expand-braces=$TEXMF"]) else { return Vec::new() };
-    let mut out: Vec<PathBuf> =
-        std::env::split_paths(trees.trim()).map(|p| p.to_string_lossy().trim_start_matches('!').into()).collect();
-    out.extend(ask(&["-all", "texmf.cnf"]).unwrap_or_default().lines().map(PathBuf::from));
-    let program = programs::find("pdflatex").and_then(|p| dunce::canonicalize(p).ok());
-    out.extend(program.and_then(|p| Some(p.parent()?.to_path_buf())));
-    // A tree around the user's whole home is none of LaTeX's.
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-    out.retain(|p| p.is_absolute() && !home.starts_with(p));
-    FOUND.get_or_init(|| out).clone()
-}
-
-/// What these directories of the project at `root` show, down to the last file,
-/// and what the links in them lead to. A link may be a stranger's, and lead to
-/// a file of the user's, which a drawing would then show: one that leads out of
-/// the project, or to what is hidden in it, counts as missing.
-fn visible(root: &Path, mut dirs: Vec<PathBuf>) -> Vec<PathBuf> {
-    let (mut out, mut known) = (Vec::new(), HashSet::new());
-    while let Some(dir) = dirs.pop() {
-        if !known.insert(dir.clone()) {
-            continue;
-        }
-        let mut links = Vec::new();
-        out.extend(shown(&dir, &mut links));
-        for link in links {
-            let name = link.strip_prefix(root).unwrap_or(&link).to_string_lossy();
-            let Ok(at) = reqman_git::within(root, &name) else { continue };
-            if at.strip_prefix(root).is_ok_and(|name| name.iter().any(hidden)) {
-                continue;
-            }
-            if at.is_dir() { dirs.push(at) } else { out.push(at) }
-        }
-    }
-    out
-}
-
-/// What a directory holds, down to the last file, with the links in it apart.
-/// One that hides nothing counts as a whole.
-fn shown(dir: &Path, links: &mut Vec<PathBuf>) -> Vec<PathBuf> {
-    let (mut out, mut whole) = (Vec::new(), true);
-    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let (path, kind) = (entry.path(), entry.file_type());
-        if hidden(&entry.file_name()) {
-            whole = false;
-        } else if kind.as_ref().is_ok_and(|k| k.is_dir()) {
-            let below = shown(&path, links);
-            whole &= below == [path];
-            out.extend(below);
-        } else if kind.is_ok_and(|k| k.is_file()) {
-            out.push(path);
-        } else {
-            links.push(path);
-        }
-    }
-    if whole { vec![dir.to_path_buf()] } else { out }
-}
-
-/// Whether a file or a directory of this name, such as `.git` or `.env`, is
-/// none of a document's. Neither is what build tools fill.
-fn hidden(name: &OsStr) -> bool {
-    let name = name.to_string_lossy();
-    name.starts_with('.') || name == "target" || name == "node_modules"
-}
-
-/// Where LaTeX looks for its files: beside the main file first, as it does
-/// when it builds the document, then in its own installation, and for what
-/// neither holds in the project's directories of packages, and last in
-/// reqman's own (`own`).
-fn inputs(document: &Document, own: Option<PathBuf>) -> OsString {
-    let between = if cfg!(windows) { ";" } else { ":" };
-    let mut out = document.directory.clone().into_os_string();
-    out.push(between);
-    out.push(std::env::var_os("TEXINPUTS").unwrap_or_default());
-    for dir in document.packages.iter().chain(&own) {
-        out.push(between);
-        out.push(dir);
-    }
-    out
-}
+pub(crate) const ARGUMENTS: [&str; 3] = ["-interaction=nonstopmode", "-file-line-error", "-no-shell-escape"];
 
 /// The files that LaTeX noted as read in a directory, and when each changed.
 fn read(dir: &Path) -> Vec<(PathBuf, Option<SystemTime>)> {
@@ -991,59 +739,13 @@ fn page(body: &Body, names: Option<&(String, String)>) -> String {
     )
 }
 
-/// The file, the line and the message of `FILE:LINE: MESSAGE`.
-fn position(line: &str) -> Option<(&str, u32, &str)> {
-    line.match_indices(':').find_map(|(i, _)| {
-        let (number, message) = line[i + 1..].split_once(": ")?;
-        Some((&line[..i], number.parse().ok()?, message.trim())).filter(|(file, ..)| !file.trim().is_empty())
-    })
-}
-
-/// Which file LaTeX ended at, from what it said there: `PROGRAM: FILE: WHY`. It
-/// had found the file, and the system did not let it open it.
-fn refused(said: &str, root: &Path) -> Option<String> {
-    let (named, _) = said.lines().rev().find(|l| !l.trim().is_empty())?.rsplit_once(": ")?;
-    let file = Path::new(named.split_once(": ").map_or(named, |(_, file)| file));
-    let name = file.strip_prefix(root).unwrap_or(file).display();
-    file.symlink_metadata().ok()?;
-    Some(format!(
-        "LaTeX may not open `{name}`. The file, or what it links to, lies outside of the project, or is hidden there"
-    ))
-}
-
-/// The end of a log that says nothing of an error.
-fn last(log: &str) -> String {
-    let last = log.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim()).unwrap_or_default();
-    format!("LaTeX stopped: {last}")
-}
-
 /// What stopped LaTeX, from its log, and the line of the source.
 fn trouble(log: &str, source: &str) -> Option<(String, Option<u32>)> {
-    let lines: Vec<&str> = log.lines().collect();
-    let found = lines.iter().enumerate().find_map(|(i, l)| match position(l) {
-        Some((file, line, message)) if [".tex", ".sty", ".cls", ".fd", ".def"].iter().any(|e| file.ends_with(e)) => {
-            Some((i, file.ends_with(SOURCE).then_some(line), message))
-        }
-        _ => l.strip_prefix("! ").map(|message| (i, None, message.trim())),
-    });
-    let (at, line, message) = found?;
-    let message = message.trim_end_matches('.').replace("\\\\", "\\");
-    // LaTeX shows how far it had read: up to what it does not know.
-    let context = || lines[at + 1..].iter().find(|l| !l.trim().is_empty()).map(|l| l.trim_end()).unwrap_or_default();
-    if message == "Undefined control sequence" {
-        let name = context().rfind('\\').map(|p| context()[p..].trim().to_string()).unwrap_or_default();
-        return Some((format!("LaTeX does not know `{name}`"), line));
-    }
-    // An argument that does not end goes on as far as LaTeX reads. It starts
-    // with what LaTeX shows of it.
-    let runaway = at.checked_sub(2).filter(|&i| lines[i].starts_with("Runaway ")).map(|i| lines[i + 1]);
-    if let Some(text) = runaway {
-        let first: String = text.trim_start_matches('{').chars().take_while(|c| !c.is_whitespace()).take(40).collect();
-        let place = (!first.is_empty()).then(|| source.find(&first)).flatten();
-        let line = place.map(|p| latex::line_at(source, p, 1)).or(line);
-        return Some((format!("An argument has no closing brace. {message}"), line));
-    }
-    Some((sentence(&message), line))
+    let fault = log::fault(log)?;
+    // An argument without an end is told where it begins.
+    let begins = fault.runaway.and_then(|word| source.find(&word)).map(|at| latex::line_at(source, at, 1));
+    let line = fault.place.filter(|(file, _)| file.ends_with(SOURCE)).map(|(_, line)| line);
+    Some((fault.message, begins.or(line)))
 }
 
 /// For each line, itself, or the line of the `\\begin` that its `\\end` closes.
@@ -1267,7 +969,7 @@ mod tests {
     }
 
     fn stopped(log: &str) -> (String, Option<u32>) {
-        trouble(log, "\\begin{call}{a}{b}\n  {end \\x\n\\end{call}").unwrap_or_else(|| (last(log), None))
+        trouble(log, "\\begin{call}{a}{b}\n  {end \\x\n\\end{call}").unwrap_or_else(|| (log::last(log), None))
     }
 
     #[test]

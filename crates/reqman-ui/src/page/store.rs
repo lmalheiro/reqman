@@ -9,6 +9,7 @@
 
 use super::drawing::Drawings;
 use super::net::{self, Failure};
+use crate::builds;
 use crate::index::{Index, Match};
 use crate::marks::Mark;
 use crate::places::{Pins, Place, Step, Trail};
@@ -18,8 +19,8 @@ use crate::view::{self, Domains, Filter, View};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use reqman_api::{
-    Allowed, Checked, Delete, Document, Draft, Field, Link, Move, Now, Pdf, Problem, Refusal, Save, Saved, SectionText,
-    Spec, User,
+    Allowed, Build, Checked, Delete, Document, Draft, Field, Link, Move, Now, Pdf, Problem, Refusal, Requested, Save,
+    Saved, SectionText, Spec, User,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -39,6 +40,12 @@ pub struct Store {
     /// is fetching it.
     pub pdf: RwSignal<Option<Pdf>>,
     pub fetching: RwSignal<bool>,
+    /// The last build of it that somebody requested, or the one under way.
+    pub build: RwSignal<Option<Build>>,
+    /// The one that this page requested, until it has told how that ended.
+    requested: StoredValue<Option<u64>>,
+    /// The last one whose failure the user has dismissed.
+    pub dismissed: RwSignal<u64>,
 
     pub route: RwSignal<Route>,
     /// The notes of the browser's history.
@@ -283,9 +290,12 @@ pub enum Dialog {
         current: Box<Document>,
     },
     Discard(Shown),
-    /// Whether LaTeX may draw, though nothing holds it to its files, for this
-    /// reason.
-    Draw(String),
+    /// Whether LaTeX may draw, or build the PDF, though nothing holds it to its
+    /// files, for this reason.
+    Allow {
+        why: String,
+        build: bool,
+    },
     /// Edits are not saved, and their user signs out.
     Leave,
     Keys,
@@ -417,6 +427,9 @@ impl Store {
             away: RwSignal::new(None),
             pdf: RwSignal::new(None),
             fetching: RwSignal::new(false),
+            build: RwSignal::new(None),
+            requested: StoredValue::new(None),
+            dismissed: RwSignal::new(0),
             route,
             trail: RwSignal::new(trail),
             stepping: StoredValue::new(false),
@@ -883,6 +896,7 @@ impl Store {
                 Ok(now) => {
                     self.found();
                     self.knows_pdf(&now.pdf);
+                    self.knows_build(&now.build);
                     let ix = self.now();
                     let name = |u: &Option<User>| u.as_ref().map(|u| u.name.clone());
                     if self.loaded.get_untracked() && name(&now.user) != name(&ix.spec.user) {
@@ -901,6 +915,44 @@ impl Store {
     fn knows_pdf(self, pdf: &Option<Pdf>) {
         if self.pdf.with_untracked(|p| p != pdf) {
             self.pdf.set(pdf.clone());
+        }
+    }
+
+    // IMP-UI.BUILD-01: satisfy FDS-VIEW.BUILD-01 partial: of step 1, the request; the notice at the end, and the end of the build under way; builds.rs has the words, and navigator.rs shows them
+    /// Has the PDF built from the files as they are now.
+    pub fn build_pdf(self) {
+        spawn_local(async move {
+            match net::post::<_, Requested>("build", &()).await {
+                Ok(Requested::Build(build)) => {
+                    self.requested.set_value(Some(build.number));
+                    self.knows_build(&Some(build));
+                }
+                Ok(Requested::Asks(why)) => self.dialog.set(Some(Dialog::Allow { why, build: true })),
+                Err(e) => self.failed(&e),
+            }
+        });
+    }
+
+    /// Ends the build that is under way.
+    pub fn stop_build(self) {
+        spawn_local(async move {
+            match net::post::<_, Option<Build>>("build/stop", &()).await {
+                Ok(build) => self.knows_build(&build),
+                Err(e) => self.failed(&e),
+            }
+        });
+    }
+
+    fn knows_build(self, build: &Option<Build>) {
+        if self.build.with_untracked(|b| b != build) {
+            self.build.set(build.clone());
+        }
+        // Whoever requested it reads how it ended.
+        let requested = self.requested.get_value();
+        let mine = build.as_ref().filter(|b| requested == Some(b.number));
+        if let Some((words, mends)) = mine.and_then(|b| builds::outcome(&b.stage)) {
+            self.requested.set_value(None);
+            self.say(words, mends, false);
         }
     }
 
@@ -975,6 +1027,7 @@ impl Store {
         document().set_title(&format!("{} · reqman", spec.title));
         let wrote = self.loaded.get_untracked().then(|| self.now().writes());
         self.knows_pdf(&spec.pdf);
+        self.knows_build(&spec.build);
         self.index.set(Arc::new(Index::new(spec)));
         if wrote.is_none() {
             self.pins.set(kept(&self.shelf_of("pins")).map(|t| Pins::read(&t)).unwrap_or_default());
@@ -1591,12 +1644,16 @@ impl Store {
         true
     }
 
-    /// Lets LaTeX draw this specification: its user answers for the macros.
-    pub fn allow_drawings(self) {
+    /// Lets LaTeX draw this specification, and build its PDF, which it does at
+    /// once if `build` says so: its user answers for the macros.
+    pub fn allow(self, build: bool) {
         spawn_local(async move {
             match net::post::<_, Allowed>("allow", &()).await {
                 Ok(allowed) => {
                     self.drawings.allow();
+                    if build {
+                        self.build_pdf();
+                    }
                     if let Some(why) = allowed.lost {
                         let text =
                             format!("The next start of the editor asks again, since it cannot keep that: {why}.");

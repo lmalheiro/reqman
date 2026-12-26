@@ -10,6 +10,7 @@ mod common;
 use common::{Fixture, NEEDS, Running, answer, read};
 use reqman_api as api;
 use reqman_editor::access::{Access, Address, Role, Users};
+use reqman_editor::confine;
 use reqman_editor::server::Server;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
@@ -125,9 +126,11 @@ fn strangers_see_where_to_sign_in_and_nothing_else() {
     }
     s.f.write("doc/main.pdf", "%PDF-1.7\nNEED-STORE.KEEP-01\n%%EOF\n");
     let calls =
-        ["GET /api/spec", "GET /api/revision", "GET /api/artifact/NEED-STORE.KEEP", "GET /api/pdf", "POST /api/save"];
+        ["GET /api/spec", "GET /api/revision", "GET /api/artifact/NEED-STORE.KEEP", "GET /api/pdf", "POST /api/save"]
+            .into_iter()
+            .chain(["POST /api/build", "POST /api/build/stop"]);
     for cookie in ["", "__Host-reqman=", "__Host-reqman=0123456789abcdef", "reqman=x"] {
-        for what in calls {
+        for what in calls.clone() {
             let (status, answer) = s.ask(what, &[("Cookie", cookie), (api::HEADER, "none")], "{}");
             assert_eq!(status, 401, "{what}");
             let refusal: api::Refusal = read(&answer);
@@ -270,6 +273,34 @@ fn each_does_what_their_role_allows() {
     assert_eq!(reader.edit("NEED-FIND.WORD", "The tool shall find every thing.").0, 200);
     assert_eq!(author.edit("NEED-FIND.WORD", "The tool shall find nothing.").0, 403);
     assert!(s.f.read("doc/needs.tex").contains("The tool shall find every thing."));
+}
+
+// IMP-TEST.BUILDSHARED-01: satisfy TC-VIEW.BUILDPDF-01 partial: step 9 for a reader and an author, and the last of step 10 where the system does not hold LaTeX; the strangers are above
+#[test]
+fn an_author_builds_the_pdf_and_a_reader_sees_it() {
+    let s = Shared::new();
+    let (reader, author) = (s.with("john", Role::Reader), s.with("maria", Role::Author));
+    let now = |b: &Browser| read::<api::Now>(&b.ask("GET /api/revision", "").1).build;
+    for what in ["POST /api/build", "POST /api/build/stop"] {
+        let (status, answer) = reader.ask(what, "");
+        assert_eq!(status, 403, "{what}: {answer}");
+    }
+    assert_eq!(now(&reader), None);
+
+    let (status, answer) = author.ask("POST /api/build", "");
+    if confine::holds().is_err() {
+        // Nobody there answers for its macros.
+        let message = read::<api::Refusal>(&answer).message;
+        assert!(status == 409 && message.starts_with("reqman builds the PDF only where the system holds"), "{message}");
+        return assert_eq!(now(&author), None);
+    }
+    assert_eq!(status, 200, "{answer}");
+    let api::Requested::Build(build) = read(&answer) else { panic!("{answer}") };
+    assert_eq!((now(&reader).unwrap().number, reader.spec().build.unwrap().number), (build.number, build.number));
+    let (status, answer) = author.ask("POST /api/build/stop", "");
+    let ended: Option<api::Build> = read(&answer);
+    assert!(status == 200 && ended.as_ref().is_some_and(|b| !b.runs()), "{answer}");
+    assert_eq!(now(&reader), ended);
 }
 
 #[test]

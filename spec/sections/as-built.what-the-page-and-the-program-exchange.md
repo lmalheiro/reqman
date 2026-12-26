@@ -2,7 +2,7 @@
 title: What the Page and the Program Exchange
 ---
 
-The types of `reqman-api` are what the two say to each other, as JSON. Only the PDF goes to the page as the file that it is. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed. Both name the `Pdf`, since that comes, grows old and goes without a new revision. The `Base` of the specification names the two sides of the changes: the main line at the commit where the work left it, and the branch or the commit checked out, with the commits of each since then. Where the specification lies in no Git repository, or Git lacks files of its base, `read_only` says so and what to do about it, and the page offers no edit ([FDS-ARCH.NOREPO-02](../artifacts/FDS/ARCH.NOREPO.md)). In the desktop client, `desktop` lists the specifications opened lately, each by its title and the path of its main file, for the menu of the project; the page answers with an `Ask`, which goes to the window and not to the server. A browser, and anybody signed in, receive none ([FDS-EDIT.SWITCH-02](../artifacts/FDS/EDIT.SWITCH.md)). `packages` names those that the main file loads, from which the page knows the diagrams that an author can insert ([FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)), and `help` lists the pages of the help.
+The types of `reqman-api` are what the two say to each other, as JSON. Only the PDF goes to the page as the file that it is. When it opens, the page asks for [the specification](as-built.what-the-page-and-the-program-exchange.md): every artifact with its relationships, its obligations and its breaches, and its text to search in. Every two seconds it asks for `Now`, and for the specification again once the revision in it has changed. Both name the `Pdf`, since that comes, grows old and goes without a new revision, and the [`Build`](as-built.the-editor-s-program.md) of it that somebody requested last. The `Base` of the specification names the two sides of the changes: the main line at the commit where the work left it, and the branch or the commit checked out, with the commits of each since then. Where the specification lies in no Git repository, or Git lacks files of its base, `read_only` says so and what to do about it, and the page offers no edit ([FDS-ARCH.NOREPO-02](../artifacts/FDS/ARCH.NOREPO.md)). In the desktop client, `desktop` lists the specifications opened lately, each by its title and the path of its main file, for the menu of the project; the page answers with an `Ask`, which goes to the window and not to the server. A browser, and anybody signed in, receive none ([FDS-EDIT.SWITCH-02](../artifacts/FDS/EDIT.SWITCH.md)). `packages` names those that the main file loads, from which the page knows the diagrams that an author can insert ([FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)), and `help` lists the pages of the help.
 
 ```latex
 \begin{figure}[H]
@@ -24,6 +24,7 @@ The types of `reqman-api` are what the two say to each other, as JSON. Only the 
       \+ problems: Vec<Problem> \\
       \+ undo: Option<String> \\
       \+ redo: Option<String> \\
+      \+ build: Option<Build> \\
       \+ desktop: Option<Desktop> \\
       \+ help: Help \\
     \end{umlclass}
@@ -38,13 +39,14 @@ The types of `reqman-api` are what the two say to each other, as JSON. Only the 
     \end{umlclass}
     \begin{umlclass}{now}{0, 0}{struct}{api}{Now}
       \+ revision: u64 \\
+      \+ build: Option<Build> \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-9mm]{user}{now.south west}{struct}{api}{User}
+    \begin{umlclass}[yshift=-7mm]{user}{now.south west}{struct}{api}{User}
       \+ name: String \\
       \+ role: String \\
       \+ writes: bool \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-5mm]{type}{user.south west}{struct}{api}{TypeInfo}
+    \begin{umlclass}[yshift=-4mm]{type}{user.south west}{struct}{api}{TypeInfo}
       \+ prefix: String \\
       \+ name: String \\
       \+ description: String \\
@@ -81,7 +83,7 @@ The types of `reqman-api` are what the two say to each other, as JSON. Only the 
       \+ citations: usize \\
       \+ formerly: Vec<String> \\
     \end{umlclass}
-    \begin{umlclass}{link}{0, -8.1}{struct}{api}{Link}
+    \begin{umlclass}[yshift=-4mm]{link}{type.south west}{struct}{api}{Link}
       \+ kind: String \\
       \+ to: String \\
       \+ id: String \\

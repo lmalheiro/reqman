@@ -62,6 +62,30 @@ pub fn scan<'a>(
     out
 }
 
+/// Where a code host shows a line of a file, at a revision of the repository
+/// whose address is `origin`: an address that holds `{path}` and `{line}`, as
+/// that of the toolchain's post-processor does. None for a host whose
+/// addresses reqman does not know, and for a repository that is on none.
+pub fn address(origin: &str, revision: &str) -> Option<String> {
+    let scheme = ["https://", "http://", "ssh://", "git://"].iter().find_map(|s| origin.strip_prefix(s));
+    // Without one, as in `git@host:owner/repository`.
+    let (host, repository) = scheme.map_or_else(|| origin.split_once(':'), |rest| rest.split_once('/'))?;
+    // Who fetches, and through which port, is nobody else's business.
+    let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
+    let host = host.split_once(':').map_or(host, |(host, _)| host);
+    let repository = repository.trim_end_matches('/');
+    let repository = repository.strip_suffix(".git").unwrap_or(repository);
+    if repository.is_empty() || host.contains(['/', '\\']) {
+        return None;
+    }
+    let way = match () {
+        () if host == "github.com" || host.ends_with(".github.com") => "blob",
+        () if host.contains("gitlab") => "-/blob",
+        () => return None,
+    };
+    Some(format!("https://{host}/{repository}/{way}/{revision}/{{path}}#L{{line}}"))
+}
+
 #[cfg(test)]
 mod tests {
     // IMP-TEST.CITEFILES-01: satisfy TC-CODE.SCAN-04 partial: step 4, the files read and those left out, given in memory; steps 1 to 3 and 5, and the file that Git ignores, have no automatic test here
@@ -95,6 +119,26 @@ mod tests {
 
         for name in ["src/claude.rs", ".claudex/notes.md", "docs/.claude.md", "claude/a.md", "agents/a.md", "a.agents"] {
             assert!(!excluded(name, "spec", &state), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_line_has_an_address_where_the_host_of_its_repository_is_known() {
+        let github = Some("https://github.com/someone/thing/blob/main/{path}#L{line}".to_string());
+        for origin in [
+            "https://github.com/someone/thing.git", "https://github.com/someone/thing/", "http://github.com/someone/thing",
+            "https://name:secret@github.com/someone/thing.git", "git@github.com:someone/thing.git",
+            "ssh://git@github.com:22/someone/thing.git", "git://github.com/someone/thing",
+        ] {
+            assert_eq!(address(origin, "main"), github, "{origin}");
+        }
+        let gitlab = address("git@gitlab.example.org:a/group/thing.git", "v1");
+        assert_eq!(gitlab.as_deref(), Some("https://gitlab.example.org/a/group/thing/-/blob/v1/{path}#L{line}"));
+        for origin in [
+            "", "/srv/github.com/thing", "../thing", "C:\\spec\\github.com", "C:/spec", "https://example.org/a/b.git",
+            "https://github.com/", "https://notgithub.com/a/b",
+        ] {
+            assert_eq!(address(origin, "main"), None, "{origin}");
         }
     }
 }

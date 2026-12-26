@@ -40,7 +40,7 @@ struct Applied {
 }
 
 /// The first line of a range and its last one, counted from 1.
-fn lines(text: &str, at: &Range<usize>) -> (u32, u32) {
+pub(super) fn lines(text: &str, at: &Range<usize>) -> (u32, u32) {
     let first = latex::line_at(text, at.start, 1);
     (first, latex::line_at(&text[at.start..], at.len(), first))
 }

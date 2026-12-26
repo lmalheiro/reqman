@@ -354,6 +354,9 @@ button.row:hover { background: var(--hover); }
    there is nothing to download. */
 .download { flex: none; gap: 5px; padding: 7px 10px 8px; border-top: 1px solid var(--line); border-radius: 0; }
 .row.download .second { white-space: normal; }
+.unbuilt { flex: none; max-height: 34vh; overflow: auto; padding: 8px 6px 9px 12px; font-size: 12.5px; overflow-wrap: anywhere; background: color-mix(in srgb, var(--warning) 14%, var(--surface)); }
+.unbuilt .grow { flex: 1; min-width: 0; }
+.unbuilt .tool { flex: none; align-self: flex-start; }
 .group-head { display: flex; align-items: center; gap: 6px; padding: 12px 8px 4px; }
 .group-head h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-head .link { margin-left: auto; font-size: 12px; }

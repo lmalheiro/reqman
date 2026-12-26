@@ -2,7 +2,7 @@
 title: The Editor's Program
 ---
 
-**The server.** [`Server`](as-built.the-editor-s-program.md) holds one `Session`, behind a lock, the `Drawings` of its texts, and the `Examples` of the help, which are drawn apart from them. Its `Door` says how it knows who asks: by the key in the address, or, when the editor is shared, by an `Access`, with a `Diary` that tells the user who came in and what was refused. A request becomes an `Errand` only once its sender may have what it asks for. When the server runs, its listener goes to `serve()`, which gives the port back at the end, so that the next server of the same specification finds it free.
+**The server.** [`Server`](as-built.the-editor-s-program.md) holds one `Session`, behind a lock, the `Drawings` of its texts, the `Builds` of its PDF, and the `Examples` of the help, which are drawn apart from them. Its `Door` says how it knows who asks: by the key in the address, or, when the editor is shared, by an `Access`, with a `Diary` that tells the user who came in and what was refused. A request becomes an `Errand` only once its sender may have what it asks for. When the server runs, its listener goes to `serve()`, which gives the port back at the end, so that the next server of the same specification finds it free.
 
 ```latex
 \begin{figure}[H]
@@ -18,6 +18,7 @@ title: The Editor's Program
       \- port: Mutex<Option<TcpListener>> \\
       \- stop: Notify \\
       \- consent: Option<Consent> \\
+      \- builds: Builds \\
       \- examples: Examples \\
       \- easels: Semaphore \\
       \- files: Option<PathBuf> \\
@@ -33,6 +34,7 @@ title: The Editor's Program
       \- run\_errand(errand, body): Response \\
       \- call(call, user, body): Response \\
       \- draw(user, d): Response \\
+      \- build(user): Response \\
       \- wrote(user, answer): Response \\
       \dots \\
     \end{umlclass}
@@ -71,6 +73,8 @@ title: The Editor's Program
       Section(String) \\
       Help(String) \\
       Pdf \\
+      Build \\
+      Stop \\
       Drawing \\
       Allow \\
       Check \\
@@ -470,20 +474,102 @@ The files stay the master. Whenever the page asks whether anything is new, and b
 
 *Figure: Sequence: a draft is saved.*
 
-**Drawings.** [`Drawings`](as-built.the-editor-s-program.md) has LaTeX draw the diagrams of the bodies. What takes the longest is the document's preamble. LaTeX therefore reads it once and writes down what it then knows, as a format (`Start`), from which each drawing begins. `Reach` lists what a program may open while it draws, and `within()` has the kernel see to it. For the toolchain's own pictures, the domain overview, the diagram of a domain and a local diagram, `Overview` hands the post-processor what the session holds: for a domain or a local diagram, a `Card` for each artifact, with its title as the sources write it, whether its obligations are met, and its stereotype ([FDS-VIEW.DOCDOMAIN-01](../artifacts/FDS/VIEW.DOCDOMAIN.md), [FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)).
+**Where LaTeX works.** Drawings and builds have LaTeX work on [a `Bench`](as-built.the-editor-s-program.md): a temporary directory, and the only way to start a program there. A `Task` is such a program with what it takes. `Reads` says whose words it reads: those of a passage of the specification, those of the whole document, what LaTeX wrote of that, or what reqman alone has made. From this, `reach()` lists what the program may open of the `Project` and of the system, and `within()` has the kernel see to it ([REQ-INTEROP.SANDBOX-01](../artifacts/REQ/INTEROP.SANDBOX.md)). A `Cut` says why a program did not come to an end of its own. What LaTeX says of its work, its errors above all, the module `log` reads for both.
 
 ```latex
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
   \begin{tikzpicture}[uml]
     \begin{umlclass}{drawings}{0, 0}{struct}{editor::drawing}{Drawings}
-      \- bench: Result<TempDir, String> \\
-      \- count: AtomicU64 \\
-      \- free: Mutex<usize> \\
-      \- freed: Condvar \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{yard}{drawings.south west}{struct}{editor::builds}{Yard}
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{cut}{yard.south west}{enum}{editor::bench}{Cut}
+      Missing \\
+      Unable(String) \\
+      Asks(String) \\
+      Refused(String) \\
+      Stopped \\
+    \end{umlclass}
+    \begin{umlclass}{bench}{4.8, 0}{struct}{editor::bench}{Bench}
+      \- dir: Result<TempDir, String> \\
       \- stopping: AtomicBool \\
       \- strict: bool \\
       \- unheld: bool \\
+      \umlops
+      \+ new(): Bench \\
+      \+ for\_others(): Bench \\
+      \+ path() \\
+      \+ own(): PathBuf \\
+      \+ holds() \\
+      \+ run(task, project) \\
+      \- reach(task, project): Reach \\
+      \- work(task, project) \\
+      \+ stop() \\
+      \+ clear() \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{task}{11.4, 0}{struct}{editor::bench}{Task}
+      \+ program: str \\
+      \+ args: [str] \\
+      \+ dir: Path \\
+      \+ at: Option<Path> \\
+      \+ first: Option<Path> \\
+      \+ prints: Option<Path> \\
+      \+ limit: Duration \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{reads}{16.4, 0}{enum}{editor::bench}{Reads}
+      Passage \\
+      Document \\
+      Written \\
+      Given \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-6mm]{project}{task.south west}{struct}{editor::bench}{Project}
+      \+ root: PathBuf \\
+      \+ directory: PathBuf \\
+      \+ packages: Vec<PathBuf> \\
+      \+ others: Vec<PathBuf> \\
+      \+ trusted: bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{reach}{bench.south west}{struct}{editor::confine}{Reach}
+      \+ programs: Vec<PathBuf> \\
+      \+ read: Vec<PathBuf> \\
+      \+ write: Vec<PathBuf> \\
+    \end{umlclass}
+    \begin{umlclass}{confine}{0, 0 |- reach.north west}{module}{editor}{confine}
+      \+ within(reach, f) \\
+      \+ holds() \\
+    \end{umlclass}
+    \umlhas{drawings}{right=6mm}{bench}{bench}
+    \umlhas{yard}{right=6mm}{bench}{bench}
+    \umluses{bench}{left=42mm}{cut}{run()}
+    \umluses{bench}{right=8mm}{task}{run()}
+    \umluses{bench}{right=56mm}{project}{run()}
+    \umlhas{task}{right=8mm}{reads}{reads}
+    \umluses{bench}{down=12mm}{reach}{reach()}
+    \umluses{confine}{right=6mm}{reach}{takes}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: where LaTeX works, and what holds it there.}
+  \label{fig:built-bench}
+\end{figure}
+```
+
+*Figure: Classes: where LaTeX works, and what holds it there.*
+
+**Drawings.** [`Drawings`](as-built.the-editor-s-program.md) has LaTeX draw the diagrams of the bodies. What takes the longest is the document's preamble. LaTeX therefore reads it once and writes down what it then knows, as a format (`Start`), from which each drawing begins. For the toolchain's own pictures, the domain overview, the diagram of a domain and a local diagram, `Overview` hands the post-processor what the session holds: for a domain or a local diagram, a `Card` for each artifact, with its title as the sources write it, whether its obligations are met, and its stereotype ([FDS-VIEW.DOCDOMAIN-01](../artifacts/FDS/VIEW.DOCDOMAIN.md), [FDS-EDIT.INSERT-01](../artifacts/FDS/EDIT.INSERT.md)).
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{drawings}{0, 0}{struct}{editor::drawing}{Drawings}
+      \- count: AtomicU64 \\
+      \- free: Mutex<usize> \\
+      \- freed: Condvar \\
       \umlops
       \+ prepare(document) \\
       \+ draw(document, source) \\
@@ -491,7 +577,6 @@ The files stay the master. Whenever the page asks whether anything is new, and b
       \- typeset(bench, start, document, source) \\
       \- attempt(bench, format, document, source) \\
       \- run(program, args, dir, document) \\
-      \- work(program, args, dir, document) \\
       \- turn(): Turn \\
       \+ stop() \\
       \+ clear() \\
@@ -508,10 +593,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
       \umlops
       \- holds(document): bool \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-5mm]{drawing}{start.south west}{enum}{api}{Drawing}
-      \dots \\
-    \end{umlclass}
-    \begin{umlclass}[yshift=-5mm]{failure}{drawing.south west}{enum}{editor::drawing}{Failure}
+    \begin{umlclass}[yshift=-6mm]{failure}{start.south west}{enum}{editor::drawing}{Failure}
       Unable(String) \\
       Asks(String) \\
       Stopped(String, Option<u32>) \\
@@ -519,10 +601,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
     \end{umlclass}
     \begin{umlclass}{doc}{13, 0}{struct}{editor::drawing}{Document}
       \+ preamble: String \\
-      \+ root: PathBuf \\
-      \+ directory: PathBuf \\
-      \+ packages: Vec<PathBuf> \\
-      \+ trusted: bool \\
+      \+ project: Project \\
       \dots \\
     \end{umlclass}
     \begin{umlclass}[yshift=-9mm]{over}{doc.south west}{struct}{editor::overview}{Overview}
@@ -539,23 +618,19 @@ The files stay the master. Whenever the page asks whether anything is new, and b
       \+ met: Option<bool> \\
       \+ stereotype: String \\
     \end{umlclass}
-    \begin{umlclass}[yshift=-9mm]{reach}{drawings.south west}{struct}{editor::confine}{Reach}
-      \+ programs: Vec<PathBuf> \\
-      \+ read: Vec<PathBuf> \\
-      \+ write: Vec<PathBuf> \\
+    \begin{umlclass}[yshift=-9mm]{bench}{drawings.south west}{struct}{editor::bench}{Bench}
+      \dots \\
     \end{umlclass}
-    \begin{umlclass}{confine}{7.8, -9.1}{module}{editor}{confine}
-      \+ within(reach, f) \\
-      \+ holds() \\
+    \begin{umlclass}[xshift=7mm]{drawing}{bench.north east}{enum}{api}{Drawing}
+      \dots \\
     \end{umlclass}
     \umlhas{drawings}{right=19mm}{start}{start 0..1}
-    \umlhas{drawings}{right=49mm}{drawing}{known *}
-    \umluses{drawings}{right=65mm}{failure}{typeset()}
+    \umlhas{drawings}{down=46mm}{drawing}{known *}
+    \umluses{drawings}{right=49mm}{failure}{typeset()}
     \umlhas{start}{right=12mm}{doc}{document}
     \umlhas{doc}{down=17mm}{over}{overview 0..1}
     \umluses{over}{down=12mm}{card}{with\_domains()}
-    \umluses{drawings}{down=19mm}{reach}{reach()}
-    \umluses{confine}{left=6mm}{reach}{takes}
+    \umlhas{drawings}{down=14mm}{bench}{bench}
   \end{tikzpicture}
   \end{adjustbox}
   \caption{Classes: the drawings that LaTeX makes.}
@@ -609,7 +684,190 @@ The files stay the master. Whenever the page asks whether anything is new, and b
 
 *Figure: Sequence: a diagram is drawn.*
 
-**The user's word.** Where the system does not hold LaTeX, `run()` starts it only for a `Document` that is `trusted`, and answers for any other that the user has to agree first ([FDS-VIEW.CONSENT-01](../artifacts/FDS/VIEW.CONSENT.md)). [`Consent`](as-built.the-editor-s-program.md) is what the user says of one specification. The server asks it anew for each drawing, so that a line taken out of `trusted.toml` counts from the next one on, and `start()` gives it for what it has just written. The server of a shared editor has none, and refuses the word of whoever signed in. `data` keeps that file as it keeps `users.toml`: whole, and readable for its user alone.
+**Builds of the PDF.** [`Builds`](as-built.the-editor-s-program.md) has LaTeX read the whole document, one build at a time ([FDS-VIEW.BUILD-01](../artifacts/FDS/VIEW.BUILD.md)). An `Order` is what the session gives for it: the sources as they are now, the implementation markers in the code, and `Places`, which know the artifact or the section that a line belongs to, for the error that LaTeX may stop at. A thread of its own then works on a `Desk`, a directory with copies of the sources, in which LaTeX writes. `passes()` has LaTeX read the document again until nothing has changed that it reads back, and the post-processor work after each time. What the last whole build has left (`Made`) stays for the next one, which takes fewer passes with it.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{builds}{0, 0}{struct}{editor::builds}{Builds}
+      \umlops
+      \+ on(bench): Builds \\
+      \+ now(): Option<Build> \\
+      \+ begin(order): Build \\
+      \+ give\_up() \\
+      \+ stop(): Option<Build> \\
+    \end{umlclass}
+    \begin{umlclass}{order}{6.8, 0}{struct}{editor::builds}{Order}
+      \+ at: SystemTime \\
+      \+ project: Project \\
+      \+ main: String \\
+      \+ files: BTreeMap<String, String> \\
+    \end{umlclass}
+    \begin{umlclass}{marker}{13.4, 0}{struct}{editor::builds}{Marker}
+      \+ id: String \\
+      \+ target: String \\
+      \+ kind: String \\
+      \+ address: Option<String> \\
+      \+ shown: String \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{places}{order.south west}{struct}{editor::builds}{Places}
+      \umlops
+      \- at(file, line): Option<Stretch> \\
+      \- of(made): Option<Stretch> \\
+    \end{umlclass}
+    \begin{umlclass}{stretch}{13.4, 0 |- places.north west}{struct}{editor::builds}{Stretch}
+      \+ file: String \\
+      \+ lines: (u32, u32) \\
+      \+ name: String \\
+      \+ spot: Spot \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{yard}{builds.south west}{struct}{editor::builds}{Yard}
+      \- bench: Arc<Bench> \\
+      \- wanted: AtomicBool \\
+      \umlops
+      \- build(order) \\
+      \- make(order) \\
+      \- passes(order, kept) \\
+      \- pass(order, desk, pass) \\
+      \- latex(order, desk, pass, halts) \\
+      \- python(args, dir, order) \\
+      \- run(task, order) \\
+      \- hand\_over(whole, to, name, at) \\
+    \end{umlclass}
+    \begin{umlclass}{state}{6.8, -6.2}{struct}{editor::builds}{State}
+      \- thread: Option<JoinHandle<()>> \\
+    \end{umlclass}
+    \begin{umlclass}{build}{13.4, -6.2}{struct}{api}{Build}
+      \+ number: u64 \\
+      \umlops
+      \+ runs(): bool \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-8mm]{stage}{build.south west}{enum}{api}{Stage}
+      Pass \{ number: u32, page: u32, of: Option<u32> \} \\
+      Waits(String) \\
+      Done(Vec<String>) \\
+      Failed(Problem) \\
+      Stopped \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-9mm]{desk}{yard.south west}{struct}{editor::builds}{Desk}
+      \- dir: PathBuf \\
+      \- tree: PathBuf \\
+      \- copies: HashSet<PathBuf> \\
+      \- out: PathBuf \\
+      \- job: String \\
+      \umlops
+      \- lay\_out(bench, order, kept) \\
+      \- written() \\
+      \- read() \\
+      \- judge(order, pass) \\
+      \- told(fault, order): Problem \\
+    \end{umlclass}
+    \begin{umlclass}{made}{6.8, 0 |- desk.north west}{struct}{editor::builds}{Made}
+      \- main: String \\
+      \- files: Vec<String> \\
+      \- pages: u32 \\
+      \- notes: Vec<String> \\
+    \end{umlclass}
+    \begin{umlclass}[yshift=-7mm]{fault}{made.south west}{struct}{editor::log}{Fault}
+      \+ place: Option<(String, u32)> \\
+      \+ message: String \\
+      \+ runaway: Option<String> \\
+    \end{umlclass}
+    \umluses{builds}{right=8mm}{order}{begin()}
+    \umlhas{order}{right=8mm}{marker}{markers *}
+    \umlhas{order}{down=12mm}{places}{places}
+    \umlhas{places}{right=8mm}{stretch}{0 *}
+    \umlhas{builds}{down=12mm}{yard}{0}
+    \umlhas{yard}{right=30mm}{state}{state}
+    \umlhas{state}{right=8mm}{build}{last 0..1}
+    \umlhas{build}{down=8mm}{stage}{stage}
+    \umlhas{state}{down=12mm}{made}{kept 0..1}
+    \umluses{yard}{down=12mm}{desk}{passes()}
+    \umlhas{made}{left=8mm}{desk}{desk}
+    \umluses{desk}{right=40mm}{fault}{judge()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: a build of the PDF.}
+  \label{fig:built-builds}
+\end{figure}
+```
+
+*Figure: Classes: a build of the PDF.*
+
+[The sequence of a build](as-built.the-editor-s-program.md) goes on after its request is answered. The page learns how far it has come from the answers to `poll()`, which it sends every other second anyway. Each of them holds the `Stage` of the last build, which changes as [the states of a build](as-built.the-editor-s-program.md) show.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{sequencediagram}
+    \umlsequence
+    \newinst{store}{Store}
+    \newinst[2.4]{server}{Server}
+    \newinst[1.2]{session}{Session}
+    \newinst[0.8]{builds}{Builds}
+    \newinst[1.2]{yard}{Yard}
+    \newinst[3.4]{latex}{pdflatex}
+    \newinst[1.4]{python}{python3}
+    \begin{call}{store}{build\_pdf()}{server}{a Build, or a question}
+      \begin{call}{server}{order(at)}{session}{Order}
+      \end{call}
+      \begin{call}{server}{begin(order)}{builds}{Build}
+        \umlmess{builds}{build(order)}{yard}
+      \end{call}
+    \end{call}
+    \postlevel
+    \begin{call}{yard}{make(order)}{yard}{what the document lacks}
+      \begin{sdblock}{loop}{[something that LaTeX reads back is new]}
+        \begin{call}{yard}{latex(order, desk, pass, halts)}{latex}{the pages, or an error}
+        \end{call}
+        \begin{call}{yard}{python(args, dir, order)}{python}{the diagrams, the tables and the report}
+        \end{call}
+      \end{sdblock}
+      \begin{call}{yard}{hand\_over(whole, to, name, at)}{yard}{the new PDF is in its place}
+      \end{call}
+    \end{call}
+    \postlevel
+    \begin{call}{store}{poll()}{server}{Now, with the Build}
+      \begin{call}{server}{now()}{builds}{Build}
+      \end{call}
+    \end{call}
+  \end{sequencediagram}
+  \end{adjustbox}
+  \caption{Sequence: the PDF is built.}
+  \label{fig:built-seq-build}
+\end{figure}
+```
+
+*Figure: Sequence: the PDF is built.*
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=1.35\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \umlstart{start}{-3.3, -0.7}
+    \umlstate{pass}{0, 0}{\textbf{Pass}\\[1mm]LaTeX reads the document,\\and the page counts along}
+    \umlstate{waits}{0, -3.6}{\textbf{Waits}\\[1mm]another program keeps the\\PDF open, on Windows}
+    \umlstate{failed}{10, 0.6}{\textbf{Failed}\\[1mm]the message, and whose the line is}
+    \umlstate{stopped}{10, -1.4}{\textbf{Stopped}\\[1mm]the PDF is the one of before}
+    \umlstate{done}{10, -3.4}{\textbf{Done}\\[1mm]the new PDF is in its place}
+    \umlstates{ended}{\textbf{Ended}}{(failed)(stopped)(done)}
+    \umlgoes{start}{--}{pass.west |- start}{begin()}
+    \umlgoes{pass}{to[out=118, in=62, looseness=5]}{pass}{there is something new to read}
+    \umlgoes{[yshift=3mm]pass.east}{--}{[yshift=3mm]pass.east -| ended.west}{an error that counts; stop(); hand\_over()}
+    \umlgoes{[yshift=-3mm]pass.east -| ended.west}{--}{[yshift=-3mm]pass.east}{begin(), for the next one}
+    \umlgoes{pass.south}{--}{pass.south |- waits.north}{put() cannot\\replace the PDF}
+    \umlgoes{waits.east}{--}{waits.east -| ended.west}{it is closed there; stop()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{States: a build of the PDF.}
+  \label{fig:built-states-build}
+\end{figure}
+```
+
+*Figure: States: a build of the PDF.*
+
+**The user's word.** Where the system does not hold LaTeX, `run()` starts it only for a `Project` that is `trusted`, and answers for any other that the user has to agree first ([FDS-VIEW.CONSENT-01](../artifacts/FDS/VIEW.CONSENT.md)). [`Consent`](as-built.the-editor-s-program.md) is what the user says of one specification. The server asks it anew for each drawing and each build, so that a line taken out of `trusted.toml` counts from the next one on, and `start()` gives it for what it has just written. The server of a shared editor has none, and refuses the word of whoever signed in. `data` keeps that file as it keeps `users.toml`: whole, and readable for its user alone.
 
 ```latex
 \begin{figure}[H]
@@ -619,10 +877,11 @@ The files stay the master. Whenever the page asks whether anything is new, and b
       \dots \\
       \umlops
       \- drawn\_in(s, key, source): Document \\
+      \- trusted(): bool \\
       \- call(call, user, body): Response \\
       \dots \\
     \end{umlclass}
-    \begin{umlclass}{consent}{7.6, 0}{struct}{editor::consent}{Consent}
+    \begin{umlclass}{consent}{7.6, -0.6}{struct}{editor::consent}{Consent}
       \- file: Result<PathBuf, String> \\
       \- main: PathBuf \\
       \- meanwhile: AtomicBool \\
@@ -637,7 +896,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
       \+ read(file) \\
       \+ write(file, comment, value) \\
     \end{umlclass}
-    \begin{umlclass}{start}{0, -2.8}{module}{editor}{start}
+    \begin{umlclass}{start}{0, -3.2}{module}{editor}{start}
       \+ start(dir) \\
       \dots \\
     \end{umlclass}
@@ -648,20 +907,20 @@ The files stay the master. Whenever the page asks whether anything is new, and b
       \dots \\
     \end{umlclass}
     \umluses{server}{up=9mm}{allowed}{call()}
-    \umlhas{server}{right=8mm}{consent}{consent 0..1}
+    \umlhas{server}{right=12mm}{consent}{consent 0..1}
     \umluses{start}{right=5mm}{consent}{start()}
     \umluses{consent}{right=8mm}{data}{keeps}
     \umluses{users}{up=10mm}{data}{list()}
   \end{tikzpicture}
   \end{adjustbox}
-  \caption{Classes: what the user lets LaTeX draw.}
+  \caption{Classes: the user's word on a specification.}
   \label{fig:built-consent}
 \end{figure}
 ```
 
-*Figure: Classes: what the user lets LaTeX draw.*
+*Figure: Classes: the user's word on a specification.*
 
-[The sequence of the question](as-built.the-editor-s-program.md) begins with a drawing that LaTeX is held back from. Its text says so, with the LaTeX and the way to the question. Once the user agrees, the page asks again for what shows. Where the list cannot take the word, it counts until the program ends, and `Allowed` says why.
+[The sequence of the question](as-built.the-editor-s-program.md) begins with a drawing that LaTeX is held back from. Its text says so, with the LaTeX and the way to the question. Once the user agrees, the page asks again for what shows. The request for a build meets the same question, and `allow()` then repeats that request. Where the list cannot take the word, it counts until the program ends, and `Allowed` says why.
 
 ```latex
 \begin{figure}[H]
@@ -682,7 +941,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
     \end{call}
     \postlevel
     \begin{call}{user}{agrees}{store}{the pictures}
-      \begin{call}{store}{allow\_drawings()}{server}{Allowed}
+      \begin{call}{store}{allow(build)}{server}{Allowed}
         \begin{call}{server}{give()}{consent}{kept, or why not}
         \end{call}
       \end{call}
