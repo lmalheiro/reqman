@@ -2194,7 +2194,7 @@ def build_source_index(source_root, skip_dirs=()):
 #   // IMP-<SLUG>-<NN>: <relationship> <TARGET-ID> [optional note]
 #   # IMP-STORAGE.PUBLISH-03: satisfy FDS-STORAGE.PUBLISH-03
 #
-# The scan reads them as reqman's citation scan does (FDS-CODE.SCAN-03): in
+# The scan reads them as reqman's citation scan does (FDS-CODE.SCAN-04): in
 # every text file that git lists, as a comment alone on its line behind one of
 # COMMENT_LEADERS, with an identifier of an implementation type. It leaves out
 # the directory of the document, the specification's directory, every

@@ -56,6 +56,8 @@ Each use case names its actors and goal, then gives a main flow, the alternative
 
 [UC-VIEW.DOWNLOAD-01](../artifacts/UC/VIEW.DOWNLOAD.md)
 
+[UC-VIEW.BUILD-01](../artifacts/UC/VIEW.BUILD.md)
+
 [UC-CODE.CITE-01](../artifacts/UC/CODE.CITE.md)
 
 [UC-CODE.EXPLORE-01](../artifacts/UC/CODE.EXPLORE.md)
@@ -77,6 +79,8 @@ Each use case names its actors and goal, then gives a main flow, the alternative
 [UC-AGENT.CODE-01](../artifacts/UC/AGENT.CODE.md)
 
 [UC-AGENT.DRAFT-01](../artifacts/UC/AGENT.DRAFT.md)
+
+[UC-AGENT.SKILLS-01](../artifacts/UC/AGENT.SKILLS.md)
 
 [UC-COLLAB.SUBMIT-01](../artifacts/UC/COLLAB.SUBMIT.md)
 

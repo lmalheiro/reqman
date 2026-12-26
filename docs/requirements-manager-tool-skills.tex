@@ -202,10 +202,10 @@ agent or to one place:
     reqman's own commands can replace it (\reqref{ADR-AGENT.PROTOCOL-01}).
     The skills then have to say what an agent does where reqman is not
     installed, as on the machine of an agent in the cloud.
-  \item Their examples cite artifacts of another project. The scan for
-    citations passes over \texttt{.claude} alone
-    (\reqref{FRE-CODE.CITEFILES-03}), so it would report those of a skill in
-    \texttt{.agents}.
+  \item Their examples cite artifacts of another project. Until version 0.4, the
+    scan for citations passed over \texttt{.claude} alone, and would have reported
+    those of a skill in \texttt{.agents}, which it now passes over, too
+    (\reqref{FRE-CODE.CITEFILES-04}).
 \end{itemize}
 
 \section{For the Decision}

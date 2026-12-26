@@ -10,7 +10,7 @@ coverage:
   - UC-AGENT.SKILLS-01: Show a developer installing the skills in a project's repository and committing them, and the coding agent of another developer writing and checking an artifact with them after a pull.
   deriveReqt:
   - FRE-AGENT.SKILLSET-01: "List the skills and what each lets an agent do: read an artifact with its neighbourhood, write one, edit one with all that follows from the edit, and check one, so that together they cover today's req-writing, req-checking and reqman-context."
-  - FRE-AGENT.SKILLFILES-01: "Settle what an installation writes: files of the repository alone, which the user reviews and commits as any other change, and which the scan for citations passes over, as it does those in .claude (FRE-CODE.CITEFILES-03)."
+  - FRE-AGENT.SKILLFILES-01: "Settle what an installation writes: files of the repository alone, which the user reviews and commits as any other change, and which the scan for citations passes over, as it does those in .claude (FRE-CODE.CITEFILES-04)."
   - FRE-AGENT.SKILLRULES-01: "Settle where the skills take the types, the relationship roles and the writing rules from: those that the project has adopted (HLR-AGENT.GUIDANCE-01), not reqman's defaults."
   satisfy:
   - ADR-AGENT.SKILLS-01: Decide how the skills come with a release of reqman, and what they rely on in the repository and on the machine where the agent runs.

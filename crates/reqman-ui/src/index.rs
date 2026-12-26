@@ -329,7 +329,7 @@ impl Index {
         Some(format!("vscode://file{path}:{line}"))
     }
 
-    // IMP-UI.PROJECT-01: satisfy FDS-EDIT.SWITCH-01 partial: step 2, the entries of the menu of the project; page/navigator.rs shows them, and page/store.rs posts the choice
+    // IMP-UI.PROJECT-01: satisfy FDS-EDIT.SWITCH-02 partial: step 2, the entries of the menu of the project; page/navigator.rs shows them, and page/store.rs posts the choice
     /// The entries of the menu of the project, in order: those that switch
     /// the specification where the desktop client shows the page, and the
     /// PDF in every client.

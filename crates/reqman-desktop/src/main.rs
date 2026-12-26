@@ -3,7 +3,7 @@
 //! the page itself, on the loopback interface and with a key, as the editor
 //! does; no web browser runs for it (REQ-ARCH.OWNWINDOW-01). From the page's
 //! menu of the project, it shows another specification in the same window
-//! (ADR-EDIT.SWITCH-01).
+//! (ADR-EDIT.SWITCH-02).
 
 // On Windows, no console opens beside the window.
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -164,7 +164,7 @@ struct Shell {
 }
 
 impl Shell {
-    // IMP-DESKTOP.SWITCH-01: satisfy FDS-EDIT.SWITCH-01 partial: steps 1 and 4 to 6, and the failures, in the desktop client
+    // IMP-DESKTOP.SWITCH-01: satisfy FDS-EDIT.SWITCH-02 partial: steps 1 and 4 to 6, and the failures, in the desktop client
     /// Serves a specification, and loads its page.
     fn serve(&self, mut session: Session, recent: &mut List) -> Result<Served, String> {
         let main = session.main_path();

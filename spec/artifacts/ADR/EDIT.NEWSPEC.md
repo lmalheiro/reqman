@@ -10,7 +10,7 @@ relationships:
   - FRE-EDIT.NEWCLASH-01
   trace:
   - ADR-INTEROP.FORMAT-03
-  - ADR-ARCH.INSTALL-01
+  - ADR-ARCH.INSTALL-02
 coverage:
   satisfy:
   - FDS

@@ -133,7 +133,7 @@ impl Base {
 }
 
 /// What the desktop client offers around the page, besides the page itself
-/// (FDS-EDIT.SWITCH-01).
+/// (FDS-EDIT.SWITCH-02).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Desktop {
     /// The specifications that its user opened last, the latest first, without

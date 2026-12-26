@@ -513,17 +513,18 @@ between web views.
 \reqcover{satisfy}{SDS}
 \end{requirement}
 
-\begin{requirement}{ADR-ARCH.INSTALL-01}[draft][designConstraint]{Programs brought by the package}
+\begin{requirement}{ADR-ARCH.INSTALL-02}[draft][designConstraint]{Programs brought by the package}
 \textbf{Decision:} each version of reqman is one package, which brings every
 program that reqman runs; and reqman runs each from its own installation
 before it looks on the system.
 \begin{itemize}
   \item The programs that reqman runs are Git; pdfTeX, with the
-    \texttt{kpsewhich} of its library, for the diagrams; Poppler's
-    \texttt{pdftocairo}, which makes LaTeX's pages SVG; and Python 3 with
-    Jinja2, and Graphviz's \texttt{dot}, with which reqman's copy of the
-    predecessor's post-processor lays out the domain overview
-    (\reqref{FDS-VIEW.DOCDOMAIN-01}).
+    \texttt{kpsewhich} of its library, for the diagrams and for the PDF
+    (\reqref{ADR-VIEW.BUILD-01}); Poppler's \texttt{pdftocairo}, which makes
+    LaTeX's pages SVG; and Python 3 with Jinja2, and Graphviz's \texttt{dot},
+    with which reqman's copy of the predecessor's post-processor lays out the
+    domain overview (\reqref{FDS-VIEW.DOCDOMAIN-01}), and writes the diagrams,
+    the tables and the report of a PDF.
   \item LaTeX comes with these packages of TeX Live: the LaTeX base, the
     recommended and the extra LaTeX packages, the graphics and pictures (PGF,
     TikZ and the packages built on them, such as \texttt{pgf-umlsd}), and the
@@ -547,7 +548,7 @@ before it looks on the system.
 with nothing else to install for the LaTeX of a specification, and takes an
 edited specification to be in a Git repository. reqman reads the sources
 without TeX, but LaTeX draws what reqman does not render
-(\reqref{ADR-INTEROP.FORMAT-03}), and a client counts the changes with Git
+(\reqref{ADR-INTEROP.FORMAT-03}) and sets the PDF, and a client counts the changes with Git
 (\reqref{ADR-ARCH.STORAGE-03}). Debian and Ubuntu package all these programs;
 Windows has none of them.
 
@@ -1213,20 +1214,21 @@ editor shows all the same.
 \satisfy{FRE-EDIT.NEWREPO-01}
 \satisfy{FRE-EDIT.NEWCLASH-01}
 \trace{ADR-INTEROP.FORMAT-03}
-\trace{ADR-ARCH.INSTALL-01}
+\trace{ADR-ARCH.INSTALL-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-EDIT.SWITCH-01}[draft][designConstraint]{Specifications switched in a window}
+\begin{requirement}{ADR-EDIT.SWITCH-02}[draft][designConstraint]{Specifications switched in a window}
 \textbf{Decision:} the desktop client turns its window from one specification
 to another when its page asks, from a menu of the project in the bar at the
 top of the page.
 \begin{itemize}
   \item The menu of the project stands first in the bar, in every client. In
     each, it offers the PDF of the last build
-    (\reqref{ADR-VIEW.DOWNLOAD-02}). In the desktop client, it also offers to
-    start a specification, to open one, to open one of those opened lately,
-    and to close the one on display.
+    (\reqref{ADR-VIEW.DOWNLOAD-03}) and, to whoever may edit the specification,
+    a build of the next (\reqref{ADR-VIEW.BUILD-01}). In the desktop client, it
+    also offers to start a specification, to open one, to open one of those
+    opened lately, and to close the one on display.
   \item The page asks its window, not the service: the web view carries the
     request to the client's process, which takes it only from the page that
     it serves. The service, which a shared editor opens to other people,
@@ -1269,8 +1271,8 @@ starts, to users who may not reach the machine's other files.
     specification.
 \end{itemize}
 
-\textbf{Consequences:} the web client and a shared editor offer the PDF alone
-in the menu. A request that the window does not take is lost, and the page
+\textbf{Consequences:} the web client and a shared editor offer the PDF and its
+build alone in the menu. A request that the window does not take is lost, and the page
 says so. The list names paths of the machine, which only the client's own user
 sees. A specification that has moved stays on the list until it is chosen.
 Opening another stops the server of the first, so a request that it was
@@ -1757,7 +1759,7 @@ conflict counts as a dependency in both directions
     (\reqref{FRE-IMPACT.PENDING-01}).
   \item The impact also lists the citations of the dependents reached, up to
     the requested depth, from the citation index
-    (\reqref{ADR-CODE.CITATIONS-03}, \reqref{FRE-IMPACT.CODEREACH-01}).
+    (\reqref{ADR-CODE.CITATIONS-04}, \reqref{FRE-IMPACT.CODEREACH-01}).
 \end{itemize}
 
 \textbf{Context:} \reqref{HLR-IMPACT.ANALYSIS-01} lists the dependents of
@@ -2248,39 +2250,37 @@ which is what the comparison is there to find.
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
-\begin{requirement}{ADR-VIEW.DOWNLOAD-02}[draft][designConstraint]{PDF of the last build offered}
+\begin{requirement}{ADR-VIEW.DOWNLOAD-03}[draft][designConstraint]{PDF of the last build offered}
 \textbf{Decision:} on a workstation, a client offers the PDF that LaTeX last
-left beside the main file of the specification. reqman builds none for it.
+left beside the main file of the specification, whoever had LaTeX build it.
 \begin{itemize}
-  \item The build stays the user's. They run it themselves, or have their
-    editor for LaTeX run it after each change. reqman looks for what it leaves
-    whenever it looks for changed files.
+  \item The user requests a build from reqman (\reqref{ADR-VIEW.BUILD-01}), runs
+    the project's own, or has their editor for LaTeX run that after each change.
+    reqman looks for what a build leaves whenever it looks for changed files.
   \item The times of the files tell when the PDF was built, and whether a
     source is newer (\reqref{FRE-VIEW.PDFAGE-01}). The mark with which a PDF
     ends tells whether LaTeX has finished it
     (\reqref{FRE-VIEW.PDFNONE-01}).
   \item The page fetches the PDF as it fetches everything else, and has the
     browser save it. The offer stands in the menu of the project, in the bar
-    at the top (\reqref{ADR-EDIT.SWITCH-01}), and the state of the PDF under
+    at the top (\reqref{ADR-EDIT.SWITCH-02}), and the state of the PDF under
     the list on the left, whatever that shows.
 \end{itemize}
 
-\textbf{Context:} \reqref{HLR-VIEW.DOWNLOAD-01}. A project builds its PDF
-with a build file and with programs of its own, such as the predecessor's
-post-processor, in several passes, which take minutes for a large
-specification. Publishing as \reqref{ADR-VIEW.PUBLISH-03} decides, with a
-package of reqman's own and with LaTeX confined, is not there yet.
+\textbf{Context:} \reqref{HLR-VIEW.DOWNLOAD-01}. A build takes several passes of
+LaTeX, and minutes for a large specification. Many projects have one of their
+own, with a build file and with programs such as the predecessor's
+post-processor, which their authors run without reqman, too. Publishing as
+\reqref{ADR-VIEW.PUBLISH-03} decides is not there yet.
 
 \textbf{Alternatives:}
 \begin{itemize}
   \item A build at each download: the PDF would always be as new as the
-    sources, but reqman would run the programs that come with a
-    specification because somebody reads it, outside the sandbox of
-    \reqref{REQ-INTEROP.SANDBOX-01}, and the reader would wait for them.
-  \item A build with what draws the pictures, confined and without the
-    project's programs (\reqref{FDS-VIEW.PICTURE-03}): safe, but the diagrams
-    and the reports that those programs write would be missing, so the
-    document would differ from the one that the project builds.
+    sources, but the reader would wait for minutes, also for a document that
+    they have downloaded before.
+  \item The PDFs of reqman's own builds alone: each would be known to come from
+    the sources in the client, but a project whose own build does more than
+    reqman's would have no PDF to offer.
   \item A plain link to the PDF: nothing for the page to do, but a link sends
     no header, so its address would have to hold the key of the service, which
     the browser would keep in its history and in its list of downloads.
@@ -2298,9 +2298,86 @@ lead to those.
 \satisfy{FRE-VIEW.PDFSENT-01}
 \satisfy{FRE-VIEW.PDFAGE-01}
 \satisfy{FRE-VIEW.PDFNONE-01}
+\trace{ADR-VIEW.BUILD-01}
 \trace{ADR-VIEW.PUBLISH-03}
 \trace{ADR-VIEW.WORKSPACE-01}
 \reqcover{satisfy}{SDS}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-VIEW.BUILD-01}[draft][designConstraint]{PDF built by reqman's programs}
+\textbf{Decision:} reqman builds the PDF with the programs that it brings for
+the drawings already: pdfLaTeX, and its own copy of the predecessor's
+post-processor, with Graphviz.
+\begin{itemize}
+  \item It runs LaTeX in passes, and the post-processor after each, until there
+    is nothing new for LaTeX to read. \texttt{latexmk} does the same in the
+    predecessor's toolchain.
+  \item It runs no program that comes with the specification
+    (\reqref{REQ-VIEW.BUILDOWN-01}).
+  \item It works on a copy of the sources, in a directory outside the project,
+    and writes nothing in the project but the whole PDF: beside the main file,
+    where the user's own build leaves it, and where a client looks for it
+    (\reqref{ADR-VIEW.DOWNLOAD-03}).
+  \item The operating system holds these programs to the files of the
+    specification, as when LaTeX draws (\reqref{REQ-INTEROP.SANDBOX-01}). Where
+    it does not, reqman builds only what its user allowed it to draw: the one
+    answer covers both (\reqref{ADR-VIEW.CONSENT-01}).
+  \item The build runs beside everything else that the service does, one at a
+    time, and tells each client how far it has come.
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-VIEW.BUILD-01}. The predecessor's toolchain builds
+a document with \texttt{latexmk}, a program in Perl. Its build file, a program
+too, and the post-processor that this runs come with the project. The installer
+for Windows brings neither \texttt{latexmk} nor Perl. When this was tried on
+specifications that are written with the toolchain, reqman's own programs gave
+the text of the projects' builds.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item \texttt{latexmk} with the project's build file: the project's own build
+    in every case, but whoever builds a specification would run the programs of
+    the people who wrote it, and the installer for Windows would bring Perl.
+  \item \texttt{latexmk} with a build file of reqman's: no program of the
+    project's, but Perl on Windows all the same, for a loop of a few lines, and
+    no way to tell how far the build has come.
+  \item LaTeX alone: the document would lack its diagrams, its tables and its
+    report, which the post-processor writes.
+  \item The diagrams and the tables written by reqman, as
+    \reqref{ADR-VIEW.PUBLISH-03} has it: one program fewer, but reqman does not
+    write them yet. The build can take them over once it does.
+  \item A build after each saved edit, as editors for LaTeX offer it: a PDF that
+    is never old, but a processor that is busy for minutes, for a document that
+    nobody may have asked for.
+\end{itemize}
+
+\textbf{Consequences:}
+\begin{itemize}
+  \item A document whose own build does more than that, with BibTeX, an index or
+    another engine than pdfLaTeX, comes out without what these give, or not at
+    all. reqman names the references that then lead nowhere.
+  \item A project that has altered its copy of the post-processor gets what
+    reqman's copy writes.
+  \item The first build of a document takes as long as one in a fresh clone. The
+    next ones, until the service ends, start from what LaTeX wrote in the last
+    whole one, and take fewer passes.
+  \item Links to source code lead to the code host that the repository names as
+    its origin. Without one, the PDF names the places alone, since a link would
+    tell the directories of the machine that built it.
+\end{itemize}
+
+\satisfy{HLR-VIEW.BUILD-01}
+\satisfy{FRE-VIEW.BUILDSAME-01}
+\satisfy{FRE-VIEW.BUILDSTATE-01}
+\satisfy{FRE-VIEW.BUILDFAIL-01}
+\satisfy{FRE-VIEW.BUILDKEEP-01}
+\satisfy{FRE-VIEW.BUILDSTOP-01}
+\satisfy{FRE-VIEW.BUILDWHO-01}
+\trace{ADR-ARCH.INSTALL-02}
+\trace{ADR-VIEW.CONSENT-01}
+\trace{ADR-VIEW.DOWNLOAD-03}
+\trace{ADR-VIEW.PUBLISH-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -2329,7 +2406,7 @@ LaTeX draws anything of one that they did not start with reqman.
 \reqref{REQ-INTEROP.SANDBOX-01} holds LaTeX to the files of the specification,
 and on Linux the kernel does so. On Windows, nothing does yet. LaTeX had a
 setting that refused other files, but TeX Live 2026, which reqman's installer
-brings (\reqref{ADR-ARCH.INSTALL-01}), gave it up. Whoever has a specification
+brings (\reqref{ADR-ARCH.INSTALL-02}), gave it up. Whoever has a specification
 drawn there lets the macros of its authors read any file of theirs.
 
 \textbf{Alternatives:}
@@ -2364,7 +2441,7 @@ drawn there lets the macros of its authors read any file of theirs.
 
 \satisfy{HLR-ARCH.STANDALONE-01}
 \trace{ADR-INTEROP.FORMAT-03}
-\trace{ADR-ARCH.INSTALL-01}
+\trace{ADR-ARCH.INSTALL-02}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -2375,12 +2452,12 @@ These decisions settle how reqman finds citations of artifacts in source
 code, how languages are added, how Rust is read, and how the source-code
 views are drawn.
 
-\begin{requirement}{ADR-CODE.CITATIONS-03}[draft][designConstraint]{Citations found by a text scan}
+\begin{requirement}{ADR-CODE.CITATIONS-04}[draft][designConstraint]{Citations found by a text scan}
 \textbf{Decision:} reqman finds the citations of artifacts by scanning the
 text of every file of the governed system's repository, whatever its
 language, except the files of the specification itself, those under a
-directory named \texttt{.claude}, those that Git ignores and those that the
-project file excludes (\reqref{FRE-CODE.CITEFILES-03}). A citation is an identifier
+directory named \texttt{.agents} or \texttt{.claude}, those that Git ignores and
+those that the project file excludes (\reqref{FRE-CODE.CITEFILES-04}). A citation is an identifier
 whose prefix names a type that the project declares, in any of these
 forms:
 \begin{itemize}
@@ -2430,13 +2507,13 @@ markers in Rust files.
 CI check runs it as the service does (\reqref{ADR-CHECK.CI-02}). Prose that
 mentions an identifier of a declared type that no artifact bears is
 reported as an unknown citation, unless its file lies under a directory
-named \texttt{.claude} or the project file excludes it.
+named \texttt{.agents} or \texttt{.claude}, or the project file excludes it.
 
 \satisfy{FRE-CODE.MARKERS-01}
 \satisfy{FRE-CODE.TESTNAMES-01}
 \satisfy{FRE-CODE.SOURCELINK-01}
 \satisfy{FRE-CODE.CITEFIX-02}
-\satisfy{FRE-CODE.CITEFILES-03}
+\satisfy{FRE-CODE.CITEFILES-04}
 \satisfy{FRE-CODE.CITEDEPRECATED-01}
 \satisfy{FRE-CODE.TRANSMARK-01}
 \satisfy{FRE-IMPACT.CITEDETAIL-01}
@@ -2577,7 +2654,7 @@ UML.
     (\reqref{FRE-CODE.EXTERNAL-01}).
   \item Each package and each module shows the artifacts that the elements
     inside it implement or verify, gathered from the citation index
-    (\reqref{ADR-CODE.CITATIONS-03}) by the file and line of each citation
+    (\reqref{ADR-CODE.CITATIONS-04}) by the file and line of each citation
     (\reqref{FRE-CODE.ROLLUP-01}).
   \item The deployment view draws machines, containers and workloads as
     nodes, the programs they run as deployed artifacts, and the connections
@@ -2632,7 +2709,7 @@ automated tests are built.
     result of a test case carried out by hand as a run of its own, with the
     revision tested (\reqref{FRE-TEST.MANUAL-01}).
   \item A test belongs to the test cases that it cites, by its name or by a
-    marker (\reqref{ADR-CODE.CITATIONS-03}), at the revision of the run.
+    marker (\reqref{ADR-CODE.CITATIONS-04}), at the revision of the run.
   \item Results are derived when they are read. A test case's result in a
     run is failed if a test that cites its current version failed, passed
     if one passed and none failed, and not run otherwise
@@ -2682,7 +2759,7 @@ only, shows none (\hyperref[sec:open-questions]{Open Questions}).
 \satisfy{FRE-TEST.ROLLUP-01}
 \satisfy{FRE-TEST.DETAIL-01}
 \satisfy{FRE-TEST.FAILLIST-01}
-\trace{ADR-CODE.CITATIONS-03}
+\trace{ADR-CODE.CITATIONS-04}
 \trace{ADR-MODEL.RECORDS-01}
 \reqcover{satisfy}{SDS}
 \reqcover{satisfy}{FDS}
@@ -2957,7 +3034,7 @@ through the version of the package it depends on.
 \textbf{Consequences:} the package's version follows the specification's
 releases, which may run ahead of the code's
 (\reqref{HLR-MODULE.TRACK-01}). The compiler checks citations by item, and
-the scan of \reqref{ADR-CODE.CITATIONS-03} finds them too. Breaches warn in
+the scan of \reqref{ADR-CODE.CITATIONS-04} finds them too. Breaches warn in
 the build and fail only the CI check (\reqref{ADR-CHECK.CI-02}), so that a
 breach in the specification does not stop a developer's build.
 
@@ -3069,8 +3146,9 @@ kept, since its tag does not move.
 % ─────────────────────────────────────────────────────────────────────────────
 \section{AI Agents}
 
-Beyond the protocols of \reqref{ADR-AGENT.PROTOCOL-01}, this decision
-settles what an agent receives when it asks for context.
+Beyond the protocols of \reqref{ADR-AGENT.PROTOCOL-01}, these decisions settle
+what an agent receives when it asks for context, and how reqman's skills reach
+the agents of a project.
 
 \begin{requirement}{ADR-AGENT.CONTEXT-02}[draft][designConstraint]{Context rendered from the source}
 \textbf{Decision:} an agent's request for an artifact returns Markdown that
@@ -3117,6 +3195,127 @@ not differ from one model to another.
 \satisfy{FRE-TEST.AGENTRESULTS-01}
 \trace{ADR-AGENT.PROTOCOL-01}
 \trace{ADR-INTEROP.FORMAT-03}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-AGENT.SKILLS-01}[draft][designConstraint]{Skills in one open format}
+\textbf{Decision:} reqman carries one text of each skill, in the open format
+Agent Skills, and installs it in the directories of the repository where the
+project's agents look: \texttt{.agents/skills}, \texttt{.claude/skills}, or both.
+\begin{itemize}
+  \item The skills are a part of the reqman program, as the template of a new
+    specification is, so that they fit the release that installs them, and need no
+    network.
+  \item A table in reqman says for each agent that it knows which of the two
+    directories serves it. For another agent, the user names a directory.
+  \item A command of the reqman program installs and updates them, and so does the
+    menu of the project in the client of the workstation's user. The command asks
+    nothing: what it is not told, it takes from the files that the repository
+    holds of the agents (\reqref{FRE-AGENT.SKILLTARGET-01}).
+  \item The skills say how to go about a task, and have the agent run reqman's
+    commands for the rest: the rules of the project, an artifact with its
+    neighbourhood, the checks, and what follows from an edit
+    (\reqref{ADR-AGENT.PROTOCOL-01}). The agent writes the sources itself, with
+    its own tools.
+  \item Each skill also holds what an agent needs where reqman is not installed:
+    the format of an artifact, and reqman's default rules.
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-AGENT.SKILLS-01} and
+\reqref{HLR-AGENT.SKILLAGENTS-01}. The stakeholder has named two ways to serve any
+LLM: a standard that several share, or asking the target.
+\hyperref[app:skills]{The appendix on skills} found the format in every agent that
+the stakeholder named, and two directories that together reach the nine agents
+that it looked at.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A form for each agent: more of what each can do, and in one trial more
+    tasks solved, but as many texts to keep and to try as there are agents.
+    reqman can make such forms from its one text later.
+  \item A text that the target LLM writes for itself: it would reach agents that
+    reqman does not know, but no release could be tried with it, an update could
+    not tell the project's changes from the LLM's, and in one benchmark agents did
+    worse with skills of their own than with none.
+  \item Skills offered by reqman's MCP server: always those of the release that
+    runs, but not in the repository, where the developers review them, and only for
+    agents with a server set up.
+  \item A link from one directory to the other in place of a second copy: nothing
+    to keep in step, but Git checks a link out on Windows as a file that holds a
+    path.
+  \item The skills fetched from reqman's repository: new texts without a new
+    release, but the network, and commands that the installed release lacks.
+\end{itemize}
+
+\textbf{Consequences:}
+\begin{itemize}
+  \item reqman's commands have to read the LaTeX sources themselves
+    (\reqref{FDS-INTEROP.READ-01}), since the agent has written those a moment
+    ago.
+  \item An agent that reads both directories finds each skill twice. It takes one
+    of the two, or lists both, and they say the same.
+  \item That an agent finds a skill does not show that its model follows it. Each
+    release is tried with the agents of \reqref{REQ-AGENT.SKILLAGENTS-01}.
+\end{itemize}
+
+\satisfy{HLR-AGENT.SKILLS-01}
+\satisfy{HLR-AGENT.SKILLAGENTS-01}
+\satisfy{FRE-AGENT.SKILLSET-01}
+\satisfy{FRE-AGENT.SKILLFILES-01}
+\satisfy{FRE-AGENT.SKILLRULES-01}
+\satisfy{FRE-AGENT.SKILLTARGET-01}
+\satisfy{FRE-AGENT.SKILLCLASH-01}
+\trace{ADR-AGENT.PROTOCOL-01}
+\trace{ADR-INTEROP.FORMAT-03}
+\reqcover{satisfy}{SDS}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-AGENT.SKILLRECORD-01}[draft][designConstraint]{Release named in each skill}
+\textbf{Decision:} each installed skill names the release of reqman that it comes
+from, in the field of the format that is free for such notes. reqman carries the
+skills of its earlier releases beside its own, and tells what a project has
+changed by comparing an installed skill with the text that its release had.
+\begin{itemize}
+  \item An update merges three texts line by line: the installed one, the one of
+    the release that it names, and the new one. Lines that the project has changed
+    stay (\reqref{FRE-AGENT.SKILLEDITED-01}).
+  \item A skill without such a note is not reqman's
+    (\reqref{FRE-AGENT.SKILLCLASH-01}).
+  \item The note also tells the age of a skill, wherever reqman reads the
+    specification (\reqref{FRE-AGENT.SKILLAGE-01}).
+\end{itemize}
+
+\textbf{Context:} \reqref{HLR-AGENT.SKILLUPDATE-01}. A repository holds the skills
+as its project left them. Their first text may be lost there: its history may be
+cut short in a clone, or hold it under another commit than anybody remembers.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A file beside the skills that lists what reqman wrote, with a digest of
+    each, as \texttt{npx skills} has it: it shows that a skill has changed, but not
+    what has, and it is one more file to review, which a skill that is copied or
+    moved leaves behind.
+  \item A digest in the skill itself, as \texttt{gh skill} has it: no other file,
+    but it does not show what has changed either.
+  \item A comparison with the text of every release, without a note: nothing added
+    to the skill, but a skill that the project has changed could not be told from
+    one of its own.
+  \item The first text kept in the repository: a merge without earlier releases in
+    the program, but each skill would lie there twice, and agents might find both.
+\end{itemize}
+
+\textbf{Consequences:} each release of reqman carries the skills of all those
+before it, some tens of kilobytes each. A skill whose release reqman does not
+carry, such as a later one, is left as it is, with a word on why. An agent that
+rewrites the front matter of a skill can lose the note, and the skill then counts
+as the project's own.
+
+\satisfy{HLR-AGENT.SKILLUPDATE-01}
+\satisfy{FRE-AGENT.SKILLEDITED-01}
+\satisfy{FRE-AGENT.SKILLAGE-01}
+\satisfy{FRE-AGENT.SKILLCLASH-01}
+\trace{ADR-AGENT.SKILLS-01}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -3285,7 +3484,7 @@ the repository, and with commands that only read.
 
 \textbf{Context:} \reqref{REQ-INTEROP.GITREAD-01}. reqman reads the history of
 a specification, and the base of its changes, with the program Git
-(\reqref{ADR-ARCH.INSTALL-01}), which trusts the settings and the hooks of the
+(\reqref{ADR-ARCH.INSTALL-02}), which trusts the settings and the hooks of the
 repository that it works in. Git's own manual calls it unsafe to run Git in a
 directory \texttt{.git} that comes from an untrusted source.
 
@@ -3306,7 +3505,7 @@ directory \texttt{.git} that comes from an untrusted source.
     Git's list of such settings grows, and each one that reqman misses starts
     a program.
   \item A Git library in the place of the program: rejected in
-    \reqref{ADR-ARCH.INSTALL-01}.
+    \reqref{ADR-ARCH.INSTALL-02}.
   \item The user asked whether they trust the repository, as before LaTeX
     draws (\reqref{ADR-VIEW.CONSENT-01}): LaTeX has to run for a picture, but
     reqman needs none of the programs that a repository names. The question
@@ -3336,7 +3535,7 @@ directory \texttt{.git} that comes from an untrusted source.
 
 \satisfy{REQ-INTEROP.GITREAD-01}
 \trace{ADR-ARCH.STORAGE-03}
-\trace{ADR-ARCH.INSTALL-01}
+\trace{ADR-ARCH.INSTALL-02}
 \trace{ADR-VIEW.CONSENT-01}
 \reqcover{satisfy}{FDS}
 \end{requirement}
@@ -3977,6 +4176,26 @@ alone knows whether they trust the people who wrote it
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{REQ-VIEW.BUILDOWN-01}[draft][requirement]{No program of the specification}
+WHILE reqman builds the PDF of a specification, reqman shall run no program that
+lies in the repository of the specification or that a file of the repository
+names.
+
+A script is a program here, and so is the build file of \texttt{latexmk}. The
+macros of LaTeX are none: \reqref{REQ-INTEROP.SANDBOX-01} bounds them.
+
+\emph{Rationale:} a specification may come from people whom its user does not
+know. Who builds its PDF outside reqman runs the programs that came with it, with
+all the rights of the user, and seldom reads them first. The programs of reqman's
+installation make the same document (\reqref{ADR-VIEW.BUILD-01}).
+
+\deriveReqt{HLR-VIEW.BUILD-01}
+\deriveReqt{ADR-VIEW.BUILD-01}
+\trace{REQ-INTEROP.SANDBOX-01}
+\reqcover{satisfy}{FDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{REQ-INTEROP.GITREAD-01}[draft][requirement]{A repository starts no program}
 IF a Git repository holds hooks, or settings that name programs, THEN reqman
 shall read the repository without starting any of these programs.
@@ -4092,7 +4311,7 @@ the identifier of the test case that the scenario carries out.
 
 \emph{Rationale:} in \reqref{HLR-TEST.ACCEPT-01}, each scenario carries out
 a test case that verifies its use case. The tag is a citation, which reqman's
-scan finds (\reqref{ADR-CODE.CITATIONS-03}), so that the scenario's result
+scan finds (\reqref{ADR-CODE.CITATIONS-04}), so that the scenario's result
 reaches its test case; Cucumber's tags carry it
 (\reqref{ADR-TEST.TOOLS-01}).
 
@@ -4135,6 +4354,45 @@ stay with their artifacts (\reqref{HLR-CHECK.FINDINGS-01}).
 
 \deriveReqt{HLR-ARCH.STANDALONE-01}
 \deriveReqt{ADR-AGENT.PROTOCOL-01}
+\reqcover{satisfy}{SDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-AGENT.SKILLAGENTS-01}[draft][requirement]{Agents that try the skills}
+The reqman development project shall try the skills of each release of reqman,
+before it publishes that release, with each of these coding agents:
+\begin{itemize}
+  \item Claude Code, with a model of Anthropic's;
+  \item Codex, with a model of OpenAI's;
+  \item Qwen Code, with an open-weight model of Qwen's.
+\end{itemize}
+
+A trial has the agent write, edit and check artifacts of the same specification,
+without being told of the skills (\reqref{TC-AGENT.SKILLTRIAL-01}). A release whose
+skills are those of the release before takes no new trial.
+
+\emph{Rationale:} \reqref{HLR-AGENT.SKILLAGENTS-01} asks for skills that serve any
+maker and any model. The stakeholder named Claude Code, Codex, and agents with
+open-weight models such as DeepSeek, Kimi or Qwen, of which one stands for the
+others. The agents, and what they do with a skill, change faster than reqman's
+releases.
+
+\deriveReqt{HLR-AGENT.SKILLAGENTS-01}
+\deriveReqt{ADR-AGENT.SKILLS-01}
+\reqcover{satisfy}{SDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-AGENT.SKILLFORMAT-01}[draft][requirement]{Skills within the open format}
+Each skill that reqman installs shall conform to the specification of the Agent
+Skills format, with no field outside those that this specification defines.
+
+\emph{Rationale:} the format is what the agents of several makers share
+(\reqref{ADR-AGENT.SKILLS-01}). Some have added fields and placeholders of their
+own, which another passes over or takes for text.
+
+\deriveReqt{HLR-AGENT.SKILLAGENTS-01}
+\deriveReqt{ADR-AGENT.SKILLS-01}
 \reqcover{satisfy}{SDS}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -4462,11 +4720,11 @@ installs with it, in the same step, are among those that it installs.
 
 \emph{Rationale:} \reqref{HLR-ARCH.STANDALONE-01} asks for a single install.
 reqman runs other programs: Git, LaTeX, and those that make LaTeX's pages
-pictures and lay out the domain overview (\reqref{ADR-ARCH.INSTALL-01}). A
+pictures and lay out the domain overview (\reqref{ADR-ARCH.INSTALL-02}). A
 package that left one of them to its user would ask for a second install.
 
 \deriveReqt{HLR-ARCH.STANDALONE-01}
-\deriveReqt{ADR-ARCH.INSTALL-01}
+\deriveReqt{ADR-ARCH.INSTALL-02}
 \reqcover{satisfy}{SDS}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -4485,11 +4743,11 @@ reqman's installation does not hold, is therefore among its files.
 \emph{Rationale:} in \reqref{HLR-ARCH.STANDALONE-01}, a specification's
 LaTeX files are all that reqman needs. reqman reads the sources without TeX
 (\reqref{ADR-INTEROP.FORMAT-03}), but LaTeX draws the diagrams, with its
-packages, of which \reqref{ADR-ARCH.INSTALL-01} chooses those that the
+packages, of which \reqref{ADR-ARCH.INSTALL-02} chooses those that the
 installation holds.
 
 \deriveReqt{HLR-ARCH.STANDALONE-01}
-\deriveReqt{ADR-ARCH.INSTALL-01}
+\deriveReqt{ADR-ARCH.INSTALL-02}
 \reqcover{satisfy}{FDS}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -4504,12 +4762,12 @@ page. What the system's package manager installs beside a package is not in the
 package, and brings its own licence (\reqref{REQ-ARCH.DEBPKG-01}).
 
 \emph{Rationale:} \reqref{HLR-ARCH.STANDALONE-01} has a package bring
-everything that reqman needs, and \reqref{ADR-ARCH.INSTALL-01} has the
+everything that reqman needs, and \reqref{ADR-ARCH.INSTALL-02} has the
 installer for Windows hold the programs themselves. Their authors let others
 hand them on, nearly all on the condition that the licence goes with them.
 
 \deriveReqt{HLR-ARCH.STANDALONE-01}
-\deriveReqt{ADR-ARCH.INSTALL-01}
+\deriveReqt{ADR-ARCH.INSTALL-02}
 \reqcover{satisfy}{SDS}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -4522,14 +4780,14 @@ under a licence that asks for it.
 Such licences are those of GNU, the Mozilla Public License and the Eclipse
 Public License.
 
-\emph{Rationale:} \reqref{ADR-ARCH.INSTALL-01} has the installer for Windows
+\emph{Rationale:} \reqref{ADR-ARCH.INSTALL-02} has the installer for Windows
 hold Git, Poppler and pdfTeX, which are under the GNU General Public License,
 and Graphviz, which is under the Eclipse Public License. Each of these licences
 lets others hand on a built program only with its source code within reach of
 those who receive it.
 
 \deriveReqt{HLR-ARCH.STANDALONE-01}
-\deriveReqt{ADR-ARCH.INSTALL-01}
+\deriveReqt{ADR-ARCH.INSTALL-02}
 \reqcover{satisfy}{SDS}
 \reqcover{verify}{TC}
 \end{requirement}

@@ -16,6 +16,8 @@ The base requirements below derive from the high-level requirements that expect 
 
 [REQ-VIEW.CONSENT-01](../artifacts/REQ/VIEW.CONSENT.md)
 
+[REQ-VIEW.BUILDOWN-01](../artifacts/REQ/VIEW.BUILDOWN.md)
+
 [REQ-INTEROP.GITREAD-01](../artifacts/REQ/INTEROP.GITREAD.md)
 
 [REQ-INTEROP.BOUNDS-01](../artifacts/REQ/INTEROP.BOUNDS.md)
@@ -31,6 +33,10 @@ The base requirements below derive from the high-level requirements that expect 
 [REQ-INTEROP.SYNCDELAY-01](../artifacts/REQ/INTEROP.SYNCDELAY.md)
 
 [REQ-AGENT.ANYAGENT-01](../artifacts/REQ/AGENT.ANYAGENT.md)
+
+[REQ-AGENT.SKILLAGENTS-01](../artifacts/REQ/AGENT.SKILLAGENTS.md)
+
+[REQ-AGENT.SKILLFORMAT-01](../artifacts/REQ/AGENT.SKILLFORMAT.md)
 
 [REQ-ARCH.API-01](../artifacts/REQ/ARCH.API.md)
 

@@ -3,8 +3,8 @@
 //! top, with the menu of the project.
 
 // IMP-UI.SEARCH-01: satisfy FRE-VIEW.MATCHES-01
-// IMP-UI.PDF-01: satisfy FDS-VIEW.DOWNLOAD-02 partial: steps 2 and 4, and what the page says of the failures; store.rs fetches the file and saves it, and pdf.rs of reqman-editor finds it
-// IMP-UI.SWITCH-01: satisfy FDS-EDIT.SWITCH-01 partial: steps 2 and 3 and the failures, the menu of the project; index.rs gives its entries, and store.rs posts the choice
+// IMP-UI.PDF-01: satisfy FDS-VIEW.DOWNLOAD-03 partial: steps 2 and 4, and what the page says of the failures; store.rs fetches the file and saves it, and pdf.rs of reqman-editor finds it
+// IMP-UI.SWITCH-01: satisfy FDS-EDIT.SWITCH-02 partial: steps 2 and 3 and the failures, the menu of the project; index.rs gives its entries, and store.rs posts the choice
 
 use super::help::HelpMenu;
 use super::icons::{Icon, MarkIcon, Swatch};

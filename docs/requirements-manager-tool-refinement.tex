@@ -1139,6 +1139,54 @@ whether it still says what the sources say.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{UC-VIEW.BUILD-01}[draft][useCase]{Build the PDF after an edit}
+An author builds the PDF of a specification in the client in which they have
+edited it, and downloads the document that their edits make.
+
+\textbf{Actors:} an author, a human user, on Windows or on Linux, on a machine
+where nothing but reqman has been installed for the specification.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The author saves the last of their edits. reqman shows that the sources
+    are newer than the PDF.
+  \item The author requests a build from the menu of the project. reqman shows
+    that the build is under way, and how far it has come.
+  \item The author goes on reading and editing the specification meanwhile.
+  \item The build ends. reqman shows the new PDF with its time, without a
+    request of the author's.
+  \item The author downloads the PDF, and finds their edits in it, with the
+    diagrams, the tables and the report that the toolchain makes from them.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 2, the operating system does not hold LaTeX to the files of the
+    specification, and the author has not allowed reqman to run it on this one.
+    reqman asks them, and starts the build once they agree
+    (\reqref{REQ-VIEW.CONSENT-01}).
+  \item At step 3, the author saves another edit. The build goes on with the
+    sources as they were at the request, and reqman shows, once it has ended,
+    that the sources are newer than the PDF.
+  \item At step 3, the author notices a mistake in what they have saved, and
+    stops the build. The PDF of the last build stays.
+  \item At step 4, the build has failed, since LaTeX stopped at an error. reqman
+    shows the error, and leads the author to the artifact or the section that
+    holds it. The PDF of the last build stays. The author mends the text, and
+    requests another build.
+  \item The author works on another machine, in an editor that its user shares
+    (\reqref{HLR-TENANT.REMOTE-01}). They build the PDF as on their own machine.
+    Somebody who may only read the specification is offered no build, but sees
+    that one is under way, and downloads the PDF that it gives.
+\end{itemize}
+
+\textbf{Outcome:} the author has the document that the current sources make, and
+has turned to no other program for it.
+
+\refine{HLR-VIEW.BUILD-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
 \begin{requirement}{UC-CODE.CITE-01}[draft][useCase]{Cite artifacts in code}
 A developer declares in the code the artifacts it implements or verifies, and
 keeps those citations current.
@@ -1564,6 +1612,59 @@ project had agreed on changes only with a human user's approval.
 
 \refine{HLR-AGENT.ACCESS-01}
 \refine{HLR-AGENT.APPROVAL-01}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{UC-AGENT.SKILLS-01}[draft][useCase]{Share skills through a repository}
+A developer installs reqman's skills in the repository of a project, where the
+coding agents of all its developers find them, and later updates them.
+
+\textbf{Actors:} two developers of a project, human users, each with a coding
+agent of another maker, such as Claude Code and Codex.
+
+\textbf{Main flow:}
+\begin{enumerate}
+  \item The first developer requests the skills from reqman in their clone of the
+    repository, and names the agents that the project uses.
+  \item reqman writes the skills where these agents look for them, and lists the
+    files that it has written. The developer reviews them, commits them, and
+    pushes the commit.
+  \item The second developer pulls it, and asks their agent to write the
+    functional requirements of a high-level requirement. The agent finds the
+    skill by itself, takes the project's types, roles and rules from reqman,
+    reads the high-level requirement with its neighbourhood, writes the
+    requirements into the sources, and removes what reqman's checks report.
+  \item The first developer asks their own agent to check the new requirements.
+    It finds the same skills, and reports what needs judgement.
+  \item The first developer moves to a later release of reqman, which tells them
+    that the skills come from the one before. They request the update.
+  \item reqman brings the skills to the release that runs, and lists the files
+    that have changed. The developer reviews the changes, and commits them.
+\end{enumerate}
+
+\textbf{Alternative flows:}
+\begin{itemize}
+  \item At step 1, the developer names no agent. reqman takes those of which the
+    repository holds files, or, if it holds none, all those that it knows.
+  \item At step 1, the project uses an agent that reqman does not know. The
+    developer names the directory in which it looks for skills.
+  \item At step 3, the agent runs on a machine without reqman, as an agent in the
+    cloud does. It follows the rules that the skill holds itself, reads the
+    sources as they are, and says that reqman has not checked its text.
+  \item At step 6, the project has changed a skill since its installation. reqman
+    keeps the changes, and names the lines in which the new release says
+    something else.
+  \item After step 6, the second developer still runs the earlier release. reqman
+    tells them that the skills come from a later one, and leaves them as they
+    are.
+\end{itemize}
+
+\textbf{Outcome:} the agents of all the project's developers follow the same
+rules, those of the project, and an update takes nothing from it unseen.
+
+\refine{HLR-AGENT.SKILLS-01}
+\refine{HLR-AGENT.SKILLUPDATE-01}
+\refine{HLR-AGENT.SKILLAGENTS-01}
 \reqcover{verify}{TC}
 \end{requirement}
 
@@ -4198,6 +4299,107 @@ who is told nothing looks for the fault in reqman.
 \reqcover{verify}{TC}
 \end{requirement}
 
+\begin{requirement}{FRE-VIEW.BUILDSAME-01}[draft][functionalRequirement]{Same PDF as the toolchain's build}
+WHEN reqman builds the PDF of a specification, reqman shall give that PDF the
+text, the figures and the tables that the predecessor's toolchain gives the one
+that it builds from the same sources.
+
+They include what the toolchain computes from the specification: the diagrams of
+its artifacts, their coverage, and the tracing report. The toolchain that counts
+is the one that a new specification starts with (\reqref{FRE-EDIT.NEWFILES-02}).
+The PDF is the same on each system for which reqman has a version.
+
+\emph{Rationale:} the authors of a specification also build it without reqman,
+as on a server for continuous integration. The people to whom they send the PDF
+should find the same document in it, whichever program built it.
+
+\deriveReqt{HLR-VIEW.BUILD-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.BUILDSTATE-01}[draft][functionalRequirement]{Progress of a build of the PDF}
+WHILE reqman builds the PDF of a specification, reqman shall show in each client
+that displays the specification how far the build has come.
+
+Once the build has ended, each client shows, without a request of its user, the
+new PDF with its time (\reqref{FRE-VIEW.PDFAGE-01}), or why there is none
+(\reqref{FRE-VIEW.BUILDFAIL-01}).
+
+\emph{Rationale:} a build takes minutes where the specification is large. A user
+who sees nothing advance takes it for one that hangs. Somebody else who reads the
+specification learns that the PDF which they are offered is about to change.
+
+\deriveReqt{HLR-VIEW.BUILD-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.BUILDFAIL-01}[draft][functionalRequirement]{Error that ends a build of the PDF}
+IF LaTeX stops at an error during a build of the PDF, THEN reqman shall show the
+message of the error with the artifact, or else the section, whose source LaTeX
+was reading.
+
+Where that source belongs to no artifact and to no section, as in the preamble,
+reqman names the file and the line instead. A client then goes on offering the
+PDF of the last build (\reqref{FRE-VIEW.BUILDKEEP-01}).
+
+\emph{Rationale:} LaTeX writes its message among thousands of lines, with the
+line of a file. An author who edits in a client knows a text by its artifact or
+its section, and mends it there.
+
+\deriveReqt{HLR-VIEW.BUILD-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.BUILDKEEP-01}[draft][functionalRequirement]{PDF kept until the next is whole}
+IF a build of the PDF ends without a whole PDF, THEN reqman shall leave the PDF
+of the last build as it was.
+
+As long as a build is under way, a client offers the PDF of the last one, too.
+
+\emph{Rationale:} somebody may need the document while its author looks for an
+error. A PDF that is older than the sources, and is said to be so
+(\reqref{FRE-VIEW.PDFAGE-01}), serves them better than none.
+
+\deriveReqt{HLR-VIEW.BUILD-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.BUILDSTOP-01}[draft][functionalRequirement]{Build of the PDF stopped}
+WHEN a user who may request a build of the PDF requests that the build under way
+stop, reqman shall end that build.
+
+\emph{Rationale:} an author who notices a mistake right after the request would
+otherwise wait for minutes, for a PDF that they do not want, before they can
+request the next one.
+
+\deriveReqt{HLR-VIEW.BUILD-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-VIEW.BUILDWHO-01}[draft][functionalRequirement]{Who may build the PDF}
+WHERE the user of a workstation shares an editor, reqman shall build the PDF of
+the specification only at the request of a user whose role allows them to edit
+the specification.
+
+Whoever may read the specification sees that a build is under way
+(\reqref{FRE-VIEW.BUILDSTATE-01}), and downloads the PDF that it gives
+(\reqref{FRE-VIEW.PDFSENT-01}).
+
+\emph{Rationale:} a build occupies the workstation for minutes, and writes a file
+beside the sources. The role of a reader changes nothing there
+(\reqref{FRE-TENANT.ROLES-01}).
+
+\deriveReqt{HLR-VIEW.BUILD-01}
+\trace{FRE-TENANT.ROLES-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Source Code}
 
@@ -4255,20 +4457,22 @@ artifact's current identifier.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FRE-CODE.CITEFILES-03}[draft][functionalRequirement]{Files read for citations}
+\begin{requirement}{FRE-CODE.CITEFILES-04}[draft][functionalRequirement]{Files read for citations}
 reqman shall read for citations every text file of the governed system's
 repository outside the specification's directory and outside any directory
-named \texttt{.claude}, except those that the project excludes.
+named \texttt{.agents} or \texttt{.claude}, except those that the project
+excludes.
 
 \emph{Rationale:} build scripts, configuration files and documentation cite
 artifacts too. The predecessor reads only Rust sources. A binary file, such
 as an image or a compiled program, holds no citation that a person wrote.
 The specification's own files name artifacts by their nature, and its
 records name earlier versions on purpose: they hold references
-(\reqref{HLR-IMPACT.REFERENCES-01}), not citations. A directory named
-\texttt{.claude}, wherever it lies, holds the settings and the skills of a
-coding agent, and none of it is the governed system's: the examples of the
-skills that come with reqman cite the artifacts of another project.
+(\reqref{HLR-IMPACT.REFERENCES-01}), not citations. A directory with one of
+the two names, wherever it lies, holds the settings and the skills of coding
+agents, such as those that reqman installs (\reqref{HLR-AGENT.SKILLS-01}). None
+of it is the governed system's: the examples of a skill cite artifacts that the
+project does not have.
 
 \deriveReqt{HLR-CODE.CITATIONS-01}
 \reqcover{satisfy}{ADR}
@@ -5160,6 +5364,137 @@ with each rule whether it blocks a change.
 in continuous integration.
 
 \deriveReqt{HLR-AGENT.GUIDANCE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-AGENT.SKILLSET-01}[draft][functionalRequirement]{Skills that reqman installs}
+WHEN a user requests reqman's skills for a repository, reqman shall install there
+one skill for each of these tasks of a coding agent:
+\begin{itemize}
+  \item to read an artifact with its neighbourhood, and to find one;
+  \item to write an artifact, with its relationships and its coverage
+    obligations;
+  \item to edit an artifact, with all that follows from the edit: its next
+    version, the references to it, and the artifacts that no longer hold;
+  \item to check artifacts, by the checks of reqman and by those that need the
+    judgement of the agent.
+\end{itemize}
+
+\emph{Rationale:} an agent loads a skill when a task calls for it, so each skill
+holds what one task needs. Together they cover the \texttt{reqman-context},
+\texttt{req-writing} and \texttt{req-checking} skills of the predecessor, which
+leave the edit of an artifact to a part of the second.
+
+\deriveReqt{HLR-AGENT.SKILLS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-AGENT.SKILLFILES-01}[draft][functionalRequirement]{Files of the skills}
+WHEN reqman installs or updates its skills, reqman shall write no file but those
+of the skills, in the repository that holds the specification.
+
+reqman commits none of them, and names each file that it has written. The scan
+for citations passes over them (\reqref{FRE-CODE.CITEFILES-04}).
+
+\emph{Rationale:} the user reviews and commits the skills as any other change of
+the project. A skill in the user's own directories would reach their other
+projects, and none of the other developers.
+
+\deriveReqt{HLR-AGENT.SKILLS-01}
+\trace{FRE-CODE.CITEFILES-04}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-AGENT.SKILLRULES-01}[draft][functionalRequirement]{Project's rules in the skills}
+The skills that reqman installs shall have the agent take the artifact types, the
+relationship rules and the writing rules from reqman, as the project has adopted
+them.
+
+They come from the operation that returns a project's authoring rules
+(\reqref{HLR-AGENT.GUIDANCE-01}). For a machine where reqman is not installed,
+the skills hold the rules that reqman sets by default, and have the agent say
+that it followed those.
+
+\emph{Rationale:} a project declares its own types, may allow other
+relationships than reqman does by default, and may adopt other rules. A skill
+that held them would be wrong for the next project, and outdated in this one
+once the project changes them.
+
+\deriveReqt{HLR-AGENT.SKILLS-01}
+\deriveReqt{HLR-AGENT.GUIDANCE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-AGENT.SKILLTARGET-01}[draft][functionalRequirement]{Agents that a project uses}
+WHEN a user requests the installation of the skills for coding agents that they
+name, reqman shall install the skills in the directories of the repository where
+those agents look for them.
+
+A user who names none gets the skills for the agents of which the repository
+holds files, such as their settings, or, if it holds none, for every agent that
+reqman knows. For an agent that reqman does not know, the user names the
+directory. An update goes to the directories where the skills are already. So
+neither asks a question that a program could not answer.
+
+\emph{Rationale:} the agents read one format, but look for it in different
+directories (\hyperref[app:skills]{the appendix on skills}). The project's
+developers know which agents they use, and a workflow of continuous integration
+that updates the skills has nobody to ask.
+
+\deriveReqt{HLR-AGENT.SKILLAGENTS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-AGENT.SKILLCLASH-01}[draft][functionalRequirement]{Skills of others kept}
+IF a skill of the same name that reqman did not install lies where reqman would
+install one, THEN reqman shall leave that skill as it is, naming its directory.
+
+reqman installs its other skills all the same.
+
+\emph{Rationale:} a project may have written a skill of its own, or have taken it
+from elsewhere, and nobody has asked reqman to replace it.
+
+\deriveReqt{HLR-AGENT.SKILLS-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-AGENT.SKILLEDITED-01}[draft][functionalRequirement]{Project's changes outlive updates}
+WHEN reqman updates a skill that the project has changed since its installation,
+reqman shall keep each line that the project has changed.
+
+Where the new release says something else in the same lines, reqman names the
+file and the lines, with what the release says there.
+
+\emph{Rationale:} projects fit the skills that they copy to their own
+surroundings, and one study found nearly half of the copies changed
+(\hyperref[app:skills]{the appendix on skills}). An update that took such changes
+away would not be requested twice, and one that passed over the file would leave
+the rest of it behind.
+
+\deriveReqt{HLR-AGENT.SKILLUPDATE-01}
+\reqcover{satisfy}{ADR}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FRE-AGENT.SKILLAGE-01}[draft][functionalRequirement]{Release of the installed skills}
+WHILE the skills in a repository come from another release of reqman than the one
+that runs, reqman shall show its user that release, with the release that runs.
+
+An earlier release leaves the skills of a later one as they are, also when an
+update is requested.
+
+\emph{Rationale:} the developers of a project need not all run the same release.
+One whose reqman is newer learns that an update is due. One whose reqman is older
+learns why their agent runs a command that is not there, and does not take the
+others back to the texts of their own release.
+
+\deriveReqt{HLR-AGENT.SKILLUPDATE-01}
 \reqcover{satisfy}{ADR}
 \reqcover{verify}{TC}
 \end{requirement}

@@ -1,8 +1,8 @@
 //! The specifications that the user of this machine opened last in the
 //! desktop client, kept in reqman's directory of their data
-//! (FDS-EDIT.SWITCH-01). They belong to the user, and to no specification.
+//! (FDS-EDIT.SWITCH-02). They belong to the user, and to no specification.
 
-// IMP-DESKTOP.RECENT-01: satisfy FDS-EDIT.SWITCH-01 partial: step 1 and the failures, the list of the specifications opened last
+// IMP-DESKTOP.RECENT-01: satisfy FDS-EDIT.SWITCH-02 partial: step 1 and the failures, the list of the specifications opened last
 
 use reqman_api::{Desktop, Recent};
 use std::path::{Path, PathBuf};

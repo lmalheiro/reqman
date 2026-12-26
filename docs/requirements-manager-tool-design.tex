@@ -408,7 +408,7 @@ Continuous integration builds each release of reqman into the packages
 below, from one revision, with the stable compiler that the workspace names
 (\reqref{REQ-ARCH.STABLE-01}). Each package of the desktop client installs it
 in a single step, with the reqman program and the programs that they run
-(\reqref{REQ-ARCH.ONEINSTALL-01}, \reqref{ADR-ARCH.INSTALL-01}).
+(\reqref{REQ-ARCH.ONEINSTALL-01}, \reqref{ADR-ARCH.INSTALL-02}).
 
 \textbf{Elements:}
 \begin{itemize}
@@ -421,7 +421,7 @@ in a single step, with the reqman program and the programs that they run
   \item Each Debian package declares its dependencies by the names of
     packages of its system's archive: the WebKitGTK web view, GTK and the
     libraries they need, Git, the TeX Live packages of
-    \reqref{ADR-ARCH.INSTALL-01}, Poppler's utilities, Python 3 with Jinja2,
+    \reqref{ADR-ARCH.INSTALL-02}, Poppler's utilities, Python 3 with Jinja2,
     Graphviz, and the system's utilities that open a file or an address in
     the application set for it, and nothing else
     (\reqref{REQ-ARCH.DEBPKG-01}). It recommends \texttt{latexmk}, which builds
@@ -432,7 +432,7 @@ in a single step, with the reqman program and the programs that they run
   \item An installer for Windows 11 on x86-64, which installs for the user
     who runs it, without an administrator's rights. It holds, beside reqman's
     programs, the TeX Live tree, Poppler, Python, Graphviz and MinGit of
-    \reqref{ADR-ARCH.INSTALL-01}, uses the WebView2 that Windows 11 includes,
+    \reqref{ADR-ARCH.INSTALL-02}, uses the WebView2 that Windows 11 includes,
     and adds the client to the Start menu. reqman's programs hold Microsoft's
     runtime of C and C++ themselves, since Windows 11 does not include it. The
     installation has a directory of its own, named \texttt{reqman}: in one of
@@ -469,7 +469,7 @@ library that it names beside it or among Windows's own.
 \satisfy{REQ-ARCH.BROWSERS-01}
 \satisfy{REQ-ARCH.STABLE-01}
 \satisfy{REQ-ARCH.ONEINSTALL-01}
-\satisfy{ADR-ARCH.INSTALL-01}
+\satisfy{ADR-ARCH.INSTALL-02}
 \trace{SDS-ARCH.CLIENT-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -491,7 +491,7 @@ where it is (\reqref{REQ-ARCH.SOURCES-01}).
     library that brings none. For Rust's standard library, the package holds
     the texts that the compiler's own distribution has.
   \item In the installer for Windows, and in the disk image for macOS, an
-    overview of the programs of \reqref{ADR-ARCH.INSTALL-01} that it holds. It
+    overview of the programs of \reqref{ADR-ARCH.INSTALL-02} that it holds. It
     names each with its version, its licence, the download that it came from
     and the address of its source code. The texts are in the program's own
     directory, or, for a program that brings none, beside the overview, with
@@ -600,7 +600,7 @@ stopped runs again at its next start.
 
 \begin{requirement}{FDS-ARCH.PROGRAMS-02}[draft][functionalRequirement]{Programs from reqman's installation}
 Each time that reqman runs another program, it finds it, and starts it, so
-that its own installation's copy comes first (\reqref{ADR-ARCH.INSTALL-01}).
+that its own installation's copy comes first (\reqref{ADR-ARCH.INSTALL-02}).
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -637,7 +637,7 @@ works.
 repository holds. The macros of a specification run inside LaTeX alone, in
 its sandbox (\reqref{REQ-INTEROP.SANDBOX-01}).
 
-\satisfy{ADR-ARCH.INSTALL-01}
+\satisfy{ADR-ARCH.INSTALL-02}
 \satisfy{REQ-ARCH.NOTHINGELSE-01}
 \trace{FDS-VIEW.PICTURE-03}
 \trace{FDS-VIEW.DOCDOMAIN-01}
@@ -677,7 +677,7 @@ view shows the editor's page (\reqref{ADR-ARCH.CLIENTS-01}).
     directory of downloads, and opens in the system's application for it.
   \item From the menu of the project, the user turns the window to another
     specification, or closes the one on display and chooses the next as in
-    step 2 (\reqref{FDS-EDIT.SWITCH-01}).
+    step 2 (\reqref{FDS-EDIT.SWITCH-02}).
   \item Closing the window stops serving the page, and ends the client.
 \end{enumerate}
 
@@ -858,7 +858,7 @@ default, and so has a specification without a project file.
     form in which a test's name cites an artifact, and the template of a
     link to a file and line in the repository's web view, with the
     placeholders \texttt{path}, \texttt{line} and \texttt{revision}
-    (\reqref{FDS-CODE.SCAN-03}).
+    (\reqref{FDS-CODE.SCAN-04}).
   \item \texttt{agents}: the e-mail addresses, or their patterns, by which
     commits name agents as their co-authors
     (\reqref{FDS-INTEROP.MAINLINE-02}).
@@ -1589,7 +1589,7 @@ reads only the artifacts and relationships that it reaches.
 
 \satisfy{ADR-IMPACT.GRAPH-01}
 \trace{SDS-MODEL.CORE-02}
-\trace{FDS-CODE.SCAN-03}
+\trace{FDS-CODE.SCAN-04}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -1841,7 +1841,7 @@ reqman program and in the clients (\reqref{ADR-CHECK.RULES-01}).
     defines them, and list the unaccounted artifacts and the orphans.
   \item Add the open items (\reqref{FDS-MODEL.OPENITEMS-02},
     \reqref{FDS-IMPACT.MARKS-01}) and the breaches that the citation index
-    yields (\reqref{FDS-CODE.SCAN-03}).
+    yields (\reqref{FDS-CODE.SCAN-04}).
   \item Mark each diagnostic as blocking or not, as the project sets,
     compute its fingerprint, and assemble the report
     (\reqref{SDS-CHECK.DIAGNOSTIC-01}).
@@ -1906,7 +1906,7 @@ gives the same result (\reqref{FRE-CHECK.LOCAL-01}).
 \satisfy{ADR-CHECK.CI-02}
 \satisfy{REQ-SCOPE.VOLUME-01}
 \trace{FDS-CHECK.PIPELINE-02}
-\trace{FDS-CODE.SCAN-03}
+\trace{FDS-CODE.SCAN-04}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2387,9 +2387,9 @@ the user's settings and hooks, since a new repository has no others.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-EDIT.SWITCH-01}[draft][functionalRequirement]{Switching specifications}
+\begin{requirement}{FDS-EDIT.SWITCH-02}[draft][functionalRequirement]{Switching specifications}
 The desktop client turns its window to another specification when its page
-asks (\reqref{ADR-EDIT.SWITCH-01}).
+asks (\reqref{ADR-EDIT.SWITCH-02}).
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -2401,11 +2401,11 @@ asks (\reqref{ADR-EDIT.SWITCH-01}).
     a web browser nor anybody signed in to a shared editor receives them.
   \item The menu of the project, first in the bar at the top, offers: New
     specification\ldots, Open specification\ldots, the specifications opened
-    lately, under their title and the path of their main file, Close, and the
-    PDF (\reqref{FDS-VIEW.DOWNLOAD-02}). Without the list from the client, it
-    offers the PDF alone. While an edit is being saved, the other items are
-    disabled.
-  \item When the user selects one of the other items, the page keeps its
+    lately, under their title and the path of their main file, Close, the PDF
+    (\reqref{FDS-VIEW.DOWNLOAD-03}), and its build (\reqref{FDS-VIEW.BUILD-01}).
+    Without the list from the client, it offers the last two alone. While an edit
+    is being saved, the others are disabled.
+  \item When the user selects one of these others, the page keeps its
     unsaved edits (\reqref{FDS-EDIT.KEEP-01}), and posts the choice, as JSON,
     to the window through the channel of the web view: \texttt{start},
     \texttt{open}, \texttt{\{"recent": PATH\}} or \texttt{close}. The client
@@ -2439,7 +2439,7 @@ a window, as in a web browser, it says that the request was not taken.
   \item The list holds ten paths at most, and none twice.
 \end{itemize}
 
-\satisfy{ADR-EDIT.SWITCH-01}
+\satisfy{ADR-EDIT.SWITCH-02}
 \trace{FDS-ARCH.WINDOW-01}
 \trace{FDS-EDIT.NEWSPEC-03}
 \trace{FDS-EDIT.KEEP-01}
@@ -2772,7 +2772,7 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     for, the artifact that a pointer carries, the state of the PDF, and what the
     page tells its user.
   \item The bar at the top: the menu of the project
-    (\reqref{FDS-EDIT.SWITCH-01}) and the menu of help
+    (\reqref{FDS-EDIT.SWITCH-02}) and the menu of help
     (\reqref{FDS-EDIT.HELP-01}), the name of the specification and of its
     main file, the buttons that go back and forth, and the pins
     (\reqref{FDS-VIEW.RETURN-01}); then the buttons that undo and redo a saved
@@ -2785,7 +2785,7 @@ page, such as the artifact under the pointer, a part sets in the store itself.
     removed since the accepted state and those that they affect; and the
     breaches, grouped by rule, the ones that fail the check first. At its foot,
     whatever is above, stands the state of the PDF
-    (\reqref{FDS-VIEW.DOWNLOAD-02}).
+    (\reqref{FDS-VIEW.DOWNLOAD-03}).
   \item The middle: the graph (\reqref{SDS-VIEW.SCENE-01}), the same as a
     table, a diagram shown large, or a page of help.
   \item The panel, on the right: the reader of an artifact or a section, the
@@ -2820,8 +2820,8 @@ page, such as the artifact under the pointer, a part sets in the store itself.
 
 \satisfy{ADR-VIEW.WORKSPACE-01}
 \satisfy{ADR-VIEW.RETURN-01}
-\satisfy{ADR-VIEW.DOWNLOAD-02}
-\satisfy{ADR-EDIT.SWITCH-01}
+\satisfy{ADR-VIEW.DOWNLOAD-03}
+\satisfy{ADR-EDIT.SWITCH-02}
 \satisfy{ADR-EDIT.NARRATIVE-01}
 \satisfy{ADR-EDIT.HELP-01}
 \satisfy{ADR-EDIT.INSERT-01}
@@ -3114,10 +3114,10 @@ says so in the place of the diagram, and publishing warns.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-VIEW.DOWNLOAD-02}[draft][functionalRequirement]{Downloading the PDF}
+\begin{requirement}{FDS-VIEW.DOWNLOAD-03}[draft][functionalRequirement]{Downloading the PDF}
 The page of a client on a workstation offers the PDF that LaTeX left beside
 the main file, and fetches it when its user asks for it
-(\reqref{ADR-VIEW.DOWNLOAD-02}).
+(\reqref{ADR-VIEW.DOWNLOAD-03}).
 
 \textbf{Steps:}
 \begin{enumerate}
@@ -3130,7 +3130,7 @@ the main file, and fetches it when its user asks for it
     with which a PDF ends. It is behind if a file from which the service read
     the specification was written after the PDF, and otherwise current.
   \item The menu of the project, in the bar at the top, holds an item that
-    downloads the PDF (\reqref{FDS-EDIT.SWITCH-01}), and the foot of the list
+    downloads the PDF (\reqref{FDS-EDIT.SWITCH-02}), and the foot of the list
     on the left, in each of its tabs and during a search, its state. The words
     in both give the day and the time at which the PDF was built, by the clock
     of the reader's machine, and say so if the files are newer
@@ -3151,7 +3151,9 @@ service refuses it with the same reason, which the page shows.
 
 \textbf{Invariants:}
 \begin{itemize}
-  \item The service runs no program for the PDF, and never writes it.
+  \item To look at the PDF, and to send it, the service runs no program, and
+    writes nothing. Only a build that a user requests replaces the PDF
+    (\reqref{FDS-VIEW.BUILD-01}).
   \item It follows no link that leads out of the directory of the main file
     (\reqref{REQ-TENANT.REACH-01}).
   \item A PDF that comes, changes or goes does not raise the revision of the
@@ -3160,10 +3162,92 @@ service refuses it with the same reason, which the page shows.
     other one does, so no address that the browser keeps holds either.
 \end{itemize}
 
-\satisfy{ADR-VIEW.DOWNLOAD-02}
+\satisfy{ADR-VIEW.DOWNLOAD-03}
 \trace{SDS-VIEW.WORKSPACE-06}
 \trace{FDS-INTEROP.NOTICE-01}
 \trace{FDS-TENANT.ENTRY-02}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-VIEW.BUILD-01}[draft][functionalRequirement]{Building the PDF}
+The service of a workstation builds the PDF of its specification when a user
+requests it from the menu of the project (\reqref{ADR-VIEW.BUILD-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item The menu of the project holds an item that requests a build
+    (\reqref{FDS-EDIT.SWITCH-02}). The page shows it to whoever may edit the
+    specification, and the service refuses the request of anybody else
+    (\reqref{FRE-VIEW.BUILDWHO-01}). The request names no file. The item says so
+    where there are unsaved edits, which the PDF will lack.
+  \item The service reads the files again, and notes the time. It makes a
+    directory outside the project, and puts the sources there as it has read
+    them, each under its path in the repository. Beside the copy of the main
+    file, it puts each file that LaTeX reads back, such as the table of
+    contents: as the last whole build has left it, or empty before the first.
+  \item LaTeX runs in the directory of the main file, from which the document
+    names its files. It writes beside the copy of the main file, where it also
+    looks first for what it reads. What an earlier build has left in the project
+    is therefore not read; what the post-processor writes goes to a directory
+    of a name that no project has, for the same reason.
+  \item After each pass, reqman's copy of the post-processor writes the diagrams,
+    the tables and the report from what LaTeX noted of the artifacts. It runs no
+    Git: reqman gives it the implementation markers of its own scan
+    (\reqref{FDS-CODE.SCAN-04}), each with its address on the code host that the
+    repository names as its origin, where reqman knows that host.
+  \item Another pass follows if a file that LaTeX reads back has changed since it
+    read it, up to ten passes in all. The first pass of the first build therefore
+    writes no PDF: a second is sure to follow. A document that has not settled
+    after the last pass is taken as it is, and the notice at the end says so.
+  \item The PDF of the last pass takes, in one step, the place of the one beside
+    the main file, with the time that step 2 noted: a source that was saved
+    since then is newer (\reqref{FRE-VIEW.PDFAGE-01}). What LaTeX reads back is
+    kept outside the project for the next build, until the service ends.
+\end{enumerate}
+
+\textbf{Progress:} while the build is under way, each answer of the service about
+changed files (\reqref{FDS-INTEROP.NOTICE-01}) says which pass LaTeX is at, which
+page it has come to, and how many pages the pass before had. The foot of the list
+on the left shows them in the place of the PDF's state
+(\reqref{FDS-VIEW.DOWNLOAD-03}), and the item in the menu stops the build. Once it
+has ended, a notice says so to whoever requested it.
+
+\textbf{Confinement:} LaTeX runs as \reqref{FDS-VIEW.PICTURE-03} has it, and so
+does the post-processor, since the macros of the document write what it reads.
+Where the system does not hold them, the service first asks for the word of the
+workstation's user (\reqref{FDS-VIEW.CONSENT-01}), and builds nothing for the
+users of a shared editor. A program that is not done after ten minutes is
+stopped.
+
+\textbf{Failures:} LaTeX ends at its first error. The service then tells its
+message, the file and the line, and the artifact or the section that this line
+belongs to, to which the page leads (\reqref{FRE-VIEW.BUILDFAIL-01}). It tells what
+is missing where the machine lacks a program, and why the PDF cannot take its
+place. While another program keeps the PDF open and Windows therefore lets nobody
+replace it, the build waits, and asks to have it closed there. The page shows a
+failure until the next build, or until its user dismisses it. A reference that
+leads nowhere fails no build: the notice at its end names it.
+
+\textbf{Invariants:}
+\begin{itemize}
+  \item One build is under way at a time. A request meanwhile starts no other.
+  \item The build changes no file of the project but the PDF, and that only once
+    the new one is whole (\reqref{FRE-VIEW.BUILDKEEP-01}).
+  \item It raises no revision of the specification, and keeps no other request
+    waiting.
+  \item It ends with the service, as when the desktop client turns to another
+    specification, and when a user stops it (\reqref{FRE-VIEW.BUILDSTOP-01}):
+    its programs with it, and its directory.
+\end{itemize}
+
+\satisfy{ADR-VIEW.BUILD-01}
+\satisfy{REQ-VIEW.BUILDOWN-01}
+\satisfy{REQ-INTEROP.SANDBOX-01}
+\trace{FDS-VIEW.CONSENT-01}
+\trace{FDS-VIEW.DOCDOMAIN-01}
+\trace{FDS-VIEW.DOWNLOAD-03}
+\trace{FDS-VIEW.PICTURE-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -3551,10 +3635,10 @@ the revision read (\reqref{FRE-CODE.SOURCELINK-01}).
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-CODE.SCAN-03}[draft][functionalRequirement]{Scanning for citations}
+\begin{requirement}{FDS-CODE.SCAN-04}[draft][functionalRequirement]{Scanning for citations}
 The citation scan reads every file of the repository as text, finds the
 citations of artifacts, and builds the citation index
-(\reqref{ADR-CODE.CITATIONS-03}). The service and the reqman program run the
+(\reqref{ADR-CODE.CITATIONS-04}). The service and the reqman program run the
 same scan.
 
 \textbf{Steps:}
@@ -3562,8 +3646,8 @@ same scan.
   \item List the files of the revision, or those of the working copy that
     Git does not ignore. Leave out the specification's directory
     (\reqref{SDS-INTEROP.LAYOUT-03}), every directory named
-    \texttt{.claude} with what it holds, the files that the project file
-    excludes, and those whose first eight kilobytes hold a zero byte.
+    \texttt{.agents} or \texttt{.claude} with what it holds, the files that the
+    project file excludes, and those whose first eight kilobytes hold a zero byte.
   \item Build one pattern for identifiers, from the prefixes that the
     project declares, and one for the form of test names that the project
     sets.
@@ -3590,7 +3674,7 @@ same scan.
 files alone, so a later scan reads only the files that have changed since
 an indexed revision, and keeps the rest of that revision's index.
 
-\satisfy{ADR-CODE.CITATIONS-03}
+\satisfy{ADR-CODE.CITATIONS-04}
 \trace{SDS-INTEROP.PROJECTFILE-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -3756,7 +3840,7 @@ service, which derives the results of test cases when they are read
     format. It counts an error as a failure, and keeps each failure's
     message.
   \item It scans the working copy, at the revision tested, for citations
-    (\reqref{FDS-CODE.SCAN-03}), and gives each test the artifact versions
+    (\reqref{FDS-CODE.SCAN-04}), and gives each test the artifact versions
     that it cites: by its name, in the project's form, or by a marker in the
     lines just above the test's definition, with no other test's name
     between the two.
@@ -3777,7 +3861,7 @@ service, which derives the results of test cases when they are read
 
 \satisfy{ADR-TEST.REPORTS-01}
 \trace{SDS-TEST.RUNS-01}
-\trace{FDS-CODE.SCAN-03}
+\trace{FDS-CODE.SCAN-04}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -3968,7 +4052,7 @@ references that cross from one specification to another
 These designs give the ways in which agents reach reqman besides the HTTP
 API, and how reqman renders the context that an agent asks for.
 
-\begin{requirement}{SDS-AGENT.SURFACES-01}[draft][structuralRequirement]{MCP tools and commands}
+\begin{requirement}{SDS-AGENT.SURFACES-02}[draft][structuralRequirement]{MCP tools and commands}
 The MCP server and the reqman program's commands are generated from the
 OpenAPI document of \reqref{SDS-ARCH.API-01}, so that each operation
 reaches agents in the same three ways (\reqref{ADR-AGENT.PROTOCOL-01}).
@@ -3991,10 +4075,12 @@ reaches agents in the same three ways (\reqref{ADR-AGENT.PROTOCOL-01}).
     writes the operation's Markdown where the operation returns some, and
     JSON otherwise. Its exit status tells success, a refusal, a usage error
     and an unreachable service apart.
-  \item Commands that work without a service: \texttt{check}, \texttt{fix},
-    \texttt{import} and \texttt{migrate}, on a working copy;
-    \texttt{serve}, which is the service; and the operator's commands, which
-    work on the store.
+  \item Commands that work without a service: \texttt{show}, \texttt{search},
+    \texttt{overview}, \texttt{impact} and \texttt{rules}, which read a working
+    copy; \texttt{check}, \texttt{fix}, \texttt{import} and \texttt{migrate}, on
+    one; \texttt{skills}, which installs and updates reqman's skills in it
+    (\reqref{FDS-AGENT.SKILLINSTALL-01}); \texttt{serve}, which is the service;
+    and the operator's commands, which work on the store.
 \end{itemize}
 
 \satisfy{ADR-AGENT.PROTOCOL-01}
@@ -4038,7 +4124,119 @@ that follows the cursor sees no artifact twice and misses none, whatever is
 accepted meanwhile.
 
 \satisfy{ADR-AGENT.CONTEXT-02}
-\trace{SDS-AGENT.SURFACES-01}
+\trace{SDS-AGENT.SURFACES-02}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{SDS-AGENT.SKILLS-01}[draft][structuralRequirement]{Skills that reqman carries}
+reqman holds one text of each skill, for every coding agent
+(\reqref{ADR-AGENT.SKILLS-01}).
+
+\textbf{Elements:}
+\begin{itemize}
+  \item Four directories, one for each task of \reqref{FRE-AGENT.SKILLSET-01}. The
+    name says what the skill is for, since some agents tell their model nothing
+    else of it:
+    \begin{itemize}
+      \item \texttt{reqman-read-requirements}
+      \item \texttt{reqman-write-requirements}
+      \item \texttt{reqman-edit-requirements}
+      \item \texttt{reqman-check-requirements}
+    \end{itemize}
+  \item In each, \texttt{SKILL.md}: the fields \texttt{name},
+    \texttt{description}, \texttt{license}, \texttt{compatibility} and
+    \texttt{metadata}, where the last holds the release of reqman
+    (\reqref{ADR-AGENT.SKILLRECORD-01}); then the instructions, 500 lines at most.
+    There is no field \texttt{allowed-tools}: the user settles in their agent which
+    commands it may run without asking.
+  \item In \texttt{references}, below it, the texts that the instructions name:
+    the format of an artifact in LaTeX, and reqman's default rules, each with a
+    breach and its fix, as the command \texttt{reqman rules} gives them for a new
+    specification.
+  \item The commands on which the instructions build: \texttt{show},
+    \texttt{search}, \texttt{overview} and \texttt{impact}, which read;
+    \texttt{rules}, for the rules of the project; \texttt{check}; and \texttt{fix},
+    which gives altered artifacts their next version, with the references to them
+    (\reqref{SDS-AGENT.SURFACES-02}).
+  \item The skills of the earlier releases, each under its version.
+\end{itemize}
+
+\textbf{Invariants:}
+\begin{itemize}
+  \item A skill names no file of another one, no path of a directory of skills, and
+    no way to call a skill that belongs to one agent.
+  \item Its examples cite artifacts of types that no specification of reqman's
+    declares.
+  \item The text of a release never changes once that release is out.
+\end{itemize}
+
+\satisfy{ADR-AGENT.SKILLS-01}
+\satisfy{REQ-AGENT.SKILLAGENTS-01}
+\satisfy{REQ-AGENT.SKILLFORMAT-01}
+\trace{SDS-AGENT.SURFACES-02}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-AGENT.SKILLINSTALL-01}[draft][functionalRequirement]{Installing and updating skills}
+The reqman program, and the client of the workstation's user, install reqman's
+skills in the repository of a specification, and update them there
+(\reqref{ADR-AGENT.SKILLS-01}, \reqref{ADR-AGENT.SKILLRECORD-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item To install, the user runs \texttt{reqman skills install}, and names an agent
+    with \texttt{--agent} or a directory with \texttt{--dir}, any number of each. In
+    the client, the menu of the project opens a dialog that lists the agents,
+    marks those of which the repository holds files, and takes a directory, too.
+  \item reqman takes \texttt{.claude/skills} for Claude Code, \texttt{.agents/skills}
+    for every other agent that it knows, and a named directory as it is, below the
+    repository's own. Where the user names neither, it takes the directories of the
+    agents whose files it finds, such as \texttt{CLAUDE.md} or \texttt{.codex}, and
+    both where it finds none.
+  \item It writes each skill in each of these directories. Where one lies there
+    already, it updates it, if the skill names a release of reqman's; otherwise it
+    leaves the skill as it is (\reqref{FRE-AGENT.SKILLCLASH-01}).
+  \item To update, \texttt{reqman skills update}, or the same dialog, goes through
+    each directory of the repository that holds a skill which names a release of
+    reqman's. For each file of the skill, it compares the installed text with the one
+    of that release. If they are the same, the new text takes its place. If not, Git
+    merges the two with the new one, line by line, and settles for the installed
+    text where all three differ (\reqref{FRE-AGENT.SKILLEDITED-01}).
+  \item A skill that is new in the release that runs goes to the directories that hold
+    the others. One that the earlier release had, and the directory lacks, stays away,
+    since the project has taken it out.
+  \item reqman lists the files that it has written, the skills that it has left, with
+    the reason, and the lines in which the new release says something else than the
+    project.
+  \item When \texttt{reqman check} reads a specification, and when the client opens
+    one, reqman compares the releases that the installed skills name with its own. If
+    one differs, the command prints both after its result, and the client shows them in
+    the dialog and in the menu (\reqref{FRE-AGENT.SKILLAGE-01}).
+\end{enumerate}
+
+\textbf{Failures:} reqman refuses to install where the specification lies in no
+repository, or where a directory leads out of it, through a link for instance
+(\reqref{FDS-INTEROP.ELSEWHERE-01}). It leaves a skill that names a later release than
+its own, or one whose text it does not carry, and says so. If a file cannot be
+written, it names the file and stops; the same command goes on from there.
+
+\textbf{Invariants:}
+\begin{itemize}
+  \item reqman writes below the directories of step 2 alone, and commits nothing
+    (\reqref{FRE-AGENT.SKILLFILES-01}).
+  \item The same command, run again, changes nothing.
+  \item The service writes no skill at the request of somebody who signed in
+    (\reqref{FDS-TENANT.ENTRY-02}): the skills tell an agent on the workstation what
+    to do.
+\end{itemize}
+
+\satisfy{ADR-AGENT.SKILLS-01}
+\satisfy{ADR-AGENT.SKILLRECORD-01}
+\trace{SDS-AGENT.SKILLS-01}
+\trace{FDS-EDIT.SWITCH-02}
+\trace{FDS-INTEROP.ELSEWHERE-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -4060,7 +4258,7 @@ The command \texttt{reqman import} takes over a specification written with
   \item Read the sources (\reqref{FDS-INTEROP.READ-01}), with the
     predecessor's file of external links, and scan the source code for the
     links that its implementation markers declare
-    (\reqref{FDS-CODE.SCAN-03}, \reqref{FRE-INTEROP.IMPORTLINKS-01}).
+    (\reqref{FDS-CODE.SCAN-04}, \reqref{FRE-INTEROP.IMPORTLINKS-01}).
   \item Report each construct that the text format cannot express, with its
     artifact or section, its line there, and what readers see in its stead
     (\reqref{FRE-INTEROP.LOSSLOCATE-02}). Its original text stays where it is
@@ -4349,7 +4547,7 @@ specification and for the people whom they name
 
 \textbf{Reach:} the service sends no file but those of its page, which are
 part of the program, and the PDF of the specification
-(\reqref{FDS-VIEW.DOWNLOAD-02}). An author's edit brings no input into the
+(\reqref{FDS-VIEW.DOWNLOAD-03}). An author's edit brings no input into the
 sources (\reqref{FDS-EDIT.INPLACE-04}), so the service reads no file on their
 behalf that it did not read before, and LaTeX is confined. The page is not
 told in which directory of the workstation the files lie. The PDF is sent as

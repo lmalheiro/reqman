@@ -537,7 +537,7 @@ impl Session {
         self.user = user;
     }
 
-    // IMP-EDITOR.WINDOWED-01: satisfy FDS-EDIT.SWITCH-01 partial: step 1, the list in the index, for the machine's own user alone
+    // IMP-EDITOR.WINDOWED-01: satisfy FDS-EDIT.SWITCH-02 partial: step 1, the list in the index, for the machine's own user alone
     /// Says what the desktop client around the page offers: the index gives it
     /// to the user of this machine, and never to somebody signed in.
     pub fn in_window(&mut self, desktop: api::Desktop) {

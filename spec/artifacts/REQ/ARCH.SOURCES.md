@@ -5,7 +5,7 @@ title: Source code of copyleft programs
 relationships:
   deriveReqt:
   - HLR-ARCH.STANDALONE-01
-  - ADR-ARCH.INSTALL-01
+  - ADR-ARCH.INSTALL-02
 coverage:
   satisfy:
   - SDS
@@ -17,4 +17,4 @@ The reqman development project shall give, with each release of reqman, access t
 
 Such licences are those of GNU, the Mozilla Public License and the Eclipse Public License.
 
-*Rationale:* [ADR-ARCH.INSTALL-01](../ADR/ARCH.INSTALL.md) has the installer for Windows hold Git, Poppler and pdfTeX, which are under the GNU General Public License, and Graphviz, which is under the Eclipse Public License. Each of these licences lets others hand on a built program only with its source code within reach of those who receive it.
+*Rationale:* [ADR-ARCH.INSTALL-02](../ADR/ARCH.INSTALL.md) has the installer for Windows hold Git, Poppler and pdfTeX, which are under the GNU General Public License, and Graphviz, which is under the Eclipse Public License. Each of these licences lets others hand on a built program only with its source code within reach of those who receive it.

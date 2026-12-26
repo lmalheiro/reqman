@@ -1,7 +1,7 @@
 //! The `reqman` program: the commands on a specification in a working copy,
 //! and the MCP server (ADR-AGENT.PROTOCOL-01). Its exit status tells success
 //! (0), a refusal or a failed check (1), a usage error (2) and any other
-//! error (3) apart (SDS-AGENT.SURFACES-01).
+//! error (3) apart (SDS-AGENT.SURFACES-02).
 
 // IMP-CLI.COMMANDS-01: satisfy ADR-AGENT.PROTOCOL-01 partial: the command-line program and the MCP server, on a working copy without a service; the HTTP API is left for later
 // IMP-CLI.LOCAL-01: trace FRE-CHECK.LOCAL-01 `reqman check --base` gives on a workstation the result that continuous integration gives

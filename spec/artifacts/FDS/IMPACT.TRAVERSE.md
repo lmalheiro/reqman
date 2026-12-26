@@ -7,7 +7,7 @@ relationships:
   - ADR-IMPACT.GRAPH-01
   trace:
   - SDS-MODEL.CORE-02
-  - FDS-CODE.SCAN-03
+  - FDS-CODE.SCAN-04
 coverage:
   satisfy:
   - IMP

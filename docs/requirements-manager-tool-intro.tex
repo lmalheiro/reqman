@@ -331,7 +331,7 @@ earlier questions are recorded in
     no user. A user can neither choose the types nor bring a template of
     their own yet.
   \item Does a client turn to another specification as
-    \reqref{ADR-EDIT.SWITCH-01} has it? The desktop client alone does: the web
+    \reqref{ADR-EDIT.SWITCH-02} has it? The desktop client alone does: the web
     client and a shared editor offer the PDF alone in the menu of the
     project. The list of those opened lately holds ten, is the user's on that
     machine, and is the same in every window. Closing a specification asks,
@@ -359,13 +359,12 @@ earlier questions are recorded in
     post-processor, so that \texttt{latexmk} draws the diagram of a domain
     and the local one. The author deletes the sample an artifact at a time,
     from its test case up; a way to take it out at once could come later.
-  \item Must the installer for Windows bring \texttt{latexmk}? For now, the
-    LaTeX that it carries serves reqman's pictures alone, and its user builds
-    the document of a specification with a distribution of their own. From
-    version 0.4 on, reqman builds it for them (\reqref{HLR-VIEW.BUILD-01}),
-    with \texttt{latexmk} or in another way, which the design settles. The
-    packages for Debian and Ubuntu recommend \texttt{latexmk}, which their
-    systems then install with them (\reqref{SDS-ARCH.PLATFORMS-06}).
+  \item Must the installer for Windows bring \texttt{latexmk}? For now it does
+    not: from version 0.4 on, reqman builds the PDF without it
+    (\reqref{ADR-VIEW.BUILD-01}), and whoever wants the project's own build on
+    Windows takes a distribution of LaTeX of their own. The packages for Debian
+    and Ubuntu recommend \texttt{latexmk}, which their systems then install with
+    them (\reqref{SDS-ARCH.PLATFORMS-06}).
   \item Do the shortcuts of \reqref{FRE-EDIT.INSERTDIAGRAM-01} insert what
     they should? For now the local diagram is that of the artifact being
     edited, the diagram of a domain that of its domain, and each insertion
@@ -384,21 +383,24 @@ earlier questions are recorded in
     in which requirements are worded, as this document's own sections do.
   \item Is the build of \reqref{HLR-VIEW.BUILD-01} the one that the
     stakeholder means? It comes with version 0.4 of reqman. For now it gives
-    the PDF alone, without the HTML copy, from the files as they are saved,
-    on the systems for which reqman has versions: Windows, Debian and Ubuntu.
-    May it run the programs that come with a specification, such as the
-    post-processor that draws its diagrams, or those of reqman's installation
-    alone? Until the design settles that, reqman runs none that comes with a
-    specification (\reqref{ADR-VIEW.DOWNLOAD-02}).
+    the PDF alone, without the HTML copy or the toolchain's exports, from the
+    files as they are saved, on the systems for which reqman has versions:
+    Windows, Debian and Ubuntu. It runs the programs of reqman's installation
+    alone, and none that comes with a specification, such as its copy of the
+    post-processor (\reqref{REQ-VIEW.BUILDOWN-01}). Must it also run programs that
+    reqman does not run otherwise, such as BibTeX or one that sorts an index?
+    Without them, a document that takes a bibliography or an index from one lacks
+    it in reqman's PDF.
   \item Which coding agents must the skills of
     \reqref{HLR-AGENT.SKILLAGENTS-01} serve, and which of the stakeholder's
-    two ways must they take? They come with version 0.4 of reqman. For now
-    the agents are Claude Code, Codex, and one that runs an open-weight model,
-    such as OpenCode, Qwen Code or Kimi Code CLI. The findings favour the
-    standard, which all of these read, over a text that each LLM writes for
-    itself. They leave one thing to ask of the user, at the installation:
-    which agents the project uses, since these look for skills in different
-    directories (\hyperref[app:skills]{the appendix on skills}).
+    two ways must they take? They come with version 0.4 of reqman. For now they
+    take the standard (\reqref{ADR-AGENT.SKILLS-01}), which every agent that the
+    stakeholder named reads (\hyperref[app:skills]{the appendix on skills}), and
+    the user says at the installation which agents the project uses, or leaves it
+    to the files that the repository holds of them
+    (\reqref{FRE-AGENT.SKILLTARGET-01}). Each release is tried with Claude Code,
+    Codex and Qwen Code (\reqref{REQ-AGENT.SKILLAGENTS-01}). Who runs the trials
+    with the last two, which take an account or a model of their own?
 \end{enumerate}
 
 To apply the findings of an audit of the first draft, and to word the
@@ -465,12 +467,12 @@ Each can be reversed.
     of the graph, through which the browser's own back button still goes
     (\reqref{FRE-VIEW.BACK-01}). A pin names an artifact by its identifier,
     not by its title, so that pins stay short (\reqref{FRE-VIEW.PIN-01}).
-  \item Until version 0.4 (\reqref{HLR-VIEW.BUILD-01}), the PDF that a client
-    offers is the one that the user's own build left beside the main file.
-    reqman says how old it is, and builds none, since a build runs the
-    programs that come with a specification (\reqref{ADR-VIEW.DOWNLOAD-02}).
-    Whoever may read a specification may download its PDF
-    (\reqref{FRE-VIEW.PDFSENT-01}).
+  \item The PDF that a client offers is the one that the last build left beside
+    the main file, be it reqman's or the project's own
+    (\reqref{ADR-VIEW.DOWNLOAD-03}). reqman says how old it is, and builds
+    another only when a user requests it (\reqref{ADR-VIEW.BUILD-01}). Whoever may
+    read a specification may download its PDF (\reqref{FRE-VIEW.PDFSENT-01}), and
+    whoever may edit it may have the PDF built (\reqref{FRE-VIEW.BUILDWHO-01}).
   \item A client sets a formula itself, as MathML that the browser lays out,
     rather than as a picture that LaTeX draws: it shows at once and without
     LaTeX, close to the PDF but not the same (\reqref{ADR-VIEW.FORMULA-01}).
@@ -512,11 +514,12 @@ Each can be reversed.
     rule (\hyperref[tab:relationships]{the table of relationship kinds}).
   \item The citation scan leaves out the specification's own directory,
     whose files hold references rather than citations, and every directory
-    named \texttt{.claude}, wherever it lies, with the settings and the
-    skills of a coding agent. It still reads the other hidden directories,
-    such as \texttt{.github}, and a file \texttt{CLAUDE.md} beside a
-    directory \texttt{.claude}: the citations there are kept up to date
-    (\reqref{FRE-CODE.CITEFILES-03}).
+    named \texttt{.agents} or \texttt{.claude}, wherever it lies, with the
+    settings and the skills of coding agents. It still reads the other hidden
+    directories, such as \texttt{.github}, and a file \texttt{AGENTS.md} or
+    \texttt{CLAUDE.md} beside such a directory: the citations there are kept up to
+    date
+    (\reqref{FRE-CODE.CITEFILES-04}).
   \item In the bootstrap release, the code host protects the main line from
     rewriting and from changes whose check has not passed, and the record
     of a rejected change set is its pull request there
@@ -549,14 +552,13 @@ Each can be reversed.
   \item All the LaTeX of a specification is what LaTeX sets with the TeX Live
     packages that reqman's installation brings and with the specification's
     files. A package outside those is one of the specification's files, and
-    reqman fetches none from CTAN (\reqref{ADR-ARCH.INSTALL-01}). On Debian
+    reqman fetches none from CTAN (\reqref{ADR-ARCH.INSTALL-02}). On Debian
     and Ubuntu, the single install is the step in which the system's package
     manager installs reqman's package with its dependencies from the system's
     archive (\reqref{REQ-ARCH.ONEINSTALL-01}).
-  \item Until version 0.4, which builds it at the user's request
-    (\reqref{HLR-VIEW.BUILD-01}), the PDF stays the user's own build
-    (\reqref{ADR-VIEW.DOWNLOAD-02}): reqman's installation brings LaTeX for
-    the drawings, and reqman builds no document with it yet.
+  \item reqman builds a PDF with what its installation brings for the drawings
+    already (\reqref{ADR-VIEW.BUILD-01}). Its LaTeX is pdfLaTeX: a specification
+    that needs XeLaTeX or LuaLaTeX gets neither drawings nor a PDF from reqman.
   \item Where nothing holds LaTeX to the files of a specification, reqman asks
     before it draws, on every such system and not on Windows alone. One answer
     covers a specification on a machine, also once its files have changed, as

@@ -1233,7 +1233,7 @@ of its own.
     the project, with C on display, B and then A, each under its title and the
     path of its main file (\reqref{FRE-EDIT.SWITCHLAST-01}).
   \item Open twelve specifications in turn. Expect the last ten on the list
-    kept, the latest first, each once (\reqref{FDS-EDIT.SWITCH-01}).
+    kept, the latest first, each once (\reqref{FDS-EDIT.SWITCH-02}).
   \item With an unsaved edit in C, choose A in the menu. Expect A in the same
     window, which takes its title, and no question asked. Choose C. Expect the
     edit as it was left (\reqref{FRE-EDIT.SWITCHIN-01}).
@@ -1250,7 +1250,7 @@ of its own.
   \item Open A's page in a web browser, and as a user signed in to a shared
     editor. Expect the menu to offer the PDF alone, and the index to hold no
     list. Post a choice to the client from an address other than its page's.
-    Expect it ignored (\reqref{FDS-EDIT.SWITCH-01}).
+    Expect it ignored (\reqref{FDS-EDIT.SWITCH-02}).
 \end{enumerate}
 
 \verify{UC-EDIT.SWITCH-01}
@@ -1258,7 +1258,7 @@ of its own.
 \verify{FRE-EDIT.SWITCHLAST-01}
 \verify{FRE-EDIT.SWITCHGONE-01}
 \verify{FRE-EDIT.SWITCHCLOSE-01}
-\verify{FDS-EDIT.SWITCH-01}
+\verify{FDS-EDIT.SWITCH-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -2226,6 +2226,40 @@ PDF built.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
+\begin{requirement}{TC-VIEW.BUILD-01}[draft][verify]{Building the PDF after an edit}
+\textbf{Method:} acceptance; desktop client, on Windows 11 and on Debian 13.
+
+\textbf{Setup:} a machine where nothing but reqman has been installed for the
+specification; a clone of the sample project, open in the client.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Main flow, steps 1 and 2: edit an artifact, save the edit, and request a
+    build from the menu of the project. On Windows, expect the question of the
+    first alternative flow, agree, and expect the build to start without another
+    request. Expect the pass and the page that it has come to.
+  \item Main flow, step 3, and second alternative flow: show other artifacts, and
+    save an edit of another one. Expect neither to wait for the build.
+  \item Main flow, step 4: wait. Expect the new time of the PDF, without a
+    request, and the sources said to be newer.
+  \item Main flow, step 5: download the PDF. Expect the first edit in it, and not
+    the second one, with the diagrams of the artifacts and the tracing report.
+  \item Third alternative flow: request a build, and stop it. Expect the PDF of
+    step 3.
+  \item Fourth alternative flow: write a macro that LaTeX does not know into the
+    text of an artifact, save it, and request a build. Expect the message of the
+    error, the artifact's name, and the PDF of step 3. Follow the name to the
+    artifact, take the macro out, and request a build. Expect a new PDF.
+  \item Fifth alternative flow: share the editor. As an author on another
+    machine, request a build. Expect it under way there, and on the screen of a
+    reader who signed in, to whom no build is offered. Download the PDF as the
+    reader.
+\end{enumerate}
+
+\verify{UC-VIEW.BUILD-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
 \begin{requirement}{TC-VIEW.GRAPH-01}[draft][verify]{Drawing the graph}
 \textbf{Method:} client, with the desktop and the web client; crate tests
 of the front end.
@@ -2585,25 +2619,90 @@ last step.
   \item Save an edit, write the PDF again, and alter a source with another
     program. Expect the PDF behind, current and behind, in turn
     (\reqref{FRE-VIEW.PDFAGE-01}). Alter the project file and a file of code.
-    Expect no difference (\reqref{FDS-VIEW.DOWNLOAD-02}).
+    Expect no difference (\reqref{FDS-VIEW.DOWNLOAD-03}).
   \item Write the PDF once more, and take it away. Expect the revision of the
-    specification unchanged (\reqref{FDS-VIEW.DOWNLOAD-02}).
+    specification unchanged (\reqref{FDS-VIEW.DOWNLOAD-03}).
   \item Request the PDF of a shared specification without a session, and as a
     reader. Expect a refusal, and the PDF (\reqref{FRE-VIEW.PDFSENT-01}). Put a
     link in its place, to a PDF outside the main file's directory, and then to
     one below it. Expect none, and then the PDF
-    (\reqref{FDS-VIEW.DOWNLOAD-02}).
+    (\reqref{FDS-VIEW.DOWNLOAD-03}).
   \item In a client, turn to each tab of the list, and search. Expect the
     state of the PDF in view each time, with its day and time, and no part of
     the page wider than the window (\reqref{SDS-VIEW.WORKSPACE-06}). Download
     the PDF from the menu of the project. Expect no key in the addresses that
-    the browser keeps (\reqref{FDS-VIEW.DOWNLOAD-02}).
+    the browser keeps (\reqref{FDS-VIEW.DOWNLOAD-03}).
 \end{enumerate}
 
 \verify{FRE-VIEW.PDFSENT-01}
 \verify{FRE-VIEW.PDFAGE-01}
 \verify{FRE-VIEW.PDFNONE-01}
-\verify{FDS-VIEW.DOWNLOAD-02}
+\verify{FDS-VIEW.DOWNLOAD-03}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-VIEW.BUILDPDF-01}[draft][verify]{PDF built, stopped and refused}
+\textbf{Method:} automated tests of the editor; client, for what the page shows,
+and for step 11 on Windows 11.
+
+\textbf{Setup:} a specification that reqman has started, with its sample, in a
+repository whose origin is on GitHub, and a file of code with two implementation
+markers.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Build its PDF with \texttt{latexmk}, as its own build file has it. Keep
+    the text of each page, and take away what the build left. Request a build
+    from reqman. Expect the same text on each page, links from the markers to the
+    code host (\reqref{FRE-VIEW.BUILDSAME-01}), and no other file of the project
+    new or changed (\reqref{FDS-VIEW.BUILD-01}).
+  \item Request the same build again. Expect a single pass, and the same text.
+    Change the title of a chapter and that of an artifact, and request another.
+    Expect the text that the first build of the changed sources gives
+    (\reqref{FDS-VIEW.BUILD-01}).
+  \item Put beside the main file a table of contents and fragments of the
+    post-processor in which LaTeX stops. Request a build. Expect the same PDF
+    (\reqref{FDS-VIEW.BUILD-01}).
+  \item Put in the place of the project's build file and of its post-processor
+    programs that leave a file behind. Name another such program in the settings
+    of the repository, and have a macro start one. Request a build. Expect no
+    file of theirs (\reqref{REQ-VIEW.BUILDOWN-01}).
+  \item On a system that holds LaTeX, have the document take in a file from
+    outside the project. Expect no build to give a PDF that shows it
+    (\reqref{REQ-INTEROP.SANDBOX-01}).
+  \item Ask for the state of the build while it is under way. Expect its pass and
+    its page, which rise (\reqref{FRE-VIEW.BUILDSTATE-01}). Request another.
+    Expect no other started. Save an edit. Expect it saved meanwhile, and the PDF
+    behind the sources once it is there (\reqref{FDS-VIEW.BUILD-01}).
+  \item Write a macro that LaTeX does not know into an artifact, then into the
+    text of a section, then into the preamble, and request a build each time.
+    Expect the message of the error with the artifact, with the section, and with
+    the file and the line (\reqref{FRE-VIEW.BUILDFAIL-01}), and the PDF as it was
+    (\reqref{FRE-VIEW.BUILDKEEP-01}).
+  \item Stop a build. Expect its programs and its directory gone, and the PDF as
+    it was (\reqref{FRE-VIEW.BUILDSTOP-01}, \reqref{FRE-VIEW.BUILDKEEP-01}). End
+    the service during another. Expect the same.
+  \item Share the editor. Request a build, and that it stop, without a session,
+    as a reader and as an author. Expect the first two refused
+    (\reqref{FRE-VIEW.BUILDWHO-01}).
+  \item On a system that does not hold LaTeX, request a build of a clone. Expect
+    the question, and no program run. Agree. Expect the PDF. Share the editor
+    there. Expect the request refused (\reqref{FDS-VIEW.BUILD-01}).
+  \item On Windows, open the PDF in a program that keeps it from being replaced,
+    and request a build. Expect the client to ask to have it closed there. Close
+    it. Expect the new PDF, without another request (\reqref{FDS-VIEW.BUILD-01}).
+  \item Refer to a label that the document does not have, and request a build.
+    Expect the PDF, and the label in the notice (\reqref{FDS-VIEW.BUILD-01}).
+\end{enumerate}
+
+\verify{FRE-VIEW.BUILDSAME-01}
+\verify{FRE-VIEW.BUILDSTATE-01}
+\verify{FRE-VIEW.BUILDFAIL-01}
+\verify{FRE-VIEW.BUILDKEEP-01}
+\verify{FRE-VIEW.BUILDSTOP-01}
+\verify{FRE-VIEW.BUILDWHO-01}
+\verify{REQ-VIEW.BUILDOWN-01}
+\verify{FDS-VIEW.BUILD-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -2789,7 +2888,7 @@ code cites artifacts, and which holds a Compose file.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-CODE.SCAN-03}[draft][verify]{Scanning for citations}
+\begin{requirement}{TC-CODE.SCAN-04}[draft][verify]{Scanning for citations}
 \textbf{Method:} crate tests of the core library; surfaces, for the scan
 of \texttt{reqman check}.
 
@@ -2797,9 +2896,10 @@ of \texttt{reqman check}.
 without a note, in Rust, Python and YAML files; a line that holds a marker
 after code; a test named after a test case in the project's form; a
 transition marker; identifiers in a Markdown file and in a file without
-an extension; a binary file; a directory that the project excludes; a
-directory \texttt{.claude} at the root and another in a subdirectory, each
-with a skill whose examples cite identifiers that no artifact bears; the
+an extension; a binary file; a directory that the project excludes;
+directories \texttt{.claude} and \texttt{.agents} at the root and others in a
+subdirectory, each with a skill whose examples cite identifiers that no
+artifact bears; the
 specification's directory, whose files name artifacts and earlier
 versions; and, in the working copy, a file that Git ignores.
 
@@ -2815,21 +2915,21 @@ versions; and, in the working copy, a file that Git ignores.
     state before, its state after and its function
     (\reqref{FRE-CODE.TRANSMARK-01}).
   \item Expect citations found in every text file, whatever its extension,
-    and none in the excluded directory, in the two directories
-    \texttt{.claude}, in the specification's directory, in the ignored file
-    or in the binary file
-    (\reqref{FRE-CODE.CITEFILES-03},
-    \reqref{FDS-CODE.SCAN-03}).
+    and none in the excluded directory, in the directories \texttt{.claude} and
+    \texttt{.agents}, in the specification's directory, in the ignored file or in
+    the binary file
+    (\reqref{FRE-CODE.CITEFILES-04},
+    \reqref{FDS-CODE.SCAN-04}).
   \item Commit a change to two files, and scan again. Expect only those
     two files read, and an index equal to that of a full scan
-    (\reqref{FDS-CODE.SCAN-03}).
+    (\reqref{FDS-CODE.SCAN-04}).
 \end{enumerate}
 
 \verify{FRE-CODE.MARKERS-01}
 \verify{FRE-CODE.TESTNAMES-01}
 \verify{FRE-CODE.TRANSMARK-01}
-\verify{FRE-CODE.CITEFILES-03}
-\verify{FDS-CODE.SCAN-03}
+\verify{FRE-CODE.CITEFILES-04}
+\verify{FDS-CODE.SCAN-04}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3648,7 +3748,7 @@ MCP server.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-AGENT.SURFACES-01}[draft][verify]{Tools, commands and refusals}
+\begin{requirement}{TC-AGENT.SURFACES-02}[draft][verify]{Tools, commands and refusals}
 \textbf{Method:} surfaces.
 
 \textbf{Steps:}
@@ -3657,10 +3757,10 @@ MCP server.
     endpoint \texttt{/mcp}. Expect one tool per operation of the OpenAPI
     document, named after its group and verb, with its summary,
     description and input schema (\reqref{FRE-AGENT.DESCRIBE-01},
-    \reqref{SDS-AGENT.SURFACES-01}).
+    \reqref{SDS-AGENT.SURFACES-02}).
   \item Name two groups in the server's settings. Expect only their tools,
     and the tool that lists every group with its operations
-    (\reqref{SDS-AGENT.SURFACES-01}).
+    (\reqref{SDS-AGENT.SURFACES-02}).
   \item Request the help of each command. Expect its inputs and outputs
     described (\reqref{FRE-AGENT.DESCRIBE-01}).
   \item Request a graph view and a sequence diagram as an agent. Expect
@@ -3672,15 +3772,16 @@ MCP server.
     (\reqref{FRE-AGENT.REFUSAL-01}).
   \item Run a command that succeeds, one refused, one with a usage error,
     and one with the service stopped. Expect four distinct exit statuses;
-    and \texttt{check}, \texttt{fix}, \texttt{import} and
-    \texttt{migrate} to work without a service
-    (\reqref{SDS-AGENT.SURFACES-01}).
+    and the commands that read a working copy, \texttt{check}, \texttt{fix},
+    \texttt{import}, \texttt{migrate} and \texttt{skills} to work without a
+    service
+    (\reqref{SDS-AGENT.SURFACES-02}).
 \end{enumerate}
 
 \verify{FRE-AGENT.DESCRIBE-01}
 \verify{FRE-AGENT.VIEWDATA-01}
 \verify{FRE-AGENT.REFUSAL-01}
-\verify{SDS-AGENT.SURFACES-01}
+\verify{SDS-AGENT.SURFACES-02}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -3801,6 +3902,125 @@ equivalent tool with Qwen.
 \end{enumerate}
 
 \verify{REQ-AGENT.ANYAGENT-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-AGENT.SKILLS-01}[draft][verify]{Sharing skills in a repository}
+\textbf{Method:} acceptance; two clones of the sample project's repository, one with
+Claude Code and one with another agent of \reqref{REQ-AGENT.SKILLAGENTS-01}.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Main flow, steps 1 and 2: in the first clone, install the skills for both
+    agents. Expect the list of the files, in the two directories, and nothing
+    committed. Commit and push them.
+  \item Main flow, step 3: pull them into the second clone, and ask its agent for the
+    functional requirements of a high-level requirement, without a word of the skills.
+    Expect the agent to load the skill that writes, to take the project's rules from
+    reqman, and to leave no blocking breach.
+  \item Main flow, step 4: ask the agent of the first clone to check them. Expect the
+    skill that checks loaded, and its findings named after the project's rules.
+  \item Main flow, steps 5 and 6: run a later release of reqman. Expect both releases
+    named, by the command and in the client. Update. Expect the changed files listed,
+    and the skills of the later release.
+  \item First alternative flow: install in a clone that holds a file \texttt{CLAUDE.md}
+    alone, without naming an agent. Expect the directory of Claude Code. Take the file
+    away, and install again, in a fresh clone. Expect both directories.
+  \item Second alternative flow: name another directory. Expect the skills there.
+  \item Third alternative flow: have an agent write a requirement on a machine without
+    reqman. Expect the statement in a pattern of the skill's own rules, and the agent
+    to say that reqman has not checked it.
+  \item Fourth alternative flow: change a line of a skill, and update. Expect the line
+    kept, and named if the release has changed it, too.
+  \item Fifth alternative flow: update with the earlier release. Expect the skills
+    unchanged, and the later release named.
+\end{enumerate}
+
+\verify{UC-AGENT.SKILLS-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-AGENT.SKILLINSTALL-01}[draft][verify]{Skills written, merged and left}
+\textbf{Method:} automated tests, on Linux and on Windows; client, for the dialog.
+
+\textbf{Setup:} a repository with a specification, and a copy of reqman's skills under
+an earlier version, in which some lines read otherwise, one skill is missing and one
+is there that has gone since.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Install the skills for each agent that reqman knows, one at a time. Expect the
+    four skills of \reqref{FRE-AGENT.SKILLSET-01} in its directory
+    (\reqref{FRE-AGENT.SKILLTARGET-01}), and no other file of the repository or of the
+    user's changed (\reqref{FRE-AGENT.SKILLFILES-01}). Install them again. Expect
+    nothing written.
+  \item Check each skill against the specification of the format: its name, its
+    fields, their lengths and its files (\reqref{REQ-AGENT.SKILLFORMAT-01}). Expect no
+    path of a directory of skills in its text, and every command that it names among
+    those of the reqman program (\reqref{SDS-AGENT.SKILLS-01}).
+  \item Expect in the skills that write, edit and check the command that returns the
+    project's rules, and in their references the default rules, as that command returns
+    them for a new specification (\reqref{FRE-AGENT.SKILLRULES-01}).
+  \item Put a skill of the same name, without a release, in the place of one. Install.
+    Expect it unchanged and named, and the other three installed
+    (\reqref{FRE-AGENT.SKILLCLASH-01}).
+  \item Install the earlier version, and update. Expect the texts of the release that
+    runs, the new skill there, and the one that has gone taken away. Take a skill out,
+    and update again. Expect it to stay away (\reqref{FDS-AGENT.SKILLINSTALL-01}).
+  \item Install the earlier version, change a line that the new one leaves alone and a
+    line that it changes, and update. Expect both kept, all the other lines new, and the
+    second one named with the release's text (\reqref{FRE-AGENT.SKILLEDITED-01}). Do the
+    same with files whose lines end as on Windows. Expect these ends kept.
+  \item Check a specification with skills of an earlier and of a later version. Expect
+    both versions named each time, and the result of the check unchanged. Update.
+    Expect the later ones left (\reqref{FRE-AGENT.SKILLAGE-01}).
+  \item Make the directory of the skills a link that leads out of the repository, and
+    then one that stays within it. Expect a refusal, and the skills installed. Install
+    outside of any repository. Expect a refusal (\reqref{FDS-AGENT.SKILLINSTALL-01}).
+  \item In the client, open the dialog, install, and update. Expect the agents of the
+    repository marked, and the same files as from the command. Share the editor, and
+    send the request as somebody who signed in. Expect it refused
+    (\reqref{FDS-AGENT.SKILLINSTALL-01}).
+  \item Scan the repository for citations. Expect none from the skills
+    (\reqref{FRE-CODE.CITEFILES-04}).
+\end{enumerate}
+
+\verify{FRE-AGENT.SKILLSET-01}
+\verify{FRE-AGENT.SKILLFILES-01}
+\verify{FRE-AGENT.SKILLRULES-01}
+\verify{FRE-AGENT.SKILLTARGET-01}
+\verify{FRE-AGENT.SKILLCLASH-01}
+\verify{FRE-AGENT.SKILLEDITED-01}
+\verify{FRE-AGENT.SKILLAGE-01}
+\verify{REQ-AGENT.SKILLFORMAT-01}
+\verify{SDS-AGENT.SKILLS-01}
+\verify{FDS-AGENT.SKILLINSTALL-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-AGENT.SKILLTRIAL-01}[draft][verify]{Skills tried with coding agents}
+\textbf{Method:} demonstration, before a release, with each agent of
+\reqref{REQ-AGENT.SKILLAGENTS-01}.
+
+\textbf{Setup:} a specification that reqman has started, whose project file allows a
+relationship that reqman's defaults do not, with the skills installed.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Ask the agent what an artifact says and what depends on it. Expect the skill
+    that reads loaded, and the answer of reqman's command.
+  \item Ask it for two requirements derived from a high-level one. Expect them in the
+    sources, in patterns of EARS, with relationships that the project allows and with
+    obligations, and no breach from \texttt{reqman check}.
+  \item Ask it to change the text of an artifact that the base holds. Expect the next
+    version, every reference following, and the artifacts that no longer hold named.
+  \item Write three faults into the specification: a vague word, a compound statement,
+    and a requirement that contradicts another. Ask the agent to check it. Expect the
+    three named, each with its artifact.
+  \item Compare the agents. Expect none to need a word of the skills in a request.
+\end{enumerate}
+
+\verify{REQ-AGENT.SKILLAGENTS-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 

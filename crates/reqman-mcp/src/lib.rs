@@ -1,12 +1,12 @@
 //! reqman's MCP server: JSON-RPC 2.0 messages, one per line, on the
 //! standard input and output of `reqman mcp`, which an agent's host starts
-//! (ADR-AGENT.PROTOCOL-01, SDS-AGENT.SURFACES-01).
+//! (ADR-AGENT.PROTOCOL-01, SDS-AGENT.SURFACES-02).
 //!
 //! Each tool is an operation, named after its group and its verb. In this
 //! release the tools call the operations library directly, as the commands
 //! do; the design generates both from the service's OpenAPI document.
 
-// IMP-MCP.SERVER-01: satisfy SDS-AGENT.SURFACES-01 partial: tools named by group and verb, a tool that lists the groups, the standard input and output; the tools are written by hand rather than generated from an OpenAPI document, and the service's endpoint is left for later
+// IMP-MCP.SERVER-01: satisfy SDS-AGENT.SURFACES-02 partial: tools named by group and verb, a tool that lists the groups, the standard input and output; the tools are written by hand rather than generated from an OpenAPI document, and the service's endpoint is left for later
 // IMP-MCP.DESCRIBE-01: trace FRE-AGENT.DESCRIBE-01 each tool with its description and the schema of its inputs
 // IMP-MCP.REFUSAL-01: trace FRE-AGENT.REFUSAL-01 a refused call returns the reason, as a tool error
 

@@ -32,7 +32,7 @@ These designs give the registry of rules, the diagnostics that the rules yield, 
 
 [FDS-EDIT.NEWSPEC-03](../artifacts/FDS/EDIT.NEWSPEC.md)
 
-[FDS-EDIT.SWITCH-01](../artifacts/FDS/EDIT.SWITCH.md)
+[FDS-EDIT.SWITCH-02](../artifacts/FDS/EDIT.SWITCH.md)
 
 [FDS-EDIT.NARRATIVE-01](../artifacts/FDS/EDIT.NARRATIVE.md)
 

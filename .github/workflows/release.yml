@@ -1,4 +1,4 @@
-# reqman's packages (SDS-ARCH.PLATFORMS-06, ADR-ARCH.INSTALL-01): one for
+# reqman's packages (SDS-ARCH.PLATFORMS-06, ADR-ARCH.INSTALL-02): one for
 # Debian 13 and one for Ubuntu 24.04, each built on its own system, and the
 # installer for Windows 11. The workflow runs by hand, or for a tag that
 # starts with v, and leaves the packages as the run's artifacts, with the

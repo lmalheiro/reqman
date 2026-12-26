@@ -71,3 +71,15 @@ title: Visualisation and Publishing
 [FRE-VIEW.PDFAGE-01](../artifacts/FRE/VIEW.PDFAGE.md)
 
 [FRE-VIEW.PDFNONE-01](../artifacts/FRE/VIEW.PDFNONE.md)
+
+[FRE-VIEW.BUILDSAME-01](../artifacts/FRE/VIEW.BUILDSAME.md)
+
+[FRE-VIEW.BUILDSTATE-01](../artifacts/FRE/VIEW.BUILDSTATE.md)
+
+[FRE-VIEW.BUILDFAIL-01](../artifacts/FRE/VIEW.BUILDFAIL.md)
+
+[FRE-VIEW.BUILDKEEP-01](../artifacts/FRE/VIEW.BUILDKEEP.md)
+
+[FRE-VIEW.BUILDSTOP-01](../artifacts/FRE/VIEW.BUILDSTOP.md)
+
+[FRE-VIEW.BUILDWHO-01](../artifacts/FRE/VIEW.BUILDWHO.md)

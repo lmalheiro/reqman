@@ -14,6 +14,8 @@ These decisions settle how the clients draw graphs and set formulas, how reqman 
 
 [ADR-VIEW.PUBLISH-03](../artifacts/ADR/VIEW.PUBLISH.md)
 
-[ADR-VIEW.DOWNLOAD-02](../artifacts/ADR/VIEW.DOWNLOAD.md)
+[ADR-VIEW.DOWNLOAD-03](../artifacts/ADR/VIEW.DOWNLOAD.md)
+
+[ADR-VIEW.BUILD-01](../artifacts/ADR/VIEW.BUILD.md)
 
 [ADR-VIEW.CONSENT-01](../artifacts/ADR/VIEW.CONSENT.md)

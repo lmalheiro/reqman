@@ -7,7 +7,7 @@ relationships:
   - REQ-INTEROP.GITREAD-01
   trace:
   - ADR-ARCH.STORAGE-03
-  - ADR-ARCH.INSTALL-01
+  - ADR-ARCH.INSTALL-02
   - ADR-VIEW.CONSENT-01
 coverage:
   satisfy:
@@ -23,14 +23,14 @@ coverage:
 - reqman asks nobody whether they trust a repository, and alters none of its settings.
 - reqman commits only in a repository that it made, where no settings and no hooks count but the user's ([FDS-EDIT.NEWSPEC-03](../FDS/EDIT.NEWSPEC.md)).
 
-**Context:** [REQ-INTEROP.GITREAD-01](../REQ/INTEROP.GITREAD.md). reqman reads the history of a specification, and the base of its changes, with the program Git ([ADR-ARCH.INSTALL-01](ARCH.INSTALL.md)), which trusts the settings and the hooks of the repository that it works in. Git's own manual calls it unsafe to run Git in a directory `.git` that comes from an untrusted source.
+**Context:** [REQ-INTEROP.GITREAD-01](../REQ/INTEROP.GITREAD.md). reqman reads the history of a specification, and the base of its changes, with the program Git ([ADR-ARCH.INSTALL-02](ARCH.INSTALL.md)), which trusts the settings and the hooks of the repository that it works in. Git's own manual calls it unsafe to run Git in a directory `.git` that comes from an untrusted source.
 
 **Alternatives:**
 
 - A clone made with `git clone --no-local`, and read in the place of the repository, as Git's manual advises: it takes over neither settings nor hooks, but it copies the history at each opening, and lacks the files as they stand, which reqman edits.
 - A Git directory of reqman's own, with settings of its own, beside the objects and the references of the repository: nothing of the repository's settings would count, whatever a later Git makes of them. But reqman would have to follow each form that a repository takes, such as linked working trees, objects shared with another repository, and tables of references. It is the next step if the settings prove too weak.
 - The settings of the repository read first, and each that names a program turned off by its name: only what is there is turned off, but Git's list of such settings grows, and each one that reqman misses starts a program.
-- A Git library in the place of the program: rejected in [ADR-ARCH.INSTALL-01](ARCH.INSTALL.md).
+- A Git library in the place of the program: rejected in [ADR-ARCH.INSTALL-02](ARCH.INSTALL.md).
 - The user asked whether they trust the repository, as before LaTeX draws ([ADR-VIEW.CONSENT-01](VIEW.CONSENT.md)): LaTeX has to run for a picture, but reqman needs none of the programs that a repository names. The question would leave the user with a risk, and give them nothing for it.
 
 **Consequences:**

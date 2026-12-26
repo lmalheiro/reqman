@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-AGENT.CONTEXT-02
   trace:
-  - SDS-AGENT.SURFACES-01
+  - SDS-AGENT.SURFACES-02
 coverage:
   satisfy:
   - IMP

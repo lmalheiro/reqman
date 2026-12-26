@@ -1,5 +1,5 @@
 ; reqman's installer for Windows 11 (SDS-ARCH.PLATFORMS-06): reqman's
-; programs, and those that they run (ADR-ARCH.INSTALL-01), for the user who
+; programs, and those that they run (ADR-ARCH.INSTALL-02), for the user who
 ; installs them, on a machine where nothing else is installed.
 ;
 ;     makensis /DVERSION=0.1.0 /DSTAGE=C:\path\to\stage /DOUTFILE=C:\path\to\reqman.exe packaging\windows\reqman.nsi

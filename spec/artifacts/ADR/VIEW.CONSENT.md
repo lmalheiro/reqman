@@ -7,7 +7,7 @@ relationships:
   - HLR-ARCH.STANDALONE-01
   trace:
   - ADR-INTEROP.FORMAT-03
-  - ADR-ARCH.INSTALL-01
+  - ADR-ARCH.INSTALL-02
 coverage:
   satisfy:
   - FDS
@@ -21,7 +21,7 @@ coverage:
 - A specification that reqman started there counts as allowed: its macros are reqman's, and its author is the user.
 - Nobody else answers. For the people whom the user lets in from other machines, reqman draws nothing on such a system ([FDS-VIEW.PICTURE-03](../FDS/VIEW.PICTURE.md)).
 
-**Context:** the stakeholder's answer of 25 December 2026. [REQ-INTEROP.SANDBOX-01](../REQ/INTEROP.SANDBOX.md) holds LaTeX to the files of the specification, and on Linux the kernel does so. On Windows, nothing does yet. LaTeX had a setting that refused other files, but TeX Live 2026, which reqman's installer brings ([ADR-ARCH.INSTALL-01](ARCH.INSTALL.md)), gave it up. Whoever has a specification drawn there lets the macros of its authors read any file of theirs.
+**Context:** the stakeholder's answer of 25 December 2026. [REQ-INTEROP.SANDBOX-01](../REQ/INTEROP.SANDBOX.md) holds LaTeX to the files of the specification, and on Linux the kernel does so. On Windows, nothing does yet. LaTeX had a setting that refused other files, but TeX Live 2026, which reqman's installer brings ([ADR-ARCH.INSTALL-02](ARCH.INSTALL.md)), gave it up. Whoever has a specification drawn there lets the macros of its authors read any file of theirs.
 
 **Alternatives:**
 

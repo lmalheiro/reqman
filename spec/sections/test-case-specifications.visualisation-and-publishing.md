@@ -14,6 +14,8 @@ These test cases verify the graph views, from the graph of domains down to one a
 
 [TC-VIEW.DOWNLOAD-01](../artifacts/TC/VIEW.DOWNLOAD.md)
 
+[TC-VIEW.BUILD-01](../artifacts/TC/VIEW.BUILD.md)
+
 [TC-VIEW.GRAPH-01](../artifacts/TC/VIEW.GRAPH.md)
 
 [TC-VIEW.FILTER-03](../artifacts/TC/VIEW.FILTER.md)
@@ -37,6 +39,8 @@ These test cases verify the graph views, from the graph of domains down to one a
 [TC-VIEW.DOCDOMAIN-01](../artifacts/TC/VIEW.DOCDOMAIN.md)
 
 [TC-VIEW.PDF-02](../artifacts/TC/VIEW.PDF.md)
+
+[TC-VIEW.BUILDPDF-01](../artifacts/TC/VIEW.BUILDPDF.md)
 
 [TC-VIEW.FORMULA-01](../artifacts/TC/VIEW.FORMULA.md)
 

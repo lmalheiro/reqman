@@ -1,10 +1,10 @@
 //! The citation scan: every text file of the governed system's repository,
 //! outside the specification's directory, the directories named `.claude`
 //! and the paths the project excludes, read line by line for citations
-//! (ADR-CODE.CITATIONS-03, FDS-CODE.SCAN-03).
+//! (ADR-CODE.CITATIONS-04, FDS-CODE.SCAN-04).
 
-// IMP-CODE.SCAN-01: satisfy FDS-CODE.SCAN-03 steps 1 to 4: the files listed, those left out, and each line matched; steps 5 and 6 are the checks and the links of reqman-core
-// IMP-CODE.CITEFILES-01: satisfy ADR-CODE.CITATIONS-03 the text scan of every file whatever its language, the specification's own directory, the directories named .claude and the excluded paths left out
+// IMP-CODE.SCAN-01: satisfy FDS-CODE.SCAN-04 steps 1 to 4: the files listed, those left out, and each line matched; steps 5 and 6 are the checks and the links of reqman-core
+// IMP-CODE.CITEFILES-01: satisfy ADR-CODE.CITATIONS-04 the text scan of every file whatever its language, the specification's own directory, the directories named .claude and the excluded paths left out
 
 use reqman_core::cite::{self, Citation, TestNames};
 use reqman_core::{glob_match, State};
@@ -64,7 +64,7 @@ pub fn scan<'a>(
 
 #[cfg(test)]
 mod tests {
-    // IMP-TEST.CITEFILES-01: satisfy TC-CODE.SCAN-03 partial: step 4, the files read and those left out, given in memory; steps 1 to 3 and 5, and the file that Git ignores, have no automatic test here
+    // IMP-TEST.CITEFILES-01: satisfy TC-CODE.SCAN-04 partial: step 4, the files read and those left out, given in memory; steps 1 to 3 and 5, and the file that Git ignores, have no automatic test here
 
     use super::*;
     use std::collections::{BTreeMap, BTreeSet};

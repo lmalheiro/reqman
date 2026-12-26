@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds reqman's package for Debian 13 and for Ubuntu from 24.04
 # (SDS-ARCH.PLATFORMS-06): reqman's own programs, and the system's archive
-# for the programs that they run (ADR-ARCH.INSTALL-01).
+# for the programs that they run (ADR-ARCH.INSTALL-02).
 #
 # Run it from anywhere, on the system that the package is for:
 #

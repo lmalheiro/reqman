@@ -944,10 +944,9 @@ which reqman has a version. On each system, the build takes no other software
 to install (\reqref{HLR-ARCH.STANDALONE-01}).
 
 \emph{Rationale:} the stakeholder's request of 26 December 2026, for version
-0.4 of reqman. Until that version, the user builds the PDF outside reqman
-(\reqref{ADR-VIEW.DOWNLOAD-02}): an author who edits in a client turns to
-another program to see the document that their edits make, and on Windows has
-to install a distribution of LaTeX first. A build is less than a publication
+0.4 of reqman. In earlier versions, the user builds the PDF outside reqman: an
+author who edits in a client turns to another program to see the document that
+their edits make, and on Windows has to install a distribution of LaTeX first. A build is less than a publication
 (\reqref{HLR-VIEW.DOCUMENT-01}), which also gives an HTML document, and can
 take a release of the specification.
 
@@ -958,7 +957,7 @@ take a release of the specification.
 \reqexpect{deriveReqt}{FRE-VIEW.BUILDFAIL-01}{Settle what the user learns where LaTeX stops at an error, and which PDF a client offers then.}
 \reqexpect{deriveReqt}{FRE-VIEW.BUILDSAME-01}{Settle what the PDF holds: on each system, what the project's own build gives, with the diagrams and the tables that its toolchain writes.}
 \reqexpect{deriveReqt}{FRE-VIEW.BUILDWHO-01}{Settle who may request a build in an editor that the user of a workstation shares.}
-\reqexpect{satisfy}{ADR-VIEW.BUILD-01}{Decide what builds the PDF on each system, since ADR-VIEW.DOWNLOAD-02 has reqman build none and the installer for Windows brings no latexmk, and which programs that come with a specification a build may run.}
+\reqexpect{satisfy}{ADR-VIEW.BUILD-01}{Decide what builds the PDF on each system, since the installer for Windows brings no latexmk, and which programs that come with a specification a build may run.}
 \end{requirement}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -991,7 +990,7 @@ checks neither.
 
 \reqexpect{refine}{UC-CODE.CITE-01}{Show a developer finding and fixing citations that name no artifact, or an earlier version of one.}
 \reqexpect{deriveReqt}{FRE-CODE.CITEFIX-02}{Give with each citation of a superseded version the artifact's current version, so that the fix is known.}
-\reqexpect{deriveReqt}{FRE-CODE.CITEFILES-03}{Settle which files are read for citations: every file of the repository except those the project excludes, not only Rust sources.}
+\reqexpect{deriveReqt}{FRE-CODE.CITEFILES-04}{Settle which files are read for citations: every file of the repository except those the project excludes, not only Rust sources.}
 \reqexpect{deriveReqt}{FRE-CODE.CITEDEPRECATED-01}{Report also each citation of a deprecated artifact.}
 \end{requirement}
 
@@ -1543,7 +1542,7 @@ the agents of all its developers follow the same ones.
 \trace{HLR-AGENT.GUIDANCE-01}
 \reqexpect{refine}{UC-AGENT.SKILLS-01}{Show a developer installing the skills in a project's repository and committing them, and the coding agent of another developer writing and checking an artifact with them after a pull.}
 \reqexpect{deriveReqt}{FRE-AGENT.SKILLSET-01}{List the skills and what each lets an agent do: read an artifact with its neighbourhood, write one, edit one with all that follows from the edit, and check one, so that together they cover today's req-writing, req-checking and reqman-context.}
-\reqexpect{deriveReqt}{FRE-AGENT.SKILLFILES-01}{Settle what an installation writes: files of the repository alone, which the user reviews and commits as any other change, and which the scan for citations passes over, as it does those in .claude (FRE-CODE.CITEFILES-03).}
+\reqexpect{deriveReqt}{FRE-AGENT.SKILLFILES-01}{Settle what an installation writes: files of the repository alone, which the user reviews and commits as any other change, and which the scan for citations passes over, as it does those in .claude (FRE-CODE.CITEFILES-04).}
 \reqexpect{deriveReqt}{FRE-AGENT.SKILLRULES-01}{Settle where the skills take the types, the relationship roles and the writing rules from: those that the project has adopted (HLR-AGENT.GUIDANCE-01), not reqman's defaults.}
 \reqexpect{satisfy}{ADR-AGENT.SKILLS-01}{Decide how the skills come with a release of reqman, and what they rely on in the repository and on the machine where the agent runs.}
 \end{requirement}
@@ -1894,7 +1893,7 @@ those of \reqref{HLR-ARCH.PLATFORMS-01}.
 \reqexpect{deriveReqt}{REQ-ARCH.OWNWINDOW-01}{No web browser: the desktop client shows its views in a window of its own.}
 \reqexpect{deriveReqt}{REQ-ARCH.OSLIST-01}{The versions: Debian 13, Ubuntu and Windows among the systems on which the desktop client runs.}
 \reqexpect{deriveReqt}{REQ-AGENT.ANYAGENT-01}{The checks that need judgement: findings taken from whichever coding agent the user runs, and whichever model it runs.}
-\reqexpect{satisfy}{ADR-ARCH.INSTALL-01}{Decide what the package of each system brings, and where reqman finds the programs that it runs.}
+\reqexpect{satisfy}{ADR-ARCH.INSTALL-02}{Decide what the package of each system brings, and where reqman finds the programs that it runs.}
 \reqexpect{satisfy}{ADR-ARCH.CLIENTS-01}{The desktop client is the front end in a shell of its own, in the operating system's web view rather than a web browser.}
 \end{requirement}
 

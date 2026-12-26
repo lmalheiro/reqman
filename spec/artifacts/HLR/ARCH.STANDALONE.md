@@ -13,7 +13,7 @@ coverage:
   - REQ-ARCH.OSLIST-01: "The versions: Debian 13, Ubuntu and Windows among the systems on which the desktop client runs."
   - REQ-AGENT.ANYAGENT-01: "The checks that need judgement: findings taken from whichever coding agent the user runs, and whichever model it runs."
   satisfy:
-  - ADR-ARCH.INSTALL-01: Decide what the package of each system brings, and where reqman finds the programs that it runs.
+  - ADR-ARCH.INSTALL-02: Decide what the package of each system brings, and where reqman finds the programs that it runs.
   - ADR-ARCH.CLIENTS-01: The desktop client is the front end in a shell of its own, in the operating system's web view rather than a web browser.
 ---
 

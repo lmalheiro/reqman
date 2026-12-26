@@ -4,7 +4,7 @@ status: draft
 title: Programs from reqman's installation
 relationships:
   satisfy:
-  - ADR-ARCH.INSTALL-01
+  - ADR-ARCH.INSTALL-02
   - REQ-ARCH.NOTHINGELSE-01
   trace:
   - FDS-VIEW.PICTURE-03
@@ -16,7 +16,7 @@ coverage:
   - TC
 ---
 
-Each time that reqman runs another program, it finds it, and starts it, so that its own installation's copy comes first ([ADR-ARCH.INSTALL-01](../ADR/ARCH.INSTALL.md)).
+Each time that reqman runs another program, it finds it, and starts it, so that its own installation's copy comes first ([ADR-ARCH.INSTALL-02](../ADR/ARCH.INSTALL.md)).
 
 **Steps:**
 

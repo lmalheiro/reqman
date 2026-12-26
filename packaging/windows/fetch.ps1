@@ -1,5 +1,5 @@
 # Lays out the programs that reqman's installer for Windows carries
-# (ADR-ARCH.INSTALL-01): pdfTeX with the TeX Live packages that reqman.sty
+# (ADR-ARCH.INSTALL-02): pdfTeX with the TeX Live packages that reqman.sty
 # loads, Poppler's pdftocairo, Python with Jinja2, Graphviz and MinGit, in the
 # directories where reqman looks for them (FDS-ARCH.PROGRAMS-02):
 #
