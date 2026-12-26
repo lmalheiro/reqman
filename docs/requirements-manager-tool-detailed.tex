@@ -3310,8 +3310,8 @@ that it looked at.
     ago.
   \item An agent that reads both directories finds each skill twice. It takes one
     of the two, or lists both, and they say the same.
-  \item That an agent finds a skill does not show that its model follows it. Each
-    release is tried with the agents of \reqref{REQ-AGENT.SKILLAGENTS-01}.
+  \item That an agent finds a skill does not show that its model follows it. Only a
+    trial shows that, with the agents of \reqref{REQ-AGENT.SKILLAGENTS-01}.
 \end{itemize}
 
 \satisfy{HLR-AGENT.SKILLS-01}
@@ -4415,8 +4415,9 @@ stay with their artifacts (\reqref{HLR-CHECK.FINDINGS-01}).
 \end{requirement}
 
 \begin{requirement}{REQ-AGENT.SKILLAGENTS-01}[draft][requirement]{Agents that try the skills}
-The reqman development project shall try the skills of each release of reqman,
-before it publishes that release, with each of these coding agents:
+WHEN the stakeholder asks for a trial of reqman's skills, the reqman development
+project shall try the skills of the latest release of reqman with each of these
+coding agents:
 \begin{itemize}
   \item Claude Code, with a model of Anthropic's;
   \item Codex, with a model of OpenAI's;
@@ -4424,14 +4425,16 @@ before it publishes that release, with each of these coding agents:
 \end{itemize}
 
 A trial has the agent write, edit and check artifacts of the same specification,
-without being told of the skills (\reqref{TC-AGENT.SKILLTRIAL-01}). A release whose
-skills are those of the release before takes no new trial.
+without being told of the skills (\reqref{TC-AGENT.SKILLTRIAL-01}). Until the
+stakeholder asks for one, the skills are taken to work with each of these agents.
 
 \emph{Rationale:} \reqref{HLR-AGENT.SKILLAGENTS-01} asks for skills that serve any
 maker and any model. The stakeholder named Claude Code, Codex, and agents with
 open-weight models such as DeepSeek, Kimi or Qwen, of which one stands for the
-others. The agents, and what they do with a skill, change faster than reqman's
-releases.
+others. A trial with Codex or with Qwen Code takes an account or a model of its
+own, and on 26 December 2026 the stakeholder chose to go without trials for now.
+The agents, and what they do with a skill, change faster than reqman's releases,
+so an earlier trial does not stand for a new one.
 
 \deriveReqt{HLR-AGENT.SKILLAGENTS-01}
 \deriveReqt{ADR-AGENT.SKILLS-01}

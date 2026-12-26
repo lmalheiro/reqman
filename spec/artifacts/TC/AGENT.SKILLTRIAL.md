@@ -10,9 +10,9 @@ coverage:
   - IMP
 ---
 
-**Method:** demonstration, before a release, with each agent of [REQ-AGENT.SKILLAGENTS-01](../REQ/AGENT.SKILLAGENTS.md).
+**Method:** demonstration, when the stakeholder asks for a trial, with each agent of [REQ-AGENT.SKILLAGENTS-01](../REQ/AGENT.SKILLAGENTS.md).
 
-**Setup:** a specification that reqman has started, whose project file allows a relationship that reqman's defaults do not, with the skills installed.
+**Setup:** a specification that reqman has started, whose project file allows a relationship that reqman's defaults do not, with the skills of the latest release of reqman installed.
 
 **Steps:**
 

@@ -42,4 +42,4 @@ coverage:
 
 - reqman's commands have to read the LaTeX sources themselves ([FDS-INTEROP.READ-01](../FDS/INTEROP.READ.md)), since the agent has written those a moment ago.
 - An agent that reads both directories finds each skill twice. It takes one of the two, or lists both, and they say the same.
-- That an agent finds a skill does not show that its model follows it. Each release is tried with the agents of [REQ-AGENT.SKILLAGENTS-01](../REQ/AGENT.SKILLAGENTS.md).
+- That an agent finds a skill does not show that its model follows it. Only a trial shows that, with the agents of [REQ-AGENT.SKILLAGENTS-01](../REQ/AGENT.SKILLAGENTS.md).
