@@ -609,7 +609,7 @@ view shows the editor's page (\reqref{ADR-ARCH.CLIENTS-01}).
     specification, in a directory that the user then chooses, and ends if the
     user declines. Where the path names a directory that holds no
     specification, the client offers to start one there
-    (\reqref{FDS-EDIT.NEWSPEC-02}).
+    (\reqref{FDS-EDIT.NEWSPEC-03}).
   \item The client opens the specification, and serves the editor's page
     for it from its own process, as the editor does on a workstation
     (\reqref{FDS-TENANT.ENTRY-02}): on the loopback interface, with a key
@@ -647,7 +647,7 @@ only with the key. No web browser runs for it
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-ARCH.NOREPO-01}[draft][functionalRequirement]{A specification outside Git}
+\begin{requirement}{FDS-ARCH.NOREPO-02}[draft][functionalRequirement]{A specification outside Git}
 reqman finds the Git repository that holds a specification, and offers edits
 of the specification only where there is one (\reqref{REQ-ARCH.GITREPO-01}).
 
@@ -658,6 +658,11 @@ of the specification only where there is one (\reqref{REQ-ARCH.GITREPO-01}).
   \item Without one, it tells each client that the specification is for
     reading alone, and why. The client offers no edit, and shows above its
     list that edits need a Git repository, with the directory to make one in.
+    Where a \texttt{.git} lies beside the main file or above it, reqman adds
+    why it can read no repository there. It advises no \texttt{git init} where
+    that one lies in the directory to make one in, since the command would take
+    over the settings and the hooks in it, nor where it lies nearer to the main
+    file, since Git may still stop at it.
   \item reqman refuses each request for an edit of that specification, from
     any client, with the same reason, before it writes anything.
   \item Each time that it looks for changed files, reqman looks for a
@@ -681,9 +686,9 @@ files as they stand need no repository.
 
 These designs give the forms in which a specification is kept: its files in
 a repository, its project file, and the tables of the store. Then come the
-flows that read the files, turn the main line into change sets, derive what
-is open from the records, keep the repository and the store in step, and
-carry a project to a later release of reqman.
+flows that read the files and their repository, turn the main line into
+change sets, derive what is open from the records, keep the repository and the
+store in step, and carry a project to a later release of reqman.
 
 \begin{requirement}{SDS-INTEROP.LAYOUT-03}[draft][structuralRequirement]{Files of a specification}
 A specification is a LaTeX document in a directory of a repository, with a
@@ -966,6 +971,59 @@ and writes no edit until they can be read again.
 \satisfy{ADR-ARCH.STORAGE-03}
 \trace{FDS-INTEROP.READ-01}
 \trace{SDS-ARCH.WORKSTATION-03}
+\reqcover{satisfy}{IMP}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{FDS-INTEROP.GITREAD-01}[draft][functionalRequirement]{Reading a repository with Git}
+reqman reads every repository with the program Git, so that none of the
+programs that the repository names starts (\reqref{ADR-INTEROP.GITREAD-01}).
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item To find the repository that holds a directory, go through that
+    directory and those above it, from the nearest on, and take each that
+    holds a \texttt{.git}. Ask Git there whether it is the top of a working
+    tree. The first that is one is the repository's root. Git runs in no
+    other directory on the way, which could be laid out as a repository
+    itself.
+  \item Run Git in the root, with settings of reqman's own: no pager, no
+    program that says which files changed, no hook, no check of signatures,
+    and no repository but the one in the \texttt{.git}. Let it fetch nothing.
+    The variable \texttt{GIT\_NO\_LAZY\_FETCH} says so from Git 2.45 on. An
+    earlier Git runs \texttt{git fetch} for an object that a partial clone
+    lacks. A setting that this command refuses, \texttt{fetch.parallel} below
+    zero, stops it before it looks at any remote.
+  \item Take only commands that Git has for scripts and that only read:
+    \texttt{rev-parse}, \texttt{symbolic-ref}, \texttt{merge-base},
+    \texttt{rev-list}, \texttt{ls-tree}, \texttt{ls-files},
+    \texttt{diff-tree}, \texttt{cat-file} and \texttt{config}.
+  \item To read the files of a revision, list them with \texttt{ls-tree}, and
+    have \texttt{cat-file} give their contents by the identifiers that the
+    list names.
+  \item To compare the files as they stand with a revision, read both, and
+    compare them whichever way their lines end. The files that Git ignores
+    stay out. A file that is gone and a new one are one that was renamed where
+    they share half of the longer one, as for Git.
+\end{enumerate}
+
+\textbf{Failures:} where Git lacks an object, reqman names it. In a partial
+clone, it adds the command that fetches all that is missing,
+\texttt{git fetch -{}-refetch -{}-no-filter}. It is for a user who made the
+clone themselves, since it does start what the settings name. Where the base
+is what cannot be read (\reqref{FDS-VIEW.CHANGEBASE-01}), an edit would take
+no version: the editor offers the specification for reading alone, and says
+why. Once Git has the object, it offers edits, without a restart.
+
+\textbf{Invariants:} reading alters nothing in the repository, neither its
+settings nor its index. A repository whose settings place its files in another
+directory is not taken.
+
+\satisfy{ADR-INTEROP.GITREAD-01}
+\satisfy{REQ-INTEROP.GITREAD-01}
+\trace{FDS-ARCH.PROGRAMS-02}
+\trace{FDS-ARCH.NOREPO-02}
+\trace{FDS-VIEW.CHANGEBASE-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -2114,7 +2172,7 @@ it held before. A user undoes their own edits alone.
 \reqcover{verify}{TC}
 \end{requirement}
 
-\begin{requirement}{FDS-EDIT.NEWSPEC-02}[draft][functionalRequirement]{Starting a specification}
+\begin{requirement}{FDS-EDIT.NEWSPEC-03}[draft][functionalRequirement]{Starting a specification}
 reqman starts a specification in a directory from the template of its release
 (\reqref{ADR-EDIT.NEWSPEC-02}).
 
@@ -2138,7 +2196,10 @@ reqman starts a specification in a directory from the template of its release
     \texttt{built} or \texttt{testcases}; \texttt{reqman.sty},
     \texttt{reqman-uml.sty} and \texttt{reqman-report.py}, copies of those of
     the release; \texttt{latexmkrc}; \texttt{.gitignore}; and
-    \texttt{build/.gitignore}.
+    \texttt{build/.gitignore}. Where the directory lies in no Git repository,
+    reqman also checks that it holds no \texttt{.git}: \texttt{git init} would
+    take over the settings and the hooks in it, and the commit would start the
+    programs that they name (\reqref{REQ-INTEROP.GITREAD-01}).
   \item reqman writes them, and makes the directories that are missing. The
     main file loads \texttt{reqman.sty}, \texttt{reqman-uml.sty},
     \texttt{pgf-umlsd}, \texttt{amsmath}, TikZ's shapes for flowcharts, and
@@ -2163,15 +2224,16 @@ reqman starts a specification in a directory from the template of its release
   \item The client opens the specification at its main file.
 \end{enumerate}
 
-\textbf{Failures:} where a file to write exists, reqman writes nothing, makes
-no repository, and names the file; the desktop client then asks for another
-directory. Where Git fails, the files stay written, and the client shows what
-Git answered. The specification then opens for reading alone if it lies in no
-repository (\reqref{FDS-ARCH.NOREPO-01}).
+\textbf{Failures:} where a file to write exists, or a \texttt{.git} that is no
+repository, reqman writes nothing, makes no repository, and names what is
+there; the desktop client then asks for another directory. Where Git fails, the
+files stay written, and the client shows what Git answered. The specification
+then opens for reading alone if it lies in no repository (\reqref{FDS-ARCH.NOREPO-02}).
 
 \textbf{Invariants:} reqman overwrites no file. It commits only in a
 repository that it made, and only the files that it wrote. Git runs as
-reqman's other programs do (\reqref{FDS-ARCH.PROGRAMS-02}).
+reqman's other programs do (\reqref{FDS-ARCH.PROGRAMS-02}), and there it heeds
+the user's settings and hooks, since a new repository has no others.
 
 \satisfy{ADR-EDIT.NEWSPEC-02}
 \trace{SDS-INTEROP.LAYOUT-03}
@@ -2205,7 +2267,7 @@ asks (\reqref{ADR-EDIT.SWITCH-01}).
     takes a message only from the address of the page that it serves.
   \item For New and Open, the client shows the dialog of the system that asks
     for a directory or a main file, and goes on as at its start
-    (\reqref{FDS-ARCH.WINDOW-01}, \reqref{FDS-EDIT.NEWSPEC-02}). For one opened
+    (\reqref{FDS-ARCH.WINDOW-01}, \reqref{FDS-EDIT.NEWSPEC-03}). For one opened
     lately, it opens the main file that the path names.
   \item Once the other specification is open, the client stops serving the one
     on display, serves the other on the port that follows from its main file's
@@ -2234,7 +2296,7 @@ a window, as in a web browser, it says that the request was not taken.
 
 \satisfy{ADR-EDIT.SWITCH-01}
 \trace{FDS-ARCH.WINDOW-01}
-\trace{FDS-EDIT.NEWSPEC-02}
+\trace{FDS-EDIT.NEWSPEC-03}
 \trace{FDS-EDIT.KEEP-01}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
@@ -2258,7 +2320,7 @@ reqman edits a section's text passage by passage, and its title in its heading
   \item With a section's text, the service gives its title and its passages:
     for each, its file, its first and last lines, its LaTeX, its HTML and a
     stamp of its text. The reader shows each passage as it reads. Where the
-    index allows edits (\reqref{FDS-ARCH.NOREPO-01}), it shows a control that
+    index allows edits (\reqref{FDS-ARCH.NOREPO-02}), it shows a control that
     edits the passage, and one beside the title. The key that edits an artifact
     edits the section's first passage.
   \item A passage is edited in the text editor of a body, with its bar
@@ -2321,7 +2383,7 @@ release (\reqref{ADR-EDIT.SAMPLE-01}).
     it is built, with \texttt{reqman.sty}, \texttt{reqman-uml.sty} and
     \texttt{reqman-report.py} from \texttt{docs/tools}. In the names and the
     texts of the files, \texttt{NAME} stands for the name that
-    \reqref{FDS-EDIT.NEWSPEC-02}, step 2, gives the specification, and
+    \reqref{FDS-EDIT.NEWSPEC-03}, step 2, gives the specification, and
     \texttt{TITLE} for its title. reqman writes both in their places.
   \item The introduction holds The Refinement Model: the nine types, each with
     what it stands for, the table of their stereotypes, and a table of the
@@ -2369,7 +2431,7 @@ core library, and finds no breach; and, where LaTeX is installed, builds it
 with \texttt{latexmk} without an error.
 
 \satisfy{ADR-EDIT.SAMPLE-01}
-\trace{FDS-EDIT.NEWSPEC-02}
+\trace{FDS-EDIT.NEWSPEC-03}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}
 \end{requirement}
@@ -3145,7 +3207,7 @@ the user of the workstation settles whether LaTeX draws a specification
   \item reqman reads the list for each drawing. Once the user has taken a line
     out of it, the question comes back.
   \item A specification that reqman starts on such a system goes on the list at
-    once (\reqref{FDS-EDIT.NEWSPEC-02}).
+    once (\reqref{FDS-EDIT.NEWSPEC-03}).
 \end{enumerate}
 
 \textbf{Failures:} where the list cannot be read or written, the answer counts
@@ -3161,7 +3223,7 @@ them. Where the system holds LaTeX, reqman asks nothing, and writes no list.
 \satisfy{ADR-VIEW.CONSENT-01}
 \satisfy{REQ-VIEW.CONSENT-01}
 \trace{FDS-VIEW.PICTURE-03}
-\trace{FDS-EDIT.NEWSPEC-02}
+\trace{FDS-EDIT.NEWSPEC-03}
 \trace{FDS-TENANT.ENTRY-02}
 \reqcover{satisfy}{IMP}
 \reqcover{verify}{TC}

@@ -128,6 +128,9 @@ pub struct Session {
     repo: Option<Repo>,
     config: Config,
     base: Option<Base>,
+    /// Why the base cannot be read, where there is one. Without it, an edit
+    /// would take no version.
+    lacking: Option<String>,
     now: Sources,
     seen: Seen,
     revision: u64,
@@ -415,9 +418,9 @@ fn named(file: &Path, root: &Path) -> String {
     under(file, root).unwrap_or_else(|| file.display().to_string())
 }
 
-/// The repository that holds `dir`, with the real path of its root.
+/// The repository that holds `dir`, with its root.
 fn repo_of(dir: &Path) -> Option<(PathBuf, Repo)> {
-    Repo::discover(dir).ok().and_then(|r| Some((real(&r.root).ok()?, r)))
+    Repo::discover(dir).ok().map(|r| (r.root.clone(), r))
 }
 
 /// Where specifications are looked for from `start`: the repository around
@@ -494,6 +497,7 @@ impl Session {
             repo,
             config,
             base: None,
+            lacking: None,
             now,
             seen: Seen::new(),
             revision: 1,
@@ -548,16 +552,45 @@ impl Session {
         &self.others
     }
 
-    // IMP-EDITOR.NOREPO-01: satisfy FDS-ARCH.NOREPO-01 partial: steps 1, 3 and 4, and what the page is told in step 2
-    /// Why nobody may edit the specification, if nobody may.
+    // IMP-EDITOR.NOREPO-01: satisfy FDS-ARCH.NOREPO-02 partial: steps 1, 3 and 4, and what the page is told in step 2
+    /// Why nobody may edit the specification, if nobody may, and what to do
+    /// about it.
     pub fn read_only(&self) -> Option<String> {
-        self.repo.is_none().then(|| NO_REPOSITORY.to_string())
+        if self.repo.is_none() {
+            // Somebody signed in is not told where the files lie.
+            let told = self.user.is_none();
+            let mut said = format!("{NO_REPOSITORY} To edit it, open it from a clone of its repository");
+            // `git init` keeps the settings and the hooks that a `.git` in the
+            // root holds, and they may be a stranger's. Git would stop at one
+            // nearer to the main file.
+            let git = self.git_above();
+            if !git.as_ref().is_some_and(|git| git.starts_with(&self.root)) {
+                let place = format!("`{}`", self.root.display());
+                said +=
+                    &format!(", or run `git init` in {}", if told { &place } else { "the directory of the main file" });
+            }
+            said.push('.');
+            let found = git.as_deref().and_then(Path::parent).map(Repo::discover);
+            if let (true, Some(git), Some(Err(why))) = (told, git, found) {
+                said += &format!(" `{}` is no repository that reqman can read: {why}", git.display());
+            }
+            return Some(said);
+        }
+        // IMP-EDITOR.LACKING-01: satisfy FDS-INTEROP.GITREAD-01 partial: the notice of the failures
+        self.lacking
+            .as_ref()
+            .map(|why| format!("Edits take their versions from a base that Git cannot read here: {why}."))
     }
 
     /// Refuses an edit of a specification that nobody may edit, before
     /// anything of it is read or written.
     fn writable(&self) -> Answer<()> {
         self.read_only().map_or(Ok(()), |why| Err(refuse(why)))
+    }
+
+    /// The `.git` nearest to the main file, beside it or above.
+    fn git_above(&self) -> Option<PathBuf> {
+        self.main_path().parent()?.ancestors().map(|d| d.join(".git")).find(|g| g.symlink_metadata().is_ok())
     }
 
     /// The repository that holds the main file now, where there was none:
@@ -570,13 +603,12 @@ impl Session {
         let main = self.main_path();
         let dir = main.parent()?;
         // Git runs only for a directory of Git's that it has not refused yet.
-        let git = dir.ancestors().map(|d| d.join(".git")).find(|g| g.exists())?;
+        let git = self.git_above()?;
         let mark = (git.clone(), std::fs::metadata(&git).and_then(|m| m.modified()).ok());
         if self.refused.as_ref() == Some(&mark) {
             return None;
         }
-        let found = Repo::discover(dir).ok().and_then(|repo| {
-            let root = dunce::canonicalize(&repo.root).ok()?;
+        let found = repo_of(dir).and_then(|(root, repo)| {
             let main = under(&main, &root)?;
             Some((root, repo, main))
         });
@@ -589,7 +621,10 @@ impl Session {
     /// Finds the base again, checks against it, and notes where the files
     /// stand.
     fn settle(&mut self) {
-        self.base = self.find_base();
+        (self.base, self.lacking) = match self.find_base() {
+            Ok(base) => (base, None),
+            Err(why) => (None, Some(why)),
+        };
         self.now.report = self.diagnose(self.now.state(), &self.now.citations);
         self.seen = seen(self.watched().into_iter());
     }
@@ -606,6 +641,11 @@ impl Session {
             out.push(logs.join("HEAD"));
             out.extend(self.main_lines().iter().map(|(branch, _)| logs.join(branch)));
         }
+        if self.lacking.is_some() {
+            // The first changes with each `git fetch`, and the second once
+            // another command of Git's has fetched what it reads.
+            out.extend([".git/FETCH_HEAD", ".git/objects/pack"].map(|p| self.root.join(p)));
+        }
         out
     }
 
@@ -618,28 +658,40 @@ impl Session {
     }
 
     // IMP-EDITOR.CHANGEBASE-01: satisfy FDS-VIEW.CHANGEBASE-01 partial: steps 1 and 2, the main line, the base, and the work compared with it
-    fn find_base(&self) -> Option<Base> {
-        let repo = self.repo.as_ref()?;
+    /// The base, if there is one: none before the first commit, nor where the
+    /// base holds no specification that can be read. An error says that Git
+    /// lacks a part of it here.
+    fn find_base(&self) -> Result<Option<Base>, String> {
+        let Some(repo) = &self.repo else { return Ok(None) };
         let line = self.main_lines().into_iter().find(|(r, _)| repo.exists(r));
         let name = line.as_ref().map_or("HEAD", |(r, _)| r.as_str());
-        let commit = repo.merge_base("HEAD", name).ok()?;
+        let (Ok(commit), Ok(head)) = (repo.merge_base("HEAD", name), repo.rev_parse("HEAD")) else { return Ok(None) };
+        let tree = repo.tree(&commit)?;
+        // The import takes a file that it cannot read for one that is not
+        // there.
+        let lacking = RefCell::new(None);
         let read = |path: &str| -> Result<String, String> {
-            let path = path.to_string();
-            let mut files = repo.read_at(&commit, std::slice::from_ref(&path))?;
-            let bytes = files.remove(&path).ok_or_else(|| format!("{path} is not in {commit}"))?;
-            Ok(String::from_utf8_lossy(&bytes).into_owned())
+            let id = tree.get(path).ok_or_else(|| format!("{path} is not in {commit}"))?;
+            let text = repo.contents(&[id]).inspect_err(|e| {
+                lacking.replace(Some(e.clone()));
+            })?;
+            Ok(String::from_utf8_lossy(&text.concat()).into_owned())
         };
-        let state = self.config.import(&self.main, &read).ok()?.state;
+        let imported = self.config.import(&self.main, &read);
+        if let Some(why) = lacking.into_inner() {
+            return Err(why);
+        }
+        let Ok(Imported { state, .. }) = imported else { return Ok(None) };
         let short = |c: &str| c[..c.len().min(7)].to_string();
         let shown = api::Base {
             at: short(&commit),
             branch: repo.branch(),
-            head: short(&repo.rev_parse("HEAD").ok()?),
+            head: short(&head),
             ahead: repo.count(&format!("{commit}..HEAD")).unwrap_or(0),
             behind: line.as_ref().map_or(0, |(r, _)| repo.count(&format!("{commit}..{r}")).unwrap_or(0)),
             line: line.map(|(_, label)| label),
         };
-        Some(Base { shown, state })
+        Ok(Some(Base { shown, state }))
     }
 
     /// Every check of a state, and its comparison with the base.

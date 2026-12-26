@@ -61,6 +61,11 @@ the list, and reqman asks again.
 A specification in no Git repository opens for reading alone. Run `git init` in
 its folder, and the edits come without a restart.
 
+A Git repository can name programs in its settings, and Git runs them, at
+`git status` already. In a folder that somebody else gave you, they are that
+person's. reqman runs none of them. Before you run Git there yourself, copy the
+folder with `git clone --no-local FOLDER COPY`: the copy leaves them out.
+
 ## The document
 
 reqman does not build the PDF. LaTeX does, in the folder of the main file:

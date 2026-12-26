@@ -33,7 +33,7 @@ coverage:
 - The types and the chapters chosen in a dialog: what each project wants from the start, but questions before the first artifact, on a model that the user does not know yet. A template of the project's own can come later.
 - The packages found in reqman's installation rather than copied: one copy to keep up to date, but a build without reqman would stop at the first package.
 - The files in the chosen directory itself: one directory less, but the chapters would mingle with the project's code and other files.
-- No repository: nothing done that the user did not ask for, but the specification would open for reading alone until the user runs `git init` ([FDS-ARCH.NOREPO-01](../FDS/ARCH.NOREPO.md)).
+- No repository: nothing done that the user did not ask for, but the specification would open for reading alone until the user runs `git init` ([FDS-ARCH.NOREPO-02](../FDS/ARCH.NOREPO.md)).
 - A commit in a repository that exists already: the files recorded at once, but on whichever branch the user is working, under the hooks and rules of the user's own repository.
 
 **Consequences:** a new specification starts with the refinement model of this one, which its author changes in the main file as any other text. Its copies of the packages stay those of the release that wrote them, until the author replaces them. Where Git knows nobody, the first commit is in reqman's name. A build with `latexmk` runs the copy of the post-processor ([ADR-EDIT.SAMPLE-01](EDIT.SAMPLE.md)). One with `pdflatex` alone leaves out the tracing report and the diagrams that the post-processor makes, which the editor shows all the same.

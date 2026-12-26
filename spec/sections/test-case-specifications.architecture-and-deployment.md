@@ -34,4 +34,4 @@ These test cases verify the structure of reqman and where it runs: its crates, i
 
 [TC-ARCH.WINDOW-01](../artifacts/TC/ARCH.WINDOW.md)
 
-[TC-ARCH.NOREPO-01](../artifacts/TC/ARCH.NOREPO.md)
+[TC-ARCH.NOREPO-02](../artifacts/TC/ARCH.NOREPO.md)

@@ -177,10 +177,7 @@ impl Workspace {
     /// revision.
     pub fn source_files(&self, rev: Option<&str>) -> Result<Vec<(String, Vec<u8>)>, String> {
         match (&self.repo, rev) {
-            (Some(r), Some(rev)) => {
-                let files = r.tree_files(rev)?;
-                Ok(r.read_at(rev, &files)?.into_iter().collect())
-            }
+            (Some(r), Some(rev)) => Ok(r.files_at(rev, "")?.into_iter().collect()),
             (Some(r), None) => {
                 let mut out = Vec::new();
                 for f in r.working_files()? {

@@ -6,7 +6,7 @@ relationships:
   satisfy:
   - ADR-EDIT.SAMPLE-01
   trace:
-  - FDS-EDIT.NEWSPEC-02
+  - FDS-EDIT.NEWSPEC-03
 coverage:
   satisfy:
   - IMP
@@ -18,7 +18,7 @@ reqman writes the sample of a new specification from the template of its release
 
 **Steps:**
 
-1. The template lies in reqman's repository, under `docs/template`: the main file, a file for each of the seven chapters, and `latexmkrc`. The editor's program takes them in when it is built, with `reqman.sty`, `reqman-uml.sty` and `reqman-report.py` from `docs/tools`. In the names and the texts of the files, `NAME` stands for the name that [FDS-EDIT.NEWSPEC-02](EDIT.NEWSPEC.md), step 2, gives the specification, and `TITLE` for its title. reqman writes both in their places.
+1. The template lies in reqman's repository, under `docs/template`: the main file, a file for each of the seven chapters, and `latexmkrc`. The editor's program takes them in when it is built, with `reqman.sty`, `reqman-uml.sty` and `reqman-report.py` from `docs/tools`. In the names and the texts of the files, `NAME` stands for the name that [FDS-EDIT.NEWSPEC-03](EDIT.NEWSPEC.md), step 2, gives the specification, and `TITLE` for its title. reqman writes both in their places.
 2. The introduction holds The Refinement Model: the nine types, each with what it stands for, the table of their stereotypes, and a table of the kinds of relationship with the roles that each joins. It holds Conventions: the patterns of EARS, each with an example about the program of the sample; the form of an identifier, and when its version goes up; and a marker in a listing, as code writes it.
 3. The sample's artifacts are in the domain `NOTES`:
 

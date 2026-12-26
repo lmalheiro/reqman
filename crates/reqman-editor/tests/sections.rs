@@ -286,7 +286,7 @@ fn outside_git_a_section_is_for_reading_alone() {
     let f = Fixture::bare();
     let mut s = f.open();
     let doc = text(&s, "needs.storage", 0);
-    assert_eq!(save(&mut s, &doc, |d| d.body = "Mine.".into()).unwrap_err().message, NO_REPOSITORY);
+    assert!(save(&mut s, &doc, |d| d.body = "Mine.".into()).unwrap_err().message.starts_with(NO_REPOSITORY));
     assert_eq!(f.read("doc/needs.tex"), NEEDS);
 }
 

@@ -133,7 +133,8 @@ mod tests {
     // IMP-TEST.PROGRAMS-01: satisfy TC-ARCH.PROGRAMS-02 partial: steps 1 to 3
     #[test]
     fn the_installation_comes_before_the_system() {
-        let root = tempfile_dir();
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
         let exe = root.join("reqman");
         let carried_git = program(&exe.join("git/cmd"), "git");
         let system = root.join("usr/bin");
@@ -159,38 +160,25 @@ mod tests {
         assert_eq!(dirs.len(), 1);
         let found = find_in("pdflatex", &dirs, None).map(|p| dunce::canonicalize(p).unwrap());
         assert_eq!(found, Some(dunce::canonicalize(&tex).unwrap()));
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
     fn a_relative_directory_of_the_path_holds_no_program() {
-        let root = tempfile_dir();
-        let path = std::env::join_paths([root.clone(), ".".into(), "bin".into(), PathBuf::new()]).unwrap();
-        assert_eq!(absolute(Some(&path)), vec![root.clone()]);
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
+        let path = std::env::join_paths([root, Path::new("."), Path::new("bin"), Path::new("")]).unwrap();
+        assert_eq!(absolute(Some(&path)), vec![root]);
         let given: Vec<PathBuf> = std::env::split_paths(&path_with(&[], Some(&path))).collect();
-        assert_eq!(given, vec![root.clone()]);
-        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(given, vec![root]);
     }
 
     #[cfg(unix)]
     #[test]
     fn a_file_that_cannot_run_is_no_program() {
-        let root = tempfile_dir();
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
         std::fs::write(root.join("git"), "").unwrap();
-        let path = std::env::join_paths([&root]).unwrap();
+        let path = std::env::join_paths([root]).unwrap();
         assert_eq!(find_in("git", &[], Some(&path)), None);
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    /// A directory of its own for a test, as this crate has no dependency
-    /// that makes one.
-    fn tempfile_dir() -> PathBuf {
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        static N: AtomicUsize = AtomicUsize::new(0);
-        let n = N.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("reqman-programs-{}-{n}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
     }
 }

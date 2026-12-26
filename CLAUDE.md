@@ -168,6 +168,16 @@ These rules are easy to break:
   On Windows, it also gives the program no window: `reqman-desktop` has no console to share, and the
   system would open one over it for each program. Nothing that runs `reqman-editor` shows that.
   The exceptions are the system's openers (`xdg-open`, `rundll32`).
+- Read a repository only through `Repo` of `reqman-git`, or with a command that `reqman_git::reading`
+  made (FDS-INTEROP.GITREAD-01): the settings and the hooks of a repository may be a stranger's, and
+  they name programs that Git starts. Take one of Git's commands for scripts that only read, such as
+  `rev-parse`, `ls-tree`, `cat-file --batch`, `rev-list` or `diff-tree`; never `log`, `show`, `status`
+  or `diff`, nor any that compares the files with the index, which passes them through filters:
+  `changes_here` compares them itself. `start.rs` alone runs Git with everything that the settings
+  say, in a repository that it has just made. A new call goes into `read_all` of
+  `crates/reqman-git/tests/foreign.rs`. `tests/prepared/` beside it makes a repository that names
+  programs, for the tests of the commands and of the editor too. When the packages get a new version
+  of Git, look in its release notes for new settings that name a program.
 - Canonicalize a path with `dunce::canonicalize`, never with std's, which `clippy.toml` forbids. On
   Windows, std's puts `\\?\` before the path: the user then reads it so, `starts_with` never finds
   in it the root that Git gives (`D:/...`), and a program that finds its files from its own path, as
@@ -202,19 +212,22 @@ The user of the machine can share the editor (`--share`, FDS-TENANT.ENTRY-02): `
 users, their roles and the sessions, `http.rs` limits what a request may take, and a proxy of the
 user's brings the TLS. The server listens on the loopback interface in any case.
 
-- A specification in no Git repository is for reading alone (FDS-ARCH.NOREPO-01):
-  `Session::read_only` says why, every edit passes `writable` (in `ready`, after `refresh`, which
-  finds a repository made since, as with `git init`), and `Index::writes` offers no edit while
-  `Spec::read_only` is set. A new kind of edit must pass `ready` or `writable` too.
-- A new specification comes from `docs/template/`, which `start.rs` takes in (FDS-EDIT.NEWSPEC-02,
+- A specification in no Git repository is for reading alone (FDS-ARCH.NOREPO-02), and so is one whose
+  base Git cannot read, as in a partial clone (`Session::lacking`): an edit would take no version.
+  `Session::read_only` says why and what to do about it, every edit passes `writable` (in `ready`,
+  after `refresh`, which finds a repository made since, as with `git init`), and `Index::writes`
+  offers no edit while `Spec::read_only` is set. A new kind of edit must pass `ready` or `writable`
+  too. Never advise `git init` where a `.git` lies already: it keeps the settings that are in there.
+- A new specification comes from `docs/template/`, which `start.rs` takes in (FDS-EDIT.NEWSPEC-03,
   FDS-EDIT.SAMPLE-01) and the clients offer where `session::holds_none` finds no main file. `NAME`
   and `TITLE` are all that `start()` replaces in it. The rest is a specification as any other: the
   tests of `start.rs` open it, allow it no problem but the code that it lacks, draw its diagrams,
   build it, and delete its sample artifact by artifact. Its `latexmkrc` is Perl alone, so that it
   runs on Windows, and must do what `docs/latexmkrc` does. An identifier of the sample that stands
   outside `docs/`, such as in a test, is a citation of an unknown artifact: write it in parts there.
-  `start()` writes nothing where one of its files exists, and commits only in a repository that it
-  made, naming its files one by one, in reqman's name where Git knows nobody. Its main file loads
+  `start()` writes nothing where one of its files exists, or a `.git` that is no repository, and
+  commits only in a repository that it made, naming its files one by one, in reqman's name where Git
+  knows nobody. Its main file loads
   only packages that both installers carry: give a new one a line in the `kpsewhich` lists of
   `release.yml`, whose steps also start a specification and build it with the installed programs.
   Its type descriptions keep the words before the colon that `infer_role` reads. A main file that
@@ -402,7 +415,9 @@ the `PATH`. On each, `packaging/pictures.py` asks the installed editor for every
 specification and of the help, as the page does: try a change to the drawings with it, on a running
 editor's address. With `--asks` it expects each picture of the specification to wait for the user's
 word, and gives it: the job for Windows does so on a clone. That job also runs reqman's tests as soon
-as it is built, and those that draw again with the installed programs. Last, `packaging/windows/window.py`
+as it is built, and those that draw or read repositories again with the installed programs. In the
+bare containers, the tests of `reqman-git` read repositories with the Git of that system, which may
+be older than any other that they meet. Last, `packaging/windows/window.py`
 opens the installed client's window on another clone, and works in its page through WebView2's
 debugging port: a picture of the screen is among the run's artifacts. It alone sees the window, and it
 finds the page's elements by their classes (`p.note button.link`, `dialog button.main`,
@@ -414,7 +429,9 @@ From Linux, the tests can run as Windows programs: `cargo test --no-run --target
 x86_64-pc-windows-gnu` builds them, and Wine runs them, with the directories of `programs::CARRIED`
 from an unpacked installer (`7z x`) on `WINEPATH`. That shows faults in paths, programs and line ends
 without a run of the workflow, but Wine's sockets are Linux's. So a test names a file for TeX with
-`/`, starts no `cp` or `touch`, and compares no whole answer of the server, which tells the time.
+`/`, starts no `cp` or `touch`, and compares no whole answer of the server, which tells the time. Git's
+own scripts, such as `git submodule`, hang there, and so does the shell that Git starts for a filter or
+a hook where several tests run at once: run each of those that take `tests/prepared/` alone.
 
 ## Build pipeline (spans reqman.sty, latexmkrc and reqman-report.py)
 

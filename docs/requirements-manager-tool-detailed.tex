@@ -1193,7 +1193,7 @@ keep their main file in a directory \texttt{docs}, with a file per chapter.
     chapters would mingle with the project's code and other files.
   \item No repository: nothing done that the user did not ask for, but the
     specification would open for reading alone until the user runs
-    \texttt{git init} (\reqref{FDS-ARCH.NOREPO-01}).
+    \texttt{git init} (\reqref{FDS-ARCH.NOREPO-02}).
   \item A commit in a repository that exists already: the files recorded at
     once, but on whichever branch the user is working, under the hooks and
     rules of the user's own repository.
@@ -1312,7 +1312,7 @@ LaTeX in the editor of a body, and its title in a field.
   \item An unsaved passage is kept, and listed, as an unsaved artifact is, and a
     saved one is undone as any edit is (\reqref{ADR-EDIT.KEEP-01}). Editing
     a section takes the role that edits an artifact, and a specification in a
-    Git repository (\reqref{FDS-ARCH.NOREPO-01}).
+    Git repository (\reqref{FDS-ARCH.NOREPO-02}).
 \end{itemize}
 
 \textbf{Context:} \reqref{HLR-EDIT.NARRATIVE-01}. The LaTeX sources are the
@@ -3252,10 +3252,93 @@ reader has seen them.
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Interoperability and Migration}
 
-These decisions settle how the service and the repository stay in step,
-how reqman imports the predecessor's specifications, how it exchanges
-specifications with other tools, and how a project moves to a later release
-of reqman.
+These decisions settle how reqman reads a repository, whoever prepared it, how
+the service and the repository stay in step, how reqman imports the
+predecessor's specifications, how it exchanges specifications with other
+tools, and how a project moves to a later release of reqman.
+
+\begin{requirement}{ADR-INTEROP.GITREAD-01}[draft][designConstraint]{Git kept from starting programs}
+\textbf{Decision:} reqman reads every repository as though a stranger had
+prepared it. It runs Git with settings of its own, which count before those of
+the repository, and with commands that only read.
+\begin{itemize}
+  \item The commands are those that Git has for scripts, such as
+    \texttt{rev-list}, \texttt{diff-tree} and \texttt{cat-file}. Those for
+    people, such as \texttt{log}, \texttt{show}, \texttt{status} and
+    \texttt{diff}, heed more of a repository's settings: they check
+    signatures, and pass files through filters, with the programs named there.
+  \item reqman's settings turn off what Git still heeds with the others: the
+    program that says which files changed, the hooks, and a directory that is
+    laid out as a repository itself, which a clone can bring too.
+  \item While reqman reads, Git fetches nothing. A partial clone leaves
+    objects at its origin until somebody reads them, and its settings name
+    the program that fetches them. reqman says instead which object is
+    missing, and how to fetch them all.
+  \item reqman itself compares the files as they stand with a revision, since
+    Git would pass them through the filters first.
+  \item reqman asks nobody whether they trust a repository, and alters none
+    of its settings.
+  \item reqman commits only in a repository that it made, where no settings
+    and no hooks count but the user's (\reqref{FDS-EDIT.NEWSPEC-03}).
+\end{itemize}
+
+\textbf{Context:} \reqref{REQ-INTEROP.GITREAD-01}. reqman reads the history of
+a specification, and the base of its changes, with the program Git
+(\reqref{ADR-ARCH.INSTALL-01}), which trusts the settings and the hooks of the
+repository that it works in. Git's own manual calls it unsafe to run Git in a
+directory \texttt{.git} that comes from an untrusted source.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item A clone made with \texttt{git clone -{}-no-local}, and read in the
+    place of the repository, as Git's manual advises: it takes over neither
+    settings nor hooks, but it copies the history at each opening, and lacks
+    the files as they stand, which reqman edits.
+  \item A Git directory of reqman's own, with settings of its own, beside the
+    objects and the references of the repository: nothing of the repository's
+    settings would count, whatever a later Git makes of them. But reqman would
+    have to follow each form that a repository takes, such as linked working
+    trees, objects shared with another repository, and tables of references.
+    It is the next step if the settings prove too weak.
+  \item The settings of the repository read first, and each that names a
+    program turned off by its name: only what is there is turned off, but
+    Git's list of such settings grows, and each one that reqman misses starts
+    a program.
+  \item A Git library in the place of the program: rejected in
+    \reqref{ADR-ARCH.INSTALL-01}.
+  \item The user asked whether they trust the repository, as before LaTeX
+    draws (\reqref{ADR-VIEW.CONSENT-01}): LaTeX has to run for a picture, but
+    reqman needs none of the programs that a repository names. The question
+    would leave the user with a risk, and give them nothing for it.
+\end{itemize}
+
+\textbf{Consequences:}
+\begin{itemize}
+  \item A partial clone shows what it holds. Where Git lacks files of the
+    base, the specification is for reading alone until the user has fetched
+    them (\reqref{FDS-INTEROP.GITREAD-01}).
+  \item A file that a filter alters on its way into the repository, such as
+    an encrypted one, always differs from its revisions for reqman.
+  \item The settings of the user and of the system go on counting, but for
+    those that reqman turns off.
+  \item A later Git may heed another setting that names a program and, on
+    Debian and Ubuntu, comes without a release of reqman. The commands for
+    scripts seldom change, which is a reason to take them. Whoever makes a
+    release of reqman looks through the release notes of Git for such a
+    setting.
+  \item The service is also to fetch and to push
+    (\reqref{FDS-INTEROP.MAINLINE-02}), for which Git starts programs that the
+    settings name, such as the one for SSH. None of that is written yet. Its
+    design has to settle first whose word that takes, in a repository that
+    reqman did not clone itself.
+\end{itemize}
+
+\satisfy{REQ-INTEROP.GITREAD-01}
+\trace{ADR-ARCH.STORAGE-03}
+\trace{ADR-ARCH.INSTALL-01}
+\trace{ADR-VIEW.CONSENT-01}
+\reqcover{satisfy}{FDS}
+\end{requirement}
 
 \begin{requirement}{ADR-INTEROP.SYNC-01}[draft][designConstraint]{Service as a Git client}
 \textbf{Decision:} where the service holds a specification, it keeps the
@@ -3806,6 +3889,26 @@ alone knows whether they trust the people who wrote it
 \deriveReqt{HLR-ARCH.STANDALONE-01}
 \deriveReqt{ADR-VIEW.CONSENT-01}
 \trace{REQ-INTEROP.SANDBOX-01}
+\reqcover{satisfy}{FDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-INTEROP.GITREAD-01}[draft][requirement]{A repository starts no program}
+IF a Git repository holds hooks, or settings that name programs, THEN reqman
+shall read the repository without starting any of these programs.
+
+\emph{Rationale:} \reqref{ADR-ARCH.STORAGE-03} has reqman read a specification
+from its repository, which anybody may have prepared. A clone takes neither
+the hooks nor the settings of its origin. But a whole directory that comes in
+an archive or on a shared drive brings both, and so does a directory within a
+clone that its author laid out as a repository itself. Git starts the programs
+that they name as it reads there. Who opens a specification has not looked into
+them. On the user's machine, such a program could do whatever the user may; in
+a service that serves several accounts, it would reach what the others keep
+there (\reqref{HLR-TENANT.ISOLATION-01}).
+
+\deriveReqt{HLR-TENANT.ISOLATION-01}
+\deriveReqt{ADR-ARCH.STORAGE-03}
 \reqcover{satisfy}{FDS}
 \reqcover{verify}{TC}
 \end{requirement}

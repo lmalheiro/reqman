@@ -1171,7 +1171,7 @@ that \reqref{REQ-EDIT.DELAY-01} names.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-EDIT.NEWSPEC-02}[draft][verify]{Starting a specification}
+\begin{requirement}{TC-EDIT.NEWSPEC-03}[draft][verify]{Starting a specification}
 \textbf{Method:} automated tests of the editor; client, on Debian 13 and on
 Windows 11.
 
@@ -1183,7 +1183,7 @@ Windows 11.
     post-processor and its \texttt{latexmkrc}, and the two files of ignored
     paths; a repository whose one commit holds those files and no other; and
     the specification open, with the nine types and the sample
-    (\reqref{FDS-EDIT.NEWSPEC-02}, \reqref{FRE-EDIT.NEWREPO-01},
+    (\reqref{FDS-EDIT.NEWSPEC-03}, \reqref{FRE-EDIT.NEWREPO-01},
     \reqref{TC-EDIT.SAMPLE-01}).
   \item Add a high-level requirement at the end of the chapter of high-level
     requirements, and save it. Expect it in that chapter's file, as a change
@@ -1197,7 +1197,10 @@ Windows 11.
     the specification open for edits.
   \item Start one where the file of the chapter of high-level requirements
     exists already. Expect it refused, naming that file, with no file written
-    and no repository made (\reqref{FRE-EDIT.NEWCLASH-01}).
+    and no repository made (\reqref{FRE-EDIT.NEWCLASH-01}). Do the same in a
+    directory that holds a \texttt{.git} which is no repository. Expect it
+    refused, naming that one, which stays as it was
+    (\reqref{FDS-EDIT.NEWSPEC-03}).
   \item With the desktop client, open a directory that holds no
     specification. Expect the offer to start one there. Accept it, and expect
     the specification started and open. Start the client again without a
@@ -1213,7 +1216,7 @@ Windows 11.
 \verify{FRE-EDIT.NEWFILES-02}
 \verify{FRE-EDIT.NEWREPO-01}
 \verify{FRE-EDIT.NEWCLASH-01}
-\verify{FDS-EDIT.NEWSPEC-02}
+\verify{FDS-EDIT.NEWSPEC-03}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -2706,7 +2709,7 @@ diagram in an artifact and another in a section.
   \item End reqman, and open the clone again. Expect its diagrams drawn, and no
     question. Open a copy of it in another directory. Expect the question.
   \item Start a specification with reqman. Expect its diagrams drawn, and no
-    question (\reqref{REQ-VIEW.CONSENT-01}, \reqref{FDS-EDIT.NEWSPEC-02}).
+    question (\reqref{REQ-VIEW.CONSENT-01}, \reqref{FDS-EDIT.NEWSPEC-03}).
   \item Take the clone's line out of the list, and alter its diagram. Expect
     the question.
   \item Make the list a file that reqman can neither read nor write, and agree.
@@ -2722,7 +2725,7 @@ diagram in an artifact and another in a section.
 
 \verify{REQ-VIEW.CONSENT-01}
 \verify{FDS-VIEW.CONSENT-01}
-\verify{FDS-EDIT.NEWSPEC-02}
+\verify{FDS-EDIT.NEWSPEC-03}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -4058,10 +4061,10 @@ shuffled order; and alters an accepted artifact's status and relationships.
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Interoperability}
 
-These test cases verify the files of a specification in its repository,
-the change sets that its main line yields, the two copies of a
-specification and their sync, the import from \texttt{reqman.sty}, and the
-exchange with other tools.
+These test cases verify the files of a specification in its repository, the
+reading of a repository that others prepared, the change sets that its main
+line yields, the two copies of a specification and their sync, the import from
+\texttt{reqman.sty}, and the exchange with other tools.
 
 \begin{requirement}{TC-INTEROP.REPO-01}[draft][verify]{Changing a spec in its repository}
 \textbf{Method:} acceptance, with a repository and its continuous
@@ -4240,6 +4243,54 @@ repository in the fixtures.
 
 \verify{FRE-INTEROP.NOTICED-01}
 \verify{FDS-INTEROP.NOTICE-01}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-INTEROP.GITREAD-01}[draft][verify]{Repositories that name programs}
+\textbf{Method:} crate tests of \texttt{reqman-git} and of the editor's
+session, and surfaces, for the commands; with the Git of each system that
+reqman is packaged for.
+
+\textbf{Setup:} a repository with a small specification and a branch, which
+holds hooks, and whose settings name a program wherever Git looks for one as
+it reads, or as it compares files with a revision. Each of these programs
+notes that it ran.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Run \texttt{git status} and \texttt{git log} in the repository. Expect
+    programs noted, which shows that the settings count. Open the
+    specification in the editor, save an edit and undo it, and run each
+    command of \texttt{reqman} that reads the repository. Expect no program
+    noted (\reqref{REQ-INTEROP.GITREAD-01}).
+  \item Read partial clones whose base lacks a file, a directory or its whole
+    tree, and which name the program to fetch it with in each way that Git
+    has: the one at the other end, the one for SSH, an address that holds a
+    command, and a helper for a transport of its own. Expect no program noted,
+    and the missing object named with the command that fetches it
+    (\reqref{FDS-INTEROP.GITREAD-01}).
+  \item Read a specification from a directory that is laid out as a
+    repository itself, with a program in its settings, within an ordinary
+    repository. Expect the ordinary one read, and no program noted.
+  \item Look for the repository of a directory in a working tree, in a linked
+    one, also of a bare repository, in a submodule, and in one whose
+    repository is kept elsewhere. Expect the top of each. Look for it where
+    \texttt{.git} is an empty directory, and expect the repository around that
+    one. Look for it where the settings place the files elsewhere, or say that
+    there are none. Expect none found.
+  \item Rename, alter, add and delete files of a specification, let Git ignore
+    one, and alter one in nothing but how its lines end. Compare them with the
+    revision checked out. Expect the changes that Git finds between the two
+    revisions once the files are committed, also for a specification at the
+    root of its repository.
+  \item Open a partial clone that lacks files of the base in the editor.
+    Expect the specification for reading alone, with the reason and the
+    command that fetches them. Run the command. Expect edits offered, without
+    a restart.
+\end{enumerate}
+
+\verify{REQ-INTEROP.GITREAD-01}
+\verify{FDS-INTEROP.GITREAD-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
@@ -4896,22 +4947,26 @@ for the last step.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-ARCH.NOREPO-01}[draft][verify]{A specification outside Git}
+\begin{requirement}{TC-ARCH.NOREPO-02}[draft][verify]{A specification outside Git}
 \textbf{Method:} automated tests of the editor's session and of its page.
 
 \textbf{Steps:}
 \begin{enumerate}
   \item Open a specification whose directory lies in no Git repository.
     Expect it displayed, its checks reported, and the page told that edits
-    need a Git repository (\reqref{FDS-ARCH.NOREPO-01}).
+    need a Git repository (\reqref{FDS-ARCH.NOREPO-02}).
   \item Request the check of a draft, a save, a move and an undo. Expect each
     refused with that reason, and no file changed
     (\reqref{REQ-ARCH.GITREPO-01}).
+  \item Make an empty directory \texttt{.git} beside the main file. Open the
+    specification by that file, and by the directory above it. Expect the
+    reason to say each time what Git finds there, and not to advise
+    \texttt{git init} (\reqref{FDS-ARCH.NOREPO-02}). Remove the directory.
   \item Run \texttt{git init} in the specification's directory, and let the
     editor look for changed files. Expect edits offered, and a save written.
 \end{enumerate}
 
-\verify{FDS-ARCH.NOREPO-01}
+\verify{FDS-ARCH.NOREPO-02}
 \verify{REQ-ARCH.GITREPO-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}

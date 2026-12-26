@@ -8,7 +8,7 @@ relationships:
   - REQ-VIEW.CONSENT-01
   trace:
   - FDS-VIEW.PICTURE-03
-  - FDS-EDIT.NEWSPEC-02
+  - FDS-EDIT.NEWSPEC-03
   - FDS-TENANT.ENTRY-02
 coverage:
   satisfy:
@@ -25,7 +25,7 @@ Where the system does not hold LaTeX as [FDS-VIEW.PICTURE-03](VIEW.PICTURE.md) h
 2. In the place of the picture, the client shows that reqman asks first, with a button, and the source of the drawing. The button opens the question. It says that LaTeX runs the macros of the specification, that nothing on this system keeps them from reading any file of the user's, and why; and it advises to agree only to a specification of people whom the user trusts.
 3. When the user agrees, reqman puts the main file on the list, by its full path. The list is `trusted.toml`, in the user's data directory. The client asks again for each drawing on display, and for the others once they show.
 4. reqman reads the list for each drawing. Once the user has taken a line out of it, the question comes back.
-5. A specification that reqman starts on such a system goes on the list at once ([FDS-EDIT.NEWSPEC-02](EDIT.NEWSPEC.md)).
+5. A specification that reqman starts on such a system goes on the list at once ([FDS-EDIT.NEWSPEC-03](EDIT.NEWSPEC.md)).
 
 **Failures:** where the list cannot be read or written, the answer counts until reqman ends, and the client says so. Where the machine lacks LaTeX, reqman names what is missing, and asks nothing.
 

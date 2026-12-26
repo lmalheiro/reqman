@@ -29,8 +29,9 @@ pub struct Spec {
     /// Why the files as they are now cannot be read, if they cannot. The
     /// index then shows the last ones that could.
     pub trouble: Option<String>,
-    /// Why nobody may edit the specification, if nobody may: it lies in no
-    /// Git repository (FDS-ARCH.NOREPO-01).
+    /// Why nobody may edit the specification, if nobody may, and what to do
+    /// about it: it lies in no Git repository (FDS-ARCH.NOREPO-02), or Git
+    /// lacks a part of that one here (FDS-INTEROP.GITREAD-01).
     pub read_only: Option<String>,
     pub types: Vec<TypeInfo>,
     pub kinds: Vec<KindInfo>,

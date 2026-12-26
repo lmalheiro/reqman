@@ -539,6 +539,11 @@ Each can be reversed.
     covers a specification on a machine, also once its files have changed, as
     with a pull. A specification that reqman started there needs none
     (\reqref{ADR-VIEW.CONSENT-01}).
+  \item reqman trusts no repository, and asks nobody whether it may. While it
+    reads one, Git starts none of the programs that the repository names, and
+    fetches nothing. A partial clone that lacks files of the base is therefore
+    for reading alone until its user has fetched them
+    (\reqref{ADR-INTEROP.GITREAD-01}).
   \item Ubuntu stands for its long-term releases from 24.04, and Windows for
     Windows 11 on x86-64 (\reqref{REQ-ARCH.OSLIST-01}). The versions for
     64-bit ARM processors follow those for x86-64.

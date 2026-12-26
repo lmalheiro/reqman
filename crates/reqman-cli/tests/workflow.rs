@@ -11,10 +11,14 @@
 // IMP-TEST.TRAVERSE-01: satisfy TC-IMPACT.TRAVERSE-02 partial: depths, chains and citations of the dependents reached
 // IMP-TEST.LATEX-01: satisfy TC-INTEROP.LATEX-03 partial: step 1 on this specification, through the copy in Markdown that the command writes; step 3 is a run of `reqman import --compare` after a build
 // IMP-TEST.RENAMECLI-01: satisfy TC-EDIT.RENAMES-01 partial: step 5, the stale reference of step 7, and the history, the context and the impact of step 8, through the commands
+// IMP-TEST.GITREADCLI-01: satisfy TC-INTEROP.GITREAD-01 partial: step 1, through the commands
 // IMP-TEST.EXTERNALSCLI-01: satisfy TC-INTEROP.EXTERNALS-01 partial: step 5, the rows in the copy that `reqman import` writes; the core's tests count them from that copy
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+#[path = "../../reqman-git/tests/prepared/mod.rs"]
+mod prepared;
 
 struct Fixture {
     dir: tempfile::TempDir,
@@ -609,4 +613,67 @@ fn an_import_into_an_earlier_copy_takes_away_what_the_sources_no_longer_hold() {
     assert!(f.read("copy/artifacts/DES/FILE.md").contains("NEED-HOLD-01"));
     assert_eq!(f.read("copy/notes.md"), "Kept.\n");
     assert_eq!(f.read("copy/artifacts/DES/notes.txt"), "Kept.\n");
+}
+
+#[test]
+fn no_command_starts_a_program_that_the_repository_names() {
+    let f = Fixture::new();
+    // A version earlier than the current one, for the history and the marks.
+    f.edit("spec/artifacts/NEED/STORE.md", "store things.", "store every thing.");
+    assert_eq!(f.reqman(&["fix", "--base", "HEAD"]).code, 0);
+    f.commit_all("Alter the need", None);
+    f.git(&["checkout", "-q", "-b", "work"]);
+    f.edit("spec/artifacts/NEED/STORE.md", "status: accepted", "status: implemented");
+    f.commit_all("Implement the need", None);
+    let programs = prepared::Programs::new();
+    prepared::prepare(f.dir.path(), &programs);
+    prepared::git(f.dir.path(), &["status"]);
+    prepared::git(f.dir.path(), &["diff", "main"]);
+    prepared::git(f.dir.path(), &["log", "-1"]);
+    let ran = programs.ran();
+    assert!(["clean", "fsmonitor", "gpg"].iter().all(|name| ran.iter().any(|r| r == name)), "Git starts them: {ran:?}");
+    // The files another time than the index has, once more.
+    f.edit("spec/artifacts/NEED/STORE.md", "status: implemented", "status: accepted");
+
+    let out = f.dir.path().join("out.html").display().to_string();
+    let commands: [&[&str]; 14] = [
+        &["check"],
+        &["check", "--base", "main"],
+        &["check", "--base", "main", "--head", "HEAD"],
+        &["fix", "--dry-run"],
+        &["show", "NEED-STORE-02"],
+        &["search", "thing"],
+        &["overview"],
+        &["impact", "NEED-STORE-02"],
+        &["suspects"],
+        &["citations", "DES-STORE"],
+        &["history", "NEED-STORE"],
+        &["diff", "NEED-STORE"],
+        &["digest", "--base", "main"],
+        &["publish", "--out", &out],
+    ];
+    for args in commands {
+        let out = f.reqman(args);
+        assert_eq!(programs.ran(), [""; 0], "reqman {args:?} started them");
+        assert!(out.code < 2, "reqman {args:?}: {}", out.stderr);
+    }
+    // Whom a review is from, Git's settings say.
+    prepared::set(f.dir.path(), "[user]\n\tname = Ann Author\n");
+    let review = f.reqman(&["review", "USE-STORE-01", "--answers", "NEED-STORE-02"]);
+    assert_eq!((review.code, programs.ran()), (0, vec![]), "{}", review.stderr);
+}
+
+#[test]
+fn a_specification_may_lie_at_the_root_of_its_repository() {
+    let f = Fixture::new();
+    f.git(&["mv", "spec/artifacts", "spec/sections", "spec/reqman.toml", "."]);
+    f.commit_all("Move the specification to the root", None);
+    f.git(&["checkout", "-q", "-b", "work"]);
+    f.edit("artifacts/NEED/STORE.md", "shall store things", "shall store all things");
+    for base in [&["check", "--base", "main"][..], &["check", "--base", "main", "--head", "work"]] {
+        let out = f.reqman(base);
+        assert_eq!(out.code, i32::from(base.len() == 3), "{}{}", out.stdout, out.stderr);
+    }
+    assert_has(&f.reqman(&["check", "--base", "main"]), "history.version");
+    assert_has(&f.reqman(&["history", "NEED-STORE"]), "- NEED-STORE-01 [accepted]");
 }

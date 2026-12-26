@@ -38,7 +38,7 @@ These test cases verify that an author writes an artifact without markup outside
 
 [TC-EDIT.DELAY-01](../artifacts/TC/EDIT.DELAY.md)
 
-[TC-EDIT.NEWSPEC-02](../artifacts/TC/EDIT.NEWSPEC.md)
+[TC-EDIT.NEWSPEC-03](../artifacts/TC/EDIT.NEWSPEC.md)
 
 [TC-EDIT.SWITCH-01](../artifacts/TC/EDIT.SWITCH.md)
 

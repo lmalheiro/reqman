@@ -91,7 +91,8 @@ client; and on formal models and proofs in a specification. On 19 December
 2026, having worked with specifications in reqman's editor, the stakeholder
 answered the question on the text format, and settled which roles a refine
 relationship joins. On 25 December 2026, the stakeholder settled what comes
-before LaTeX draws on Windows. The answers are listed below with the
+before LaTeX draws on Windows, and that a repository must start no program
+when reqman reads it. The answers are listed below with the
 requirements, decisions and appendices that now reflect them.
 The questions still open are in the Introduction
 (\hyperref[sec:open-questions]{Open Questions}).
@@ -116,5 +117,6 @@ reqman holds formal models and proofs among the artifacts of a specification, li
 A specification is written in LaTeX rather than in Markdown, for its diagrams, its PDF document and its rendering in the editor; reqman edits the LaTeX in place & \reqref{ADR-INTEROP.FORMAT-03}, \reqref{FRE-EDIT.INPLACE-01}, \reqref{ADR-EDIT.INPLACE-01}, \reqref{ADR-VIEW.PUBLISH-03} \\
 A decision may refine a broader decision, and a design the decision or the design that it works out, unless the project sets other roles for the relationship kinds & \hyperref[tab:relationships]{the table of relationship kinds}, \reqref{FRE-CHECK.SETTINGS-01}, \reqref{SDS-INTEROP.PROJECTFILE-02} \\
 On Windows, where nothing keeps the macros of a specification from the user's files yet, reqman asks before it draws a specification that its user did not start & \reqref{REQ-VIEW.CONSENT-01}, \reqref{ADR-VIEW.CONSENT-01}, \reqref{FDS-VIEW.CONSENT-01} \\
+The settings and the hooks of a repository, which somebody else may have prepared, start no program when reqman opens the specification in it & \reqref{REQ-INTEROP.GITREAD-01}, \reqref{ADR-INTEROP.GITREAD-01}, \reqref{FDS-INTEROP.GITREAD-01} \\
 \hline
 \end{xltabular}

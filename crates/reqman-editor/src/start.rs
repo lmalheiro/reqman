@@ -3,7 +3,7 @@
 //! that the user chooses, and, where that one lies in no Git repository, a
 //! repository whose first commit holds them.
 
-// IMP-EDITOR.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-02 partial: steps 2 to 6, the failures and the invariants; the clients do the rest
+// IMP-EDITOR.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-03 partial: steps 2 to 6, the failures and the invariants; the clients do the rest
 // IMP-EDITOR.SAMPLE-01: satisfy FDS-EDIT.SAMPLE-01 the texts of the template are under docs/template
 
 use crate::confine;
@@ -90,8 +90,9 @@ pub struct Started {
 }
 
 /// Starts a specification in `dir`, which is made if it is missing: writes
-/// the files, unless one of them exists already, and makes `dir` a
-/// repository if it lies in none.
+/// the files, and makes `dir` a repository if it lies in none. Nothing is
+/// written where one of the files exists already, or a `.git` that is no
+/// repository.
 pub fn start(dir: &Path) -> Result<Started, String> {
     let started = start_with(dir, &[])?;
     // Nobody has to ask its user whether they trust it. Where that cannot be
@@ -112,8 +113,18 @@ fn start_with(dir: &Path, env: &[(&str, &str)]) -> Result<Started, String> {
     let files = files(&name, &source::escape(&title));
     let at = |path: &str| path.split('/').fold(dir.clone(), |p, part| p.join(part));
     // A link counts, even one that leads nowhere.
-    if let Some((path, _)) = files.iter().find(|(path, _)| at(path).symlink_metadata().is_ok()) {
+    let there = |path: &str| at(path).symlink_metadata().is_ok();
+    if let Some((path, _)) = files.iter().find(|(path, _)| there(path)) {
         return Err(format!("{} exists already, and reqman overwrites no file", at(path).display()));
+    }
+    let around = Repo::discover(&dir);
+    if let (Err(why), true) = (&around, there(".git")) {
+        // `git init` would keep the settings and the hooks that it holds, and
+        // the commit would start the programs that they name.
+        return Err(format!(
+            "{} exists already, and is no repository that reqman can read: {why}",
+            at(".git").display()
+        ));
     }
     for (path, text) in &files {
         let file = at(path);
@@ -125,10 +136,9 @@ fn start_with(dir: &Path, env: &[(&str, &str)]) -> Result<Started, String> {
         wrote.map_err(|e| format!("{}: {e}", file.display()))?;
     }
     let written: Vec<&str> = files.iter().map(|(path, _)| path.as_str()).collect();
-    let repository = if Repo::discover(&dir).is_ok() {
-        Repository::Found
-    } else {
-        commit_first(&dir, &written, &name, env).map_or_else(Repository::Failed, |()| Repository::Made)
+    let repository = match around {
+        Ok(_) => Repository::Found,
+        Err(_) => commit_first(&dir, &written, &name, env).map_or_else(Repository::Failed, |()| Repository::Made),
     };
     Ok(Started { main: at(&files[0].0), repository })
 }
@@ -167,7 +177,9 @@ pub(crate) fn files(name: &str, title: &str) -> Vec<(String, String)> {
 }
 
 /// Makes `dir` a repository whose first commit holds the files written, in
-/// the name that Git knows for the user, or else in reqman's.
+/// the name that Git knows for the user, or else in reqman's. Git heeds its
+/// settings and hooks here, as it does for the user: a new repository has none
+/// but theirs.
 fn commit_first(dir: &Path, written: &[&str], name: &str, env: &[(&str, &str)]) -> Result<(), String> {
     let git = |args: &[&str]| -> Result<(), String> {
         let out = programs::command("git")
@@ -287,7 +299,7 @@ mod tests {
         lacks.inspect(|p| eprintln!("Not checked: no {p}")).is_none()
     }
 
-    // IMP-TEST.NEWSPEC-01: satisfy TC-EDIT.NEWSPEC-02 partial: steps 1 to 5; step 6 needs a person at the desktop client, and tests/start.rs holds step 7
+    // IMP-TEST.NEWSPEC-01: satisfy TC-EDIT.NEWSPEC-03 partial: steps 1 to 5; step 6 needs a person at the desktop client, and tests/start.rs holds step 7
     #[test]
     fn a_specification_starts_in_an_empty_directory() {
         let git = Git::nobody();
@@ -580,6 +592,23 @@ mod tests {
         assert_eq!(sorted(untracked.lines().map(String::from).collect()), sorted(expected));
         let s = Session::open(Path::new("."), Some(&started.main)).unwrap();
         assert_eq!(s.read_only(), None, "edits are offered");
+    }
+
+    #[test]
+    fn no_repository_is_made_over_a_git_that_somebody_left() {
+        let git = Git::new(&[("user.name", "Someone"), ("user.email", "someone@example.org")]);
+        let place = tempfile::tempdir().unwrap();
+        let dir = place.path().join("notes");
+        // Without a HEAD it is no repository, until `git init` makes it one,
+        // with the settings that it holds.
+        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        let settings = "[core]\n\thooksPath = .\n";
+        std::fs::write(dir.join(".git/config"), settings).unwrap();
+        let why = git.start(&dir).unwrap_err();
+        let held = dunce::canonicalize(dir.join(".git")).unwrap();
+        assert!(why.starts_with(&format!("{} exists already", held.display())), "{why}");
+        assert_eq!(std::fs::read_to_string(dir.join(".git/config")).unwrap(), settings);
+        assert!(!dir.join(".git/HEAD").exists() && !dir.join(DOCS).exists());
     }
 
     #[test]

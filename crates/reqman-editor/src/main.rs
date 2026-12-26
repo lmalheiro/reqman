@@ -150,7 +150,7 @@ fn users(path: Option<&Path>, change: Option<&Change>) -> Result<(), String> {
     Ok(())
 }
 
-// IMP-EDITOR.NEWCMD-01: satisfy FDS-EDIT.NEWSPEC-02 partial: steps 1 and 7 in the editor's program
+// IMP-EDITOR.NEWCMD-01: satisfy FDS-EDIT.NEWSPEC-03 partial: steps 1 and 7 in the editor's program
 fn open(args: &Open) -> Result<(), String> {
     let (start, main) = place(args.path.as_deref());
     let session = Session::open(start, main).map_err(|e| {
@@ -181,7 +181,7 @@ fn new(dir: Option<&Path>, args: &Serve) -> Result<(), String> {
 fn serve(session: Session, args: &Serve) -> Result<(), String> {
     println!("{}\n{}", session.title(), session.main_path().display());
     if let Some(why) = session.read_only() {
-        println!("\n{why} It is for reading alone: run `git init` in {} to edit it.", session.root().display());
+        println!("\nFor reading alone. {why}");
     }
     if !session.others().is_empty() {
         println!("\nThere are more specifications here. To open another, name its main file:");

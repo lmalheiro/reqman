@@ -222,9 +222,7 @@ fn key_of(id: &str) -> Result<Key, String> {
 
 fn git_user(dir: &Path) -> String {
     let get = |k: &str| {
-        reqman_ops::reqman_git::programs::command("git")
-            .arg("-C")
-            .arg(dir)
+        reqman_ops::reqman_git::reading(dir)
             .args(["config", k])
             .output()
             .ok()

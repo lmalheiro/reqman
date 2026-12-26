@@ -34,10 +34,22 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           rustup toolchain install
           packaging/debian/build.sh "$GITHUB_WORKSPACE/out"
+      - &tests
+        name: Build the tests that read repositories
+        run: |
+          mkdir out-tests
+          for test in foreign reading; do
+            cargo test --locked -p reqman-git --test "$test" --no-run
+            cp "$(find target/debug/deps -name "$test-*" -type f -executable)" "out-tests/$test"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: reqman-debian-13
           path: out/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tests-debian-13
+          path: out-tests
 
   ubuntu:
     name: Ubuntu 24.04
@@ -48,10 +60,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
       - name: Build the package
         run: packaging/debian/build.sh "$GITHUB_WORKSPACE/out"
+      - *tests
       - uses: actions/upload-artifact@v4
         with:
           name: reqman-ubuntu-24.04
           path: out/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tests-ubuntu-24.04
+          path: out-tests
 
   # Each package on a system with nothing else installed: one step, from the
   # system's archive alone, brings every program and LaTeX package that
@@ -67,13 +84,13 @@ jobs:
       matrix:
         include:
           - image: debian:13
-            artifact: reqman-debian-13
+            system: debian-13
           - image: ubuntu:24.04
-            artifact: reqman-ubuntu-24.04
+            system: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
+          name: reqman-${{ matrix.system }}
       - name: Install the package, and nothing else
         run: |
           apt-get update
@@ -89,12 +106,26 @@ jobs:
           done
           reqman --version
           reqman-desktop --help
+      # The tests come from the job that built the package, since there is no
+      # Rust here. This system's Git is the one that reqman will run: Ubuntu
+      # 24.04 has an older one than GitHub's runners, and reqman keeps that one
+      # from fetching in a way of its own.
+      # IMP-PACKAGE.GITREADTEST-01: satisfy TC-INTEROP.GITREAD-01 partial: steps 2 to 5, and steps 1 and 6 on the reading itself, with the Git of Debian 13 and of Ubuntu 24.04
+      - uses: actions/download-artifact@v4
+        with:
+          name: tests-${{ matrix.system }}
+          path: tests
+      - name: Read repositories with the Git of this system
+        run: |
+          git --version
+          chmod +x tests/*
+          for test in tests/*; do "$test"; done
       # For packaging/pictures.py; Git came with the package.
       - uses: actions/checkout@v4
         with:
           path: checkout
           sparse-checkout: packaging
-      # IMP-PACKAGE.NEWSPECTEST-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on a bare Debian 13 and Ubuntu 24.04 with the LaTeX that the package brings, where Git knows nobody
+      # IMP-PACKAGE.NEWSPECTEST-01: satisfy TC-EDIT.NEWSPEC-03 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on a bare Debian 13 and Ubuntu 24.04 with the LaTeX that the package brings, where Git knows nobody
       # IMP-PACKAGE.SAMPLETEST-01: satisfy TC-EDIT.SAMPLE-01 partial: step 4, on a bare Debian 13 and Ubuntu 24.04 with what the package brings
       - name: Start a specification, and build it
         run: |
@@ -227,17 +258,20 @@ jobs:
           Invoke-Installed 'poppler\bin\pdftocairo.exe' '-svg', 'check.pdf', 'check.svg'
           Pop-Location
           if ((Get-Item (Join-Path $drawing 'check.svg')).Length -eq 0) { throw 'pdftocairo made an empty drawing' }
-      # Without LaTeX, the tests that draw have checked nothing yet.
-      - name: Test the drawings with the installed programs
+      # Without LaTeX, the tests that draw have checked nothing yet, and those
+      # that read repositories have run with this machine's own Git.
+      # IMP-PACKAGE.GITREADWIN-01: satisfy TC-INTEROP.GITREAD-01 partial: steps 2 to 5, and steps 1 and 6 on the reading itself and in the editor's session, with the Git that the installer carries, on Windows Server 2025
+      - name: Test the drawings and the repositories with the installed programs
         timeout-minutes: 15
         shell: pwsh
         run: |
           $dir = Join-Path $env:LOCALAPPDATA 'Programs\reqman'
-          foreach ($programs in 'graphviz\bin', 'python', 'poppler\bin', 'tex\bin\windows') {
+          foreach ($programs in 'git\cmd', 'graphviz\bin', 'python', 'poppler\bin', 'tex\bin\windows') {
             $env:PATH = "$(Join-Path $dir $programs);$env:PATH"
           }
-          cargo test --release --locked -p reqman-editor
-      # IMP-PACKAGE.NEWSPECWIN-01: satisfy TC-EDIT.NEWSPEC-02 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on Windows Server 2025 with the Git and the TeX Live that the installer carries
+          git --version
+          cargo test --release --locked -p reqman-git -p reqman-editor
+      # IMP-PACKAGE.NEWSPECWIN-01: satisfy TC-EDIT.NEWSPEC-03 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on Windows Server 2025 with the Git and the TeX Live that the installer carries
       # IMP-PACKAGE.SAMPLEWIN-01: satisfy TC-EDIT.SAMPLE-01 partial: of step 4 the build with pdflatex, on Windows Server 2025, with the report made by the installer's own Python and Graphviz; the installer carries no latexmk
       # IMP-PACKAGE.ASKSWIN-01: satisfy TC-VIEW.CONSENT-01 partial: of steps 1, 2 and 4 what the installed editor answers, on Windows Server 2025; packaging/windows/window.py has the page
       - name: Start a specification, and build it

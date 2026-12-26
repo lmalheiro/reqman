@@ -94,7 +94,7 @@ impl Index {
     }
 
     /// Whether its reader may edit it: their role lets them, and the
-    /// specification lies in a Git repository (FDS-ARCH.NOREPO-01).
+    /// specification lies in a Git repository (FDS-ARCH.NOREPO-02).
     pub fn writes(&self) -> bool {
         self.spec.read_only.is_none() && self.spec.user.as_ref().is_none_or(|u| u.writes)
     }
@@ -629,7 +629,7 @@ pub(crate) mod tests {
         }
     }
 
-    // IMP-TEST.NOREPO-02: satisfy TC-ARCH.NOREPO-01 partial: step 1, the page offers no edit of a specification outside Git
+    // IMP-TEST.NOREPO-02: satisfy TC-ARCH.NOREPO-02 partial: step 1, the page offers no edit of a specification outside Git
     #[test]
     fn nobody_writes_a_specification_outside_git() {
         let mut ix = sample();

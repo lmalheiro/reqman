@@ -12,10 +12,13 @@
 // IMP-TEST.RENAMEFLOW-01: satisfy TC-EDIT.RENAME-01 partial: steps 1, 2 and 5 to 7, on what the session answers and writes; step 3 is in route.rs of reqman-ui, and step 4 and the page itself have no automatic test yet
 // IMP-TEST.CHANGEBASEEDIT-01: satisfy TC-VIEW.CHANGEBASE-01 partial: steps 1, 2, 4 and 5, on what the session finds; step 3 with a local main line for the origin's, and the page's words are in marks.rs of reqman-ui
 // IMP-TEST.EXTERNALSEDIT-01: satisfy TC-INTEROP.EXTERNALS-01 partial: steps 1 to 4, on what the session answers and writes; the page itself has no automatic test yet
-// IMP-TEST.NOREPO-01: satisfy TC-ARCH.NOREPO-01 partial: steps 1 to 3, on what the session answers and writes; that the page offers no edit is in index.rs of reqman-ui
+// IMP-TEST.NOREPO-01: satisfy TC-ARCH.NOREPO-02 partial: steps 1 to 4, on what the session answers and writes; that the page offers no edit is in index.rs of reqman-ui
+// IMP-TEST.GITREADEDIT-01: satisfy TC-INTEROP.GITREAD-01 partial: steps 1 and 6, on what the session does and says
 // IMP-TEST.WINDOWED-01: satisfy TC-EDIT.SWITCH-01 partial: step 7, the list of the desktop client reaches neither a browser nor somebody signed in
 
 mod common;
+#[path = "../../reqman-git/tests/prepared/mod.rs"]
+mod prepared;
 
 use common::{DESIGNS, Fixture, NEEDS};
 use reqman_api::{self as api, Change, Field, PdfState, Place, Severity};
@@ -1649,7 +1652,9 @@ fn outside_git_a_specification_is_for_reading_alone() {
     // Its main file named, the specification's directory is that file's.
     let mut s = Session::open(f.path(), Some(std::path::Path::new("doc/main.tex"))).unwrap();
     let spec = s.spec();
-    assert_eq!((spec.read_only.as_deref(), spec.main.as_str()), (Some(NO_REPOSITORY), "main.tex"));
+    let advice = format!(" To edit it, open it from a clone of its repository, or run `git init` in `{}`.", spec.root);
+    assert_eq!(spec.read_only, Some(format!("{NO_REPOSITORY}{advice}")));
+    assert_eq!(spec.main, "main.tex");
     assert_eq!(spec.artifacts.len(), 4);
     assert!(artifact(&spec, "NEED-STORE.KEEP").problems.iter().any(|p| p.rule == "coverage.unmet"));
     assert!(spec.base.is_none());
@@ -1658,17 +1663,39 @@ fn outside_git_a_specification_is_for_reading_alone() {
     let doc = s.document("NEED-STORE.KEEP").unwrap();
     let mut draft = doc.draft.clone();
     draft.status = "accepted".into();
-    fn refused<T>(r: Result<T, api::Refusal>) -> String {
-        r.map(|_| ()).unwrap_err().message
+    fn refused<T>(r: Result<T, api::Refusal>) -> bool {
+        r.map(|_| ()).unwrap_err().message.starts_with(NO_REPOSITORY)
     }
-    assert_eq!(refused(s.check(&draft)), NO_REPOSITORY);
-    assert_eq!(refused(s.save(&api::Save { draft: draft.clone(), stamp: doc.stamp.clone() })), NO_REPOSITORY);
+    assert!(refused(s.check(&draft)));
+    assert!(refused(s.save(&api::Save { draft: draft.clone(), stamp: doc.stamp.clone() })));
     let delete = api::Delete { key: "NEED-STORE.KEEP".into(), stamp: doc.stamp.clone() };
-    assert_eq!(refused(s.delete(&delete)), NO_REPOSITORY);
+    assert!(refused(s.delete(&delete)));
     let to = Place::In("needs.search".into());
-    assert_eq!(refused(s.arrange(&api::Move { key: "NEED-STORE.KEEP".into(), to })), NO_REPOSITORY);
-    assert_eq!(refused(s.step_back(false)), NO_REPOSITORY);
+    assert!(refused(s.arrange(&api::Move { key: "NEED-STORE.KEEP".into(), to })));
+    assert!(refused(s.step_back(false)));
     assert_eq!((f.read("doc/needs.tex"), f.read("doc/designs.tex")), (NEEDS.to_string(), DESIGNS.to_string()));
+
+    // Where a `.git` lies there that is no repository, nobody is told to make
+    // it one, with the settings that it holds. Nor is anybody where it lies
+    // between the root and the main file, since Git may stop at it.
+    let left = f.path().join("doc/.git");
+    std::fs::create_dir(&left).unwrap();
+    let git = std::path::Path::new(&spec.root).join(".git");
+    for from_above in [false, true] {
+        let main = (!from_above).then(|| std::path::Path::new("doc/main.tex"));
+        let spec = Session::open(f.path(), main).unwrap().spec();
+        assert_eq!(spec.main, if from_above { "doc/main.tex" } else { "main.tex" });
+        let why = spec.read_only.unwrap();
+        assert!(why.starts_with(NO_REPOSITORY) && !why.contains("git init"), "{why}");
+        let (_, said) =
+            why.split_once(&format!("`{}` is no repository that reqman can read: ", git.display())).unwrap();
+        assert!(!said.is_empty() && !said.contains("is not in a git repository"), "{why}");
+    }
+    s.work_for(Some(api::User { name: "ana".into(), role: "author".into(), writes: true }));
+    let why = s.spec().read_only.unwrap();
+    assert!(why.ends_with("a clone of its repository.") && !why.contains(&spec.root), "{why}");
+    s.work_for(None);
+    std::fs::remove_dir(&left).unwrap();
 
     // A repository made around it, here above its directory, offers edits
     // without a restart.
@@ -1681,4 +1708,63 @@ fn outside_git_a_specification_is_for_reading_alone() {
     let doc = s.document("NEED-STORE.KEEP").unwrap();
     s.save(&api::Save { draft, stamp: doc.stamp }).unwrap_or_else(|e| panic!("{}", e.message));
     assert!(f.read("doc/needs.tex").contains("{NEED-STORE.KEEP-01}[accepted]"));
+}
+
+#[test]
+fn a_specification_with_a_prepared_repository_starts_nothing() {
+    let f = Fixture::new();
+    f.git(&["checkout", "-q", "-b", "work"]);
+    f.write("doc/designs.tex", &DESIGNS.replace("Keep a thing, and read", "Keep a thing, then read"));
+    f.git(&["commit", "-qam", "Alter the check"]);
+    let programs = prepared::Programs::new();
+    prepared::prepare(f.path(), &programs);
+    prepared::git(f.path(), &["status"]);
+    prepared::git(f.path(), &["log", "-1"]);
+    let ran = programs.ran();
+    assert!(["fsmonitor", "gpg"].iter().all(|name| ran.iter().any(|r| r == name)), "Git starts them: {ran:?}");
+
+    let mut s = f.open();
+    let spec = s.spec();
+    assert_eq!((spec.read_only, spec.trouble), (None, None));
+    assert!(spec.base.unwrap().label().starts_with("main at "));
+    edit(&mut s, "NEED-STORE.KEEP", |d| d.body.push_str(" It loses none."));
+    s.reload();
+    s.step_back(false).unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!(programs.ran(), [""; 0]);
+}
+
+#[test]
+fn a_base_that_git_lacks_leaves_a_specification_for_reading() {
+    // A partial clone of a branch: Git has the files of the main line only
+    // once somebody reads them.
+    let f = Fixture::new();
+    f.git(&["config", "uploadpack.allowFilter", "true"]);
+    f.git(&["config", "uploadpack.allowAnySHA1InWant", "true"]);
+    f.git(&["checkout", "-q", "-b", "work"]);
+    f.write("doc/needs.tex", &NEEDS.replace("shall find things", "shall find a thing"));
+    f.git(&["commit", "-qam", "Alter a need"]);
+    let place = tempfile::tempdir().unwrap();
+    let clone = place.path().join("clone");
+    let from = format!("file://{}{}", if cfg!(windows) { "/" } else { "" }, f.path().display()).replace('\\', "/");
+    prepared::said(place.path(), &["clone", "-q", "--filter=blob:none", "-b", "work", &from, "clone"]);
+
+    let mut s = Session::open(&clone, None).unwrap();
+    let spec = s.spec();
+    assert!(spec.base.is_none() && spec.artifacts.len() == 4);
+    let why = spec.read_only.unwrap();
+    assert!(
+        why.contains("a base that Git cannot read here") && why.contains("`git fetch --refetch --no-filter`"),
+        "{why}"
+    );
+    let doc = s.document("NEED-FIND.WORD").unwrap();
+    let save = api::Save { draft: doc.draft, stamp: doc.stamp };
+    assert_eq!(s.save(&save).unwrap_err().message, why);
+
+    // Once Git has it, edits are offered without a restart.
+    prepared::said(&clone, &["fetch", "-q", "--refetch", "--no-filter"]);
+    assert!(s.refresh());
+    let spec = s.spec();
+    assert_eq!(spec.read_only, None);
+    assert!(spec.base.unwrap().label().starts_with("origin/main at "));
+    s.save(&save).unwrap_or_else(|e| panic!("{}", e.message));
 }

@@ -211,6 +211,17 @@ A specification outside a Git repository opens for reading alone: a notice
 above the list names the folder to run `git init` in, and the editor offers
 edits as soon as a repository holds the specification, without a restart.
 
+A Git repository can name programs in its settings and its hooks, and Git runs
+them as it works there. In a folder that somebody else gave you, such as an
+unpacked archive, they are that person's. reqman runs none of them: it turns
+those settings off, uses only commands of Git that read, and lets Git fetch
+nothing. So where a partial clone lacks files that the comparison with the main
+branch takes, the specification opens for reading alone, and the notice names
+the command that fetches them. Git itself does run those programs, at
+`git status` already. Before you use Git in such a folder, copy it with
+`git clone --no-local FOLDER COPY`: the copy leaves out the settings, the hooks,
+and whatever is not committed.
+
 ### The desktop client
 
 `reqman-desktop` is the same editor in a window of its own, and no browser
@@ -315,7 +326,8 @@ goes where, and makes room for yours: the help says how to remove it.
 Where the folder lies in no Git repository, reqman makes
 one, whose first commit holds those files: in your name if Git knows it, or
 else in reqman's. In a repository of yours, it writes the files and commits
-nothing. It overwrites no file: where one of them exists, it starts nothing.
+nothing. It overwrites no file: where one of them exists, it starts nothing. Nor
+does it in a folder with a `.git` that Git reads no repository from.
 
 ### Sharing the editor
 

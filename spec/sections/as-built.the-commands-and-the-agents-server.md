@@ -2,7 +2,7 @@
 title: The Commands and the Agents' Server
 ---
 
-The program `reqman` reads a specification from its Markdown copy ([see below](as-built.departures-from-the-design.md)), in the working copy or at any commit. [A `Workspace`](as-built.the-commands-and-the-agents-server.md) is that specification with its repository, and its methods are the operations. The commands (`Cmd`) and the tools for agents (`Tool`) call the same methods, and print the same Markdown.
+The program `reqman` reads a specification from its Markdown copy ([see below](as-built.departures-from-the-design.md)), in the working copy or at any commit. [A `Workspace`](as-built.the-commands-and-the-agents-server.md) is that specification with its repository, and its methods are the operations. The commands (`Cmd`) and the tools for agents (`Tool`) call the same methods, and print the same Markdown. A `Repo` runs `git` for each question about the history, and always through `reading()`, whose settings keep Git from starting a program that the repository names ([FDS-INTEROP.GITREAD-01](../artifacts/FDS/INTEROP.GITREAD.md)). It is `changes()`, and not Git, that compares the files as they stand with a revision.
 
 ```latex
 \begin{figure}[H]
@@ -67,7 +67,8 @@ The program `reqman` reads a specification from its Markdown copy ([see below](a
       \umlops
       \+ discover(start) \\
       \+ merge\_base(a, b) \\
-      \+ read\_at(rev, paths) \\
+      \+ tree(rev) \\
+      \+ contents(ids) \\
       \+ dir\_at(rev, dir) \\
       \+ commits(range) \\
       \+ changes(base, head, dir) \\

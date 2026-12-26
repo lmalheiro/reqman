@@ -83,7 +83,7 @@ enum Outcome {
 const ANEW: &str = "Start a new specification?\n\nreqman writes its files, without artifacts, in a directory that you \
                     choose next, and opens it.";
 
-// IMP-DESKTOP.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-02 partial: steps 1 and 7 in the desktop client, and its failures
+// IMP-DESKTOP.NEWSPEC-01: satisfy FDS-EDIT.NEWSPEC-03 partial: steps 1 and 7 in the desktop client, and its failures
 /// The specification that a wish leads to, after what the user answers on
 /// the way. Where it can be neither opened nor started, a dialog says why.
 fn attempt(wish: Wish) -> Outcome {
