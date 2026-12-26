@@ -194,14 +194,15 @@ fn a_build_tells_how_far_it_has_come_and_leaves_the_rest_to_go_on() {
     ending(&f, "\\newcount\\n \\loop\\ifnum\\n<800 \\advance\\n by 1 Page \\the\\n.\\newpage\\repeat");
     let mut s = f.open();
     let ordered = order(&mut s);
-    assert_eq!(builds.begin(ordered.clone()).number, 1);
     // Another request starts no other build, and an edit is saved meanwhile.
-    assert_eq!(builds.begin(ordered).number, 1);
+    let asked = [ordered.clone(), ordered].map(|order| builds.begin(order).number);
     let d = s.document("NEED-FIND.WORD").unwrap();
     let draft = reqman_api::Draft { body: "The tool shall find every thing.".into(), ..d.draft };
     s.save(&Save { draft, stamp: d.stamp }).unwrap();
-    assert!(builds.now().unwrap().runs());
+    let went_on = builds.now().unwrap().runs();
+    // A build that lacks a program ends at once, before the edit is saved.
     let Some(stages) = follow(&builds) else { return };
+    assert_eq!((asked, went_on), ([1, 1], true), "{stages:?}");
     assert_eq!(stages.last(), Some(&Stage::Done(vec![])));
     let come: Vec<(u32, u32, Option<u32>)> = stages
         .iter()
