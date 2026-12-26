@@ -1,0 +1,238 @@
+% Appendix: skills for coding agents, as background for the decisions on the
+% form of reqman's skills, on the agents that they serve, and on their update
+% (ADR-AGENT.SKILLS-01, ADR-AGENT.SKILLRECORD-01). It informs; it decides
+% nothing. Facts checked on 26 December 2026 against:
+%   the format       agentskills.io/specification, its guide for the makers of
+%                    agents, and GOVERNANCE.md of github.com/agentskills
+%   the agents       the page on skills in the documentation of each
+%   the installers   cli.github.com/manual/gh_skill, docs.gitlab.com/cli/skills,
+%                    github.com/vercel-labs/skills, github.com/github/spec-kit,
+%                    github.com/Fission-AI/OpenSpec
+%   the studies      arXiv 2602.12670 (SkillsBench), 2605.03353 (SkCC) and
+%                    2607.00911 (skills copied into repositories)
+%   skills over MCP  modelcontextprotocol.io/extensions/skills/overview
+
+A skill teaches a coding agent one kind of task. It is a directory of
+instructions, with the scripts and reference texts that they need. The
+stakeholder asks that reqman install and update, in a project's repository,
+the skills with which LLMs write, edit and check requirements
+(\reqref{HLR-AGENT.SKILLS-01}, \reqref{HLR-AGENT.SKILLUPDATE-01}). Two ways
+could make them serve any LLM (\reqref{HLR-AGENT.SKILLAGENTS-01}): a standard
+that several share, or asking for the target LLM at each installation and
+update. This appendix describes both as background for the decision
+(ADR-AGENT.SKILLS-01); it decides nothing.
+
+In short, there is such a standard. Claude Code and Codex read it, and so do
+agents for DeepSeek, Kimi and Qwen. It settles what a skill looks like, but
+not where a repository keeps it, nor how it is updated. So reqman still has
+to know which agents a project uses, and can ask its user. It need not know
+their models: the agent finds and loads a skill, whichever model it runs.
+
+\section{An Open Format}
+
+Anthropic published the format of its skills as an open standard, Agent
+Skills, in December 2025. In October 2026 it gave the standard to the Agentic
+AI Foundation, the part of the Linux Foundation that also holds the Model
+Context Protocol and AGENTS.md. Since November 2026, written rules leave
+changes of the format to maintainers who are to come from more than one
+organisation. The standard's website listed 46 products that read the format
+when this appendix was written.
+
+A skill in this format is a directory with a file \texttt{SKILL.md}, which
+starts with fields and goes on with the instructions, in Markdown. Two fields
+are required: \texttt{name}, which is also the name of the directory, and
+\texttt{description}, which says what the skill does and when to use it. Four
+are optional: \texttt{license}, \texttt{compatibility}, \texttt{metadata} and
+\texttt{allowed-tools}. Scripts and reference texts lie in the same
+directory, and the instructions name them by their path from there. An agent
+knows the name and the description of each skill from its start. It reads the
+instructions when a task calls for the skill, and the other files when the
+instructions do.
+
+The format leaves three things open:
+\begin{itemize}
+  \item \textbf{Where skills lie.} Its guide for the makers of agents names
+    the directory \texttt{.agents/skills} of a repository, but only as a
+    convention that many follow.
+  \item \textbf{How a skill is updated.} No field is defined for a skill's
+    version or origin. The free field \texttt{metadata} can hold both, and
+    proposals to settle how have been open since December 2025.
+  \item \textbf{Which tools a skill may use without asking.} The field
+    \texttt{allowed-tools} names them, but it is experimental, and its
+    support varies between agents.
+\end{itemize}
+
+\section{Where the Agents Look}
+
+\hyperref[tab:skill-directories]{The table of directories} gives, for nine
+agents, the directories of a repository in which each looks for skills,
+according to its documentation.
+
+\begin{table}[!htb]
+\centering
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}X}
+\hline
+Agent & Directories in a repository \\
+\hline
+Claude Code & \texttt{.claude/skills} \\
+Codex & \texttt{.agents/skills} \\
+GitHub Copilot & \texttt{.agents/skills}, \texttt{.claude/skills}, \texttt{.github/skills} \\
+Cursor & \texttt{.agents/skills}, \texttt{.cursor/skills}; for compatibility, \texttt{.claude/skills} and \texttt{.codex/skills} \\
+Gemini CLI & \texttt{.agents/skills}, \texttt{.gemini/skills} \\
+OpenCode & \texttt{.opencode/skills}; for compatibility, \texttt{.agents/skills} and \texttt{.claude/skills} \\
+Deep Code, for DeepSeek & \texttt{.agents/skills}, \texttt{.deepcode/skills} \\
+Kimi Code CLI & \texttt{.agents/skills}, \texttt{.kimi-code/skills} \\
+Qwen Code & \texttt{.agents/skills}, \texttt{.qwen/skills} \\
+\hline
+\end{tabularx}
+\caption{Where coding agents look for skills.}
+\label{tab:skill-directories}
+\end{table}
+
+Two directories thus reach all nine. \texttt{.agents/skills} alone serves
+each of them but Claude Code, and \texttt{.claude/skills} alone serves Claude
+Code, Copilot, Cursor and OpenCode. The convention does not hold everywhere:
+of the 78 agents that the installer \texttt{npx skills} knows, it puts the
+skills of 57 into \texttt{.agents/skills}, and those of the others into
+directories of their own.
+
+The agents differ in more than the directory:
+\begin{itemize}
+  \item \textbf{A skill in both directories.} An agent that reads both finds
+    it twice: OpenCode takes one of the two, and Copilot in VS Code lists
+    both. A link from one directory to the other saves the second copy, and
+    Claude Code follows it, but Git on Windows checks a link out as a small
+    text file unless it is set up otherwise.
+  \item \textbf{The choice of a skill.} Since its version 0.176, the command
+    line of Codex by default tells its model the names of the skills without
+    their descriptions. A name must then say by itself what the skill is for.
+  \item \textbf{Additions.} Claude Code and others have added fields and
+    placeholders of their own. A skill for all of them keeps to the six
+    fields of the format.
+  \item \textbf{The call.} A user calls a skill as \texttt{/name} in Claude
+    Code, with a dollar sign in place of the slash in Codex, and as
+    \texttt{/skill:name} in Kimi Code CLI. A skill that sends the agent on to
+    another one gives its name alone.
+\end{itemize}
+
+\section{Asking for the Target}
+
+Installers of skills learn in two ways which agents they install for, and a
+third is possible.
+
+\paragraph{From the user.} GitHub's \texttt{gh skill install} takes the agent
+as an option, and asks for it where the option is missing. So does OpenSpec,
+which installs in a repository the instructions with which agents write
+specifications. The user knows best. The installer still needs a table of
+agents and their directories, which ages between its releases.
+
+\paragraph{From the surroundings.} \texttt{npx skills} looks for the agents
+that are installed on the machine. Where an agent runs the command itself, an
+environment variable gives it away: Claude Code sets \texttt{AI\_AGENT}, for
+one. Neither says what the project's other developers use. What the
+repository holds already, such as a directory \texttt{.claude}, tells more.
+
+\paragraph{From the LLM itself.} reqman could run the agent and ask it where
+it looks for skills, or have it rewrite the skills for itself. This would
+reach agents that reqman does not know. Four things speak against it as the
+usual way:
+\begin{itemize}
+  \item The agent has to be installed and signed in where reqman runs, and
+    each question costs a run of it.
+  \item Its answer may differ from one run to the next, and reqman cannot
+    check it without knowing already what it asked for.
+  \item Each project would get a text of its own. An update could not tell
+    what the project had changed in it from what the LLM had, and no test of
+    a release of reqman would have covered it.
+  \item What an agent writes for itself may be worse than nothing. In
+    SkillsBench, a benchmark of 87 tasks, curated skills raised the share of
+    tasks that Claude Code, Codex and Gemini CLI solved by 18 to 25 percentage
+    points. Skills that the same agents had first written for themselves
+    lowered it by 8 to 12. How well an agent rewrites a skill that it is
+    given, no study found here has measured.
+\end{itemize}
+
+Where a form for each agent proves worth having, a program can make it
+instead of an LLM. SkCC, a research prototype, translates one source of a
+skill into the form that suits each of four agents, the same way each time.
+In its authors' trial, the share of tasks solved rose by 7 points on average,
+most of all with Claude Code and with Kimi's agent, by 12 and 14.
+
+\section{Keeping Skills Up to Date}
+
+The installers differ in how they know what they installed, and in what they
+do with a skill that its project has changed since:
+\begin{itemize}
+  \item \texttt{gh skill} writes the origin and a fingerprint of the skill
+    into its fields, by which it finds that the origin has a newer one. When
+    forced, its update overwrites local changes.
+  \item \texttt{npx skills} keeps a file, \texttt{skills-lock.json}, with a
+    fingerprint of each skill, by which it reports those changed since.
+  \item Spec Kit, which installs instructions as OpenSpec does, keeps a list
+    of the files that it wrote. Where one has changed since, its upgrade
+    stops, unless it is forced.
+  \item GitLab's \texttt{glab skills} carries its own skill inside the
+    program, installs it in \texttt{.agents/skills}, and overwrites a copy
+    that differs.
+\end{itemize}
+
+An update has to expect both a copy that nobody has touched and one that its
+project has changed. A study of 2462 skills copied into public repositories
+found that the projects had changed nearly half of them, mostly to fit them
+to their own surroundings. Two fifths of the others had missed an update of
+their source. The less a project has to change, the easier the update: what
+differs from one project to the next, its types and its rules, is better
+asked of reqman (\reqref{HLR-AGENT.GUIDANCE-01}) than written into the
+skills.
+
+\section{reqman's Skills Today}
+
+The three skills in reqman's own repository
+(\hyperref[sec:predecessor]{Predecessor Toolchain}) keep the rules of the
+format for names, descriptions and fields. Four things still tie them to one
+agent or to one place:
+\begin{itemize}
+  \item \texttt{reqman-context} gives the path of its script under
+    \texttt{.claude/skills}, in its instructions and in
+    \texttt{allowed-tools}. In another directory, an agent does not find it.
+  \item \texttt{req-writing} refers to files of \texttt{req-checking}, so the
+    two work only side by side.
+  \item The script needs Python, and the JSON export of a document build.
+    reqman's own commands can replace it (\reqref{ADR-AGENT.PROTOCOL-01}).
+    The skills then have to say what an agent does where reqman is not
+    installed, as on the machine of an agent in the cloud.
+  \item Their examples cite artifacts of another project. The scan for
+    citations passes over \texttt{.claude} alone
+    (\reqref{FRE-CODE.CITEFILES-03}), so it would report those of a skill in
+    \texttt{.agents}.
+\end{itemize}
+
+\section{For the Decision}
+
+\begin{itemize}
+  \item The open format can carry the skills to all the agents of the table
+    from one source, through \texttt{.agents/skills}, through
+    \texttt{.claude/skills}, or through both, as the agents of the project
+    need.
+  \item With the format, there is one thing left to ask, which agents the
+    project uses, and one time to ask it, the installation: an update finds
+    the skills where they are. The user can answer, with what the repository
+    holds as the suggestion, or by an option of the command where nobody is
+    there to ask.
+  \item For an agent that reqman does not know, the user can name the
+    directory. Asking the LLM is best kept for this case: reqman gives the
+    agent the skills as text, and the agent puts them where it finds them.
+  \item If the skills come with reqman's installation, as GitLab's comes with
+    its program, they fit the release and need no network. A record of what
+    was installed then lets an update tell the project's own changes.
+  \item The Model Context Protocol has an extension, final since September
+    2026, through which a server offers skills. Claude Code and OpenCode take
+    them from there already. reqman's server could offer its own, always
+    those of the release that runs. The repository would hold none of them,
+    though, so this can add to installed skills, and not replace them.
+  \item That an agent finds a skill does not show that it takes it up when a
+    task calls for it, nor that its model then follows it. This takes a trial
+    with each agent that reqman lists (REQ-AGENT.SKILLAGENTS-01), on the same
+    artifacts to write, edit and check.
+\end{itemize}

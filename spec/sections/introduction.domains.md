@@ -15,7 +15,7 @@ The part of an identifier's SUBID before the first dot names the artifact's *dom
 - **TEST:** the results of a governed system's tests against its test cases, and the automated tests that verify reqman itself.
 - **FORMAL:** formal models and proofs in a specification: their links to the requirements they formalise, their checks, the axioms they rest on, and the diagrams drawn from them.
 - **MODULE:** specifications as packages of their source projects, the releases of code that track their releases, and their dependencies on the public interfaces of other specifications.
-- **AGENT:** AI agents as users.
+- **AGENT:** AI agents as users, and the skills that reqman gives them.
 - **COLLAB:** change sets, review, concurrent work and discussion.
 - **INTEROP:** exchange with version control, with the LaTeX toolchain and with other requirement tools.
 - **ARCH:** tiers, clients, deployment, scaling and implementation language.

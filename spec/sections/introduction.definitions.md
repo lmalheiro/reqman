@@ -10,6 +10,7 @@ title: Definitions
 - **Change set:** a group of edits to a specification, accepted or rejected as a whole.
 - **Citation:** an identifier in the form of an artifact's, written in the governed system's source code: in a comment, an implementation marker or a test name.
 - **Client:** a program through which a human user works with reqman: the desktop client or the web client.
+- **Coding agent:** an agent that works on the files of a repository, such as Claude Code or Codex. It may write the specification there as well as the code.
 - **Dependent:** an artifact that holds a relationship, other than a conflict, whose target is a given artifact.
 - **Deployment descriptor:** a file in the governed system's repository that defines how the system is deployed, such as a container image definition or an orchestration manifest.
 - **Formal model:** a description of a system's behaviour in a formal language, with properties that a tool checks against every behaviour the model allows, such as a TLA+ specification and its invariants.
@@ -28,6 +29,7 @@ title: Definitions
 - **Requirements as code:** the practice of keeping a specification as text in the version-control repository of the system it governs, changed through the repository's pull requests and checked by its continuous integration, like source code.
 - **Role:** a set of operations that a user may perform, in an account or in one of its projects. An account's administrators hold the role that manages its users, groups and roles.
 - **Service:** the server side of reqman, which serves the specifications to the clients and agents.
+- **Skill:** instructions for one kind of task, such as writing a requirement in the patterns of EARS, with the scripts and reference texts that they need, which a coding agent takes up when a task calls for them.
 - **Source project:** the files from which the governed system is built, which its build system divides into packages, such as a Cargo workspace.
 - **Source-code view:** a view drawn from the governed system's source code: its packages and modules, or a UML class, sequence or state machine diagram.
 - **Specification:** the artifacts and narrative sections of one project.

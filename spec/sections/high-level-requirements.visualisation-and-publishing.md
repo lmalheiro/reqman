@@ -23,3 +23,5 @@ title: Visualisation and Publishing
 [HLR-VIEW.DOCUMENT-01](../artifacts/HLR/VIEW.DOCUMENT.md)
 
 [HLR-VIEW.DOWNLOAD-01](../artifacts/HLR/VIEW.DOWNLOAD.md)
+
+[HLR-VIEW.BUILD-01](../artifacts/HLR/VIEW.BUILD.md)

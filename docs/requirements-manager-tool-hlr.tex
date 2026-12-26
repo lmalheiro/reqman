@@ -1521,6 +1521,83 @@ Served by reqman, they are the rules of the project the agent works on.
 \reqexpect{deriveReqt}{FRE-AGENT.RULEBLOCK-01}{Return with each rule whether it blocks a change, so that an agent knows what fails continuous integration.}
 \end{requirement}
 
+\begin{requirement}{HLR-AGENT.SKILLS-01}[draft][stakeholderRequirement]{Skills installed in a repository}
+WHEN a user requests reqman's skills for coding agents, reqman shall install,
+in the repository that holds the specification, the skills with which a
+coding agent writes, edits and checks the specification's artifacts.
+
+The skills belong to that repository: once committed, they reach whoever
+clones it, and nothing changes in the user's other projects. They start from
+the \texttt{req-writing}, \texttt{req-checking} and \texttt{reqman-context}
+skills that reqman's own repository holds today
+(\hyperref[sec:predecessor]{Predecessor Toolchain}).
+
+\emph{Rationale:} the stakeholder's request of 26 December 2026, for version
+0.4 of reqman. An agent that has not been told a project's model, its LaTeX
+and its rules guesses them. Today a user has to copy the three skills from
+reqman's own repository, which whoever installs reqman as a stand-alone
+product never sees (\reqref{HLR-ARCH.STANDALONE-01}). Kept in the project's
+repository, the skills are reviewed and versioned with the specification, and
+the agents of all its developers follow the same ones.
+
+\trace{HLR-AGENT.GUIDANCE-01}
+\reqexpect{refine}{UC-AGENT.SKILLS-01}{Show a developer installing the skills in a project's repository and committing them, and the coding agent of another developer writing and checking an artifact with them after a pull.}
+\reqexpect{deriveReqt}{FRE-AGENT.SKILLSET-01}{List the skills and what each lets an agent do: read an artifact with its neighbourhood, write one, edit one with all that follows from the edit, and check one, so that together they cover today's req-writing, req-checking and reqman-context.}
+\reqexpect{deriveReqt}{FRE-AGENT.SKILLFILES-01}{Settle what an installation writes: files of the repository alone, which the user reviews and commits as any other change, and which the scan for citations passes over, as it does those in .claude (FRE-CODE.CITEFILES-03).}
+\reqexpect{deriveReqt}{FRE-AGENT.SKILLRULES-01}{Settle where the skills take the types, the relationship roles and the writing rules from: those that the project has adopted (HLR-AGENT.GUIDANCE-01), not reqman's defaults.}
+\reqexpect{satisfy}{ADR-AGENT.SKILLS-01}{Decide how the skills come with a release of reqman, and what they rely on in the repository and on the machine where the agent runs.}
+\end{requirement}
+
+\begin{requirement}{HLR-AGENT.SKILLUPDATE-01}[draft][stakeholderRequirement]{Installed skills updated}
+WHEN a user requests the update of the skills that reqman installed in a
+repository, reqman shall bring them to the release of reqman that the user
+runs, without losing what the project has changed in them.
+
+The skills of a release fit that release: its commands, its LaTeX and its
+rules.
+
+\emph{Rationale:} the stakeholder's request of 26 December 2026, for version
+0.4 of reqman. A skill that stays behind when reqman changes tells an agent
+to run a command that is gone, or leaves out a rule that is now checked, and
+nobody sees why the agent errs. Skills copied into a repository do stay
+behind: in a study of public ones, two fifths of the copies that nobody had
+touched since had missed an update of their source. Projects had changed
+nearly half of all the copies, mostly to fit them to their own surroundings,
+and such changes must outlive an update
+(\hyperref[app:skills]{the appendix on skills}).
+
+\trace{HLR-AGENT.SKILLS-01}
+\reqexpect{refine}{UC-AGENT.SKILLS-01}{Show a developer who has moved to a later release of reqman updating the skills, and reviewing what changed in them before committing it.}
+\reqexpect{deriveReqt}{FRE-AGENT.SKILLEDITED-01}{Settle what an update does with a skill that the project has changed since its installation, so that neither the change nor the update is lost unseen.}
+\reqexpect{deriveReqt}{FRE-AGENT.SKILLAGE-01}{Tell a user that the installed skills come from another release of reqman than the one that they run, an earlier or a later one, since the developers of a project need not all run the same.}
+\reqexpect{satisfy}{ADR-AGENT.SKILLRECORD-01}{Decide how an update tells what reqman installed, and from which release, from what the project changed or wrote itself: a record beside the skills, a mark in each, or a comparison with the skills of the known releases.}
+\end{requirement}
+
+\begin{requirement}{HLR-AGENT.SKILLAGENTS-01}[draft][stakeholderRequirement]{Skills for any coding agent}
+reqman shall install skills that a coding agent can use, whichever maker it
+comes from and whichever model it runs.
+
+An agent can use a skill when it finds the skill in the repository by itself,
+and follows it when a task calls for it. A derived requirement lists the
+agents with which a release is tried. The stakeholder has named Claude Code,
+Codex, and agents that run an open-weight model such as DeepSeek, Kimi or
+Qwen (\reqref{HLR-ARCH.STANDALONE-01}).
+
+\emph{Rationale:} the stakeholder's request of 26 December 2026, for version
+0.4 of reqman: skills for LLMs in general, through a standard that several
+share, or by asking for the target LLM at each installation and update. The
+developers of one project may use agents of several makers, and may change
+them. \hyperref[app:skills]{The appendix on skills} describes the two ways; a
+decision chooses between them, or takes both.
+
+\trace{HLR-AGENT.SKILLS-01}
+\trace{HLR-ARCH.STANDALONE-01}
+\reqexpect{refine}{UC-AGENT.SKILLS-01}{Show a project whose developers use agents of two makers, each of which finds and follows the same skills.}
+\reqexpect{deriveReqt}{REQ-AGENT.SKILLAGENTS-01}{List the coding agents with which each release of reqman is tried: Claude Code, Codex, and at least one that runs an open-weight model.}
+\reqexpect{deriveReqt}{FRE-AGENT.SKILLTARGET-01}{Settle how reqman learns which agents a project uses, at an installation and at an update, also where nobody is there to answer, and what it does for an agent that it does not know.}
+\reqexpect{satisfy}{ADR-AGENT.SKILLS-01}{Decide the form and the place of the skills: an open format that several agents read, a form made for each agent, or one that the target agent makes for itself.}
+\end{requirement}
+
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Collaboration}
 

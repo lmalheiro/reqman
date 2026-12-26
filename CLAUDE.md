@@ -27,9 +27,9 @@ only master: reqman reads them as data, without running TeX, and edits them in p
   domain), then the appendices. `brief` maps each item of the stakeholder brief,
   and each answer to an open question, to the HLRs answering it. `rac` (requirements as code:
   the practice reqman's goal, HLR-SCOPE.RAC-01, builds on), `reqif`, `oslc`, `clients`, `tla`
-  (TLA+ and tla-diagram) and `aeneas` (Charon and Aeneas) are background studies for the goal
-  and for the ADRs: they inform and decide nothing. The Introduction's Open Questions hold what
-  the stakeholder has not settled yet.
+  (TLA+ and tla-diagram), `aeneas` (Charon and Aeneas) and `skills` (skills for coding agents) are
+  background studies for the goal and for the ADRs: they inform and decide nothing. The
+  Introduction's Open Questions hold what the stakeholder has not settled yet.
 - `crates/`: the initial implementation of reqman itself, a Rust workspace (see "The Rust
   implementation" below). `docs/bootstrap-implementation-2026-12-06.md` evaluates it against the
   bootstrap release. It includes `reqman-editor`, which edits the LaTeX sources of the

@@ -33,3 +33,5 @@ title: "Requirement Manager: Specification"
 [Formal Verification with TLA+](formal-verification-with-tla.md)
 
 [Rust Verification with Charon and Aeneas](rust-verification-with-charon-and-aeneas.md)
+
+[Skills for Coding Agents](skills-for-coding-agents.md)

@@ -50,8 +50,8 @@ far. The appendices map the stakeholder's brief to
 the requirements, and gather the background that the first decisions will
 draw on: requirements as code, the Requirements Interchange Format, Open
 Services for Lifecycle Collaboration, the technology that can give both
-clients one code base, formal verification with TLA+, and proofs about
-Rust code with Charon and Aeneas.
+clients one code base, formal verification with TLA+, proofs about Rust code
+with Charon and Aeneas, and skills for coding agents.
 
 \section{Scope and Releases}
 \label{sec:scope}
@@ -191,7 +191,7 @@ into these domains:
   \item \textbf{TEST:} the results of a governed system's tests against its test cases, and the automated tests that verify reqman itself.
   \item \textbf{FORMAL:} formal models and proofs in a specification: their links to the requirements they formalise, their checks, the axioms they rest on, and the diagrams drawn from them.
   \item \textbf{MODULE:} specifications as packages of their source projects, the releases of code that track their releases, and their dependencies on the public interfaces of other specifications.
-  \item \textbf{AGENT:} AI agents as users.
+  \item \textbf{AGENT:} AI agents as users, and the skills that reqman gives them.
   \item \textbf{COLLAB:} change sets, review, concurrent work and discussion.
   \item \textbf{INTEROP:} exchange with version control, with the LaTeX toolchain and with other requirement tools.
   \item \textbf{ARCH:} tiers, clients, deployment, scaling and implementation language.
@@ -225,6 +225,7 @@ gives the relationships that lead out of the part.
   \item \textbf{Change set:} a group of edits to a specification, accepted or rejected as a whole.
   \item \textbf{Citation:} an identifier in the form of an artifact's, written in the governed system's source code: in a comment, an implementation marker or a test name.
   \item \textbf{Client:} a program through which a human user works with reqman: the desktop client or the web client.
+  \item \textbf{Coding agent:} an agent that works on the files of a repository, such as Claude Code or Codex. It may write the specification there as well as the code.
   \item \textbf{Dependent:} an artifact that holds a relationship, other than a conflict, whose target is a given artifact.
   \item \textbf{Deployment descriptor:} a file in the governed system's repository that defines how the system is deployed, such as a container image definition or an orchestration manifest.
   \item \textbf{Formal model:} a description of a system's behaviour in a formal language, with properties that a tool checks against every behaviour the model allows, such as a TLA+ specification and its invariants.
@@ -243,6 +244,7 @@ gives the relationships that lead out of the part.
   \item \textbf{Requirements as code:} the practice of keeping a specification as text in the version-control repository of the system it governs, changed through the repository's pull requests and checked by its continuous integration, like source code.
   \item \textbf{Role:} a set of operations that a user may perform, in an account or in one of its projects. An account's administrators hold the role that manages its users, groups and roles.
   \item \textbf{Service:} the server side of reqman, which serves the specifications to the clients and agents.
+  \item \textbf{Skill:} instructions for one kind of task, such as writing a requirement in the patterns of EARS, with the scripts and reference texts that they need, which a coding agent takes up when a task calls for them.
   \item \textbf{Source project:} the files from which the governed system is built, which its build system divides into packages, such as a Cargo workspace.
   \item \textbf{Source-code view:} a view drawn from the governed system's source code: its packages and modules, or a UML class, sequence or state machine diagram.
   \item \textbf{Specification:} the artifacts and narrative sections of one project.
@@ -388,6 +390,15 @@ earlier questions are recorded in
     post-processor that draws its diagrams, or those of reqman's installation
     alone? Until the design settles that, reqman runs none that comes with a
     specification (\reqref{ADR-VIEW.DOWNLOAD-02}).
+  \item Which coding agents must the skills of
+    \reqref{HLR-AGENT.SKILLAGENTS-01} serve, and which of the stakeholder's
+    two ways must they take? They come with version 0.4 of reqman. For now
+    the agents are Claude Code, Codex, and one that runs an open-weight model,
+    such as OpenCode, Qwen Code or Kimi Code CLI. The findings favour the
+    standard, which all of these read, over a text that each LLM writes for
+    itself. They leave one thing to ask of the user, at the installation:
+    which agents the project uses, since these look for skills in different
+    directories (\hyperref[app:skills]{the appendix on skills}).
 \end{enumerate}
 
 To apply the findings of an audit of the first draft, and to word the
@@ -570,4 +581,12 @@ Each can be reversed.
     as confirmed (\reqref{HLR-SCOPE.BOOTSTRAP-01}), though the editor that
     comes before that release meets it in part, as the chapter As Built
     tells.
+  \item reqman's skills for coding agents go into the repository of a
+    specification alone, and only at a user's request
+    (\reqref{HLR-AGENT.SKILLS-01}). None goes into the user's home directory,
+    where it would serve every project, and reqman updates none by itself.
+    To remove them is to delete their files. An update keeps what the project
+    has changed in them (\reqref{HLR-AGENT.SKILLUPDATE-01}). They come with
+    version 0.4, and are not part of the bootstrap release as confirmed
+    (\reqref{HLR-SCOPE.BOOTSTRAP-01}).
 \end{itemize}
