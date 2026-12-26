@@ -2,7 +2,7 @@
 """Asks a running reqman-editor for each picture of the specification that it
 has open, and of its help, as its page does. Fails where one cannot be had.
 
-    python3 packaging/pictures.py 'http://127.0.0.1:PORT/?key=KEY' [--asks]
+    python3 packaging/pictures.py 'http://127.0.0.1:PORT/?key=KEY' [--asks] [--pdf FILE]
 
 The address is the one that the editor prints. release.yml runs this on the
 editor that a package installed, with the Python that came with it: what
@@ -12,15 +12,20 @@ With --asks, the specification is one that nobody on this machine started or
 let LaTeX draw, and the system does not hold LaTeX to its files. The editor
 must then ask before it draws each of its pictures, and this gives the user's
 answer: LaTeX runs the macros of that specification.
+
+With --pdf, the editor also builds the PDF of the specification, as it does
+from the menu of the project, and FILE takes that PDF.
 """
 
 # IMP-PACKAGE.SAMPLEDRAWN-01: satisfy TC-EDIT.SAMPLE-01 partial: of step 3, each diagram of the sample drawn by the installed editor, on a bare Debian 13 and Ubuntu 24.04 and on Windows Server 2025; the windows of the client have no automatic test yet
 # IMP-PACKAGE.HELPDRAWN-01: satisfy TC-EDIT.HELP-01 partial: of steps 2 and 4, each page of the help whole, and its pictures drawn, by the installed editor on the same systems
 
+import argparse
 import html
 import json
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 
@@ -28,7 +33,7 @@ import urllib.request
 DRAWING = re.compile(r'<pre class="drawing"><code>(.*?)</code></pre>', re.DOTALL)
 
 
-def main(address, asks):
+def main(address, asks, pdf):
     # A terminal of Windows may have no sign for a character of a caption.
     sys.stdout.reconfigure(errors="replace")
     at = urllib.parse.urlsplit(address)
@@ -36,12 +41,15 @@ def main(address, asks):
     # The editor is on this machine, whatever proxy leads out of it.
     web = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-    def ask(call, body=None):
+    def fetch(call, body=None):
         data = None if body is None else json.dumps(body).encode("utf-8")
         headers = {"X-Reqman-Editor": key, "Content-Type": "application/json"}
         request = urllib.request.Request(f"http://{at.netloc}/api/{call}", data, headers)
         with web.open(request, timeout=300) as answer:
-            return json.load(answer)
+            return answer.read()
+
+    def ask(call, body=None):
+        return json.loads(fetch(call, body))
 
     failed = led = 0
 
@@ -63,6 +71,18 @@ def main(address, asks):
             what = f"drawn, {leads} texts lead to the source" if drawn else json.dumps(answer)
             print(f"{where}: {body['source'].splitlines()[0]}: {what}", flush=True)
 
+    def build():
+        """Has the PDF built, tells each pass, and gives how it ended."""
+        begun, told = time.monotonic(), None
+        stage = ask("build", {}).get("Build", {}).get("stage")
+        while stage and ("Pass" in stage or "Waits" in stage) and time.monotonic() < begun + 600:
+            if (now := stage.get("Pass", {}).get("number")) != told:
+                told = now
+                print(f"The build of the PDF, {time.monotonic() - begun:.0f} seconds after its start: {stage}", flush=True)
+            time.sleep(0.5)
+            stage = ask("revision")["build"]["stage"]
+        return stage
+
     spec = ask("spec")
     here, there = [], []
     for a in spec["artifacts"]:
@@ -79,6 +99,9 @@ def main(address, asks):
             if "Asks" not in answer:
                 failed += 1
                 print(f"{where}: {body['source'].splitlines()[0]}: not asked first: {json.dumps(answer)[:200]}")
+        if pdf and "Asks" not in (answer := ask("build", {})):
+            failed += 1
+            print(f"The build of the PDF: not asked first: {json.dumps(answer)[:200]}")
         if failed:
             return 1
     # The help is reqman's own: its pictures wait for nobody.
@@ -89,11 +112,29 @@ def main(address, asks):
     print(f"{len(here)} pictures of the specification, {len(there)} of the {len(pages)} pages of help: {failed} not drawn")
     if not led:
         print("No text of a picture leads to its source.")
-    return 1 if failed or not here or not there or not led else 0
+    if failed or not here or not there or not led:
+        return 1
+
+    if pdf:
+        stage, listed = build(), ask("revision")["pdf"]
+        # Whole, without a word on what it lacks, and as new as the files.
+        if stage != {"Done": []} or listed["state"] != "Current":
+            print(f"The build of the PDF ended with {json.dumps(stage)}, and there is {json.dumps(listed)}")
+            return 1
+        built = fetch("pdf")
+        if not built.startswith(b"%PDF-") or not built.rstrip().endswith(b"%%EOF"):
+            print(f"The PDF is none: {built[:80]}")
+            return 1
+        with open(pdf, "wb") as file:
+            file.write(built)
+        print(f"The PDF is built, and holds {len(built)} bytes.")
+    return 0
 
 
 if __name__ == "__main__":
-    given = [argument for argument in sys.argv[1:] if argument != "--asks"]
-    if len(given) != 1:
-        sys.exit(__doc__)
-    sys.exit(main(given[0], asks="--asks" in sys.argv))
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("address")
+    parser.add_argument("--asks", action="store_true")
+    parser.add_argument("--pdf", metavar="FILE")
+    given = parser.parse_args()
+    sys.exit(main(given.address, given.asks, given.pdf))

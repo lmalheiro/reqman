@@ -496,17 +496,21 @@ installer on GitHub's Windows Server 2025, where it runs each carried program wi
 the `PATH`. On each, `packaging/pictures.py` asks the installed editor for every picture of a new
 specification and of the help, as the page does: try a change to the drawings with it, on a running
 editor's address. With `--asks` it expects each picture of the specification to wait for the user's
-word, and gives it: the job for Windows does so on a clone. That job also runs reqman's tests as soon
+word, and gives it: the job for Windows does so on a clone. With `--pdf FILE` it has the editor build the
+PDF, too. In the containers, that must have the same text as latexmk's; the one from Windows is among the
+run's artifacts, for a look at it here. The job for Windows also runs reqman's tests as soon
 as it is built, and those that draw or read repositories again with the installed programs. In the
 bare containers, the tests of `reqman-git` read repositories with the Git of that system, which may
 be older than any other that they meet. Last, `packaging/windows/window.py`
 opens the installed client's window on another clone, and works in its page through WebView2's
-debugging port. Then it starts the client without a path, and goes from its welcome page to that clone
-and back. Pictures of the screen are among the run's artifacts. It alone sees the window, and it
-finds the pages' elements by their classes and words (`p.note button.link`, `dialog button.main`,
-`button.picture img`, `li button`, “Close” in `.menu.project`). GitHub has no Windows 11. Building the `.deb` here, give it a
-`CARGO_TARGET_DIR` of its own: it builds `reqman-editor` in release. Windows builds from files that
-Git ends with `\r\n` there, so a text that a program takes in with `include_str!` may hold them.
+debugging port: it draws, installs the skills, and builds the PDF from the menu. Then it starts the
+client without a path, and goes from its welcome page to that clone and back. Pictures of the screen
+are among the run's artifacts. It alone sees the window, and it finds the pages' elements by their
+classes and words (`p.note button.link`, `dialog button.main`, `button.picture img`,
+`dialog ul.places button`, `dialog .told`, `.notice`, `li button`, and the entries of `.menu.project` by
+their first words). GitHub has no Windows 11. Building the `.deb` here, give it a `CARGO_TARGET_DIR` of
+its own: it builds `reqman-editor` in release. Windows builds from files that Git ends with `\r\n`
+there, so a text that a program takes in with `include_str!` may hold them.
 
 Every package carries the licence of all that it holds (SDS-ARCH.LICENCES-01).
 `packaging/licenses.py` writes those of the libraries compiled in, from

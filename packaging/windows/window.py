@@ -6,9 +6,11 @@ user of Windows does, and fails where the window does not do its work.
 
 The specification is a copy of one that reqman started, for which nobody on
 this machine has answered yet. Its page must show in the window, ask before
-LaTeX draws a diagram, and draw it then. No console may open over the window
-meanwhile, and closing the window must end the client. SCREEN.png takes what
-the screen shows at the end, or when something fails.
+LaTeX draws a diagram, and draw it then. The menu of the project must install
+the skills for coding agents, and build the PDF. No console may open over the
+window meanwhile, and closing the window must end the client. SCREEN.png takes
+what the screen shows at the end, or when something fails, and SCREEN-skills.png
+the dialog of the skills.
 
 Then the client starts again, without a path. Its window must offer a new
 specification and one that exists, and lead to the one of before and back.
@@ -23,7 +25,9 @@ machines of GitHub, from the policy of the machine alone.
 
 # IMP-PACKAGE.WINDOWWIN-01: satisfy TC-ARCH.WINDOW-02 partial: of step 1 the window that is named after the specification and displays it, and step 7, on Windows Server 2025
 # IMP-PACKAGE.WELCOMEWIN-01: satisfy TC-EDIT.WELCOME-01 partial: step 1 with a list of one below the choices, and of step 4 the way back with Close, on Windows Server 2025
-# IMP-PACKAGE.NOCONSOLE-01: satisfy TC-ARCH.PROGRAMS-02 partial: step 5 with a diagram of a section, on Windows Server 2025
+# IMP-PACKAGE.NOCONSOLE-01: satisfy TC-ARCH.PROGRAMS-02 partial: step 5 with a diagram of a section and a build of the PDF, on Windows Server 2025
+# IMP-PACKAGE.BUILDWIN-01: satisfy TC-VIEW.BUILD-01 partial: of step 1 the request from the menu, and of step 3 the PDF that it gives, on Windows Server 2025; the question comes before a diagram there, and nothing is edited
+# IMP-PACKAGE.SKILLSWIN-01: satisfy TC-AGENT.SKILLINSTALL-01 partial: of step 9 the dialog, which installs, on Windows Server 2025
 # IMP-PACKAGE.ASKSPAGE-01: satisfy TC-VIEW.CONSENT-01 partial: of steps 1 and 2 the note, the question and the answer in the client's page, with a diagram of a section, on Windows Server 2025
 
 import base64
@@ -43,6 +47,7 @@ import urllib.request
 import winreg
 import zlib
 from ctypes import wintypes
+from pathlib import Path
 
 # The classes of the windows in which Windows shows a console.
 CONSOLES = {"ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS"}
@@ -272,6 +277,15 @@ class Page:
         until(f"The page has no {button}", lambda: self.run(f"!!{found}"))
         return self.run(f"(b => {{ b.click(); return b.textContent.trim(); }})({found})")
 
+    def choose(self, words):
+        """Takes an entry of the menu of the project, which the page holds also
+        while the menu is closed."""
+        entries = "[...document.querySelectorAll('.menu.project .choice')]"
+        entry = f"{entries}.find(b => b.textContent.trim().startsWith({json.dumps(words)}) && !b.disabled)"
+        until(f"The menu of the project does not offer {words}", lambda: self.run(f"!!{entry}"))
+        self.run(f"{entry}.click()")
+        print("Chosen:", words)
+
 
 # --- The test ------------------------------------------------------------------
 
@@ -312,6 +326,16 @@ def looked_at(file, window):
     print(f"The screen shows {colours} colours where the window is.")
 
 
+def beside(file, name):
+    """The name of another picture of the screen, beside the first one."""
+    return f"{os.path.splitext(file)[0]}-{name}.png"
+
+
+def whole(pdf):
+    """Whether there is a PDF that LaTeX has written to its end."""
+    return pdf.is_file() and pdf.read_bytes().rstrip().endswith(b"%%EOF")
+
+
 def shows(client, port, file):
     """A specification that the client is started with."""
     begun = time.monotonic()
@@ -330,6 +354,26 @@ def shows(client, port, file):
 
     # The page may be whole and the window blank all the same.
     looked_at(file, window)
+
+    # The skills come into the repository, where the first of the directories
+    # that the dialog lists is Claude Code's.
+    root = Path(client.args[-1])
+    page.choose("Skills for coding agents")
+    print("Pressed:", page.press("dialog ul.places button"))
+    told = "document.querySelector('dialog .told')?.innerText"
+    print(until("The dialog tells of no installation", lambda: page.run(told)))
+    screen(beside(file, "skills"), window)
+    installed = [skill.parent.name for skill in root.glob(".claude/skills/*/SKILL.md")]
+    if len(installed) != 4:
+        raise Failed(f"The client installed {installed}")
+    print("Pressed:", page.press("dialog button.main"))
+
+    # The user has answered for the macros of the specification above.
+    page.choose("Build the PDF")
+    ended = "[...document.querySelectorAll('.notice')].map(n => n.innerText).find(t => t.includes('PDF'))"
+    print(said := until("The page does not tell how the build ended", lambda: page.run(ended), 300))
+    if "The PDF is built." not in said or not any(whole(pdf) for pdf in root.glob("docs/*.pdf")):
+        raise Failed("There is no new PDF")
 
     served = page.run("location.port")
     close(client)
@@ -352,13 +396,11 @@ def offers(client, port, file):
         return page, named(client, "reqman")
 
     page, window = welcome()
-    looked_at(os.path.splitext(file)[0] + "-welcome.png", window)
+    looked_at(beside(file, "welcome"), window)
     print("Pressed:", page.press("li button"))
     page = Page(port)
     named(client, f"{page.title.removesuffix(' · reqman')} — reqman")
-    entry = "[...document.querySelectorAll('.menu.project .choice')].find(b => b.textContent.trim() == 'Close')"
-    until("The menu of the project has no Close", lambda: page.run(f"!!{entry}"))
-    page.run(f"{entry}.click()")
+    page.choose("Close")
     welcome()
     close(client)
 

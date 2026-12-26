@@ -140,6 +140,7 @@ jobs:
           sparse-checkout: packaging
       # IMP-PACKAGE.NEWSPECTEST-01: satisfy TC-EDIT.NEWSPEC-04 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on a bare Debian 13 and Ubuntu 24.04 with the LaTeX that the package brings, where Git knows nobody
       # IMP-PACKAGE.SAMPLETEST-01: satisfy TC-EDIT.SAMPLE-01 partial: step 4, on a bare Debian 13 and Ubuntu 24.04 with what the package brings
+      # IMP-PACKAGE.BUILDPDF-01: satisfy TC-VIEW.BUILDPDF-01 partial: of step 1 the same text as latexmk's, on a bare Debian 13 and Ubuntu 24.04 with what the package brings
       - name: Start a specification, and build it
         run: |
           reqman-editor new /tmp/started --no-browser --port 0 > /tmp/started.log 2>&1 &
@@ -151,7 +152,7 @@ jobs:
           done
           cat /tmp/started.log
           grep -q 'It runs until' /tmp/started.log
-          python3 checkout/packaging/pictures.py "$(sed -n 's/^The editor is at //p' /tmp/started.log)"
+          python3 checkout/packaging/pictures.py "$(sed -n 's/^The editor is at //p' /tmp/started.log)" --pdf /tmp/built.pdf
           kill "$editor"
           test "$(git -C /tmp/started log --format=%s)" = 'Start the specification started'
           cd /tmp/started/docs
@@ -165,16 +166,32 @@ jobs:
           '
           grep -q 'partial-domain-NOTES' started.fls
           grep -q 'partial-hlr-notes-keep-around' started.fls
-          pdffonts started.pdf
-          if pdffonts started.pdf | grep -q 'Type 3'; then
-            echo 'The document is set in fonts of bitmaps, not in Latin Modern.'
-            exit 1
-          fi
+          # The editor's build made the same document.
+          pdftotext -layout /tmp/built.pdf /tmp/built.txt
+          pdftotext -layout started.pdf /tmp/latexmk.txt
+          diff /tmp/latexmk.txt /tmp/built.txt
+          for pdf in started.pdf /tmp/built.pdf; do
+            pdffonts "$pdf"
+            if pdffonts "$pdf" | grep -q 'Type 3'; then
+              echo 'The document is set in fonts of bitmaps, not in Latin Modern.'
+              exit 1
+            fi
+          done
           # LaTeX alone builds it as well.
           latexmk -C started
           pdflatex -interaction=nonstopmode -halt-on-error started.tex
           pdflatex -interaction=nonstopmode -halt-on-error started.tex
           test -z "$(git -C /tmp/started status --porcelain)"
+      # IMP-PACKAGE.SKILLSTEST-01: satisfy TC-AGENT.SKILLINSTALL-01 partial: step 1 for one agent, and the specification checked beside its skills, by the installed command on a bare Debian 13 and Ubuntu 24.04
+      - name: Install the skills for an agent, and check the specification
+        run: |
+          git clone --quiet /tmp/started /tmp/skilled
+          cd /tmp/skilled
+          reqman skills install --agent claude-code
+          test "$(find . -name SKILL.md -path './.claude/skills/*' | wc -l)" = 4
+          test "$(git status --porcelain --untracked-files=all | grep -cv '^?? .claude/skills/reqman-')" = 0
+          reqman skills install --agent claude-code | grep '^Nothing to write'
+          reqman check
 
   windows:
     name: Windows 11
@@ -310,6 +327,7 @@ jobs:
       # IMP-PACKAGE.NEWSPECWIN-01: satisfy TC-EDIT.NEWSPEC-04 partial: step 1 without the look into the files, and step 3 with the sample's requirements, on Windows Server 2025 with the Git and the TeX Live that the installer carries
       # IMP-PACKAGE.SAMPLEWIN-01: satisfy TC-EDIT.SAMPLE-01 partial: of step 4 the build with pdflatex, on Windows Server 2025, with the report made by the installer's own Python and Graphviz; the installer carries no latexmk
       # IMP-PACKAGE.ASKSWIN-01: satisfy TC-VIEW.CONSENT-01 partial: of steps 1, 2 and 4 what the installed editor answers, on Windows Server 2025; packaging/windows/window.py has the page
+      # IMP-PACKAGE.BUILDASKSWIN-01: satisfy TC-VIEW.BUILDPDF-01 partial: step 10 without the shared editor, by the installed editor on Windows Server 2025, with the TeX Live, the Python and the Graphviz that the installer carries
       - name: Start a specification, and build it
         timeout-minutes: 15
         shell: pwsh
@@ -319,7 +337,7 @@ jobs:
           $started = Join-Path $env:RUNNER_TEMP 'started'
           $log = Join-Path $env:RUNNER_TEMP 'started.log'
           # Has the editor give its pictures while it runs with these arguments.
-          function Test-Pictures([string]$Log, [string[]]$Arguments, [string[]]$Asks = @()) {
+          function Test-Pictures([string]$Log, [string[]]$Arguments, [string[]]$More = @()) {
             $editor = Start-Process -FilePath (Join-Path $dir 'reqman-editor.exe') `
               -ArgumentList ($Arguments + @('--no-browser', '--port', '0')) `
               -PassThru -NoNewWindow -RedirectStandardOutput $Log -RedirectStandardError "$Log.err"
@@ -330,8 +348,8 @@ jobs:
             Get-Content $Log, "$Log.err"
             if ($editor.HasExited) { throw "reqman-editor $Arguments ended with $($editor.ExitCode)" }
             $address = (Select-String -Path $Log -Pattern '^The editor is at (\S+)').Matches[0].Groups[1].Value
-            & (Join-Path $dir 'python\python.exe') packaging\pictures.py $address @Asks
-            if ($LASTEXITCODE -ne 0) { throw "a picture is missing: pictures.py ended with $LASTEXITCODE" }
+            & (Join-Path $dir 'python\python.exe') packaging\pictures.py $address @More
+            if ($LASTEXITCODE -ne 0) { throw "a picture or the PDF is missing: pictures.py ended with $LASTEXITCODE" }
             Stop-Process -Id $editor.Id
           }
           Test-Pictures $log @('new', $started)
@@ -339,7 +357,18 @@ jobs:
           $clone = Join-Path $env:RUNNER_TEMP 'clone'
           & (Join-Path $dir 'git\cmd\git.exe') clone --quiet $started $clone
           if ($LASTEXITCODE -ne 0) { throw "git clone ended with $LASTEXITCODE" }
-          Test-Pictures (Join-Path $env:RUNNER_TEMP 'clone.log') @($clone) @('--asks')
+          $built = Join-Path $env:RUNNER_TEMP 'built.pdf'
+          Test-Pictures (Join-Path $env:RUNNER_TEMP 'clone.log') @($clone) @('--asks', '--pdf', $built)
+          # IMP-PACKAGE.SKILLSINSTALLWIN-01: satisfy TC-AGENT.SKILLINSTALL-01 partial: step 1 for one agent, by the installed command on Windows Server 2025; window.py has the dialog
+          $skilled = Join-Path $env:RUNNER_TEMP 'skilled'
+          & (Join-Path $dir 'git\cmd\git.exe') clone --quiet $started $skilled
+          if ($LASTEXITCODE -ne 0) { throw "git clone ended with $LASTEXITCODE" }
+          foreach ($command in 'skills install --agent claude-code', 'skills', 'check') {
+            & (Join-Path $dir 'reqman.exe') -C $skilled ($command -split ' ')
+            if ($LASTEXITCODE -ne 0) { throw "reqman $command ended with $LASTEXITCODE" }
+          }
+          $skills = @(Get-ChildItem (Join-Path $skilled '.claude\skills\*\SKILL.md'))
+          if ($skills.Count -ne 4) { throw "reqman installed $($skills.Count) skills" }
           Get-Content (Join-Path $env:LOCALAPPDATA 'reqman\trusted.toml')
           if (Select-String -Quiet -SimpleMatch -Pattern '\\?\' -Path $log) { throw 'reqman-editor named a path in the form \\?\...' }
           if (Select-String -Quiet -Pattern '[A-Za-z]:\\\S*/' -Path $log) { throw 'reqman-editor named a path that mixes \ and /' }
@@ -360,10 +389,16 @@ jobs:
             if (-not (Get-ChildItem build -Filter "*$diagram*.tikz")) { throw "the report laid out no $diagram" }
           }
           Pop-Location
+      # The PDF that the editor built here, to compare with the one from Linux:
+      # nothing installed on Windows reads its text.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pdf-on-windows
+          path: ${{ runner.temp }}/built.pdf
       # The user of Windows has the client, not the editor in a browser. This
       # machine has the WebView2 that Windows 11 includes.
       - name: Open the client's window
-        timeout-minutes: 10
+        timeout-minutes: 15
         shell: pwsh
         run: |
           $dir = Join-Path $env:LOCALAPPDATA 'Programs\reqman'

@@ -52,7 +52,7 @@ specification of the tool that is to succeed it.
 | `docs/bootstrap-audit-2026-12-04.md` | An audit of the bootstrap release's artifacts below its high-level requirements, since applied. |
 | `docs/bootstrap-implementation-2026-12-06.md` | An evaluation of the initial implementation against the bootstrap release. |
 | `crates/` | The Rust workspace of reqman: `reqman-core` (the model and its rules, without input or output), `reqman-import`, `reqman-git`, `reqman-code`, `reqman-publish`, `reqman-ops`, `reqman-mcp` and `reqman-cli` (the `reqman` program). The editor is `reqman-editor` (the program and its local server), `reqman-ui` (its page, in WebAssembly), `reqman-layout` (the layout of the graph) and `reqman-api` (what the page and the server exchange). `reqman-desktop` is the desktop client, the editor in a window of its own. |
-| `packaging/` | The packages: `debian/build.sh` for Debian and Ubuntu, `windows/` for the installer of Windows, and `linux/reqman.desktop`, the menu entry. `licenses.py` writes the licences of the libraries compiled in, and `pictures.py` asks an installed editor for each of its pictures. |
+| `packaging/` | The packages: `debian/build.sh` for Debian and Ubuntu, `windows/` for the installer of Windows, and `linux/reqman.desktop`, the menu entry. `licenses.py` writes the licences of the libraries compiled in, and `pictures.py` asks an installed editor for each of its pictures, and for the PDF. |
 | `spec/` | A copy of this specification in Markdown, which `reqman import` writes, and the settings of the project, `reqman.toml`. |
 | `.github/workflows/reqman.yml` | Continuous integration: the tests, the core built for WebAssembly, and `reqman check`. |
 | `.github/workflows/release.yml` | The packages for Debian 13, Ubuntu 24.04 and Windows 11, built by hand or for a tag. |
@@ -287,12 +287,14 @@ install:
 The workflow [`release.yml`](.github/workflows/release.yml) builds the three
 when it is run by hand, or for a tag that starts with `v`, and installs each
 on a system with nothing else installed. There it starts a specification, has
-the editor draw every diagram of it and of the help, and builds it. On Windows,
-it also sees that the editor asks before it draws a clone of that, and that the
-client's window shows one, draws in it, and closes. Every download that goes
-into the installer is checked first: against a SHA-256 written in
-[`fetch.ps1`](packaging/windows/fetch.ps1), or, for TeX Live, against TeX Live's
-signature.
+the editor draw every diagram of it and of the help and build its PDF, and
+installs the skills for coding agents. On Debian and Ubuntu, the PDF must have
+the same text as the one that `latexmk` makes. On Windows, the editor must ask
+before it draws a clone of that specification or builds its PDF, and the client's
+window must show one, draw in it, install the skills, build the PDF and close.
+Every download that goes into the installer is checked first: against a SHA-256
+written in [`fetch.ps1`](packaging/windows/fetch.ps1), or, for TeX Live, against
+TeX Live's signature.
 
 Each package holds the licences of what it carries: on Debian and Ubuntu, in
 `/usr/share/doc/reqman`, and on Windows in `licenses`, in reqman's folder. No
