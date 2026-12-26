@@ -359,7 +359,9 @@ earlier questions are recorded in
     from its test case up; a way to take it out at once could come later.
   \item Must the installer for Windows bring \texttt{latexmk}? For now, the
     LaTeX that it carries serves reqman's pictures alone, and its user builds
-    the document of a specification with a distribution of their own. The
+    the document of a specification with a distribution of their own. From
+    version 0.4 on, reqman builds it for them (\reqref{HLR-VIEW.BUILD-01}),
+    with \texttt{latexmk} or in another way, which the design settles. The
     packages for Debian and Ubuntu recommend \texttt{latexmk}, which their
     systems then install with them (\reqref{SDS-ARCH.PLATFORMS-06}).
   \item Do the shortcuts of \reqref{FRE-EDIT.INSERTDIAGRAM-01} insert what
@@ -378,6 +380,14 @@ earlier questions are recorded in
     do? For now the first describes the nine types that the template declares
     and the relationships between them, and the second the patterns of EARS
     in which requirements are worded, as this document's own sections do.
+  \item Is the build of \reqref{HLR-VIEW.BUILD-01} the one that the
+    stakeholder means? It comes with version 0.4 of reqman. For now it gives
+    the PDF alone, without the HTML copy, from the files as they are saved,
+    on the systems for which reqman has versions: Windows, Debian and Ubuntu.
+    May it run the programs that come with a specification, such as the
+    post-processor that draws its diagrams, or those of reqman's installation
+    alone? Until the design settles that, reqman runs none that comes with a
+    specification (\reqref{ADR-VIEW.DOWNLOAD-02}).
 \end{enumerate}
 
 To apply the findings of an audit of the first draft, and to word the
@@ -444,11 +454,12 @@ Each can be reversed.
     of the graph, through which the browser's own back button still goes
     (\reqref{FRE-VIEW.BACK-01}). A pin names an artifact by its identifier,
     not by its title, so that pins stay short (\reqref{FRE-VIEW.PIN-01}).
-  \item The PDF that a client offers is the one that the user's own build left
-    beside the main file. reqman says how old it is, and builds none, since a
-    build runs the programs that come with a specification
-    (\reqref{ADR-VIEW.DOWNLOAD-02}). Whoever may read a specification may
-    download its PDF (\reqref{FRE-VIEW.PDFSENT-01}).
+  \item Until version 0.4 (\reqref{HLR-VIEW.BUILD-01}), the PDF that a client
+    offers is the one that the user's own build left beside the main file.
+    reqman says how old it is, and builds none, since a build runs the
+    programs that come with a specification (\reqref{ADR-VIEW.DOWNLOAD-02}).
+    Whoever may read a specification may download its PDF
+    (\reqref{FRE-VIEW.PDFSENT-01}).
   \item A client sets a formula itself, as MathML that the browser lays out,
     rather than as a picture that LaTeX draws: it shows at once and without
     LaTeX, close to the PDF but not the same (\reqref{ADR-VIEW.FORMULA-01}).
@@ -531,9 +542,10 @@ Each can be reversed.
     and Ubuntu, the single install is the step in which the system's package
     manager installs reqman's package with its dependencies from the system's
     archive (\reqref{REQ-ARCH.ONEINSTALL-01}).
-  \item The PDF stays the user's own build (\reqref{ADR-VIEW.DOWNLOAD-02}):
-    reqman's installation brings LaTeX for the drawings, and reqman builds no
-    document with it yet.
+  \item Until version 0.4, which builds it at the user's request
+    (\reqref{HLR-VIEW.BUILD-01}), the PDF stays the user's own build
+    (\reqref{ADR-VIEW.DOWNLOAD-02}): reqman's installation brings LaTeX for
+    the drawings, and reqman builds no document with it yet.
   \item Where nothing holds LaTeX to the files of a specification, reqman asks
     before it draws, on every such system and not on Windows alone. One answer
     covers a specification on a machine, also once its files have changed, as
