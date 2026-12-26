@@ -185,10 +185,11 @@ jobs:
         run: cargo build --release --locked -p reqman-desktop -p reqman-cli -p reqman-editor
       # The workflow reqman tests it on Ubuntu alone, and sockets, paths, line
       # ends and programs are the system's own. A server that answers nobody
-      # keeps its test waiting, so the step has an end.
+      # keeps its test waiting, so the step has an end. One run shows all that
+      # fails here, since a run takes half an hour.
       - name: Test it, on Windows
         timeout-minutes: 15
-        run: cargo test --release --locked --workspace
+        run: cargo test --release --locked --workspace --no-fail-fast
       - name: Lay out the programs that reqman runs
         shell: pwsh
         run: packaging/windows/fetch.ps1 -Out target/windows/stage -Sources target/windows/sources

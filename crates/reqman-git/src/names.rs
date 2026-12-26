@@ -804,8 +804,13 @@ mod tests {
             let why = destination(&root, &outside.join(path)).unwrap_err();
             assert!(why.contains("leads out of the project's directory"), "{path}: {why}");
         }
-        link("circle", outside.join("circle"));
-        assert!(destination(&root, &outside.join("circle")).unwrap_err().ends_with("the link leads nowhere"));
+        let circle = outside.join("circle");
+        link("circle", circle.clone());
+        let nowhere = stays(&circle).unwrap_err();
+        assert!(nowhere.contains("leads through a link to another machine, or nowhere"), "{nowhere}");
+        // On Windows, that comes first, and says why.
+        let why = if cfg!(windows) { nowhere } else { format!("{}: the link leads nowhere", circle.display()) };
+        assert_eq!(destination(&root, &circle), Err(why));
     }
 
     #[test]
