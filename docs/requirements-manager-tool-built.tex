@@ -127,12 +127,12 @@ Crate & Modules & What it holds \\
 \endhead
 \texttt{reqman-core} & \texttt{model}, \texttt{ident}, \texttt{state}, \texttt{format}, \texttt{rules}, \texttt{check}, \texttt{marks}, \texttt{impact}, \texttt{edits}, \texttt{cite}, \texttt{records}, \texttt{diff}, \texttt{render}, \texttt{math} & The model, its files and its rules, and every computation over them, down to the HTML of a text and its formulas (\reqref{SDS-MODEL.CORE-02}, \reqref{SDS-CHECK.REGISTRY-02}, \reqref{SDS-CHECK.DIAGNOSTIC-01}, \reqref{FDS-IMPACT.MARKS-01}, \reqref{FDS-IMPACT.TRAVERSE-01}, \reqref{FDS-VIEW.FORMULA-01}). \\
 \texttt{reqman-import} & \texttt{latex}, \texttt{convert}, \texttt{label}, \texttt{source}, \texttt{arrange}, \texttt{narrative} & The LaTeX sources, read as data and edited in place: the artifacts, and what a section has of its own (\reqref{FDS-INTEROP.READ-01}, \reqref{FDS-EDIT.INPLACE-04}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-EDIT.NARRATIVE-01}). \\
-\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{consent}, \texttt{data}, \texttt{pdf}, \texttt{start}, \texttt{help} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes and the user's word on them, the PDF that it left, a new specification with its sample, and the help (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-03}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-ARCH.PROGRAMS-02}, \reqref{FDS-INTEROP.GITREAD-01}, \reqref{FDS-EDIT.NEWSPEC-03}, \reqref{FDS-EDIT.SAMPLE-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
+\texttt{reqman-editor} & \texttt{server}, \texttt{http}, \texttt{access}, \texttt{session}, \texttt{problems}, \texttt{text}, \texttt{drawing}, \texttt{overview}, \texttt{confine}, \texttt{consent}, \texttt{data}, \texttt{pdf}, \texttt{start}, \texttt{help} & The editor's program: its server, the specification that it has open, the drawings that LaTeX makes and the user's word on them, the PDF that it left, a new specification with its sample, and the help (\reqref{FDS-EDIT.KEEP-01}, \reqref{FDS-INTEROP.NOTICE-01}, \reqref{FDS-VIEW.PICTURE-03}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-TENANT.ENTRY-02}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-ARCH.PROGRAMS-02}, \reqref{FDS-INTEROP.GITREAD-02}, \reqref{FDS-EDIT.NEWSPEC-03}, \reqref{FDS-EDIT.SAMPLE-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
 \texttt{reqman-desktop} & \texttt{recent} & The desktop client: the editor's server and page in one process, the page in a window of its own, and the specifications that it opened lately (\reqref{FDS-ARCH.WINDOW-01}, \reqref{FDS-EDIT.NEWSPEC-03}, \reqref{FDS-EDIT.SWITCH-01}). \\
 \texttt{reqman-ui} & \texttt{index}, \texttt{route}, \texttt{places}, \texttt{marks}, \texttt{view}, \texttt{scene}, \texttt{starts}, \texttt{drawing}, \texttt{keys}, \texttt{snippets}, \texttt{page} & The editor's page, compiled to WebAssembly (\reqref{SDS-VIEW.WORKSPACE-06}, \reqref{SDS-VIEW.SCENE-01}, \reqref{FDS-VIEW.NAVIGATE-01}, \reqref{FDS-VIEW.RETURN-01}, \reqref{FDS-VIEW.DOWNLOAD-02}, \reqref{FDS-VIEW.CHANGEBASE-01}, \reqref{FDS-VIEW.CONSENT-01}, \reqref{FDS-EDIT.PREVIEW-01}, \reqref{FDS-EDIT.PROPOSE-02}, \reqref{FDS-EDIT.ARRANGE-01}, \reqref{FDS-ARCH.NOREPO-02}, \reqref{FDS-EDIT.SWITCH-01}, \reqref{FDS-EDIT.NARRATIVE-01}, \reqref{FDS-EDIT.INSERT-01}, \reqref{FDS-EDIT.HELP-01}). \\
 \texttt{reqman-api} & & What the page and the program say to each other, as JSON. \\
 \texttt{reqman-layout} & \texttt{layered}, \texttt{pack}, \texttt{ring} & The positions of a graph's nodes and edges (\reqref{FDS-VIEW.DRAW-01}). \\
-\texttt{reqman-git} & \texttt{programs} & The history of a repository, read with the program \texttt{git} so that no program of the repository's starts, and where each program that reqman runs is found (\reqref{FDS-INTEROP.GITREAD-01}, \reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-ARCH.PROGRAMS-02}). \\
+\texttt{reqman-git} & \texttt{names}, \texttt{programs} & The history of a repository, read with the program \texttt{git} so that no program of the repository's starts, where the names in a project lead, and where each program that reqman runs is found (\reqref{FDS-INTEROP.GITREAD-02}, \reqref{FDS-INTEROP.ELSEWHERE-01}, \reqref{FDS-INTEROP.MAINLINE-02}, \reqref{FDS-ARCH.PROGRAMS-02}). \\
 \texttt{reqman-code} & & The scan of the code for citations (\reqref{FDS-CODE.SCAN-03}). \\
 \texttt{reqman-ops} & \texttt{text} & What the commands and the agents' tools do with a working copy (\reqref{FDS-CHECK.CICHECK-02}). \\
 \texttt{reqman-publish} & & The specification as one HTML page, and its print as a PDF (\reqref{SDS-VIEW.DOCUMENT-03}). \\
@@ -161,7 +161,7 @@ on Windows, shows the page in the place of the browser
 browser, and what the page saves goes among the user's downloads. Where the
 specification lies in no Git repository, or Git lacks files of its base, the
 editor and the client show it for reading alone (\reqref{FDS-ARCH.NOREPO-02},
-\reqref{FDS-INTEROP.GITREAD-01}). Where a directory holds no
+\reqref{FDS-INTEROP.GITREAD-02}). Where a directory holds no
 specification, both offer to start one there: \texttt{reqman-editor} names its
 command \texttt{new}, and the client asks, of a user who chooses no main file
 too. Then \texttt{start()} writes the files of the template under
@@ -794,6 +794,55 @@ so that a session can have it read files as an edit would leave them.
   \label{fig:built-import}
 \end{figure}
 
+\paragraph{The names in a project.} A project may come from anybody, so
+nothing is opened under a name of its before
+\hyperref[fig:built-names]{the module \texttt{names}} has said where that leads
+(\reqref{FDS-INTEROP.ELSEWHERE-01}). \texttt{within()} goes along the name from
+the project's directory, through the links on its way, and gives the place of
+the file, or the reason why it is none of the project's. The session asks it
+for each file that it reads, watches or writes, and so do the commands. The
+import refuses an input that leads out by its words alone, in
+\texttt{input\_path()}, before it asks its caller for the text. A path that the
+user gives goes through \texttt{real()}, and one where a command writes through
+\texttt{destination()}. On Windows, \texttt{discover()} has a \texttt{Survey}
+look through all that a repository names, before Git runs there.
+
+\begin{figure}[H]
+  \begin{adjustbox}{max width=\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{repo}{0, 0}{struct}{git}{Repo}
+      \dots \\
+      \umlops
+      \+ discover(start) \\
+      \+ working\_files() \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{names}{5.6, 0}{module}{git}{names}
+      \+ within(root, name) \\
+      \+ destination(root, path) \\
+      \+ real(path) \\
+      \+ reach(path) \\
+      \~ lies\_in(root, name, dirs): bool \\
+      \~ stays\_here(dir) \\
+    \end{umlclass}
+    \begin{umlclass}{survey}{12.4, 0}{struct}{git::names}{Survey}
+      \- own: Option<String> \\
+      \- homes: Vec<PathBuf> \\
+      \- from: Vec<PathBuf> \\
+      \- known: HashSet<PathBuf> \\
+      \umlops
+      \- repository(dir) \\
+      \- settings(file) \\
+      \- alternates(objects) \\
+    \end{umlclass}
+    \umluses{repo}{right=8mm}{names}{asks}
+    \umluses{names}{right=8mm}{survey}{stays\_here()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: where the names in a project lead.}
+  \label{fig:built-names}
+\end{figure}
+
 \paragraph{The file of external links.} The function \texttt{import()} also
 reads \texttt{NAME-externals.csv} beside the main file, the predecessor's file
 of the links between artifacts and what the repository does not hold
@@ -1358,7 +1407,7 @@ what they said last, and refuses edits
 (\hyperref[fig:built-states-specification]{the states of the open
 specification}). It refuses them, too, while Git lacks files of the base: then
 \texttt{lacking} says which, until a fetch brings them
-(\reqref{FDS-INTEROP.GITREAD-01}). The times of the files also tell whether the PDF beside the
+(\reqref{FDS-INTEROP.GITREAD-02}). The times of the files also tell whether the PDF beside the
 main file is as new as they are: \texttt{pdf()} looks at it each time that the
 page asks, and the module \texttt{pdf} tells a whole one from one that LaTeX
 has not finished.
@@ -1540,6 +1589,7 @@ as the sources write it, whether its obligations are met, and its stereotype
     \end{umlclass}
     \begin{umlclass}{doc}{13, 0}{struct}{editor::drawing}{Document}
       \+ preamble: String \\
+      \+ root: PathBuf \\
       \+ directory: PathBuf \\
       \+ packages: Vec<PathBuf> \\
       \+ trusted: bool \\
@@ -2694,8 +2744,9 @@ commands (\texttt{Cmd}) and the tools for agents (\texttt{Tool}) call the same
 methods, and print the same Markdown. A \texttt{Repo} runs \texttt{git} for
 each question about the history, and always through \texttt{reading()}, whose
 settings keep Git from starting a program that the repository names
-(\reqref{FDS-INTEROP.GITREAD-01}). It is \texttt{changes()}, and not Git, that
-compares the files as they stand with a revision.
+(\reqref{FDS-INTEROP.GITREAD-02}). It is \texttt{working\_files()}, and not Git,
+that goes through the directories of the working copy, and \texttt{changes()}
+that compares two revisions, or the files as they stand with one.
 
 \begin{figure}[H]
   \begin{adjustbox}{max width=1.35\linewidth, center}
@@ -2726,6 +2777,7 @@ compares the files as they stand with a revision.
     \begin{umlclass}{ws}{6.4, 0}{struct}{ops}{Workspace}
       \+ root: PathBuf \\
       \+ spec\_dir: String \\
+      \- lacking: String \\
       \umlops
       \+ open(start, spec) \\
       \+ load() \\
@@ -2794,7 +2846,7 @@ compares the files as they stand with a revision.
     \begin{umlclass}{publish}{9.6, -14.4}{module}{publish}{publish}
       \+ document(\dots) \\
       \+ diagram(state, a) \\
-      \+ print\_pdf(html\_path, pdf\_path) \\
+      \+ print\_pdf(\dots) \\
     \end{umlclass}
     \begin{umlclass}{code}{14.6, -14.4}{module}{code}{code}
       \+ scan(\dots) \\

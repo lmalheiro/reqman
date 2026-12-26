@@ -8,6 +8,7 @@
 // IMP-EDITOR.PDF-01: satisfy FDS-VIEW.DOWNLOAD-02 partial: steps 1 and 3, and the failures; the server sends it, and navigator.rs and store.rs of reqman-ui show it and save it
 
 use reqman_api as api;
+use reqman_git::within;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -54,8 +55,8 @@ pub fn read(main: &Path) -> Result<Vec<u8>, String> {
 /// not followed: what lies elsewhere is no part of the specification.
 fn find(main: &Path) -> Option<PathBuf> {
     let path = main.with_extension("pdf");
-    let (real, home) = (dunce::canonicalize(&path).ok()?, dunce::canonicalize(main.parent()?).ok()?);
-    (real.starts_with(home) && real.is_file()).then_some(path)
+    let home = dunce::canonicalize(main.parent()?).ok()?;
+    within(&home, &name(&path)).is_ok_and(|real| real.is_file()).then_some(path)
 }
 
 fn name(path: &Path) -> String {

@@ -66,6 +66,16 @@ A Git repository can name programs in its settings, and Git runs them, at
 person's. reqman runs none of them. Before you run Git there yourself, copy the
 folder with `git clone --no-local FOLDER COPY`: the copy leaves them out.
 
+All the files of a specification lie in its repository, or in the folder of its
+main file where it has none. reqman opens no other, neither for an `\input` nor
+behind a link: such an `\input` stops the reading, and reqman names its line.
+
+On Windows, reqman does not read a repository whose settings name another
+machine, such as `\\server\share`: as Git looks there, Windows gives that machine
+your name. The specification then opens for reading alone, and the notice names
+the setting. If it is yours, take it out of the repository's settings, and set
+it in your own with `git config --global`.
+
 ## The document
 
 reqman does not build the PDF. LaTeX does, in the folder of the main file:

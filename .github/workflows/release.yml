@@ -123,7 +123,7 @@ jobs:
       # Rust here. This system's Git is the one that reqman will run: Ubuntu
       # 24.04 has an older one than GitHub's runners, and reqman keeps that one
       # from fetching in a way of its own.
-      # IMP-PACKAGE.GITREADTEST-01: satisfy TC-INTEROP.GITREAD-01 partial: steps 2 to 5, and steps 1 and 6 on the reading itself, with the Git of Debian 13 and of Ubuntu 24.04
+      # IMP-PACKAGE.GITREADTEST-01: satisfy TC-INTEROP.GITREAD-02 partial: steps 2 to 5 and 7, and steps 1 and 6 on the reading itself, with the Git of Debian 13 and of Ubuntu 24.04
       - uses: actions/download-artifact@v4
         with:
           name: tests-${{ matrix.system }}
@@ -294,7 +294,8 @@ jobs:
           if ((Get-Item (Join-Path $drawing 'check.svg')).Length -eq 0) { throw 'pdftocairo made an empty drawing' }
       # Without LaTeX, the tests that draw have checked nothing yet, and those
       # that read repositories have run with this machine's own Git.
-      # IMP-PACKAGE.GITREADWIN-01: satisfy TC-INTEROP.GITREAD-01 partial: steps 2 to 5, and steps 1 and 6 on the reading itself and in the editor's session, with the Git that the installer carries, on Windows Server 2025
+      # IMP-PACKAGE.GITREADWIN-01: satisfy TC-INTEROP.GITREAD-02 partial: steps 2 to 5 and 7, and steps 1 and 6 on the reading itself and in the editor's session, with the Git that the installer carries, on Windows Server 2025
+      # IMP-PACKAGE.ELSEWHEREWIN-01: satisfy TC-INTEROP.ELSEWHERE-01 partial: steps 1 to 4 on the names themselves and in the editor's session, on Windows Server 2025, where a test may make links
       - name: Test the drawings and the repositories with the installed programs
         timeout-minutes: 15
         shell: pwsh

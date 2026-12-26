@@ -18,7 +18,7 @@ use reqman_core::ident::{Ident, Key};
 use reqman_core::marks::{self, ChangeSetRef, Mark, Waiting};
 use reqman_core::records::{Approval, Review};
 use reqman_core::state::{Loaded, State};
-use reqman_git::{Commit, Repo};
+use reqman_git::{Commit, Repo, real, within};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -34,6 +34,8 @@ pub struct Workspace {
     /// The specification's directory, relative to the root.
     pub spec_dir: String,
     pub repo: Option<Repo>,
+    /// Why there is no repository, where there is none that reqman can read.
+    lacking: String,
 }
 
 /// The check of a change: its base, its head, and what it brings in.
@@ -68,22 +70,33 @@ fn rel(root: &Path, path: &Path) -> String {
     }
 }
 
-fn read_dir_files(dir: &Path, base: &Path, out: &mut BTreeMap<String, String>) -> Result<(), String> {
-    let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    for entry in entries {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let path = entry.path();
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
-            continue;
-        }
-        if path.is_dir() {
-            read_dir_files(&path, base, out)?;
-        } else if let Ok(text) = std::fs::read_to_string(&path) {
-            out.insert(rel(base, &path), text);
+// IMP-OPS.ELSEWHERE-01: satisfy FDS-INTEROP.ELSEWHERE-01 partial: steps 2 and 3 for the commands and the MCP server, on the files of the converted specification and on those of a directory in no repository
+/// The texts under `dir`, by their paths from it, but for hidden files. A link
+/// to a directory is not followed, as by Git, and one to a file only as far as
+/// it stays in the project at `root`.
+fn read_dir_files(root: &Path, dir: &Path) -> Result<BTreeMap<String, String>, String> {
+    let mut out = BTreeMap::new();
+    let mut left = vec![dir.to_path_buf()];
+    while let Some(at) = left.pop() {
+        let entries = std::fs::read_dir(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let (path, kind) = (entry.path(), entry.file_type().map_err(|e| e.to_string())?);
+            if entry.file_name().to_string_lossy().starts_with('.') {
+                continue;
+            }
+            if kind.is_dir() {
+                left.push(path);
+                continue;
+            }
+            let file = if kind.is_symlink() { within(root, &rel(root, &path)) } else { Ok(path.clone()) };
+            // What is no file, such as a named pipe, could keep it waiting.
+            if let Some(text) = file.ok().filter(|f| f.is_file()).and_then(|f| std::fs::read_to_string(f).ok()) {
+                out.insert(rel(dir, &path), text);
+            }
         }
     }
-    Ok(())
+    Ok(out)
 }
 
 impl Workspace {
@@ -91,19 +104,23 @@ impl Workspace {
     /// holds `reqman.toml`, from `start` up to the repository's root, or the
     /// shallowest one that the repository tracks.
     pub fn open(start: &Path, spec: Option<&Path>) -> Result<Workspace, String> {
-        let start = dunce::canonicalize(start).map_err(|e| format!("{}: {e}", start.display()))?;
-        let repo = Repo::discover(&start).ok();
+        let start = real(start)?;
+        let named = spec.map(|dir| real(&start.join(dir))).transpose()?;
+        // The repository around, or else that of the specification which the
+        // user names, whose files are bounded by it, not by a directory above.
+        let of_named = || named.as_ref().and_then(|dir| Repo::discover(dir).ok());
+        let (repo, lacking) = match Repo::discover(&start).or_else(|why| of_named().ok_or(why)) {
+            Ok(repo) => (Some(repo), String::new()),
+            Err(why) => (None, why),
+        };
         let root = repo.as_ref().map(|r| r.root.clone()).unwrap_or_else(|| start.clone());
-        let spec_abs = match spec {
-            Some(s) => {
-                let s = if s.is_absolute() { s.to_path_buf() } else { start.join(s) };
-                dunce::canonicalize(&s).map_err(|e| format!("{}: {e}", s.display()))?
-            }
+        let spec_abs = match named {
+            Some(dir) => dir,
             None => {
                 let mut found = None;
                 let mut dir = start.clone();
                 loop {
-                    if dir.join(format::PROJECT_FILE).is_file() {
+                    if within(&dir, format::PROJECT_FILE).is_ok_and(|file| file.is_file()) {
                         found = Some(dir.clone());
                         break;
                     }
@@ -132,6 +149,7 @@ impl Workspace {
             spec_dir: rel(&root, &spec_abs),
             root,
             repo,
+            lacking,
         })
     }
 
@@ -143,20 +161,31 @@ impl Workspace {
         }
     }
 
+    /// The directory that the files of the specification may not lie outside
+    /// of: the project's, or the specification's own where that is elsewhere.
+    fn bounds(&self) -> PathBuf {
+        let dir = self.spec_path();
+        if dir.starts_with(&self.root) { self.root.clone() } else { dir }
+    }
+
+    /// Where a file of the specification lies.
+    fn place(&self, path: &str) -> Result<PathBuf, String> {
+        let bounds = self.bounds();
+        within(&bounds, &rel(&bounds, &self.spec_path().join(path)))
+    }
+
     /// The repository that holds the specification.
     pub fn repo(&self) -> Result<&Repo, String> {
         match &self.repo {
-            Some(r) if !self.spec_dir.starts_with('/') => Ok(r),
-            _ => Err("the specification is not in a git repository".to_string()),
+            Some(r) if !Path::new(&self.spec_dir).is_absolute() => Ok(r),
+            Some(r) => Err(format!("the specification is not in the git repository at {}", r.root.display())),
+            None => Err(self.lacking.clone()),
         }
     }
 
     /// The files of the specification in the working copy.
     pub fn spec_files(&self) -> Result<BTreeMap<String, String>, String> {
-        let mut out = BTreeMap::new();
-        let dir = self.spec_path();
-        read_dir_files(&dir, &dir, &mut out)?;
-        Ok(out)
+        read_dir_files(&self.bounds(), &self.spec_path())
     }
 
     pub fn load(&self) -> Result<Loaded, String> {
@@ -188,9 +217,8 @@ impl Workspace {
                 Ok(out)
             }
             (None, _) => {
-                let mut map = BTreeMap::new();
-                read_dir_files(&self.root, &self.root, &mut map)?;
-                Ok(map.into_iter().map(|(p, t)| (p, t.into_bytes())).collect())
+                let files = read_dir_files(&self.root, &self.root)?;
+                Ok(files.into_iter().map(|(p, t)| (p, t.into_bytes())).collect())
             }
         }
     }
@@ -410,28 +438,28 @@ impl Workspace {
     /// Writes the files of a state whose content differs from the working
     /// copy's, leaving every other file as it is (FRE-INTEROP.STABLE-01).
     pub fn write_changed(&self, before: &State, after: &State) -> Result<Vec<String>, String> {
-        let dir = self.spec_path();
-        let mut written = Vec::new();
+        let mut texts = Vec::new();
         for (key, a) in &after.artifacts {
             if before.get(key) != Some(a) {
-                let path = format::artifact_path(key);
-                write_file(&dir.join(&path), &format::write_artifact(a))?;
-                written.push(path);
+                texts.push((format::artifact_path(key), format::write_artifact(a)));
             }
         }
         for (name, s) in &after.sections {
             if before.sections.get(name) != Some(s) {
-                let path = format::section_path(name);
-                write_file(&dir.join(&path), &format::write_section(s))?;
-                written.push(path);
+                texts.push((format::section_path(name), format::write_section(s)));
             }
         }
-        Ok(written)
+        // Every place, before anything is written.
+        let places = texts.iter().map(|(path, _)| self.place(path)).collect::<Result<Vec<_>, _>>()?;
+        for (place, (_, text)) in places.iter().zip(&texts) {
+            write_file(place, text)?;
+        }
+        Ok(texts.into_iter().map(|(path, _)| path).collect())
     }
 
     /// Writes a new file of the specification.
     pub fn write_spec_file(&self, path: &str, text: &str) -> Result<(), String> {
-        write_file(&self.spec_path().join(path), text)
+        write_file(&self.place(path)?, text)
     }
 }
 

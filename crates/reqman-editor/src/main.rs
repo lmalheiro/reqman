@@ -3,7 +3,7 @@
 use clap::{Parser, Subcommand};
 use reqman_editor::access::{Access, Address, Permission, Role, Users, named};
 use reqman_editor::server::Server;
-use reqman_editor::session::{Session, holds_none, main_file};
+use reqman_editor::session::{Session, holds_none, main_file, place};
 use reqman_editor::start::{self, Repository};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -105,18 +105,9 @@ fn main() -> ExitCode {
     }
 }
 
-/// Where to look for a specification, and its main file if that is named.
-fn place(path: Option<&Path>) -> (&Path, Option<&Path>) {
-    let here = Path::new(".");
-    match path {
-        Some(p) if p.is_dir() => (p, None),
-        main => (here, main),
-    }
-}
-
 fn users(path: Option<&Path>, change: Option<&Change>) -> Result<(), String> {
-    let (start, main) = place(path);
-    let specification = main_file(start, main)?;
+    let (start, main) = place(path)?;
+    let specification = main_file(&start, main.as_deref())?;
     println!("{}\n", specification.display());
     let users = Users::of(specification)?;
     let hand_over = |name: &str, password: String| -> Result<(), String> {
@@ -152,9 +143,9 @@ fn users(path: Option<&Path>, change: Option<&Change>) -> Result<(), String> {
 
 // IMP-EDITOR.NEWCMD-01: satisfy FDS-EDIT.NEWSPEC-03 partial: steps 1 and 7 in the editor's program
 fn open(args: &Open) -> Result<(), String> {
-    let (start, main) = place(args.path.as_deref());
-    let session = Session::open(start, main).map_err(|e| {
-        if main.is_some() || !holds_none(start) {
+    let (start, main) = place(args.path.as_deref())?;
+    let session = Session::open(&start, main.as_deref()).map_err(|e| {
+        if main.is_some() || !holds_none(&start) {
             return e;
         }
         let command = args

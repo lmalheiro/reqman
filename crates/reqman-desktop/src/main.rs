@@ -16,7 +16,7 @@ use clap::Parser;
 use recent::List;
 use reqman_api::Ask;
 use reqman_editor::server::Server;
-use reqman_editor::session::{Session, holds_none};
+use reqman_editor::session::{Session, holds_none, place};
 use reqman_editor::start::{Repository, start};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -115,8 +115,7 @@ fn attempt(wish: Wish) -> Outcome {
             }
         },
     };
-    let (from, main) = if p.is_dir() { (p.as_path(), None) } else { (Path::new("."), Some(p.as_path())) };
-    match Session::open(from, main) {
+    match place(Some(&p)).and_then(|(start, main)| Session::open(&start, main.as_deref())) {
         Ok(session) => Outcome::Opened(Box::new(session)),
         Err(e) => {
             dialogs::tell(&format!("{} cannot be opened: {e}", p.display()));

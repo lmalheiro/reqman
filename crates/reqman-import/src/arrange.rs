@@ -11,13 +11,27 @@ use std::ops::Range;
 
 const HEADINGS: [&str; 4] = ["chapter", "section", "subsection", "subsubsection"];
 
-/// The path of a file that a document inputs, whose main file is `main`.
-pub(crate) fn input_path(main: &str, name: &str) -> String {
+// IMP-IMPORT.ELSEWHERE-01: satisfy FDS-INTEROP.ELSEWHERE-01 partial: step 1 on the names of the inputs; names.rs of reqman-git follows the links behind them
+/// The path of a file that a document inputs, whose main file is `main`: from
+/// the project's directory, as that of the main file. None for a name that
+/// leads out of that directory, to another drive, or to another machine, as
+/// `//host/share/file` does on Windows: whoever wrote the document could have
+/// reqman look there.
+pub(crate) fn input_path(main: &str, name: &str) -> Option<String> {
     let name = if name.ends_with(".tex") { name.to_string() } else { format!("{name}.tex") };
-    match main.rfind('/') {
-        Some(at) if !name.starts_with('/') => format!("{}/{name}", &main[..at]),
-        _ => name,
+    if name.starts_with(['/', '\\']) || name.as_bytes().get(1) == Some(&b':') {
+        return None;
     }
+    let mut parts: Vec<&str> = main.split('/').collect();
+    parts.pop();
+    for part in name.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => drop(parts.pop()?),
+            part => parts.push(part),
+        }
+    }
+    Some(parts.join("/"))
 }
 
 /// What each section has of its own in the files, by the place of its heading.
@@ -127,7 +141,8 @@ impl Walk<'_> {
                     self.stretch(file, text, &masked, from..at);
                     self.between(file, text, &masked, own..at);
                     (from, i, own) = (end, end, end);
-                    if !self.input(&input_path(self.main, name.trim()), (file.to_string(), with_comment(text, end))) {
+                    let then = (file.to_string(), with_comment(text, end));
+                    if input_path(self.main, name.trim()).is_some_and(|path| !self.input(&path, then)) {
                         return false;
                     }
                 }

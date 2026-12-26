@@ -2,7 +2,7 @@
 title: The Commands and the Agents' Server
 ---
 
-The program `reqman` reads a specification from its Markdown copy ([see below](as-built.departures-from-the-design.md)), in the working copy or at any commit. [A `Workspace`](as-built.the-commands-and-the-agents-server.md) is that specification with its repository, and its methods are the operations. The commands (`Cmd`) and the tools for agents (`Tool`) call the same methods, and print the same Markdown. A `Repo` runs `git` for each question about the history, and always through `reading()`, whose settings keep Git from starting a program that the repository names ([FDS-INTEROP.GITREAD-01](../artifacts/FDS/INTEROP.GITREAD.md)). It is `changes()`, and not Git, that compares the files as they stand with a revision.
+The program `reqman` reads a specification from its Markdown copy ([see below](as-built.departures-from-the-design.md)), in the working copy or at any commit. [A `Workspace`](as-built.the-commands-and-the-agents-server.md) is that specification with its repository, and its methods are the operations. The commands (`Cmd`) and the tools for agents (`Tool`) call the same methods, and print the same Markdown. A `Repo` runs `git` for each question about the history, and always through `reading()`, whose settings keep Git from starting a program that the repository names ([FDS-INTEROP.GITREAD-02](../artifacts/FDS/INTEROP.GITREAD.md)). It is `working_files()`, and not Git, that goes through the directories of the working copy, and `changes()` that compares two revisions, or the files as they stand with one.
 
 ```latex
 \begin{figure}[H]
@@ -34,6 +34,7 @@ The program `reqman` reads a specification from its Markdown copy ([see below](a
     \begin{umlclass}{ws}{6.4, 0}{struct}{ops}{Workspace}
       \+ root: PathBuf \\
       \+ spec\_dir: String \\
+      \- lacking: String \\
       \umlops
       \+ open(start, spec) \\
       \+ load() \\
@@ -102,7 +103,7 @@ The program `reqman` reads a specification from its Markdown copy ([see below](a
     \begin{umlclass}{publish}{9.6, -14.4}{module}{publish}{publish}
       \+ document(\dots) \\
       \+ diagram(state, a) \\
-      \+ print\_pdf(html\_path, pdf\_path) \\
+      \+ print\_pdf(\dots) \\
     \end{umlclass}
     \begin{umlclass}{code}{14.6, -14.4}{module}{code}{code}
       \+ scan(\dots) \\

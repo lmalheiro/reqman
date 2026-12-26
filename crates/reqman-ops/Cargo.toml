@@ -10,4 +10,3 @@ rust-version.workspace = true
 reqman-core = { workspace = true }
 reqman-git = { workspace = true }
 reqman-code = { workspace = true }
-dunce = { workspace = true }

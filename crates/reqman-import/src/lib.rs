@@ -299,7 +299,10 @@ impl<'r> Importer<'r> {
                 "input" | "include" => {
                     let (target, e) = latex::arg(text, end).ok_or_else(|| format!("{file}:{line}: \\{name} without a file"))?;
                     end = e;
-                    let path = arrange::input_path(self.main, target.trim());
+                    let target = target.trim();
+                    let path = arrange::input_path(self.main, target).ok_or_else(|| {
+                        format!("{file}:{line}: \\{name}{{{target}}} leads out of the project's directory, where reqman opens nothing")
+                    })?;
                     self.parse_file(&path)?;
                 }
                 "begin" => {
@@ -743,5 +746,44 @@ mod tests {
             "A Cache®: Requirements"
         );
         assert_eq!(title("Notes"), "Notes");
+    }
+
+    // IMP-TEST.ELSEWHERE-01: satisfy TC-INTEROP.ELSEWHERE-01 partial: of step 1 the names, on texts alone
+    #[test]
+    fn an_input_stays_in_the_project() {
+        let asked = RefCell::new(Vec::new());
+        let read = |name: &str, main: &str| {
+            let text = format!("\\begin{{document}}\n\\chapter{{One}}\n\\input{{{name}}}\n\\end{{document}}\n");
+            asked.borrow_mut().clear();
+            let file = |path: &str| {
+                asked.borrow_mut().push(path.to_string());
+                if path == main { Ok(text.clone()) } else { Ok("Words.\n".to_string()) }
+            };
+            import(main, &file, &Options::default()).map(|_| asked.borrow().last().cloned().unwrap())
+        };
+        for (name, path) in [
+            ("part", "docs/spec/part.tex"),
+            ("./parts//one.tex", "docs/spec/parts/one.tex"),
+            ("../common/x", "docs/common/x.tex"),
+            ("../../x", "x.tex"),
+            ("été", "docs/spec/été.tex"),
+        ] {
+            assert_eq!(read(name, "docs/spec/main.tex").as_deref(), Ok(path), "{name}");
+        }
+        assert_eq!(read("part", "main.tex").as_deref(), Ok("part.tex"));
+        for name in [
+            "//host.invalid/share/x",
+            "\\\\host.invalid\\share\\x",
+            "/etc/x",
+            "C:/x",
+            "c:x",
+            "../../../x",
+            "a/../../../../x",
+        ] {
+            let why = read(name, "docs/spec/main.tex").unwrap_err();
+            assert!(why.starts_with(&format!("docs/spec/main.tex:3: \\input{{{name}}} leads out of the project")), "{why}");
+            assert_eq!(asked.borrow().len(), 2, "nothing but the main file and its links outside is asked for: {asked:?}");
+        }
+        assert!(read("../x", "main.tex").is_err());
     }
 }

@@ -13,14 +13,17 @@
 // IMP-GIT.MAINLINE-01: satisfy FDS-INTEROP.MAINLINE-02 partial: steps 3 and 4 on the first parents of the main line, read through the git program; the service, its index and step 1's submission are left for later
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 
+mod names;
 pub mod programs;
 
-// IMP-GIT.READING-01: satisfy FDS-INTEROP.GITREAD-01 partial: steps 1 to 5 and the failures; the notice of the editor is its session's
+pub use names::{destination, reach, real, within};
+
+// IMP-GIT.READING-01: satisfy FDS-INTEROP.GITREAD-02 partial: steps 1 to 6 and the failures; the notice of the editor is its session's
 /// The settings that each call gives Git, which takes them before those of the
 /// repository.
 const GUARD: &[&str] = &[
@@ -37,6 +40,9 @@ const GUARD: &[&str] = &[
     // versions before, Git runs `git fetch` for it, which stops at this value
     // before it looks at any remote.
     "-c", "fetch.parallel=-1",
+    // An index of several packs names them, and could name other files, behind
+    // a link to another machine. Each pack has an index of its own, too.
+    "-c", "core.multiPackIndex=false",
     // No call here runs a hook, or checks a signature. One that comes to be
     // added shall do neither.
     "-c", "core.hooksPath=/dev/null",
@@ -109,9 +115,17 @@ impl Repo {
     /// as a repository. One whose settings place its files elsewhere is
     /// passed over: `root` bounds what reqman reads.
     pub fn discover(start: &Path) -> Result<Repo, String> {
-        let start = dunce::canonicalize(start).map_err(|e| format!("{}: {e}", start.display()))?;
+        let start = real(start)?;
         let mut why = format!("{} is not in a git repository", start.display());
-        for dir in start.ancestors().filter(|d| d.join(".git").exists()) {
+        for dir in start.ancestors().filter(|d| d.join(".git").symlink_metadata().is_ok()) {
+            // Windows alone goes to another machine for a file that a path
+            // names there.
+            if cfg!(windows) {
+                names::stays_here(dir)?;
+            }
+            if !dir.join(".git").exists() {
+                continue;
+            }
             let repo = Repo { root: dir.to_path_buf() };
             // Whether the directory is in a work tree, and the way from it to
             // the top.
@@ -149,6 +163,24 @@ impl Repo {
         Ok(String::from_utf8_lossy(&self.run_bytes(args)?).into_owned())
     }
 
+    /// What Git answers to this input.
+    fn ask(&self, args: &[&str], input: String) -> Result<Output, String> {
+        let mut child = self
+            .command()
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("cannot run git: {e}"))?;
+        let mut stdin = child.stdin.take().expect("piped");
+        let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
+        let out = child.wait_with_output().map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+        // Where Git stopped before it took all of it in, its answer lacks some.
+        let _ = writer.join();
+        Ok(out)
+    }
+
     /// The commit that a revision names.
     pub fn rev_parse(&self, rev: &str) -> Result<String, String> {
         Ok(self.run(&["rev-parse", "--verify", &format!("{rev}^{{commit}}")])?.trim().to_string())
@@ -168,19 +200,92 @@ impl Repo {
         Some(name.trim().to_string()).filter(|n| !n.is_empty())
     }
 
-    /// How many commits a range such as `a..b` holds.
+    /// How many commits a range such as `a..b` holds. Without the end of the
+    /// revisions, here and in `commits`, Git would look for a file of that name
+    /// where it finds no such revision.
     pub fn count(&self, range: &str) -> Result<usize, String> {
-        let n = self.run(&["rev-list", "--count", range])?;
+        let n = self.run(&["rev-list", "--count", range, "--"])?;
         n.trim().parse().map_err(|e| format!("git rev-list --count {range}: {e}"))
     }
 
-    /// The files of the working copy that git does not ignore, tracked or
-    /// not, relative to the root.
+    /// The files of the working copy that Git does not ignore, tracked or not,
+    /// relative to the root. A name that leads out of it is left out. Git says
+    /// which are tracked, and which of the others it ignores, but goes through
+    /// no directory for it: it would look into every repository on its way,
+    /// and one that somebody prepared could lead it to another machine.
     pub fn working_files(&self) -> Result<Vec<String>, String> {
-        let mut files = split_nul(&self.run_bytes(&["ls-files", "-z", "--cached", "--others", "--exclude-standard"])?);
-        files.sort();
-        files.dedup();
-        Ok(files)
+        // Windows takes a name in any case for the same file.
+        let same = |path: &str| if cfg!(windows) { path.to_lowercase() } else { path.to_string() };
+        let mut plain = HashMap::new();
+        let mut files = BTreeSet::new();
+        let (mut tracked, mut entered) = (HashSet::new(), HashSet::new());
+        let mut dirs = vec![String::new()];
+        for entry in split_nul(&self.run_bytes(&["ls-files", "--stage", "-z"])?) {
+            // `<mode> <identifier> <stage>`, a tab, and the path.
+            let Some((about, path)) = entry.split_once('\t') else { continue };
+            if !names::lies_in(&self.root, path, &mut plain) {
+                continue;
+            }
+            for (at, _) in path.match_indices('/') {
+                if entered.insert(same(&path[..at])) {
+                    dirs.push(path[..at].to_string());
+                }
+            }
+            // A submodule is a directory of another repository.
+            if about.starts_with("160000 ") {
+                entered.insert(same(path));
+            } else {
+                tracked.insert(same(path));
+                files.insert(path.to_string());
+            }
+        }
+        while !dirs.is_empty() {
+            let mut found = Vec::new();
+            for dir in dirs.drain(..) {
+                for entry in std::fs::read_dir(self.root.join(&dir)).into_iter().flatten().flatten() {
+                    let (Ok(kind), name) = (entry.file_type(), entry.file_name()) else { continue };
+                    let path = format!("{}{}", under(&dir), name.to_string_lossy());
+                    let known = if kind.is_dir() { &entered } else { &tracked };
+                    if name.eq_ignore_ascii_case(".git") || known.contains(&same(&path)) {
+                        continue;
+                    }
+                    // A directory with a `.git` belongs to a repository of its
+                    // own. What is neither file, link nor directory is no file
+                    // to Git either.
+                    if kind.is_dir() && entry.path().join(".git").symlink_metadata().is_err() {
+                        found.push((path, true));
+                    } else if kind.is_file() || kind.is_symlink() {
+                        found.push((path, false));
+                    }
+                }
+            }
+            let ignored = self.ignored(&found)?;
+            for (path, is_dir) in found.into_iter().filter(|(path, _)| !ignored.contains(path)) {
+                if is_dir {
+                    dirs.push(path);
+                } else if names::lies_in(&self.root, &path, &mut plain) {
+                    files.insert(path);
+                }
+            }
+        }
+        Ok(files.into_iter().collect())
+    }
+
+    /// Those of these files and directories that Git ignores.
+    fn ignored(&self, paths: &[(String, bool)]) -> Result<HashSet<String>, String> {
+        if paths.is_empty() {
+            return Ok(HashSet::new());
+        }
+        // Behind `./`, a colon at the start of a name is no sign to Git.
+        let out = self.ask(
+            &["check-ignore", "-z", "--stdin"],
+            paths.iter().map(|(path, _)| format!("./{path}\0")).collect(),
+        )?;
+        // It ends with 1 where it ignores none of them.
+        if !matches!(out.status.code(), Some(0 | 1)) {
+            return Err(format!("git check-ignore: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        }
+        Ok(split_nul(&out.stdout).iter().filter_map(|path| Some(path.strip_prefix("./")?.to_string())).collect())
     }
 
     /// The files of a revision: the identifier of each one's content, by its
@@ -202,21 +307,7 @@ impl Repo {
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        let mut child = self
-            .command()
-            .args(["cat-file", "--batch"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("cannot run git: {e}"))?;
-        let input: String = ids.iter().map(|id| format!("{}\n", id.as_ref())).collect();
-        let mut stdin = child.stdin.take().expect("piped");
-        let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
-        let out = child.wait_with_output().map_err(|e| format!("git cat-file: {e}"))?;
-        // Where Git stopped before it took all of them in, its answer lacks
-        // some, which is found below.
-        let _ = writer.join();
+        let out = self.ask(&["cat-file", "--batch"], ids.iter().map(|id| format!("{}\n", id.as_ref())).collect())?;
         let mut rest = out.stdout.as_slice();
         let mut found = Vec::with_capacity(ids.len());
         for id in ids.iter().map(AsRef::as_ref) {
@@ -258,7 +349,7 @@ impl Repo {
 
     /// The commits of a range, newest first.
     pub fn commits(&self, range: &str) -> Result<Vec<Commit>, String> {
-        self.log(&[range])
+        self.log(&[range, "--"])
     }
 
     /// The commits that `git rev-list` gives for these arguments.
@@ -281,77 +372,63 @@ impl Repo {
             .collect())
     }
 
-    /// The files under `dir` that differ between `base` and `head`, or the
-    /// working copy when `head` is `None`, renames found.
+    /// The files under `dir` whose contents differ between `base` and `head`,
+    /// or the working copy when `head` is `None`, renames found, by their
+    /// paths. They are compared here. Git would look for their attributes in
+    /// the working copy, even between two revisions, and through a link that
+    /// stands there in the place of a directory.
     pub fn changes(&self, base: &str, head: Option<&str>, dir: &str) -> Result<Vec<Change>, String> {
-        let Some(head) = head else { return self.changes_here(base, dir) };
-        let args = ["diff-tree", "-r", "-z", "-M", "--name-status", base, head, "--", or_all(dir)];
-        let raw = self.run_bytes(&args).map_err(|e| self.failed(e))?;
-        let fields = split_nul(&raw);
-        let mut out = Vec::new();
-        let mut i = 0;
-        while i < fields.len() {
-            let status = fields[i].chars().next().unwrap_or('M');
-            if status == 'R' || status == 'C' {
-                if i + 2 >= fields.len() {
-                    break;
-                }
-                out.push(Change {
-                    status,
-                    old_path: Some(fields[i + 1].clone()),
-                    path: fields[i + 2].clone(),
-                });
-                i += 3;
-            } else {
-                if i + 1 >= fields.len() {
-                    break;
-                }
-                out.push(Change {
-                    status,
-                    path: fields[i + 1].clone(),
-                    old_path: None,
-                });
-                i += 2;
-            }
+        let prefix = under(dir);
+        match head {
+            Some(head) => self.changes_between(base, head, &prefix),
+            None => self.changes_here(base, &prefix),
         }
-        Ok(out)
+    }
+
+    /// As `changes`, from one revision to another, as Git finds them. Files
+    /// with the same identifier hold the same, so only those that are gone or
+    /// new are read.
+    fn changes_between(&self, base: &str, head: &str, prefix: &str) -> Result<Vec<Change>, String> {
+        let (mut gone, mut come) = (self.tree(base)?, self.tree(head)?);
+        let mut altered = Vec::new();
+        gone.retain(|path, id| {
+            let now = come.remove(path);
+            if now.as_ref().is_some_and(|now| now != id) && path.starts_with(prefix) {
+                altered.push(path.clone());
+            }
+            now.is_none()
+        });
+        let read = |files: BTreeMap<String, String>| {
+            let (paths, ids): (Vec<_>, Vec<_>) = files.into_iter().filter(|(p, _)| p.starts_with(prefix)).unzip();
+            Ok::<_, String>(paths.into_iter().zip(self.contents(&ids)?.into_iter().map(unified)).collect())
+        };
+        Ok(told(altered, read(gone)?, read(come)?))
     }
 
     /// As `changes`, up to the files as they stand, and as Git finds them once
     /// all of them are committed. Its own comparison passes them through the
     /// filters that the settings of the repository name, so they are compared
     /// here, whichever way their lines end.
-    fn changes_here(&self, base: &str, dir: &str) -> Result<Vec<Change>, String> {
-        let prefix = under(dir);
+    fn changes_here(&self, base: &str, prefix: &str) -> Result<Vec<Change>, String> {
         let mut gone: BTreeMap<String, Vec<u8>> =
-            self.files_at(base, &prefix)?.into_iter().map(|(p, text)| (p, unified(text))).collect();
-        let mut come = BTreeMap::new();
-        let mut out = Vec::new();
-        for path in self.working_files()?.into_iter().filter(|p| p.starts_with(&prefix)) {
+            self.files_at(base, prefix)?.into_iter().map(|(p, text)| (p, unified(text))).collect();
+        let (mut altered, mut come) = (Vec::new(), BTreeMap::new());
+        for path in self.working_files()?.into_iter().filter(|p| p.starts_with(prefix)) {
             let file = self.root.join(&path);
-            // Git lists one that is deleted too, and a directory that holds
-            // another repository.
+            // Git lists one that is deleted too.
             if !file.is_file() {
                 continue;
             }
             let now = unified(std::fs::read(&file).map_err(|e| format!("{path}: {e}"))?);
             match gone.remove(&path) {
                 Some(before) if before == now => {}
-                Some(_) => out.push(Change { status: 'M', path, old_path: None }),
+                Some(_) => altered.push(path),
                 None => {
                     come.insert(path, now);
                 }
             }
         }
-        for (old, new) in renames(&gone, &come) {
-            gone.remove(&old);
-            come.remove(&new);
-            out.push(Change { status: 'R', path: new, old_path: Some(old) });
-        }
-        out.extend(gone.into_keys().map(|path| Change { status: 'D', path, old_path: None }));
-        out.extend(come.into_keys().map(|path| Change { status: 'A', path, old_path: None }));
-        out.sort_by(|a, b| a.path.cmp(&b.path));
-        Ok(out)
+        Ok(told(altered, gone, come))
     }
 
     /// An error of Git's, with what to do about it where the clone is a
@@ -400,6 +477,22 @@ fn unified(text: Vec<u8>) -> Vec<u8> {
             out.push(b);
         }
     }
+    out
+}
+
+/// The changes by their paths, from the files that are altered, and from those
+/// that are gone and new, some of which are the same under another path.
+fn told(altered: Vec<String>, mut gone: BTreeMap<String, Vec<u8>>, mut come: BTreeMap<String, Vec<u8>>) -> Vec<Change> {
+    let plain = |status: char| move |path: String| Change { status, path, old_path: None };
+    let mut out: Vec<Change> = altered.into_iter().map(plain('M')).collect();
+    for (old, new) in renames(&gone, &come) {
+        gone.remove(&old);
+        come.remove(&new);
+        out.push(Change { status: 'R', path: new, old_path: Some(old) });
+    }
+    out.extend(gone.into_keys().map(plain('D')));
+    out.extend(come.into_keys().map(plain('A')));
+    out.sort_by(|a, b| a.path.cmp(&b.path));
     out
 }
 

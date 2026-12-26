@@ -222,10 +222,12 @@ fn the_system_closes_the_ways_that_latex_leaves_open() {
     if let Err(why) = confine::holds() {
         return eprintln!("Not checked: {why}.");
     }
-    document.directory = dir.path().join("doc");
-    document.packages = vec![dir.path().join("packages")];
+    let root = dunce::canonicalize(dir.path()).unwrap().join("project");
+    (document.root, document.directory) = (root.clone(), root.join("doc"));
+    document.packages = vec![root.join("packages")];
     for (file, text) in [
-        ("secret", "A key of this user."),
+        ("../secret", "A key of this user."),
+        ("../private/key", "The same."),
         ("doc/.env", "Another one."),
         ("doc/parts/two/.env", "One more, in a directory that shows nothing of it."),
         ("doc/parts/two/.hidden/known", "And this is hidden."),
@@ -233,26 +235,50 @@ fn the_system_closes_the_ways_that_latex_leaves_open() {
         ("doc/parts/one/known", "Another of its files."),
         ("doc/parts/two/known", "One beside hidden ones."),
         ("packages/known", "A file of its packages."),
-        ("elsewhere", "A file that the document has a link to."),
+        ("common/known", "A file that the document has a link to."),
     ] {
-        std::fs::create_dir_all(dir.path().join(file).parent().unwrap()).unwrap();
-        std::fs::write(dir.path().join(file), text).unwrap();
+        std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        std::fs::write(root.join(file), text).unwrap();
     }
-    std::os::unix::fs::symlink("../elsewhere", dir.path().join("doc/link")).unwrap();
+    // Whoever made the project made its links.
+    let private = root.join("../private");
+    for (to, name) in [
+        (Path::new("../common/known"), "link"),
+        (Path::new("../common"), "around"),
+        (Path::new("../doc"), "again"),
+        (Path::new("../../secret"), "out"),
+        (&private, "away"),
+        (Path::new("parts/two/.env"), "shown"),
+    ] {
+        std::os::unix::fs::symlink(to, root.join("doc").join(name)).unwrap();
+    }
     let drawings = Drawings::for_others();
     // pdfTeX takes this file into the PDF, whatever `openin_any` says.
     let embeds = |file: &str| {
-        let file = dir.path().join(file);
+        let file = root.join(file);
         let source = "\\begin{picture}(9,9)\\immediate\\pdfobj stream file{FILE}\\put(1,1){x}\\end{picture}";
         drawings.draw(&document, &source.replace("FILE", file.to_str().unwrap()))
     };
-    for file in ["doc/known", "doc/parts/one/known", "doc/parts/two/known", "doc/link", "packages/known"] {
+    for file in ["doc/known", "doc/parts/one/known", "doc/parts/two/known", "packages/known"] {
         picture(embeds(file));
     }
-    for file in ["secret", "doc/../secret", "doc/.env", "doc/parts/two/.env", "doc/parts/two/.hidden/known"] {
+    for file in ["doc/link", "doc/around/known", "doc/again/parts/one/known"] {
+        picture(embeds(file));
+    }
+    for file in ["../secret", "doc/../../secret", "doc/.env", "doc/parts/two/.env", "doc/parts/two/.hidden/known"] {
         let drawing = embeds(file);
         assert!(matches!(drawing, Drawing::Stopped { .. }), "{file}: {drawing:?}");
     }
+    for file in ["doc/out", "doc/away/key", "doc/shown"] {
+        let drawing = embeds(file);
+        assert!(matches!(drawing, Drawing::Stopped { .. }), "{file}: {drawing:?}");
+    }
+    // LaTeX finds this one, and ends as the system does not let it open it.
+    let drawing = drawings.draw(&document, "\\begin{picture}(9,9)\\put(1,1){\\input{out}}\\end{picture}");
+    assert!(
+        matches!(&drawing, Drawing::Stopped { message, .. } if message.contains("not open `doc/out`")),
+        "{drawing:?}"
+    );
 }
 
 #[test]

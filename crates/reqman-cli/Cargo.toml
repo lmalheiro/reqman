@@ -16,8 +16,8 @@ reqman-import = { workspace = true }
 reqman-publish = { workspace = true }
 reqman-mcp = { workspace = true }
 clap = { workspace = true }
-dunce = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+dunce = { workspace = true }
 tempfile = { workspace = true }

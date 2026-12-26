@@ -14,7 +14,9 @@ These designs give the forms in which a specification is kept: its files in a re
 
 [FDS-INTEROP.NOTICE-01](../artifacts/FDS/INTEROP.NOTICE.md)
 
-[FDS-INTEROP.GITREAD-01](../artifacts/FDS/INTEROP.GITREAD.md)
+[FDS-INTEROP.GITREAD-02](../artifacts/FDS/INTEROP.GITREAD.md)
+
+[FDS-INTEROP.ELSEWHERE-01](../artifacts/FDS/INTEROP.ELSEWHERE.md)
 
 [FDS-INTEROP.MAINLINE-02](../artifacts/FDS/INTEROP.MAINLINE.md)
 

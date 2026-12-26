@@ -30,6 +30,21 @@ pub fn said(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim_end().to_string()
 }
 
+/// Makes a link, unless the system refuses that, as Windows does without a
+/// right for it. Wine says that it made one, and makes none.
+pub fn link(to: impl AsRef<Path>, at: &Path) -> bool {
+    let to = to.as_ref();
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(to, at);
+    #[cfg(windows)]
+    let made = if at.parent().unwrap().join(to).is_dir() {
+        std::os::windows::fs::symlink_dir(to, at)
+    } else {
+        std::os::windows::fs::symlink_file(to, at)
+    };
+    made.is_ok() && at.is_symlink()
+}
+
 /// The programs that settings name.
 pub struct Programs {
     dir: tempfile::TempDir,

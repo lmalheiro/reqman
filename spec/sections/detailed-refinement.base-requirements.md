@@ -18,6 +18,10 @@ The base requirements below derive from the high-level requirements that expect 
 
 [REQ-INTEROP.GITREAD-01](../artifacts/REQ/INTEROP.GITREAD.md)
 
+[REQ-INTEROP.BOUNDS-01](../artifacts/REQ/INTEROP.BOUNDS.md)
+
+[REQ-INTEROP.ELSEWHERE-01](../artifacts/REQ/INTEROP.ELSEWHERE.md)
+
 [REQ-TEST.OPCOVER-01](../artifacts/REQ/TEST.OPCOVER.md)
 
 [REQ-TEST.GUIOS-01](../artifacts/REQ/TEST.GUIOS.md)

@@ -338,13 +338,21 @@ pub fn escape_html(text: &str) -> String {
     out
 }
 
+// IMP-CORE.ELSEWHERE-01: satisfy FDS-INTEROP.ELSEWHERE-01 partial: step 6, in the editor and in a published document
 /// Whether a text may lead to an address: to a page, to a mail address, or to
 /// a place near its own. Others, such as `javascript:`, do something to whoever
-/// follows them.
-fn leads(address: &str) -> bool {
-    // A browser reads an address without its control characters.
-    let address: String = address.chars().filter(|c| !c.is_ascii_control()).collect();
-    let Some((scheme, _)) = address.trim_start().split_once(':') else {
+/// follows them. One that starts with two slashes leads to another machine:
+/// in a document on the disk, a browser takes it for a file there.
+pub fn leads(address: &str) -> bool {
+    // A browser reads an address without its control characters, and takes a
+    // backslash for a slash.
+    let plain = |c: char| if c == '\\' { '/' } else { c };
+    let address: String = address.chars().filter(|c| !c.is_ascii_control()).map(plain).collect();
+    let address = address.trim_start();
+    if address.starts_with("//") {
+        return false;
+    }
+    let Some((scheme, _)) = address.split_once(':') else {
         return true;
     };
     let is_scheme = scheme.starts_with(|c: char| c.is_ascii_alphabetic())
@@ -400,6 +408,9 @@ pub fn markdown_to_html(md: &str, from: &str, state: &State) -> String {
                 id,
             }),
         },
+        // A browser loads a picture unasked. The words of this one show in its
+        // place.
+        Event::Start(Tag::Image { dest_url, .. }) if !leads(&dest_url) => Event::Text(CowStr::Borrowed("")),
         Event::InlineHtml(tag) if SCRIPTS.contains(&tag.as_ref()) => Event::InlineHtml(tag),
         Event::Html(text) | Event::InlineHtml(text) => Event::Text(text),
         Event::InlineMath(source) => Event::InlineHtml(CowStr::from(math::html(&source, false))),
@@ -495,7 +506,6 @@ mod tests {
             "https://example.org/a?b=c#d",
             "HTTP://example.org",
             "mailto:someone@example.org",
-            "//example.org/a",
             "file.pdf",
             "notes/a:b.txt",
             "#place",
@@ -512,12 +522,32 @@ mod tests {
             "data:text/html,hello",
             "vbscript:x",
             "file:///etc/passwd",
+            "//example.org/a",
+            " \t//example.org/a",
+            "/\t/example.org/a",
+            "/\\example.org/a",
+            "\\\\\\\\example.org\\\\a",
         ] {
             let html = html(&format!("[here](<{bad}>)"));
             assert!(!html.contains("href"), "{bad}: {html}");
             assert!(html.contains("<a title=\"Not followed: ") && html.contains(">here</a>"), "{bad}: {html}");
         }
         assert_eq!(html("<javascript:alert(1)>").matches("href").count(), 0);
+    }
+
+    // IMP-TEST.ELSEWHERE-02: satisfy TC-INTEROP.ELSEWHERE-01 partial: step 5, on the HTML that the editor and the published document share
+    #[test]
+    fn a_picture_comes_from_the_web_or_from_beside() {
+        assert_eq!(html("![Its *words*](<a/b.png>)"), "<p><img src=\"a/b.png\" alt=\"Its words\" /></p>\n");
+        assert!(html("![x](https://example.org/x.png)").contains("<img src=\"https://example.org/x.png\""));
+        for far in [
+            "//host.invalid/share/x.png",
+            "\\\\\\\\host.invalid\\\\share",
+            "/\\host.invalid/x",
+            "file://host.invalid/share/x.png",
+        ] {
+            assert_eq!(html(&format!("![Its *words*](<{far}>), and more")), "<p>Its <em>words</em>, and more</p>\n", "{far}");
+        }
     }
 
     #[test]

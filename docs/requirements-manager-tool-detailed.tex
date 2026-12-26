@@ -3252,8 +3252,9 @@ reader has seen them.
 % ─────────────────────────────────────────────────────────────────────────────
 \section{Interoperability and Migration}
 
-These decisions settle how reqman reads a repository, whoever prepared it, how
-the service and the repository stay in step, how reqman imports the
+These decisions settle how reqman reads a repository, and follows the names in
+a project, whoever prepared them, how the service and the repository stay in
+step, how reqman imports the
 predecessor's specifications, how it exchanges specifications with other
 tools, and how a project moves to a later release of reqman.
 
@@ -3316,7 +3317,7 @@ directory \texttt{.git} that comes from an untrusted source.
 \begin{itemize}
   \item A partial clone shows what it holds. Where Git lacks files of the
     base, the specification is for reading alone until the user has fetched
-    them (\reqref{FDS-INTEROP.GITREAD-01}).
+    them (\reqref{FDS-INTEROP.GITREAD-02}).
   \item A file that a filter alters on its way into the repository, such as
     an encrypted one, always differs from its revisions for reqman.
   \item The settings of the user and of the system go on counting, but for
@@ -3337,6 +3338,89 @@ directory \texttt{.git} that comes from an untrusted source.
 \trace{ADR-ARCH.STORAGE-03}
 \trace{ADR-ARCH.INSTALL-01}
 \trace{ADR-VIEW.CONSENT-01}
+\reqcover{satisfy}{FDS}
+\end{requirement}
+
+\begin{requirement}{ADR-INTEROP.ELSEWHERE-01}[draft][designConstraint]{Names read before files are opened}
+\textbf{Decision:} reqman takes each name that a project holds for words at
+first. It opens nothing under it until these words, and each link on their
+way, are known to lead to a place within the project's directory.
+\begin{itemize}
+  \item reqman goes along a name itself, step by step. It asks of each step
+    whether it is a link, which the system tells without following it, and
+    goes on with what the link says. A link may lead to another place within
+    the directory.
+  \item An input that leads out stops the reading, as one that is missing
+    does. A file of source code, or a PDF, behind a link that leads out counts
+    as missing. LaTeX may not open one as it draws.
+  \item The rules are the same on every system, though a name reaches another
+    machine on Windows alone: a specification that opens on one system opens
+    on the others.
+  \item Git follows the names in the settings of a repository itself, before
+    anybody can tell it not to. On Windows, reqman therefore reads these names
+    out first, and does not run Git in a repository where one of them leads
+    to another machine.
+  \item What the user names, they may name anywhere: a project, or the file
+    that a command is to write. But a link on the way to it may be somebody
+    else's, in a project that holds it under a name which is likely to be
+    given, such as that of the published document. A command writes through no
+    link of the project's that leads out. On Windows, reqman follows none that
+    leads to another machine.
+  \item reqman saves a text through a new file, which it makes under a name
+    that nobody foresees, and which takes the place of the earlier one.
+\end{itemize}
+
+\textbf{Context:} \reqref{REQ-INTEROP.BOUNDS-01} and
+\reqref{REQ-INTEROP.ELSEWHERE-01}. A project gives reqman names in the inputs
+of its document, in links, which Git keeps like files, in the settings of its
+repository, and in the addresses of its texts, which a browser follows.
+
+\textbf{Alternatives:}
+\begin{itemize}
+  \item The real path of each file, as the system gives it, compared with the
+    project's directory: one call, and right about files. But the system
+    follows every link for its answer, and has contacted the other machine by
+    then.
+  \item No link followed at all: simpler, but some projects share a chapter or
+    a package between two of their documents through a link, which harms
+    nobody.
+  \item The means of Windows: a rule of its firewall, or a policy by which it
+    offers no other machine the user's name. They protect every program, and
+    an administrator does well to set them. But reqman cannot count on them,
+    and it is not reqman's to set them.
+  \item Only those settings of Git looked at that are known to name a file:
+    no other one stops a reading, but Git's list of such settings grows, and
+    one that reqman misses is enough.
+  \item The user asked whether they trust the project, as before LaTeX draws
+    (\reqref{ADR-VIEW.CONSENT-01}): reqman needs none of these names. The
+    question would leave the user with a risk, and give them nothing for it.
+\end{itemize}
+
+\textbf{Consequences:}
+\begin{itemize}
+  \item A specification takes in no file from outside its repository, neither
+    by an input nor through a link. One that shares chapters with another
+    repository holds them as a copy, or as a submodule.
+  \item On Windows, a repository whose own settings name a server, such as one
+    with a team's list of files to ignore, is not read. Its specification is
+    for reading alone, and reqman names the setting. Among the user's settings,
+    outside of the repository, the same name does no harm.
+  \item A project that lies on another machine may name files there: its user
+    opened it there.
+  \item Some systems reach other machines through directories of their own, as
+    autofs does on Linux with \texttt{/net}. A setting of a repository can name
+    a file there, which reqman does not tell from any other. A file or a link
+    of the project cannot, since that is outside of its directory.
+  \item Git and Windows may come to know other forms of such names. Whoever
+    makes a release of reqman looks for them, as for new settings of Git that
+    name programs (\reqref{ADR-INTEROP.GITREAD-01}).
+\end{itemize}
+
+\satisfy{REQ-INTEROP.BOUNDS-01}
+\satisfy{REQ-INTEROP.ELSEWHERE-01}
+\trace{ADR-INTEROP.FORMAT-03}
+\trace{ADR-INTEROP.GITREAD-01}
+\trace{ADR-ARCH.STORAGE-03}
 \reqcover{satisfy}{FDS}
 \end{requirement}
 
@@ -3908,6 +3992,57 @@ a service that serves several accounts, it would reach what the others keep
 there (\reqref{HLR-TENANT.ISOLATION-01}).
 
 \deriveReqt{HLR-TENANT.ISOLATION-01}
+\deriveReqt{ADR-ARCH.STORAGE-03}
+\reqcover{satisfy}{FDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-INTEROP.BOUNDS-01}[draft][requirement]{No file opened outside the project}
+IF a name in a file of a project, or a link among the project's files, leads
+out of the project's directory, THEN reqman shall open no file under that
+name.
+
+The project's directory is the root of the Git repository that holds the
+specification or, where none does, the directory that the user opens, by
+itself or by its main file. What Git keeps for the repository, in
+\texttt{.git}, is no file of the project.
+
+\emph{Rationale:} \reqref{ADR-INTEROP.FORMAT-03} has reqman follow the inputs
+of a document, and \reqref{ADR-ARCH.STORAGE-03} has it read and write the
+files of a repository, which anybody may have prepared. A clone brings links
+too, and a link can lead to any file of the user's. Where reqman reads through
+one, that file becomes a part of what the project shows and publishes. Where
+it writes through one, the user loses the file, or finds in it what somebody
+else wrote. Who opens a specification has not looked for links in it. What
+LaTeX opens as it draws is the matter of \reqref{REQ-INTEROP.SANDBOX-01}.
+
+\deriveReqt{HLR-TENANT.ISOLATION-01}
+\deriveReqt{ADR-INTEROP.FORMAT-03}
+\deriveReqt{ADR-ARCH.STORAGE-03}
+\trace{REQ-TENANT.REACH-01}
+\reqcover{satisfy}{FDS}
+\reqcover{verify}{TC}
+\end{requirement}
+
+\begin{requirement}{REQ-INTEROP.ELSEWHERE-01}[draft][requirement]{A project reaches no other machine}
+IF a project names a place on a machine that does not hold the project, THEN
+reqman shall read the project without contacting that machine.
+
+The names of a project are those in its files, its links, and the settings of
+its Git repository.
+
+\emph{Rationale:} on Windows, a path can name a file of another machine, as
+\texttt{\textbackslash{}\textbackslash{}host\textbackslash{}share\textbackslash{}file}
+does. To look for that file is enough: Windows contacts the machine and, as a
+rule, offers it the name of the user, with a digest from which a weak password
+can be guessed. Anybody may have prepared the project
+(\reqref{REQ-INTEROP.BOUNDS-01}), and Git follows the names in the settings of
+a repository as it reads there (\reqref{ADR-ARCH.STORAGE-03}). In a service
+that serves several accounts, the name would be that of the service itself
+(\reqref{HLR-TENANT.ISOLATION-01}).
+
+\deriveReqt{HLR-TENANT.ISOLATION-01}
+\deriveReqt{ADR-INTEROP.FORMAT-03}
 \deriveReqt{ADR-ARCH.STORAGE-03}
 \reqcover{satisfy}{FDS}
 \reqcover{verify}{TC}

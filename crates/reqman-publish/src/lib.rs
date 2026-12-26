@@ -11,11 +11,13 @@ use reqman_core::cite::Citation;
 use reqman_core::format::{self, FileKind};
 use reqman_core::ident::Key;
 use reqman_core::model::{Artifact, ObTarget, Placement, RelKind};
-use reqman_core::render::markdown_to_html;
+use reqman_core::render::{leads, markdown_to_html};
 use reqman_core::rules::ReportSection;
 use reqman_core::State;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
+use std::path::Path;
+use std::process::{Command, Stdio};
 
 fn esc(text: &str) -> String {
     text.replace('&', "&amp;")
@@ -180,10 +182,11 @@ fn artifact_html(state: &State, a: &Artifact, markers: &HashMap<Key, Vec<&Citati
             Some(t) => t.replace("{path}", &c.file).replace("{line}", &c.line.to_string()).replace("{revision}", "main"),
             None => format!("{}#L{}", c.file, c.line),
         };
+        let href = if leads(&target) { format!(" href=\"{}\"", esc(&target)) } else { String::new() };
         groups
             .entry(format!("{} in code", m.rel.incoming_label()))
             .or_default()
-            .push(format!("<a href=\"{}\">{} ({}:{})</a>", esc(&target), esc(&m.id.to_string()), esc(&c.file), c.line));
+            .push(format!("<a{href}>{} ({}:{})</a>", esc(&m.id.to_string()), esc(&c.file), c.line));
     }
     if !groups.is_empty() {
         h.push_str("<dl class=\"relationships\">\n");
@@ -408,12 +411,13 @@ pub fn document(state: &State, report: &Report, citations: &[Citation], state_la
     html
 }
 
-/// Prints an HTML file to PDF with a headless Chromium, if one is installed.
-pub fn print_pdf(html_path: &std::path::Path, pdf_path: &std::path::Path) -> Result<String, String> {
+/// Prints an HTML file to PDF with a headless Chromium, if one is installed,
+/// which `command` finds and starts by its name.
+pub fn print_pdf(html_path: &Path, pdf_path: &Path, command: fn(&str) -> Command) -> Result<String, String> {
     let candidates = ["chromium", "chromium-browser", "google-chrome", "google-chrome-stable"];
     let abs = dunce::canonicalize(html_path).map_err(|e| e.to_string())?;
     for c in candidates {
-        let status = std::process::Command::new(c)
+        let status = command(c)
             .args([
                 "--headless",
                 "--disable-gpu",
@@ -421,8 +425,8 @@ pub fn print_pdf(html_path: &std::path::Path, pdf_path: &std::path::Path) -> Res
                 &format!("--print-to-pdf={}", pdf_path.display()),
                 &format!("file://{}", abs.display()),
             ])
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .status();
         if let Ok(s) = status {
             if s.success() {

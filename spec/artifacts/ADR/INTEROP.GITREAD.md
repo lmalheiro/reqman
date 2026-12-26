@@ -35,7 +35,7 @@ coverage:
 
 **Consequences:**
 
-- A partial clone shows what it holds. Where Git lacks files of the base, the specification is for reading alone until the user has fetched them ([FDS-INTEROP.GITREAD-01](../FDS/INTEROP.GITREAD.md)).
+- A partial clone shows what it holds. Where Git lacks files of the base, the specification is for reading alone until the user has fetched them ([FDS-INTEROP.GITREAD-02](../FDS/INTEROP.GITREAD.md)).
 - A file that a filter alters on its way into the repository, such as an encrypted one, always differs from its revisions for reqman.
 - The settings of the user and of the system go on counting, but for those that reqman turns off.
 - A later Git may heed another setting that names a program and, on Debian and Ubuntu, comes without a release of reqman. The commands for scripts seldom change, which is a reason to take them. Whoever makes a release of reqman looks through the release notes of Git for such a setting.

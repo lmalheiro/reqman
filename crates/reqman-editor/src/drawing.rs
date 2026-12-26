@@ -9,6 +9,7 @@
 
 // IMP-EDITOR.DRAWING-01: satisfy FDS-VIEW.PICTURE-03 partial: the diagrams, for the editor's preview; formulas stand as their LaTeX
 // IMP-EDITOR.OWNSTY-01: satisfy FDS-ARCH.PROGRAMS-02 partial: step 4, the copies of reqman's LaTeX packages, after the specification's own
+// IMP-EDITOR.DRAWNFILES-01: satisfy FDS-INTEROP.ELSEWHERE-01 partial: of step 3, the files that the system lets LaTeX read
 // IMP-EDITOR.UNHELD-01: satisfy FDS-VIEW.CONSENT-01 partial: step 1, a machine without LaTeX, and that nothing asks where the system holds it
 
 use crate::confine::{self, Reach};
@@ -19,12 +20,12 @@ use reqman_git::programs;
 use reqman_import::convert::{FLOATS, LOSS_ENVS, OVERVIEW, after_arguments, arguments_at};
 use reqman_import::latex;
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
-use std::ffi::OsString;
+use std::collections::{HashMap, HashSet};
+use std::ffi::{OsStr, OsString};
 use std::io::ErrorKind;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
@@ -70,6 +71,10 @@ const SOURCE: &str = "./source.tex";
 /// What LaTeX says when the preamble is behind it.
 const REACHED: &str = "reqman: the drawing begins";
 
+/// Holds what a program says beside its log, as LaTeX does when it ends at a
+/// file that it may not open.
+const SAID: &str = "said.txt";
+
 /// reqman's own LaTeX packages, as it was built with them, for a
 /// specification that holds none: under their names, and under `tools/`,
 /// where the predecessor's projects keep them. A new specification starts
@@ -87,6 +92,9 @@ const OWN: &str = "packages";
 pub struct Document {
     /// What its main file says before `\begin{document}`.
     pub preamble: String,
+    /// The project's directory, by its real path. A link in it that leads out
+    /// is not followed.
+    pub root: PathBuf,
     /// The main file's directory, which its inputs are relative to.
     pub directory: PathBuf,
     /// Other directories that hold packages of the project.
@@ -400,7 +408,8 @@ impl Drawings {
         };
         if !done {
             let log = text("drawing.log");
-            let (message, line) = trouble(&log, source);
+            let ended = || (refused(&text(SAID), &document.root).unwrap_or_else(|| last(&log)), None);
+            let (message, line) = trouble(&log, source).unwrap_or_else(ended);
             let reached = log.contains(REACHED);
             return Err(if reached { Failure::Stopped(message, line) } else { Failure::Preamble(message) });
         }
@@ -469,8 +478,8 @@ impl Drawings {
     fn reach(&self, dir: &Path, document: &Document) -> Reach {
         let fonts = self.fonts();
         let _ = std::fs::create_dir(&fonts);
-        let mut read: Vec<PathBuf> =
-            std::iter::once(&document.directory).chain(&document.packages).flat_map(|d| visible(d)).collect();
+        let dirs = std::iter::once(&document.directory).chain(&document.packages).cloned().collect();
+        let mut read = visible(&document.root, dirs);
         read.extend(self.bench.iter().map(|b| b.path().to_path_buf()));
         // Those that the user of this machine has LaTeX look in.
         let more = std::env::var_os("TEXINPUTS").unwrap_or_default();
@@ -504,7 +513,7 @@ impl Drawings {
             .envs([("openin_any", "p"), ("openout_any", "p")])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
+            .stderr(std::fs::File::create(dir.join(SAID)).map_or_else(|_| Stdio::null(), Stdio::from))
             .spawn()
             .map_err(|e| {
                 Failure::Unable(match e.kind() {
@@ -583,6 +592,15 @@ const SYSTEM: &[&str] = &[
     "/var/lib/texmf",
 ];
 
+/// The program that finds LaTeX's files. It looks in the directory that it runs
+/// in, too, and somebody may have started reqman in a project of a stranger's,
+/// where a file can be a link to another machine.
+fn kpsewhich() -> Command {
+    let mut c = programs::command("kpsewhich");
+    c.current_dir(std::env::temp_dir()).stdin(Stdio::null()).stderr(Stdio::null());
+    c
+}
+
 /// Where else this machine has LaTeX: the trees of its files, the settings
 /// that name them, and its programs.
 fn installation() -> Vec<PathBuf> {
@@ -590,10 +608,7 @@ fn installation() -> Vec<PathBuf> {
     if let Some(found) = FOUND.get() {
         return found.clone();
     }
-    let ask = |args: &[&str]| {
-        let out = programs::command("kpsewhich").args(args).stdin(Stdio::null()).stderr(Stdio::null()).output();
-        out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-    };
+    let ask = |args: &[&str]| kpsewhich().args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
     // A machine without LaTeX may have it later.
     let Ok(trees) = ask(&["-expand-braces=$TEXMF"]) else { return Vec::new() };
     let mut out: Vec<PathBuf> =
@@ -607,27 +622,56 @@ fn installation() -> Vec<PathBuf> {
     FOUND.get_or_init(|| out).clone()
 }
 
-/// What a directory shows, down to its last file. What is hidden there, such
-/// as `.git` or `.env`, is no file of a document, and neither is what build
-/// tools fill. A directory that holds none of these counts as a whole.
-fn visible(dir: &Path) -> Vec<PathBuf> {
+/// What these directories of the project at `root` show, down to the last file,
+/// and what the links in them lead to. A link may be a stranger's, and lead to
+/// a file of the user's, which a drawing would then show: one that leads out of
+/// the project, or to what is hidden in it, counts as missing.
+fn visible(root: &Path, mut dirs: Vec<PathBuf>) -> Vec<PathBuf> {
+    let (mut out, mut known) = (Vec::new(), HashSet::new());
+    while let Some(dir) = dirs.pop() {
+        if !known.insert(dir.clone()) {
+            continue;
+        }
+        let mut links = Vec::new();
+        out.extend(shown(&dir, &mut links));
+        for link in links {
+            let name = link.strip_prefix(root).unwrap_or(&link).to_string_lossy();
+            let Ok(at) = reqman_git::within(root, &name) else { continue };
+            if at.strip_prefix(root).is_ok_and(|name| name.iter().any(hidden)) {
+                continue;
+            }
+            if at.is_dir() { dirs.push(at) } else { out.push(at) }
+        }
+    }
+    out
+}
+
+/// What a directory holds, down to the last file, with the links in it apart.
+/// One that hides nothing counts as a whole.
+fn shown(dir: &Path, links: &mut Vec<PathBuf>) -> Vec<PathBuf> {
     let (mut out, mut whole) = (Vec::new(), true);
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let (path, name, kind) = (entry.path(), entry.file_name(), entry.file_type());
-        let name = name.to_string_lossy();
-        if name.starts_with('.') || name == "target" || name == "node_modules" {
+        let (path, kind) = (entry.path(), entry.file_type());
+        if hidden(&entry.file_name()) {
             whole = false;
         } else if kind.as_ref().is_ok_and(|k| k.is_dir()) {
-            let below = visible(&path);
-            out.extend_from_slice(&below);
+            let below = shown(&path, links);
             whole &= below == [path];
-        } else {
-            // A link leads to what its user put there for the document.
-            whole &= !kind.is_ok_and(|k| k.is_symlink());
+            out.extend(below);
+        } else if kind.is_ok_and(|k| k.is_file()) {
             out.push(path);
+        } else {
+            links.push(path);
         }
     }
     if whole { vec![dir.to_path_buf()] } else { out }
+}
+
+/// Whether a file or a directory of this name, such as `.git` or `.env`, is
+/// none of a document's. Neither is what build tools fill.
+fn hidden(name: &OsStr) -> bool {
+    let name = name.to_string_lossy();
+    name.starts_with('.') || name == "target" || name == "node_modules"
 }
 
 /// Where LaTeX looks for its files: beside the main file first, as it does
@@ -670,9 +714,7 @@ struct Fonts {
 fn fonts() -> &'static Fonts {
     static FONTS: OnceLock<Fonts> = OnceLock::new();
     static NONE: Fonts = Fonts { switch: String::new(), bare: false };
-    let find = |file: &str| {
-        programs::command("kpsewhich").arg(file).stdin(Stdio::null()).stderr(Stdio::null()).output().map(|o| o.status)
-    };
+    let find = |file: &str| kpsewhich().arg(file).output().map(|o| o.status);
     // A machine without LaTeX may have it later.
     if FONTS.get().is_none() && find("article.cls").is_err() {
         return &NONE;
@@ -957,8 +999,26 @@ fn position(line: &str) -> Option<(&str, u32, &str)> {
     })
 }
 
+/// Which file LaTeX ended at, from what it said there: `PROGRAM: FILE: WHY`. It
+/// had found the file, and the system did not let it open it.
+fn refused(said: &str, root: &Path) -> Option<String> {
+    let (named, _) = said.lines().rev().find(|l| !l.trim().is_empty())?.rsplit_once(": ")?;
+    let file = Path::new(named.split_once(": ").map_or(named, |(_, file)| file));
+    let name = file.strip_prefix(root).unwrap_or(file).display();
+    file.symlink_metadata().ok()?;
+    Some(format!(
+        "LaTeX may not open `{name}`. The file, or what it links to, lies outside of the project, or is hidden there"
+    ))
+}
+
+/// The end of a log that says nothing of an error.
+fn last(log: &str) -> String {
+    let last = log.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim()).unwrap_or_default();
+    format!("LaTeX stopped: {last}")
+}
+
 /// What stopped LaTeX, from its log, and the line of the source.
-fn trouble(log: &str, source: &str) -> (String, Option<u32>) {
+fn trouble(log: &str, source: &str) -> Option<(String, Option<u32>)> {
     let lines: Vec<&str> = log.lines().collect();
     let found = lines.iter().enumerate().find_map(|(i, l)| match position(l) {
         Some((file, line, message)) if [".tex", ".sty", ".cls", ".fd", ".def"].iter().any(|e| file.ends_with(e)) => {
@@ -966,16 +1026,13 @@ fn trouble(log: &str, source: &str) -> (String, Option<u32>) {
         }
         _ => l.strip_prefix("! ").map(|message| (i, None, message.trim())),
     });
-    let Some((at, line, message)) = found else {
-        let last = lines.iter().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim()).unwrap_or_default();
-        return (format!("LaTeX stopped: {last}"), None);
-    };
+    let (at, line, message) = found?;
     let message = message.trim_end_matches('.').replace("\\\\", "\\");
     // LaTeX shows how far it had read: up to what it does not know.
     let context = || lines[at + 1..].iter().find(|l| !l.trim().is_empty()).map(|l| l.trim_end()).unwrap_or_default();
     if message == "Undefined control sequence" {
         let name = context().rfind('\\').map(|p| context()[p..].trim().to_string()).unwrap_or_default();
-        return (format!("LaTeX does not know `{name}`"), line);
+        return Some((format!("LaTeX does not know `{name}`"), line));
     }
     // An argument that does not end goes on as far as LaTeX reads. It starts
     // with what LaTeX shows of it.
@@ -984,9 +1041,9 @@ fn trouble(log: &str, source: &str) -> (String, Option<u32>) {
         let first: String = text.trim_start_matches('{').chars().take_while(|c| !c.is_whitespace()).take(40).collect();
         let place = (!first.is_empty()).then(|| source.find(&first)).flatten();
         let line = place.map(|p| latex::line_at(source, p, 1)).or(line);
-        return (format!("An argument has no closing brace. {message}"), line);
+        return Some((format!("An argument has no closing brace. {message}"), line));
     }
-    (sentence(&message), line)
+    Some((sentence(&message), line))
 }
 
 /// For each line, itself, or the line of the `\\begin` that its `\\end` closes.
@@ -1210,7 +1267,7 @@ mod tests {
     }
 
     fn stopped(log: &str) -> (String, Option<u32>) {
-        trouble(log, "\\begin{call}{a}{b}\n  {end \\x\n\\end{call}")
+        trouble(log, "\\begin{call}{a}{b}\n  {end \\x\n\\end{call}").unwrap_or_else(|| (last(log), None))
     }
 
     #[test]

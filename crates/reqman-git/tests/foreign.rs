@@ -2,7 +2,8 @@
 //! its settings and its hooks name starts. Each test first has Git, run as
 //! anybody would, start the programs, which shows that they can.
 
-// IMP-TEST.GITREAD-01: satisfy TC-INTEROP.GITREAD-01 partial: steps 1 to 3 on the reading itself; the clients' tests open such a repository
+// IMP-TEST.GITREAD-01: satisfy TC-INTEROP.GITREAD-02 partial: steps 1 to 3 on the reading itself, and the last repository of step 7; the clients' tests open such a repository
+// IMP-TEST.ELSEWHERE-04: satisfy TC-INTEROP.ELSEWHERE-01 partial: step 4 for one name of another machine, on each system; names.rs has the others
 
 use reqman_git::Repo;
 use std::path::{Path, PathBuf};
@@ -137,4 +138,42 @@ fn a_directory_laid_out_as_a_repository_is_none() {
     assert_eq!(programs.ran(), ["fsmonitor"]);
     Repo::discover(&alone).unwrap_err();
     assert_eq!(programs.ran(), [""; 0]);
+}
+
+#[test]
+fn another_repository_in_the_project_is_not_looked_into() {
+    // An archive can bring one, and a clone cannot.
+    let dir = tempfile::tempdir().unwrap();
+    let root = repository(dir.path());
+    let another = root.join("docs/another");
+    for part in ["objects", "refs"] {
+        std::fs::create_dir_all(another.join(".git").join(part)).unwrap();
+    }
+    std::fs::write(another.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    std::fs::write(another.join("c.md"), "one\n").unwrap();
+    // It says where the rest of it lies, which can be on another machine. Git
+    // reads that, and gives up where nothing is said.
+    std::fs::write(another.join(".git/commondir"), "").unwrap();
+    let others = git(&root, &["ls-files", "--others"]);
+    assert!(!others.status.success(), "Git looks into it: {}", String::from_utf8_lossy(&others.stdout));
+
+    read_all(&root).unwrap();
+    assert_eq!(Repo::discover(&root).unwrap().working_files().unwrap(), ["docs/a.md", "docs/b.md"]);
+}
+
+#[test]
+fn a_repository_that_names_another_machine_is_not_read_on_windows() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = repository(dir.path());
+    set(&root, "[core]\n\texcludesFile = //host.invalid/share/x\n");
+    let found = Repo::discover(&root.join("docs")).map(|repo| repo.root);
+    if cfg!(windows) {
+        let why = "its setting core.excludesfile names a file on another machine: //host.invalid/share/x";
+        assert_eq!(found, Err(why.to_string()));
+    } else {
+        // Elsewhere, it is the name of a file of this machine, and there is
+        // none.
+        assert_eq!(found, Ok(root.clone()));
+        read_all(&root).unwrap();
+    }
 }

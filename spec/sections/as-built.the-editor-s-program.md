@@ -357,7 +357,7 @@ title: The Editor's Program
 
 *Figure: Classes: the specification that is open.*
 
-The files stay the master. Whenever the page asks whether anything is new, and before each edit that it writes, the session looks whether another program has changed them, and reads them again if so. While they cannot be read, it shows what they said last, and refuses edits ([the states of the open specification](as-built.the-editor-s-program.md)). It refuses them, too, while Git lacks files of the base: then `lacking` says which, until a fetch brings them ([FDS-INTEROP.GITREAD-01](../artifacts/FDS/INTEROP.GITREAD.md)). The times of the files also tell whether the PDF beside the main file is as new as they are: `pdf()` looks at it each time that the page asks, and the module `pdf` tells a whole one from one that LaTeX has not finished.
+The files stay the master. Whenever the page asks whether anything is new, and before each edit that it writes, the session looks whether another program has changed them, and reads them again if so. While they cannot be read, it shows what they said last, and refuses edits ([the states of the open specification](as-built.the-editor-s-program.md)). It refuses them, too, while Git lacks files of the base: then `lacking` says which, until a fetch brings them ([FDS-INTEROP.GITREAD-02](../artifacts/FDS/INTEROP.GITREAD.md)). The times of the files also tell whether the PDF beside the main file is as new as they are: `pdf()` looks at it each time that the page asks, and the module `pdf` tells a whole one from one that LaTeX has not finished.
 
 ```latex
 \begin{figure}[H]
@@ -519,6 +519,7 @@ The files stay the master. Whenever the page asks whether anything is new, and b
     \end{umlclass}
     \begin{umlclass}{doc}{13, 0}{struct}{editor::drawing}{Document}
       \+ preamble: String \\
+      \+ root: PathBuf \\
       \+ directory: PathBuf \\
       \+ packages: Vec<PathBuf> \\
       \+ trusted: bool \\

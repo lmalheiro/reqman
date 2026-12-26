@@ -1,9 +1,11 @@
 //! Reading ordinary repositories: which one holds a directory, the files and
-//! the commits of a revision, and the files that differ from it.
+//! the commits of a revision, the files of the working copy, and those that
+//! differ from a revision.
 
-// IMP-TEST.GITREAD-02: satisfy TC-INTEROP.GITREAD-01 partial: steps 4 and 5, and step 6 on a clone of a small repository
+// IMP-TEST.GITREAD-02: satisfy TC-INTEROP.GITREAD-02 partial: steps 4 and 5, step 6 on a clone of a small repository, and step 7 but for its last repository, which is in foreign.rs
 
 use reqman_git::{Change, Repo};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 mod prepared;
@@ -164,6 +166,20 @@ fn commits_are_read_as_they_were_written() {
     assert_eq!(repo.count(&format!("{first}..HEAD")), Ok(3));
 }
 
+/// These changes in short: the status, the earlier path, and the path.
+fn short(changes: &[Change]) -> Vec<String> {
+    let old = |c: &Change| c.old_path.as_deref().map(|p| format!("{p} ")).unwrap_or_default();
+    changes.iter().map(|c| format!("{} {}{}", c.status, old(c), c.path)).collect()
+}
+
+/// The changes since a revision as Git itself finds them, by their paths.
+fn by_git(root: &Path, base: &str, dir: &str) -> Vec<String> {
+    let out = said(root, &["diff-tree", "-r", "-M", "--name-status", base, "HEAD", "--", dir]);
+    let mut lines: Vec<Vec<&str>> = out.lines().map(|line| line.split('\t').collect()).collect();
+    lines.sort_by_key(|fields| fields.last().copied());
+    lines.iter().map(|fields| format!("{} {}", &fields[0][..1], fields[1..].join(" "))).collect()
+}
+
 #[test]
 fn the_working_copy_differs_as_it_does_once_committed() {
     let (_dir, at) = temporary();
@@ -207,22 +223,118 @@ fn the_working_copy_differs_as_it_does_once_committed() {
     // As where Git writes the ends of lines for Windows.
     set(&at, "[core]\n\tautocrlf = input\n");
     commit(&at, "Second");
-    let sorted = |mut changes: Vec<Change>| {
-        changes.sort_by(|a, b| a.path.cmp(&b.path));
-        changes
-    };
-    assert_eq!(here, sorted(repo.changes(base, Some("HEAD"), "spec").unwrap()));
-    assert_eq!(all, sorted(repo.changes(base, Some("HEAD"), "").unwrap()));
-    let told: Vec<String> = here
-        .iter()
-        .map(|c| format!("{}{}{}", c.status, c.old_path.as_deref().map(|p| format!(" {p}")).unwrap_or_default(), format_args!(" {}", c.path)))
-        .collect();
+    assert_eq!(repo.changes(base, Some("HEAD"), "spec").unwrap(), here);
+    assert_eq!(repo.changes(base, Some("HEAD"), "").unwrap(), all);
+    assert_eq!((by_git(&at, base, "spec"), by_git(&at, base, ".")), (short(&here), short(&all)));
     let expected = [
         "M spec/a.md", "R spec/c.md spec/c2.md", "R spec/d.md spec/d2.md", "D spec/e.md", "A spec/e2.md", "A spec/empty.md",
         "R spec/g.md spec/g2.md", "D spec/h.md", "D spec/i.md", "R spec/f.md spec/moved/f.md", "A spec/moved/f2.md", "A spec/new.md",
     ];
-    assert_eq!(told, expected);
+    assert_eq!(short(&here), expected);
     assert_eq!(all.len(), here.len() + 1);
+}
+
+#[test]
+fn two_revisions_are_compared_without_the_working_copy() {
+    let (_dir, at) = temporary();
+    let root = at.join("project");
+    let text = (1..20).map(|i| format!("line {i}\n")).collect::<String>();
+    let repo = repository(&root, &[("docs/old/a.md", &text.replace('\n', "\r\n")), ("docs/b.md", "two\n")]);
+    // What lies outside says that no file is a text. Then the ends of the
+    // lines would make this one another file, as they do for Git itself, which
+    // looks for that where the directory was.
+    write(&at, "outside/.gitattributes", "* binary\n");
+    std::fs::remove_dir_all(root.join("docs/old")).unwrap();
+    write(&root, "docs/a.md", &text);
+    let linked = prepared::link("../../outside", &root.join("docs/old"));
+    commit(&root, "Second");
+    let mut expected = vec!["R docs/old/a.md docs/a.md"];
+    if linked {
+        expected.push("A docs/old");
+    }
+    assert_eq!(short(&repo.changes("HEAD~1", Some("HEAD"), "docs").unwrap()), expected);
+    assert_eq!(short(&repo.changes("HEAD~1", None, "docs").unwrap()), expected[..1]);
+}
+
+#[test]
+fn the_files_are_those_that_git_lists() {
+    let (_dir, at) = temporary();
+    let root = at.join("project");
+    // Names of its own, which nobody's settings ignore.
+    let repo = repository(
+        &root,
+        &[
+            (".gitignore", "*.made\nmade/\n!wanted.made\n/top\n"),
+            ("docs/.gitignore", "*.its\n!kept.its\nodd\n"),
+            ("docs/a.md", "one\n"),
+            ("docs/deleted.md", "two\n"),
+            ("docs/gone/b.md", "three\n"),
+            ("docs/deep/er/é ñ.md", "four\n"),
+            ("was-file", "five\n"),
+            ("was-dir/c.md", "six\n"),
+        ],
+    );
+    // Tracked although Git would ignore it, alone and in a directory of such.
+    write(&root, "x.made", "7\n");
+    write(&root, "made/tracked.md", "8\n");
+    said(&root, &["add", "-f", "x.made", "made/tracked.md"]);
+    for path in [
+        "new.md", "y.made", "wanted.made", "top", "docs/top", "made/other.md", "docs/deep/made/x", "docs/x.its", "docs/kept.its",
+        "docs/deep/kept.its", "docs/deep/odd/x", "new/er/-dash.md", "new/er/!no.md", "new/er/#no.md", "new/made", "new/z.made",
+    ] {
+        write(&root, path, "new\n");
+    }
+    std::fs::create_dir(root.join("empty")).unwrap();
+    std::fs::remove_file(root.join("docs/deleted.md")).unwrap();
+    std::fs::remove_dir_all(root.join("docs/gone")).unwrap();
+    // A file is a directory now, and the other way round.
+    std::fs::remove_file(root.join("was-file")).unwrap();
+    write(&root, "was-file/d.md", "new\n");
+    std::fs::remove_dir_all(root.join("was-dir")).unwrap();
+    write(&root, "was-dir", "new\n");
+    // Other repositories: a submodule, and one that Git knows nothing of.
+    said(&root, &["clone", "-q", ".", "module"]);
+    said(&root, &["update-index", "--add", "--cacheinfo", &format!("160000,{},module", repo.rev_parse("HEAD").unwrap())]);
+    said(&root, &["clone", "-q", ".", "new/clone"]);
+
+    let listed = || {
+        let all = said(&root, &["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+        // The other repositories stand there as directories.
+        let files = all.split_terminator('\0').filter(|name| !name.ends_with('/') && *name != "module");
+        files.map(String::from).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>()
+    };
+    let files = repo.working_files().unwrap();
+    assert_eq!(files, listed());
+    for name in ["docs/deleted.md", "docs/gone/b.md", "made/tracked.md", "was-dir/c.md", "was-dir", "was-file/d.md", "docs/top"] {
+        assert!(files.iter().any(|f| f == name), "{name}");
+    }
+    for name in ["top", "made/other.md", "docs/x.its", "docs/deep/odd/x", "module", "module/docs/a.md", "new/clone/docs/a.md"] {
+        assert!(!files.iter().any(|f| f == name), "{name}");
+    }
+
+    // Names and links that only some systems have.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        for path in ["new/:(top)x.md", "new/*.md", "new/a\nb.md", "new/tab\tin.md", "new/quote\".md", "new/back\\slash.md", ":!x.md"] {
+            write(&root, path, "new\n");
+        }
+        symlink("a.md", root.join("docs/near.md")).unwrap();
+        symlink("../docs", root.join("new/around")).unwrap();
+        symlink("nowhere", root.join("new/broken")).unwrap();
+        assert_eq!(repo.working_files().unwrap(), listed(), "links that stay are listed as Git does");
+        write(&at, "secret/of-the-user.md", "theirs\n");
+        symlink("../secret/of-the-user.md", root.join("out.md")).unwrap();
+        symlink("../secret", root.join("out")).unwrap();
+        // A directory that Git knows files of, and that is a link now.
+        std::fs::remove_dir_all(root.join("docs/deep")).unwrap();
+        symlink("../new", root.join("docs/deep")).unwrap();
+        let expected: Vec<String> =
+            listed().into_iter().filter(|f| !["out", "out.md", "docs/deep/er/é ñ.md"].contains(&f.as_str())).collect();
+        assert_eq!(repo.working_files().unwrap(), expected);
+        said(&root, &["add", "out", "out.md"]);
+        assert_eq!(repo.working_files().unwrap(), expected, "tracked or not");
+    }
 }
 
 #[test]

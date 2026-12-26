@@ -20,7 +20,7 @@ use reqman_ops::reqman_core::records::write_record;
 use reqman_ops::reqman_core::render::{context, ContextRequest, Direction};
 use reqman_ops::reqman_core::rules::RULES;
 use reqman_ops::reqman_core::State;
-use reqman_ops::reqman_git::Repo;
+use reqman_ops::reqman_git::{destination, programs, real, within, Repo};
 use reqman_ops::{new_record_id, now_iso, text, Workspace};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -220,9 +220,12 @@ fn key_of(id: &str) -> Result<Key, String> {
     Ident::parse(id).map(|i| i.key).or_else(|_| Key::parse(id)).map_err(|e| format!("{id}: {e}"))
 }
 
-fn git_user(dir: &Path) -> String {
+/// The user, as Git knows them in the repository, or else outside of any: one
+/// that reqman does not read could lead Git to another machine.
+fn git_user(repo: Option<&Repo>) -> String {
+    let dir = repo.map_or_else(std::env::temp_dir, |r| r.root.clone());
     let get = |k: &str| {
-        reqman_ops::reqman_git::reading(dir)
+        reqman_ops::reqman_git::reading(&dir)
             .args(["config", k])
             .output()
             .ok()
@@ -274,6 +277,7 @@ fn run(cli: Cli) -> Res {
     match cli.command {
         Cmd::Import { .. } => unreachable!(),
         Cmd::Check { base, head, rev, format, sarif, any_release } => {
+            let sarif = sarif.map(|path| destination(&ws.root, &path)).transpose()?;
             if let Some(base) = base {
                 let cc = ws.check_change(&base, head.as_deref(), any_release)?;
                 match format {
@@ -392,7 +396,7 @@ fn run(cli: Cli) -> Res {
             if verdict != "holds" && verdict != "revised" {
                 return Err(Failed(2, "the verdict is `holds` or `revised`".to_string()));
             }
-            let reviewer = reviewer.unwrap_or_else(|| git_user(&ws.root));
+            let reviewer = reviewer.unwrap_or_else(|| git_user(ws.repo.as_ref()));
             let id = new_record_id();
             let mut fields = vec![
                 ("dependent", dep.id.to_string()),
@@ -420,7 +424,7 @@ fn run(cli: Cli) -> Res {
                 &path,
                 &write_record(&[
                     ("follows", review.clone()),
-                    ("approver", approver.unwrap_or_else(|| git_user(&ws.root))),
+                    ("approver", approver.unwrap_or_else(|| git_user(ws.repo.as_ref()))),
                     ("time", now_iso()),
                 ]),
             )?;
@@ -491,6 +495,10 @@ fn run(cli: Cli) -> Res {
             Ok(())
         }
         Cmd::Publish { out, rev, pdf } => {
+            // Both places, before anything is written.
+            let html_at = destination(&ws.root, &out)?;
+            let pdf_path = out.with_extension("pdf");
+            let pdf_at = pdf.then(|| destination(&ws.root, &pdf_path)).transpose()?;
             let (state, label): (State, String) = match &rev {
                 Some(r) => (
                     ws.load_at(r)?.ok_or_else(|| format!("{r} holds no specification"))?.state,
@@ -509,11 +517,10 @@ fn run(cli: Cli) -> Res {
             let report = ws.check(rev.as_deref())?;
             let cites = ws.citations(&state, rev.as_deref())?;
             let html = reqman_publish::document(&state, &report, &cites, &label, &now_iso()[..10]);
-            std::fs::write(&out, html).map_err(|e| format!("{}: {e}", out.display()))?;
+            std::fs::write(&html_at, html).map_err(|e| format!("{}: {e}", out.display()))?;
             println!("Wrote {}.", out.display());
-            if pdf {
-                let pdf_path = out.with_extension("pdf");
-                match reqman_publish::print_pdf(&out, &pdf_path) {
+            if let Some(pdf_at) = pdf_at {
+                match reqman_publish::print_pdf(&html_at, &pdf_at, programs::command) {
                     Ok(browser) => println!("Printed {} with {browser}.", pdf_path.display()),
                     Err(e) => return Err(Failed(3, e)),
                 }
@@ -539,37 +546,47 @@ fn import(
     force: bool,
     (project_id, link): (Option<String>, Option<String>),
 ) -> Res {
-    let main = if main.is_absolute() { main.to_path_buf() } else { dir.join(main) };
-    let out = if out.is_absolute() { out.to_path_buf() } else { dir.join(out) };
-    if out.exists() && std::fs::read_dir(&out).map(|mut d| d.next().is_some()).unwrap_or(false) && !force {
-        return Err(Failed(1, format!("{} is not empty: give --force to write into it", out.display())));
-    }
-    let root = Repo::discover(dir).map(|r| r.root).unwrap_or_else(|_| dir.to_path_buf());
-    let rel = |p: &Path| -> String {
-        let abs = dunce::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
-        abs.strip_prefix(&root).unwrap_or(&abs).to_string_lossy().replace('\\', "/")
-    };
+    let main = real(&dir.join(main))?;
+    let here = real(dir)?;
+    let root = Repo::discover(&here).map(|r| r.root).unwrap_or_else(|_| here.clone());
     let mut excluded: Vec<String> = exclude.to_vec();
     if let Some(src) = main.parent() {
-        let src = rel(src);
+        let src = src.strip_prefix(&root).unwrap_or(src).to_string_lossy().replace('\\', "/");
         if !src.is_empty() {
             excluded.push(format!("{src}/"));
         }
     }
-    let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
+    // IMP-CLI.ELSEWHERE-01: satisfy FDS-INTEROP.ELSEWHERE-01 partial: steps 1 and 2 for the import, whose project is the repository of the main file, or else the directory that the command runs in, or the main file's own; and of step 3 what the commands write
+    let beside = main.parent().unwrap_or(&main);
+    let project = match Repo::discover(beside) {
+        Ok(repo) => repo.root,
+        Err(_) if main.starts_with(&here) => here,
+        Err(_) => beside.to_path_buf(),
+    };
+    // It can write into that project, or into the one around.
+    let out = destination(&root, &destination(&project, &dir.join(out))?)?;
+    if !force && std::fs::read_dir(&out).is_ok_and(|mut d| d.next().is_some()) {
+        return Err(Failed(1, format!("{} is not empty: give --force to write into it", out.display())));
+    }
+    let read = |p: &str| within(&project, p).and_then(|at| std::fs::read_to_string(at).map_err(|e| format!("{p}: {e}")));
+    let main = main.strip_prefix(&project).unwrap_or(&main).to_string_lossy().replace('\\', "/");
     let options = reqman_import::Options {
         project_id: project_id.unwrap_or_else(new_record_id),
         exclude: excluded,
         agents: agents.to_vec(),
         keep_labels: false,
     };
-    let mut imported = reqman_import::import(&main.to_string_lossy(), &read, &options)?;
+    let mut imported = reqman_import::import(&main, &read, &options)?;
     if link.is_some() {
         imported.state.project.source.link = link;
     }
     let files = imported.state.files();
-    for (path, text) in &files {
-        reqman_ops::write_file(&out.join(path), text)?;
+    std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let into = real(&out)?;
+    // Every place, before anything is written.
+    let places = files.keys().map(|path| within(&into, path)).collect::<Result<Vec<_>, _>>()?;
+    for (place, text) in places.iter().zip(files.values()) {
+        reqman_ops::write_file(place, text)?;
     }
     // The file that an earlier import wrote for an artifact that the sources
     // have renamed or removed since would stand beside its successor, and
@@ -596,14 +613,10 @@ fn import(
     if !gone.is_empty() {
         println!("Removed what the sources no longer hold: {}.", gone.join(", "));
     }
-    let root_rel = |p: &str| -> String {
-        let abs = Path::new(p);
-        abs.strip_prefix(&root).map(|x| x.to_string_lossy().into_owned()).unwrap_or_else(|_| p.to_string())
-    };
     if !imported.losses.is_empty() {
         println!("\n{} constructs that reqman's text format cannot express, kept as LaTeX (HLR-INTEROP.LOSSES-02):", imported.losses.len());
         for l in &imported.losses {
-            println!("  {} — {} at {}:{}; kept: {}", l.place, l.construct, root_rel(&l.file), l.line, l.kept);
+            println!("  {} — {} at {}:{}; kept: {}", l.place, l.construct, l.file, l.line, l.kept);
         }
     }
     if !imported.unknown.is_empty() {
@@ -622,10 +635,10 @@ fn import(
         println!("warning: {w}");
     }
     if let Some(json_path) = compare {
-        let ws = Workspace::open(dir, Some(&out))?;
+        let ws = Workspace::open(dir, Some(&into))?;
         let report = ws.check(None)?;
         let json: serde_json::Value = serde_json::from_str(
-            &std::fs::read_to_string(json_path).map_err(|e| format!("{}: {e}", json_path.display()))?,
+            &std::fs::read_to_string(real(json_path)?).map_err(|e| format!("{}: {e}", json_path.display()))?,
         )
         .map_err(|e| format!("{}: {e}", json_path.display()))?;
         let differences = compare_with_export(state, &report, &json);
@@ -651,6 +664,7 @@ fn import(
 fn left_over(out: &Path, written: &std::collections::BTreeMap<String, String>) -> Vec<String> {
     let mut left = Vec::new();
     let mut dirs = vec![out.join("artifacts"), out.join("sections")];
+    dirs.retain(|dir| dir.symlink_metadata().is_ok_and(|m| m.is_dir()));
     while let Some(dir) = dirs.pop() {
         for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
             let (path, kind) = (entry.path(), entry.file_type());
@@ -666,7 +680,7 @@ fn left_over(out: &Path, written: &std::collections::BTreeMap<String, String>) -
     }
     // The file of external links, which the sources no longer hold.
     let externals = format::EXTERNALS_FILE;
-    if !written.contains_key(externals) && out.join(externals).is_file() {
+    if !written.contains_key(externals) && out.join(externals).symlink_metadata().is_ok_and(|m| m.is_file()) {
         left.push(externals.to_string());
     }
     left.sort();

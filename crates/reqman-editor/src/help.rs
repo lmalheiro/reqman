@@ -240,6 +240,7 @@ impl Book {
         };
         Document {
             preamble: self.preamble.clone(),
+            root: directory.clone(),
             directory,
             packages: Vec::new(),
             names: None,

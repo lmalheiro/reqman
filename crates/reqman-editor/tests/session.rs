@@ -13,16 +13,18 @@
 // IMP-TEST.CHANGEBASEEDIT-01: satisfy TC-VIEW.CHANGEBASE-01 partial: steps 1, 2, 4 and 5, on what the session finds; step 3 with a local main line for the origin's, and the page's words are in marks.rs of reqman-ui
 // IMP-TEST.EXTERNALSEDIT-01: satisfy TC-INTEROP.EXTERNALS-01 partial: steps 1 to 4, on what the session answers and writes; the page itself has no automatic test yet
 // IMP-TEST.NOREPO-01: satisfy TC-ARCH.NOREPO-02 partial: steps 1 to 4, on what the session answers and writes; that the page offers no edit is in index.rs of reqman-ui
-// IMP-TEST.GITREADEDIT-01: satisfy TC-INTEROP.GITREAD-01 partial: steps 1 and 6, on what the session does and says
+// IMP-TEST.GITREADEDIT-01: satisfy TC-INTEROP.GITREAD-02 partial: steps 1 and 6, on what the session does and says
 // IMP-TEST.WINDOWED-01: satisfy TC-EDIT.SWITCH-01 partial: step 7, the list of the desktop client reaches neither a browser nor somebody signed in
+// IMP-TEST.ELSEWHERE-05: satisfy TC-INTEROP.ELSEWHERE-01 partial: steps 1 to 3 in the editor, as it opens a project and while it has one open; the PDF as a file is in server.rs
 
 mod common;
 #[path = "../../reqman-git/tests/prepared/mod.rs"]
 mod prepared;
 
-use common::{DESIGNS, Fixture, NEEDS};
+use common::{DESIGNS, Fixture, MAIN, NEEDS};
 use reqman_api::{self as api, Change, Field, PdfState, Place, Severity};
 use reqman_editor::session::{NO_REPOSITORY, Session};
+use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Edits an artifact and saves it.
@@ -117,6 +119,98 @@ fn a_status_changes_nothing_but_itself_and_undoing_gives_the_bytes_back() {
     s.step_back(true).unwrap();
     assert_eq!(f.read("doc/needs.tex"), NEEDS.replacen("[draft]", "[accepted]", 1));
     assert!(s.step_back(true).is_err());
+}
+
+#[test]
+fn an_input_that_leads_out_stops_the_reading() {
+    let f = Fixture::new();
+    let mut s = f.open();
+    for name in ["../../outside", "/outside/of/it", "//host.invalid/share/outside"] {
+        f.write("doc/main.tex", &MAIN.replace("{designs}", &format!("{{{name}}}")));
+        let input = format!("doc/main.tex:15: \\input{{{name}}}");
+        let why = format!("{input} leads out of the project's directory, where reqman opens nothing");
+        assert_eq!(Session::open(f.path(), None).err(), Some(why.clone()));
+        // Where the project is open already, what was read before stays.
+        assert!(s.refresh());
+        assert_eq!((s.trouble(), s.spec().artifacts.len()), (Some(why.as_str()), 4));
+    }
+    // One beside the main file's directory is in the project.
+    f.write("designs.tex", DESIGNS);
+    f.write("doc/main.tex", &MAIN.replace("{designs}", "{../designs}"));
+    assert!(s.refresh());
+    assert_eq!(s.trouble(), None);
+    assert_eq!(artifact(&s.spec(), "DES-STORE.FILE").file, "designs.tex");
+    edit(&mut s, "DES-STORE.FILE", |d| d.status = "accepted".into());
+    assert_eq!(f.read("designs.tex"), DESIGNS.replacen("[draft]", "[accepted]", 1));
+}
+
+#[test]
+fn a_link_is_followed_within_the_project_alone() {
+    let f = Fixture::new();
+    // What the user has elsewhere: code, a document, settings and a source.
+    let own = tempfile::tempdir().unwrap();
+    let elsewhere = |name: &str, text: &str| {
+        std::fs::write(own.path().join(name), text).unwrap();
+        own.path().join(name)
+    };
+    let link = |to: &Path, name: &str| {
+        let _ = std::fs::remove_file(f.path().join(name));
+        prepared::link(to, &f.path().join(name))
+    };
+    if !link(&elsewhere("x.rs", "// IMPL-OTHER-01: satisfy DES-STORE.FILE-01 another project's\n"), "src/x.rs") {
+        return;
+    }
+    link(&elsewhere("x.pdf", "%PDF-1.7\n1 0 obj\nstartxref\n9\n%%EOF\n"), "doc/main.pdf");
+    let mut s = f.open();
+    let citations = |s: &Session| artifact(&s.spec(), "DES-STORE.FILE").citations;
+    assert_eq!((citations(&s), s.now().pdf), (1, None), "the project's own marker, and no document");
+
+    // One that stays in the project is another name of the file.
+    std::fs::rename(f.path().join("doc/needs.tex"), f.path().join("doc/kept.tex")).unwrap();
+    link(Path::new("kept.tex"), "doc/needs.tex");
+    assert_eq!((s.reload(), s.trouble()), (false, None));
+    edit(&mut s, "NEED-STORE.KEEP", |d| d.status = "accepted".into());
+    assert_eq!(f.read("doc/kept.tex"), NEEDS.replacen("[draft]", "[accepted]", 1));
+    assert!(f.path().join("doc/needs.tex").is_symlink());
+
+    // A source that leads out while the project is open, and its settings.
+    let there = elsewhere("needs.tex", NEEDS);
+    link(&there, "doc/needs.tex");
+    assert!(s.refresh());
+    let why = |name: &str| Some(format!("{name} leads out of the project's directory, where reqman opens nothing"));
+    assert_eq!(s.trouble().map(String::from), why("doc/needs.tex"));
+    assert_eq!(Session::open(f.path(), None).err(), why("doc/needs.tex"));
+    let doc = s.document("NEED-STORE.KEEP").unwrap();
+    s.save(&api::Save { draft: api::Draft { status: "draft".into(), ..doc.draft }, stamp: doc.stamp }).unwrap_err();
+    assert_eq!(std::fs::read_to_string(&there).unwrap(), NEEDS, "nothing is written there");
+    link(Path::new("kept.tex"), "doc/needs.tex");
+    link(&elsewhere("reqman.toml", "[project]\n"), "reqman.toml");
+    assert_eq!(Session::open(f.path(), None).err(), why("reqman.toml"));
+
+    // In no repository, the same.
+    let f = Fixture::bare();
+    prepared::link(own.path().join("x.rs"), &f.path().join("src/x.rs"));
+    prepared::link(own.path(), &f.path().join("all"));
+    prepared::link("lib.rs", &f.path().join("src/near.rs"));
+    assert_eq!(citations(&f.open()), 2, "the project's own marker, by both of its names");
+}
+
+#[test]
+fn a_save_writes_through_no_link_that_a_project_holds() {
+    let f = Fixture::new();
+    let own = tempfile::tempdir().unwrap();
+    let file = own.path().join("of-the-user");
+    std::fs::write(&file, "theirs\n").unwrap();
+    // Where the editor once wrote a new text, before it took the place of the
+    // earlier one.
+    if !prepared::link(&file, &f.path().join("doc/.needs.tex.reqman")) {
+        return;
+    }
+    let mut s = f.open();
+    edit(&mut s, "NEED-STORE.KEEP", |d| d.status = "accepted".into());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "theirs\n", "the user's file outside the project");
+    assert!(f.path().join("doc/needs.tex").symlink_metadata().unwrap().is_file(), "the source is a file as before");
+    assert_eq!(f.read("doc/needs.tex"), NEEDS.replacen("[draft]", "[accepted]", 1));
 }
 
 #[test]

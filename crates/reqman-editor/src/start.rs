@@ -10,7 +10,7 @@ use crate::confine;
 use crate::consent::Consent;
 use crate::drawing::PACKAGES;
 use crate::overview::REPORT;
-use reqman_git::{Repo, programs};
+use reqman_git::{Repo, programs, reach, real, within};
 use reqman_import::source;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -105,13 +105,18 @@ pub fn start(dir: &Path) -> Result<Started, String> {
 
 /// As `start`, with these variables in Git's environment besides.
 fn start_with(dir: &Path, env: &[(&str, &str)]) -> Result<Started, String> {
-    let made = std::fs::create_dir_all(dir).and_then(|()| dunce::canonicalize(dir));
-    let dir = made.map_err(|e| format!("{}: {e}", dir.display()))?;
+    reach(dir)?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let dir = real(dir)?;
     let base = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let name = name_of(&base);
     let title = if base.is_empty() { name.clone() } else { base };
     let files = files(&name, &source::escape(&title));
     let at = |path: &str| path.split('/').fold(dir.clone(), |p, part| p.join(part));
+    // What lies in the directory already may be links of somebody else's.
+    if let Some(why) = files.iter().find_map(|(path, _)| within(&dir, path).err()) {
+        return Err(why);
+    }
     // A link counts, even one that leads nowhere.
     let there = |path: &str| at(path).symlink_metadata().is_ok();
     if let Some((path, _)) = files.iter().find(|(path, _)| there(path)) {
@@ -646,6 +651,22 @@ mod tests {
         assert_eq!(listed(&dir), ["docs/ledger-hlr.tex"]);
         assert!(!dir.join(".git").exists(), "no repository");
         assert_eq!(std::fs::read_to_string(dir.join("docs/ledger-hlr.tex")).unwrap(), "An earlier chapter.\n");
+    }
+
+    // IMP-TEST.ELSEWHERE-06: satisfy TC-INTEROP.ELSEWHERE-01 partial: step 3 for a new specification
+    #[cfg(unix)]
+    #[test]
+    fn nothing_is_written_through_a_link() {
+        let git = Git::nobody();
+        let place = tempfile::tempdir().unwrap();
+        let (dir, elsewhere) = (place.path().join("ledger"), place.path().join("elsewhere"));
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::create_dir(&elsewhere).unwrap();
+        std::os::unix::fs::symlink("../elsewhere", dir.join("docs")).unwrap();
+        let refused = git.start(&dir).unwrap_err();
+        assert!(refused.starts_with("docs/") && refused.contains("leads out of the project's directory"), "{refused}");
+        assert_eq!(listed(&elsewhere), [""; 0]);
+        assert!(!dir.join(".git").exists(), "no repository");
     }
 
     #[test]

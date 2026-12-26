@@ -16,7 +16,9 @@ These test cases verify the files of a specification in its repository, the read
 
 [TC-INTEROP.NOTICE-01](../artifacts/TC/INTEROP.NOTICE.md)
 
-[TC-INTEROP.GITREAD-01](../artifacts/TC/INTEROP.GITREAD.md)
+[TC-INTEROP.GITREAD-02](../artifacts/TC/INTEROP.GITREAD.md)
+
+[TC-INTEROP.ELSEWHERE-01](../artifacts/TC/INTEROP.ELSEWHERE.md)
 
 [TC-INTEROP.MAINLINE-02](../artifacts/TC/INTEROP.MAINLINE.md)
 

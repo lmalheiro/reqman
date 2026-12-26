@@ -11,9 +11,12 @@
 // IMP-TEST.TRAVERSE-01: satisfy TC-IMPACT.TRAVERSE-02 partial: depths, chains and citations of the dependents reached
 // IMP-TEST.LATEX-01: satisfy TC-INTEROP.LATEX-03 partial: step 1 on this specification, through the copy in Markdown that the command writes; step 3 is a run of `reqman import --compare` after a build
 // IMP-TEST.RENAMECLI-01: satisfy TC-EDIT.RENAMES-01 partial: step 5, the stale reference of step 7, and the history, the context and the impact of step 8, through the commands
-// IMP-TEST.GITREADCLI-01: satisfy TC-INTEROP.GITREAD-01 partial: step 1, through the commands
+// IMP-TEST.GITREADCLI-01: satisfy TC-INTEROP.GITREAD-02 partial: step 1, through the commands
 // IMP-TEST.EXTERNALSCLI-01: satisfy TC-INTEROP.EXTERNALS-01 partial: step 5, the rows in the copy that `reqman import` writes; the core's tests count them from that copy
+// IMP-TEST.ELSEWHERE-07: satisfy TC-INTEROP.ELSEWHERE-01 partial: steps 1 to 3 through the commands
 
+#[cfg(unix)]
+use reqman_ops::reqman_git::programs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -102,8 +105,12 @@ fn artifact(version: u32, status: &str, title: &str, rels: &str, coverage: &str,
 
 impl Fixture {
     fn new() -> Fixture {
+        Fixture::new_in(&std::env::temp_dir())
+    }
+
+    fn new_in(above: &Path) -> Fixture {
         let f = Fixture {
-            dir: tempfile::tempdir().expect("a temporary directory"),
+            dir: tempfile::tempdir_in(above).expect("a temporary directory"),
         };
         f.git(&["init", "-q", "-b", "main"]);
         f.write("spec/reqman.toml", PROJECT);
@@ -185,9 +192,15 @@ impl Fixture {
     }
 
     fn reqman(&self, args: &[&str]) -> Out {
+        self.reqman_from(self.dir.path(), args)
+    }
+
+    /// Runs reqman in a directory, for which a file that it writes is named.
+    fn reqman_from(&self, dir: &Path, args: &[&str]) -> Out {
         let out = Command::new(env!("CARGO_BIN_EXE_reqman"))
+            .current_dir(dir)
             .arg("-C")
-            .arg(self.dir.path())
+            .arg(dir)
             .args(args)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -616,6 +629,154 @@ fn an_import_into_an_earlier_copy_takes_away_what_the_sources_no_longer_hold() {
 }
 
 #[test]
+fn an_import_reads_no_input_outside_of_the_project() {
+    let f = Fixture { dir: tempfile::tempdir().unwrap() };
+    f.write("project/tex/needs.tex", LATEX_NEEDS);
+    f.write("outside.tex", "\\section{Outside}\nOf the user.\n");
+    let import = |input: &str| {
+        f.write("project/tex/main.tex", &LATEX_MAIN.replace("{search}", &format!("{{{input}}}")));
+        f.reqman(&["import", "project/tex/main.tex", "--out", "copy", "--force"])
+    };
+    // Without a repository, the project is the directory where the command
+    // runs, and then that input lies in it.
+    let read = import("../../outside");
+    assert_eq!(read.code, 0, "{}{}", read.stdout, read.stderr);
+    assert!(f.read("copy/sections/search.outside.md").contains("Of the user."));
+    prepared::said(&f.path("project"), &["init", "-q"]);
+    for input in ["../../outside", "../../../outside", "/outside", "//host.invalid/share/outside"] {
+        let refused = import(input);
+        let why = format!("tex/main.tex:11: \\input{{{input}}} leads out of the project's directory, where reqman opens nothing");
+        assert_eq!(refused.code, 3, "{input}: {}{}", refused.stdout, refused.stderr);
+        assert!(refused.stderr.contains(&why), "{}", refused.stderr);
+    }
+}
+
+#[test]
+fn no_command_reads_or_writes_through_a_link_that_leads_out() {
+    let both = tempfile::tempdir().unwrap();
+    let f = Fixture::new_in(both.path());
+    let theirs = |name: &str| both.path().join(name);
+    let need = f.read("spec/artifacts/NEED/STORE.md");
+    std::fs::write(theirs("OTHER.md"), &need).unwrap();
+    std::fs::write(theirs("x.rs"), "// IMPL-OTHER-01: satisfy DES-STORE-01 another project's\n").unwrap();
+    if !prepared::link(theirs("OTHER.md"), &f.path("spec/artifacts/NEED/OTHER.md")) {
+        return;
+    }
+    prepared::link(theirs("x.rs"), &f.path("src/x.rs"));
+    prepared::link("STORE.md", &f.path("spec/artifacts/NEED/NEAR.md"));
+    std::fs::create_dir(theirs("records")).unwrap();
+    prepared::link(theirs("records"), &f.path("spec/records"));
+    assert_eq!(f.reqman(&["show", "NEED-OTHER"]).code, 3, "an artifact elsewhere is none of the project's");
+    assert_eq!(f.reqman(&["show", "NEED-NEAR"]).code, 0, "a link within the project is another name");
+    // Nor where reqman runs in the directory that holds both.
+    let spec = dunce::canonicalize(f.path("spec")).unwrap().display().to_string();
+    let above = |id: &str| f.reqman_from(both.path(), &["--spec", &spec, "show", id]).code;
+    assert_eq!((above("NEED-OTHER"), above("NEED-NEAR")), (3, 0));
+    let cited = f.reqman(&["citations", "DES-STORE"]);
+    assert!(cited.stdout.contains("src/lib.rs") && !cited.stdout.contains("src/x.rs"), "{}", cited.stdout);
+
+    // A record would go into the directory of the user's.
+    f.git(&["checkout", "-q", "-b", "work"]);
+    f.edit("spec/artifacts/NEED/STORE.md", "store things.", "store every thing.");
+    f.reqman(&["fix"]);
+    let review = f.reqman(&["review", "USE-STORE-01", "--answers", "NEED-STORE-02", "--reviewer", "Ann"]);
+    assert_ne!(review.code, 0, "{}", review.stdout);
+    assert!(review.stderr.contains("leads out of the project's directory"), "{}", review.stderr);
+    assert_eq!(std::fs::read_dir(theirs("records")).unwrap().count(), 0);
+    assert_eq!(std::fs::read_to_string(theirs("OTHER.md")).unwrap(), need);
+}
+
+/// A stranger's project can hold a link under a name that somebody is likely
+/// to write to: those that reqman gives itself, and that of the workflow.
+#[test]
+fn no_command_writes_over_a_file_behind_a_link() {
+    let f = Fixture::new();
+    f.write("tex/main.tex", LATEX_MAIN);
+    f.write("tex/needs.tex", LATEX_NEEDS);
+    f.write("tex/search.tex", "\\section{Words}\nNothing yet.\n");
+    let own = tempfile::tempdir().unwrap();
+    let (notes, theirs) = (own.path().join("notes.txt"), own.path().join("artifacts/NEED"));
+    std::fs::write(&notes, "Of the user.\n").unwrap();
+    std::fs::create_dir_all(&theirs).unwrap();
+    std::fs::write(theirs.join("OLD.md"), "Of the user, too.\n").unwrap();
+    if !prepared::link(&notes, &f.path("reqman.sarif")) {
+        return;
+    }
+    let refused = |args: &[&str]| {
+        let out = f.reqman(args);
+        assert_eq!(out.code, 3, "{args:?}: {}{}", out.stdout, out.stderr);
+        assert!(out.stderr.contains("leads out of the project's directory"), "{args:?}: {}", out.stderr);
+        assert_eq!(std::fs::read_to_string(&notes).unwrap(), "Of the user.\n", "{args:?}");
+    };
+    refused(&["check", "--sarif", "reqman.sarif"]);
+    prepared::link(&notes, &f.path("specification.pdf"));
+    refused(&["publish", "--pdf"]);
+    assert!(!f.path("specification.html").exists(), "nothing is written where a part of it cannot be");
+    prepared::link(&notes, &f.path("specification.html"));
+    refused(&["publish"]);
+    prepared::link(own.path(), &f.path("copy"));
+    refused(&["import", "tex/main.tex", "--out", "copy", "--force"]);
+    assert_eq!(std::fs::read_dir(own.path()).unwrap().count(), 2);
+    assert_eq!(std::fs::read_to_string(theirs.join("OLD.md")).unwrap(), "Of the user, too.\n");
+
+    // The user's own link counts, and so does what the system makes of one.
+    prepared::link("notes.txt", &own.path().join("page.html"));
+    let written = f.reqman(&["publish", "--out", &own.path().join("page.html").display().to_string()]);
+    assert_eq!(written.code, 0, "{}{}", written.stdout, written.stderr);
+    assert!(std::fs::read_to_string(&notes).unwrap().starts_with("<!DOCTYPE html>"));
+    if cfg!(target_os = "linux") {
+        let shown = f.reqman(&["publish", "--out", "/dev/stdout"]);
+        assert!(shown.code == 0 && shown.stdout.starts_with("<!DOCTYPE html>"), "{}{}", shown.stdout, shown.stderr);
+    }
+}
+
+/// Git heeds all the settings that it finds, also to say who the user is.
+#[test]
+fn a_repository_that_is_not_read_says_not_who_reviews() {
+    let f = Fixture::new();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let place = elsewhere.path().display().to_string().replace('\\', "/");
+    prepared::set(f.dir.path(), &format!("[core]\n\tworktree = {place}\n[user]\n\tname = Somebody Else\n"));
+    let review = f.reqman(&["--spec", "spec", "review", "USE-STORE-01", "--answers", "NEED-STORE-01"]);
+    assert_eq!(review.code, 0, "{}{}", review.stdout, review.stderr);
+    let records: Vec<_> = std::fs::read_dir(f.path("spec/records/review")).unwrap().map(|e| e.unwrap().path()).collect();
+    let [record] = &records[..] else { panic!("one record: {records:?}") };
+    let record = std::fs::read_to_string(record).unwrap();
+    assert!(record.contains("reviewer:") && !record.contains("Somebody Else"), "{record}");
+}
+
+#[test]
+fn an_import_writes_and_removes_nothing_behind_a_link() {
+    let f = Fixture { dir: tempfile::tempdir().unwrap() };
+    f.write("tex/main.tex", LATEX_MAIN);
+    f.write("tex/needs.tex", LATEX_NEEDS);
+    f.write("tex/search.tex", "\\section{Words}\nNothing yet.\n");
+    f.write("theirs/notes.md", "Of the user.\n");
+    std::fs::create_dir(f.path("copy")).unwrap();
+    if !prepared::link(f.path("theirs"), &f.path("copy/artifacts")) {
+        return;
+    }
+    let import = || f.reqman(&["import", "tex/main.tex", "--out", "copy", "--force"]);
+    let refused = import();
+    assert_eq!(refused.code, 3, "{}{}", refused.stdout, refused.stderr);
+    assert!(refused.stderr.contains("artifacts/DES/FILE.md leads out of the project's directory"), "{}", refused.stderr);
+    let held = |dir: &str| {
+        let mut names: Vec<_> = std::fs::read_dir(f.path(dir)).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        names
+    };
+    assert_eq!((held("theirs"), held("copy")), (vec!["notes.md".into()], vec!["artifacts".into()]), "nothing is written");
+
+    // Where the sources hold no artifact, nothing is written into that
+    // directory, and nothing is taken away from it either.
+    f.write("tex/needs.tex", "\\section{Storage}\nNothing yet.\n");
+    let done = import();
+    assert_eq!(done.code, 0, "{}{}", done.stdout, done.stderr);
+    assert!(!done.stdout.contains("Removed"), "{}", done.stdout);
+    assert_eq!(f.read("theirs/notes.md"), "Of the user.\n");
+}
+
+#[test]
 fn no_command_starts_a_program_that_the_repository_names() {
     let f = Fixture::new();
     // A version earlier than the current one, for the history and the marks.
@@ -661,6 +822,28 @@ fn no_command_starts_a_program_that_the_repository_names() {
     prepared::set(f.dir.path(), "[user]\n\tname = Ann Author\n");
     let review = f.reqman(&["review", "USE-STORE-01", "--answers", "NEED-STORE-02"]);
     assert_eq!((review.code, programs.ran()), (0, vec![]), "{}", review.stderr);
+}
+
+/// Nor does the `PATH`, where it names the directory that a command runs in.
+#[cfg(unix)]
+#[test]
+fn no_program_of_the_repository_prints_the_document() {
+    let f = Fixture::new();
+    let ours = prepared::Programs::new();
+    std::fs::copy(ours.named("chromium", ""), f.path("chromium")).unwrap();
+    let bin = tempfile::tempdir().unwrap();
+    prepared::link(programs::find("git").unwrap(), &bin.path().join("git"));
+    let print = |path: &str| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_reqman"));
+        let out = c.current_dir(f.dir.path()).args(["publish", "--pdf"]).env("PATH", path).output().unwrap();
+        (out.status.code(), String::from_utf8_lossy(&out.stderr).into_owned(), ours.ran())
+    };
+    let (code, said, ran) = print(&format!(".:{}", bin.path().display()));
+    assert_eq!((code, ran), (Some(3), vec![]), "{said}");
+    assert!(said.contains("no Chromium found"), "{said}");
+    std::fs::copy(f.path("chromium"), bin.path().join("chromium")).unwrap();
+    let (code, said, ran) = print(&bin.path().display().to_string());
+    assert_eq!((code, ran), (Some(0), vec!["chromium".to_string()]), "{said}");
 }
 
 #[test]

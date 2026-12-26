@@ -4246,7 +4246,7 @@ repository in the fixtures.
 \reqcover{satisfy}{IMP}
 \end{requirement}
 
-\begin{requirement}{TC-INTEROP.GITREAD-01}[draft][verify]{Repositories that name programs}
+\begin{requirement}{TC-INTEROP.GITREAD-02}[draft][verify]{Repositories that name programs}
 \textbf{Method:} crate tests of \texttt{reqman-git} and of the editor's
 session, and surfaces, for the commands; with the Git of each system that
 reqman is packaged for.
@@ -4268,7 +4268,7 @@ notes that it ran.
     has: the one at the other end, the one for SSH, an address that holds a
     command, and a helper for a transport of its own. Expect no program noted,
     and the missing object named with the command that fetches it
-    (\reqref{FDS-INTEROP.GITREAD-01}).
+    (\reqref{FDS-INTEROP.GITREAD-02}).
   \item Read a specification from a directory that is laid out as a
     repository itself, with a program in its settings, within an ordinary
     repository. Expect the ordinary one read, and no program noted.
@@ -4280,17 +4280,84 @@ notes that it ran.
     there are none. Expect none found.
   \item Rename, alter, add and delete files of a specification, let Git ignore
     one, and alter one in nothing but how its lines end. Compare them with the
-    revision checked out. Expect the changes that Git finds between the two
-    revisions once the files are committed, also for a specification at the
-    root of its repository.
+    revision checked out. Commit them, and compare the two revisions. Expect
+    both times the changes that Git finds between these, also for a
+    specification at the root of its repository. Compare two revisions where a
+    link stands in the place of a directory, and leads to attributes that have
+    Git find other changes. Expect no difference from them.
   \item Open a partial clone that lacks files of the base in the editor.
     Expect the specification for reading alone, with the reason and the
     command that fetches them. Run the command. Expect edits offered, without
     a restart.
+  \item List the files of a working tree with files that Git tracks, that are
+    new, that it ignores and that are gone, with a file in the place of a
+    directory and a directory in the place of a file, and with a submodule and
+    a clone in it. Expect the list that \texttt{git ls-files} gives, without
+    these two repositories. Put a repository in it that stops Git as it looks
+    into it. Expect the same list (\reqref{FDS-INTEROP.GITREAD-02}).
 \end{enumerate}
 
 \verify{REQ-INTEROP.GITREAD-01}
-\verify{FDS-INTEROP.GITREAD-01}
+\verify{FDS-INTEROP.GITREAD-02}
+\reqcover{satisfy}{IMP}
+\end{requirement}
+
+\begin{requirement}{TC-INTEROP.ELSEWHERE-01}[draft][verify]{Names that lead out of a project}
+\textbf{Method:} crate tests of \texttt{reqman-git}, of the import, of the
+core library and of the editor's session, and surfaces, for the commands; on
+Linux and on Windows, but for the links where a system lets no test make them.
+
+\textbf{Setup:} a project with a small specification and, outside of its
+directory, files of the user's. No machine has the name that the project gives
+to another one.
+
+\textbf{Steps:}
+\begin{enumerate}
+  \item Name an input in each form that leads out: with more steps up than
+    there are directories, from the root, on a drive, and on another machine,
+    with slashes and with backslashes. Expect the reading stopped, with the
+    file, the line and the name, and nothing looked for. Name one that lies
+    beside the directory of the main file, within the project. Expect it read,
+    and edited in its place (\reqref{REQ-INTEROP.BOUNDS-01}).
+  \item Put links in the place of an input, of the project file, of a file of
+    source code, of the PDF, of an artifact in Markdown and of a file that a
+    drawing takes in, which lead to a file of the user's, to another machine,
+    into \texttt{.git}, in a circle, and a directory up behind another link.
+    Expect none of them followed, neither as the editor opens the project, nor
+    while it has the project open, nor by the commands, also where one starts
+    in the directory above the project's. Put links that stay in the project.
+    Expect them followed (\reqref{REQ-INTEROP.BOUNDS-01}).
+  \item Put links to the user's files where reqman is to write: beside a
+    source, under the name that earlier releases gave to a new text; for the
+    directory of a new specification; for that of the records; for that of an
+    import and for that of its artifacts; and under the names of a published
+    document, of its PDF and of the breaches as SARIF. Save an edit, start a
+    specification, record a review, import, publish, and check. Expect the
+    user's files as they were. Publish through a link of the user's own,
+    outside of the project. Expect it followed
+    (\reqref{REQ-INTEROP.BOUNDS-01}).
+  \item Have a setting of a repository, a setting in a file that it includes,
+    its \texttt{.git}, its \texttt{commondir} and its list of shared objects
+    name another machine, in each form that Windows takes, by themselves,
+    through a link, and beside a byte that is no UTF-8. Have a link lead there
+    from each of Git's directories. On Windows, expect Git not run there, and
+    the reason. On another system, expect the repository read, since the name
+    is one of its own files there. Have a project on a server name that
+    server. Expect it read (\reqref{REQ-INTEROP.ELSEWHERE-01}).
+  \item In the body of an artifact, link to another machine and show a picture
+    from there, with slashes and with backslashes. Expect their words in the
+    HTML, without a link and without a picture
+    (\reqref{FDS-INTEROP.ELSEWHERE-01}).
+  \item On Linux, trace what the editor and each command ask of the system for
+    a project that names another machine wherever it can, and with a link to
+    there in the place of each of its files and directories in turn. Expect
+    no path among the requests that leads there, neither by its words nor
+    through a link on its way (\reqref{REQ-INTEROP.ELSEWHERE-01}).
+\end{enumerate}
+
+\verify{REQ-INTEROP.BOUNDS-01}
+\verify{REQ-INTEROP.ELSEWHERE-01}
+\verify{FDS-INTEROP.ELSEWHERE-01}
 \reqcover{satisfy}{IMP}
 \end{requirement}
 

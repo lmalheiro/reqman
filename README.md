@@ -222,6 +222,16 @@ the command that fetches them. Git itself does run those programs, at
 `git clone --no-local FOLDER COPY`: the copy leaves out the settings, the hooks,
 and whatever is not committed.
 
+Such a folder can also hold names that lead elsewhere: an `\input`, or a link,
+to a file of yours outside of the project, or, on Windows, to a file on another
+machine, to which Windows would then give your name as it looks there. The
+settings of its repository can hold them too. reqman follows none of them,
+neither to read nor to write. The files of a specification are those in its
+repository, or in its folder where it has none: an `\input` that leads out of
+there stops the reading, and the editor says at which line. On Windows, reqman
+does not read a repository whose settings name another machine either. The
+specification then opens for reading alone, and the notice names the setting.
+
 ### The desktop client
 
 `reqman-desktop` is the same editor in a window of its own, and no browser
@@ -374,8 +384,8 @@ Before you open it to the internet, consider what it leaves to you:
   of people whom you would let commit to the repository.
 - **Authors can read the files around the document**, through the LaTeX of a
   diagram: those beside the main `.tex` file or below it, and those beside the
-  project's LaTeX packages. Hidden files are left out, such as `.env`. Keep no
-  other secret there.
+  project's LaTeX packages. Hidden files are left out, such as `.env`, and so is
+  what a link there leads to outside of the project. Keep no other secret there.
 - **The PDF goes out as LaTeX built it.** Where the project has no repository
   on GitHub or GitLab, its links to source code hold the paths of the files on
   this machine.

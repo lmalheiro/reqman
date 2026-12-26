@@ -98,6 +98,48 @@ title: Reading and Writing the Sources
 
 *Figure: Classes: the import of the LaTeX sources.*
 
+**The names in a project.** A project may come from anybody, so nothing is opened under a name of its before [the module `names`](as-built.reading-and-writing-the-sources.md) has said where that leads ([FDS-INTEROP.ELSEWHERE-01](../artifacts/FDS/INTEROP.ELSEWHERE.md)). `within()` goes along the name from the project's directory, through the links on its way, and gives the place of the file, or the reason why it is none of the project's. The session asks it for each file that it reads, watches or writes, and so do the commands. The import refuses an input that leads out by its words alone, in `input_path()`, before it asks its caller for the text. A path that the user gives goes through `real()`, and one where a command writes through `destination()`. On Windows, `discover()` has a `Survey` look through all that a repository names, before Git runs there.
+
+```latex
+\begin{figure}[H]
+  \begin{adjustbox}{max width=\linewidth, center}
+  \begin{tikzpicture}[uml]
+    \begin{umlclass}{repo}{0, 0}{struct}{git}{Repo}
+      \dots \\
+      \umlops
+      \+ discover(start) \\
+      \+ working\_files() \\
+      \dots \\
+    \end{umlclass}
+    \begin{umlclass}{names}{5.6, 0}{module}{git}{names}
+      \+ within(root, name) \\
+      \+ destination(root, path) \\
+      \+ real(path) \\
+      \+ reach(path) \\
+      \~ lies\_in(root, name, dirs): bool \\
+      \~ stays\_here(dir) \\
+    \end{umlclass}
+    \begin{umlclass}{survey}{12.4, 0}{struct}{git::names}{Survey}
+      \- own: Option<String> \\
+      \- homes: Vec<PathBuf> \\
+      \- from: Vec<PathBuf> \\
+      \- known: HashSet<PathBuf> \\
+      \umlops
+      \- repository(dir) \\
+      \- settings(file) \\
+      \- alternates(objects) \\
+    \end{umlclass}
+    \umluses{repo}{right=8mm}{names}{asks}
+    \umluses{names}{right=8mm}{survey}{stays\_here()}
+  \end{tikzpicture}
+  \end{adjustbox}
+  \caption{Classes: where the names in a project lead.}
+  \label{fig:built-names}
+\end{figure}
+```
+
+*Figure: Classes: where the names in a project lead.*
+
 **The file of external links.** The function `import()` also reads `NAME-externals.csv` beside the main file, the predecessor's file of the links between artifacts and what the repository does not hold ([FDS-INTEROP.EXTERNALS-01](../artifacts/FDS/INTEROP.EXTERNALS.md)). [The state keeps it](as-built.reading-and-writing-the-sources.md) as `Externals`: its text, which `files()` of `State` writes back as it is, its rows, and what breaks its format, by line. The function `check()` reports a row's ends as it reports the targets of relationships, and counts the row toward the obligations of the artifact that it leads to. When an edit renames an artifact or gives it a new version, the session rewrites the file with `follow_externals()`, which changes the identifiers at the ends of the rows and no other byte.
 
 ```latex

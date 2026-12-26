@@ -171,15 +171,34 @@ These rules are easy to break:
   system would open one over it for each program. Nothing that runs `reqman-editor` shows that.
   The exceptions are the system's openers (`xdg-open`, `rundll32`).
 - Read a repository only through `Repo` of `reqman-git`, or with a command that `reqman_git::reading`
-  made (FDS-INTEROP.GITREAD-01): the settings and the hooks of a repository may be a stranger's, and
+  made (FDS-INTEROP.GITREAD-02): the settings and the hooks of a repository may be a stranger's, and
   they name programs that Git starts. Take one of Git's commands for scripts that only read, such as
-  `rev-parse`, `ls-tree`, `cat-file --batch`, `rev-list` or `diff-tree`; never `log`, `show`, `status`
-  or `diff`, nor any that compares the files with the index, which passes them through filters:
-  `changes_here` compares them itself. `start.rs` alone runs Git with everything that the settings
-  say, in a repository that it has just made. A new call goes into `read_all` of
+  `rev-parse`, `ls-tree`, `cat-file --batch` or `rev-list`; never `log`, `show`, `status` or `diff`,
+  nor any that compares the files with the index, which passes them through filters: `changes_here`
+  compares them itself. Nor any that compares contents, such as `diff-tree -M`, which looks for the
+  files' attributes in the working copy, through a link that stands there for a directory: `changes`
+  compares two revisions itself, too. Nor any that goes through the directories, such as
+  `ls-files --others`, which looks into each repository on its way: `Repo::working_files` goes through
+  them, and asks Git what is tracked and what is ignored. `start.rs` alone runs Git with everything
+  that the settings say, in a repository that it has just made. A new call goes into `read_all` of
   `crates/reqman-git/tests/foreign.rs`. `tests/prepared/` beside it makes a repository that names
   programs, for the tests of the commands and of the editor too. When the packages get a new version
   of Git, look in its release notes for new settings that name a program.
+- A name that a project holds, such as an `\input`, a link or a path in a listing, may lead anywhere,
+  and on Windows to another machine, as `//host/share/x` does: to look whether that exists is enough
+  for the system to go there with the user's name (FDS-INTEROP.ELSEWHERE-01). It becomes a path through
+  `reqman_git::within` alone, which reads it as words and follows its links within the project; before
+  that, not even `exists()` or `metadata()`. One that the user gives goes through `reqman_git::real`,
+  and one where a command writes through `reqman_git::destination`: a project may hold a link under the
+  name that they are likely to give, such as `specification.html`. On Windows, `Survey` in `names.rs`
+  looks through all that a repository names before Git runs there. It reads each file as Git does, byte
+  by byte and without trimming, and refuses what Git could take for another name than reqman does: a
+  guess that differs from Git's leaves the way open. It passes over no directory of `.git`: a branch
+  may be a reference to `hooks/x`. To see where a program goes, trace it, and follow the links on each
+  path that it asks for: the name of another machine shows in none that goes there through a link. When
+  the packages get a new version of Git, look for a new way to name a file (a word before a path, a
+  file like `commondir`). And write no new file under a name that can be foreseen, where a project may
+  hold a link: `replace` in `session.rs` draws one at random.
 - Canonicalize a path with `dunce::canonicalize`, never with std's, which `clippy.toml` forbids. On
   Windows, std's puts `\\?\` before the path: the user then reads it so, `starts_with` never finds
   in it the root that Git gives (`D:/...`), and a program that finds its files from its own path, as
@@ -347,19 +366,19 @@ user's brings the TLS. The server listens on the loopback interface in any case.
   `diagrams.md` every insertion: a test in `keys.rs` compares them, so a new key goes into both.
 - A drawing is cut at the edges of its box. What only places it (`\makebox`, `\hspace`, the `center`
   of an `adjustbox`) is therefore taken off (`one_box` in `drawing.rs`): a wide one would stick out.
-- Nothing of LaTeX's work stays in the project: it runs in a temporary directory, without shell
-  escape, and writes nowhere else (`openout_any`, REQ-INTEROP.SANDBOX-01). What it reads, the system
-  alone settles: `openin_any` has no effect since TeX Live 2026, which the Windows installer carries,
-  and pdfTeX's `\pdfobj file` never heeded it. On Linux, Landlock holds LaTeX to what
-  `Drawings::reach` lists (`confine.rs`), and a shared editor draws only where this works. On Windows
-  nothing holds it yet, so there the user answers for a specification first, as the help and the
-  README tell (FDS-VIEW.CONSENT-01).
-  It finds the project's files before the editor's own, whose names
-  therefore start with `./`. A specification that holds no `reqman.sty` or `reqman-uml.sty` draws
-  with the copies that `drawing.rs` takes in with `include_str!` from `docs/tools/`, after the
-  project's own packages on `TEXINPUTS`. A machine without LaTeX keeps everything else of the editor
-  (`Drawing::Unable`), and one without Python, `jinja2` or `dot` every drawing but the overview. The
-  tests that run these programs check nothing where one is missing, as on CI.
+- Nothing of LaTeX's work stays in the project: it runs in a temporary directory, without shell escape,
+  and writes nowhere else (`openout_any`, REQ-INTEROP.SANDBOX-01). What it reads, the system alone
+  settles: `openin_any` has no effect since TeX Live 2026, which the Windows installer carries, and
+  pdfTeX's `\pdfobj file` never heeded it. On Linux, Landlock holds LaTeX to what `Drawings::reach`
+  lists (`confine.rs`), and a shared editor draws only where this works. A rule for a link opens what
+  it leads to, so `visible` follows those alone that stay in the project. On Windows nothing holds it
+  yet, so there the user answers for a specification first, as the help and the README tell
+  (FDS-VIEW.CONSENT-01). It finds the project's files before the editor's own, whose names therefore
+  start with `./`. A specification that holds no `reqman.sty` or `reqman-uml.sty` draws with the copies
+  that `drawing.rs` takes in with `include_str!` from `docs/tools/`, after the project's own packages
+  on `TEXINPUTS`. A machine without LaTeX keeps everything else of the editor (`Drawing::Unable`), and
+  one without Python, `jinja2` or `dot` every drawing but the overview. The tests that run these
+  programs check nothing where one is missing, as on CI.
 - Where the system does not hold LaTeX, `Drawings::run` starts it only for a `Document` that is
   `trusted`, and answers `Drawing::Asks` for any other. That is the only gate, so whatever else is to
   read a specification's LaTeX as a program must go through `run`. `Session::drawn_in` trusts nothing.
@@ -455,7 +474,10 @@ from an unpacked installer (`7z x`) on `WINEPATH`. That shows faults in paths, p
 without a run of the workflow, but Wine's sockets are Linux's. So a test names a file for TeX with
 `/`, starts no `cp` or `touch`, and compares no whole answer of the server, which tells the time. Git's
 own scripts, such as `git submodule`, hang there, and so does the shell that Git starts for a filter or
-a hook where several tests run at once: run each of those that take `tests/prepared/` alone.
+a hook where several tests run at once: run each of those that take `tests/prepared/` alone. Wine
+makes no links, so what the tests say of them on Windows shows in the workflow alone. With
+`WINEDEBUG=-all,+file`, it writes down each file that a program asks for, and those of the Git that it
+starts: no name of another machine may be among them.
 
 ## Build pipeline (spans reqman.sty, latexmkrc and reqman-report.py)
 
