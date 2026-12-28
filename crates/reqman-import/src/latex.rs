@@ -211,9 +211,12 @@ pub fn environment(text: &str, begin: usize, name: &str) -> Option<(usize, usize
     }
 }
 
-/// Splits on `sep` at brace depth zero, outside `\sep`.
+/// Splits on `sep`, which is ASCII, at brace depth zero, outside `\sep`.
 pub fn split_top(text: &str, sep: &str) -> Vec<String> {
     let bytes = text.as_bytes();
+    // `i` may stand within a letter of several bytes, where the text itself
+    // cannot be cut.
+    let sep_at = |i: usize| bytes[i..].starts_with(sep.as_bytes());
     let mut out = Vec::new();
     let mut depth = 0usize;
     let mut last = 0;
@@ -221,7 +224,7 @@ pub fn split_top(text: &str, sep: &str) -> Vec<String> {
     while i < bytes.len() {
         match bytes[i] {
             b'\\' => {
-                if text[i..].starts_with(sep) && sep.starts_with('\\') && depth == 0 {
+                if sep_at(i) && sep.starts_with('\\') && depth == 0 {
                     out.push(text[last..i].to_string());
                     i += sep.len();
                     last = i;
@@ -233,7 +236,7 @@ pub fn split_top(text: &str, sep: &str) -> Vec<String> {
             b'{' => depth += 1,
             b'}' => depth = depth.saturating_sub(1),
             _ => {
-                if depth == 0 && text[i..].starts_with(sep) {
+                if depth == 0 && sep_at(i) {
                     out.push(text[last..i].to_string());
                     i += sep.len();
                     last = i;
@@ -294,5 +297,14 @@ mod tests {
         assert_eq!(rows.len(), 3);
         let cells = split_top(&rows[1], "&");
         assert_eq!(cells.len(), 2);
+    }
+
+    #[test]
+    fn a_letter_of_several_bytes_splits_nothing() {
+        assert_eq!(split_top("São & 日本 & {é & ã}", "&"), ["São ", " 日本 ", " {é & ã}"]);
+        assert_eq!(split_top(r"ação \\é \\", r"\\"), ["ação ", "é ", ""]);
+        // After a backslash too, where such a letter names no macro.
+        assert_eq!(split_top(r"a\é & \ã\\ b", "&"), [r"a\é ", r" \ã\\ b"]);
+        assert_eq!(split_top(r"\ã\\ b", r"\\"), [r"\ã", " b"]);
     }
 }

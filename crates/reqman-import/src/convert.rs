@@ -1489,6 +1489,38 @@ mod tests {
     }
 
     #[test]
+    fn tables_hold_letters_with_accents() {
+        for (env, spec) in [("tabular", "{ll}"), ("tabularx", "{\\linewidth}{lX}"), ("xltabular", "{\\linewidth}{lX}")] {
+            let md = conv(&format!(
+                "\\begin{{{env}}}{spec}\n\\hline\nPágina & Função \\\\\n\\hline\nInício & \\textbf{{São}} João, à noite \\\\\n\\end{{{env}}}"
+            ));
+            assert_eq!(md, "| Página | Função |\n| --- | --- |\n| Início | **São** João, à noite |", "{env}");
+        }
+        let md = conv("\\begin{tabular}{ll}\\multicolumn{2}{c}{Ação} \\\\ S\\~ao & é\\end{tabular}");
+        assert_eq!(md, "| Ação |  |\n| --- | --- |\n| Sa\u{303}o | é |");
+    }
+
+    /// A letter of several bytes may stand anywhere: no reader of the sources
+    /// may cut one in two.
+    #[test]
+    fn a_letter_of_several_bytes_may_stand_anywhere() {
+        let text = "\\section*{A} ``a'' --- \\emph{b}~\\'e $x_1^{2}$ \\[y\\] \\ref{fig:a} % c\n\
+                    \\begin{table}\\caption[s]{t}\\begin{tabular}{l|l}\\hline a & \\multicolumn{1}{c}{b} \\\\[2pt] c \\& d & {e}\\\\\\end{tabular}\\end{table}\n\
+                    \\begin{itemize}\\item[x] one\\item two\\end{itemize}\\begin{verbatim}v\\end{verbatim}\\verb|w| \\srcref{p}{1}{q}\n\
+                    \\begin{figure}\\begin{tikzpicture}\\node{n};\\end{tikzpicture}\\end{figure}\\localreqdiagram{ABC-X-01}";
+        for (at, _) in text.char_indices().chain([(text.len(), ' ')]) {
+            for letter in ["ã", "日", "e\u{301}", "😀"] {
+                let text = format!("{}{letter}{}", &text[..at], &text[at..]);
+                conv(&text);
+                Converter::new(String::new(), &path, &label).inline(&text, true);
+                let _ = (drawings(&text), floats(&text), locals(&text), domains(&text), first_paragraph(&text));
+                let _ = (crate::source::lint(&text), crate::source::references(&text), latex::packages(&text));
+                crate::source::unescape(&text);
+            }
+        }
+    }
+
+    #[test]
     fn a_reference_says_what_the_label_stands_at() {
         assert_eq!(conv("Section~\\ref{sec:x}, \\autoref{sec:x}, \\cref{sec:x}."), "Section [“X”](x.md), Section [“X”](x.md), section [“X”](x.md).");
         assert_eq!(conv("Figures~\\ref*{ fig:a } and~\\pageref{fig:a}"), "Figures [fig:a](#label/fig:a) and [fig:a](#label/fig:a)");

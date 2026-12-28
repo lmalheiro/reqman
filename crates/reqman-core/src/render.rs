@@ -501,6 +501,19 @@ mod tests {
     }
 
     #[test]
+    fn a_letter_of_several_bytes_may_stand_anywhere() {
+        let text = "# A [b](c.md) `d` ``e`` <https://example.org> <sup>2</sup> $x_1^{2}$ $$\\frac{a}{b}$$\n\n\
+                    | a | b \\| c |\n| --- | --- |\n| $y$ | *d* **e** |\n\n- one\n- two\n\n```latex\nf\n```\n\n[^1] \\$ ![i](j)";
+        for (at, _) in text.char_indices().chain([(text.len(), ' ')]) {
+            for letter in ["ã", "日", "e\u{301}", "😀"] {
+                let text = format!("{}{letter}{}", &text[..at], &text[at..]);
+                let _ = (html(&text), markdown_to_text(&text), plain_links(&text, "a/b.md"));
+                let _ = (format::find_links(&text), format::find_references(&text, "a/b.md"), format::yaml_scalar(&text));
+            }
+        }
+    }
+
+    #[test]
     fn a_link_leads_to_a_page_or_nowhere() {
         for good in [
             "https://example.org/a?b=c#d",
