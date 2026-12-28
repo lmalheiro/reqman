@@ -29,10 +29,16 @@ fn started() -> Fixture {
     f
 }
 
+/// The release that the skills name: the last one that changed them, which
+/// this one need not be.
+fn latest() -> String {
+    carried().pop().unwrap().version
+}
+
 /// Names another release in the skills of a directory.
 fn renote(f: &Fixture, dir: &str, release: &str) {
     for name in NAMES {
-        let was = format!("reqman-release: \"{RELEASE}\"");
+        let was = format!("reqman-release: \"{}\"", latest());
         f.edit(&format!("{dir}/{name}/SKILL.md"), &was, &format!("reqman-release: \"{release}\""));
     }
 }
@@ -60,7 +66,7 @@ fn the_command_lists_installs_and_updates() {
     assert_has(&out, "Review these files and commit them");
     assert_eq!(f.git(&["status", "--porcelain"]), "?? .agents/\n?? .claude/\n");
     assert_eq!(f.git(&["rev-parse", "HEAD"]), before);
-    let nothing = format!("Nothing to write: the skills are those of reqman {RELEASE}.\n");
+    let nothing = format!("Nothing to write: the skills are those of reqman {}.\n", latest());
     for again in [&["skills", "install"][..], &["skills", "install", "--agent", "copilot"], &["skills", "update"]] {
         assert_eq!(f.reqman(again).stdout, nothing, "{again:?}");
     }

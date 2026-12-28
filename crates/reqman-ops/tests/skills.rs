@@ -500,7 +500,8 @@ fn a_skill_serves_every_agent_and_every_project() {
 /// version of the workspace goes up, the release before it takes its line
 /// here, if it brought skills of its own, with the digest of the texts at its
 /// tag.
-const OUT: &[(&str, &str)] = &[];
+const OUT: &[(&str, &str)] =
+    &[("0.4.0", "3509764e88892ba87c4780e44559f41c07ff24453f89990939ba339122b8edc7")];
 
 #[test]
 fn the_texts_of_a_release_stay() {
